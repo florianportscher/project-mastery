@@ -2,7 +2,7 @@
  * The close of an ended Study session (#187, #251): what its `close` call
  * reads.
  */
-import { messageText } from "@/lib/ai/reply";
+import { textPieces } from "@/lib/ai/reply";
 
 /** A Memory longer than this is condensed by the close call. */
 const CONDENSE_MEMORY_FROM = 3_000;
@@ -45,17 +45,11 @@ export type CloseNotes = {
   condensedMemory: string | null;
 };
 
-function transcriptText(parts: unknown): string {
-  if (!Array.isArray(parts)) return "";
-  return parts
-    .filter(
-      (part): part is { type: string; text?: unknown } =>
-        typeof part === "object" && part !== null,
-    )
-    .map((part) => messageText([part]).trim())
+const transcriptText = (parts: unknown) =>
+  textPieces(parts)
+    .map((text) => text.trim())
     .filter(Boolean)
     .join("\n");
-}
 
 /**
  * The close call's input; null when the session has no Student message,

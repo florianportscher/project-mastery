@@ -4,7 +4,7 @@
  * writes through the `MetricsLangfuse` that tests replace.
  */
 import { isMockReply } from "@/lib/ai/mock-provider";
-import { messageText } from "@/lib/ai/reply";
+import { textPieces } from "@/lib/ai/reply";
 import type { MetricsLangfuse, SessionScore } from "./langfuse";
 
 /** One stored message of a Chat. */
@@ -39,18 +39,8 @@ export type ChatMetrics = {
 /** A gap between the Student's messages counts as active up to this long. */
 const ACTIVE_GAP_CAP_MS = 5 * 60 * 1000;
 
-function replyText(parts: unknown): string {
-  if (!Array.isArray(parts)) return "";
-  return parts
-    .filter(
-      (part): part is { type: string; text?: unknown } =>
-        typeof part === "object" && part !== null,
-    )
-    .map((part) => messageText([part]))
-    .filter(Boolean)
-    .join("\n")
-    .trim();
-}
+const replyText = (parts: unknown) =>
+  textPieces(parts).filter(Boolean).join("\n").trim();
 
 const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
 

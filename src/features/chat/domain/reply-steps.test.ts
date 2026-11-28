@@ -83,8 +83,19 @@ test("streams a lead-in as the last text, and shows a stopped call after it", ()
   ]);
 });
 
-test("leaves out the lead-in of a failed ask", () => {
+test("leaves out the lead-in of a failed ask that a later one retries", () => {
+  expect(
+    summaries([leadInPart("output-error"), leadInPart("output-available")]),
+  ).toEqual([
+    "error: Asking a question failed",
+    "Try this.",
+    "question q1: Question?",
+  ]);
+});
+
+test("keeps the lead-in of a failed ask without a retry", () => {
   expect(summaries([leadInPart("output-error")])).toEqual([
+    "Try this.",
     "error: Asking a question failed",
   ]);
 });

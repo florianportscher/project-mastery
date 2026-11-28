@@ -1,5 +1,5 @@
 import { getToolName, isToolUIPart } from "ai";
-import { leadInText } from "@/lib/ai/reply";
+import { leadInTexts } from "@/lib/ai/reply";
 import type { ChatUIMessage } from "@/features/chat/types";
 import type {
   AskedProblem,
@@ -104,11 +104,12 @@ export function replySegments(
     if (last?.kind === "text") last.text += separator + text;
     else if (text !== "") segments.push({ kind: "text", text });
   };
-  for (const part of parts) {
+  const leadIns = leadInTexts(parts);
+  for (const [index, part] of parts.entries()) {
     if (part.type === "text") {
       addText(part.text);
     } else if (isToolUIPart(part)) {
-      const leadIn = leadInText(part);
+      const leadIn = leadIns[index] ?? "";
       if (leadIn !== "") addText(leadIn, "\n\n");
       // A lead-in streaming in stays the last segment, so it renders as
       // streaming text.

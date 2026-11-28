@@ -19,26 +19,54 @@ type ReplyPart = {
 };
 
 /**
- * What the Student reads above a Question card: the `leadIn` of its `ask`
- * call, also while the call streams in. "" for any other part, and for a
- * failed call, whose retry brings its own.
+ * What the Student reads above a Question card, per part of a message: the
+ * `leadIn` of an `ask` call, also while the call streams in. "" for any
+ * other part, and for a failed call that a later `ask` retries, as the retry
+ * brings its own. A failed call without a retry keeps its lead-in, which can
+ * hold the feedback on an answer already graded.
  */
-export function leadInText(part: ReplyPart): string {
-  if (part.type !== "tool-ask" || part.state === "output-error") return "";
-  const input = part.input as { leadIn?: unknown } | null | undefined;
-  return typeof input?.leadIn === "string" ? input.leadIn : "";
+export function leadInTexts(parts: readonly ReplyPart[]): string[] {
+  return parts.map((part, index) => {
+    if (part.type !== "tool-ask") return "";
+    const retried =
+      part.state === "output-error" &&
+      parts.slice(index + 1).some(({ type }) => type === "tool-ask");
+    if (retried) return "";
+    const input = part.input as { leadIn?: unknown } | null | undefined;
+    return typeof input?.leadIn === "string" ? input.leadIn : "";
+  });
 }
 
 /** A message's text as the Student reads it, lead-ins included. */
 export function messageText(parts: readonly ReplyPart[]): string {
-  return parts.reduce((text, part) => {
+  const leadIns = leadInTexts(parts);
+  let text = "";
+  for (const [index, part] of parts.entries()) {
     if (part.type === "text" && typeof part.text === "string") {
-      return text + part.text;
+      text += part.text;
+      continue;
     }
-    const leadIn = leadInText(part);
-    if (leadIn === "") return text;
-    return text === "" ? leadIn : `${text}\n\n${leadIn}`;
-  }, "");
+    const leadIn = leadIns[index] ?? "";
+    if (leadIn !== "") text = text === "" ? leadIn : `${text}\n\n${leadIn}`;
+  }
+  return text;
+}
+
+/**
+ * A stored message's text parts and lead-ins, each on its own, in order;
+ * none for parts that are no array.
+ */
+export function textPieces(parts: unknown): string[] {
+  if (!Array.isArray(parts)) return [];
+  const stored = parts as ReplyPart[];
+  const leadIns = leadInTexts(stored);
+  return stored.flatMap((part, index) => {
+    if (part.type === "text" && typeof part.text === "string") {
+      return [part.text];
+    }
+    const leadIn = leadIns[index] ?? "";
+    return leadIn === "" ? [] : [leadIn];
+  });
 }
 
 /**
