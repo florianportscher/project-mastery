@@ -53,6 +53,42 @@ test("shows an asked question as its prompt, and one being asked as a step", () 
   ]);
 });
 
+const leadInPart = (
+  state: "input-streaming" | "output-available" | "output-error",
+) =>
+  ({
+    type: "tool-ask",
+    toolCallId: "ask-1",
+    state,
+    input: { leadIn: "Try this.", prompt: "Question?" },
+    ...(state === "output-available" && { output: { questionId: "q1" } }),
+    ...(state === "output-error" && { errorText: "Refused." }),
+  }) as Parts[number];
+
+test("shows an ask's lead-in as text above its question", () => {
+  expect(
+    summaries([
+      { type: "text", text: "Reading done." },
+      leadInPart("output-available"),
+    ]),
+  ).toEqual(["Reading done.\n\nTry this.", "question q1: Question?"]);
+});
+
+test("streams a lead-in as the last text, and shows a stopped call after it", () => {
+  const parts = [leadInPart("input-streaming")];
+  expect(summaries(parts)).toEqual(["Try this."]);
+  expect(summaries(parts, { inProgress: false })).toEqual([
+    "Try this.",
+    "stopped: Asking a question stopped",
+  ]);
+});
+
+test("leaves out the lead-in of a failed ask", () => {
+  expect(summaries([leadInPart("output-error")])).toEqual([
+    "error: Asking a question failed",
+  ]);
+});
+
 const readingPart = (callId: string, sectionId: string) =>
   ({
     type: "tool-showReading",

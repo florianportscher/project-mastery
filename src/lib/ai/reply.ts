@@ -11,14 +11,34 @@ import { gatewayRateLimitWaitMs } from "@/lib/ai/rate-limit";
  * a message and the error the Student sees when a reply fails.
  */
 
-export function messageText(
-  parts: readonly { type: string; text?: unknown }[],
-): string {
-  return parts
-    .map((part) =>
-      part.type === "text" && typeof part.text === "string" ? part.text : "",
-    )
-    .join("");
+type ReplyPart = {
+  type: string;
+  text?: unknown;
+  state?: unknown;
+  input?: unknown;
+};
+
+/**
+ * What the Student reads above a Question card: the `leadIn` of its `ask`
+ * call, also while the call streams in. "" for any other part, and for a
+ * failed call, whose retry brings its own.
+ */
+export function leadInText(part: ReplyPart): string {
+  if (part.type !== "tool-ask" || part.state === "output-error") return "";
+  const input = part.input as { leadIn?: unknown } | null | undefined;
+  return typeof input?.leadIn === "string" ? input.leadIn : "";
+}
+
+/** A message's text as the Student reads it, lead-ins included. */
+export function messageText(parts: readonly ReplyPart[]): string {
+  return parts.reduce((text, part) => {
+    if (part.type === "text" && typeof part.text === "string") {
+      return text + part.text;
+    }
+    const leadIn = leadInText(part);
+    if (leadIn === "") return text;
+    return text === "" ? leadIn : `${text}\n\n${leadIn}`;
+  }, "");
 }
 
 /**

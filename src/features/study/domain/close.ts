@@ -2,6 +2,7 @@
  * The close of an ended Study session (#187, #251): what its `close` call
  * reads.
  */
+import { messageText } from "@/lib/ai/reply";
 
 /** A Memory longer than this is condensed by the close call. */
 const CONDENSE_MEMORY_FROM = 3_000;
@@ -44,17 +45,14 @@ export type CloseNotes = {
   condensedMemory: string | null;
 };
 
-function messageText(parts: unknown): string {
+function transcriptText(parts: unknown): string {
   if (!Array.isArray(parts)) return "";
   return parts
     .filter(
-      (part): part is { type: "text"; text: string } =>
-        typeof part === "object" &&
-        part !== null &&
-        part.type === "text" &&
-        typeof part.text === "string",
+      (part): part is { type: string; text?: unknown } =>
+        typeof part === "object" && part !== null,
     )
-    .map((part) => part.text.trim())
+    .map((part) => messageText([part]).trim())
     .filter(Boolean)
     .join("\n");
 }
@@ -69,7 +67,7 @@ export function buildCloseInput(source: CloseSource): CloseInput | null {
     .filter(({ role }) => role === "user" || role === "assistant")
     .map(({ role, parts }) => ({
       role: role === "user" ? ("student" as const) : ("tutor" as const),
-      text: messageText(parts),
+      text: transcriptText(parts),
     }))
     .filter(({ text }) => text !== "");
   return {

@@ -91,7 +91,9 @@ function toolLine(part: UiPart): string {
     part.state === "output-error" ? ` FAILED ${part.errorText ?? ""}` : "";
   if (name === "ask" && typeof input.prompt === "string") {
     const kcs = Array.isArray(input.kcIds) ? input.kcIds.length : 0;
-    return `  [ask, ${kcs} KCs]${failed}\n${input.prompt.replace(/^/gm, "    ")}`;
+    const leadIn = typeof input.leadIn === "string" ? input.leadIn : "";
+    const shown = [leadIn, input.prompt].filter(Boolean).join("\n\n");
+    return `  [ask, ${kcs} KCs]${failed}\n${shown.replace(/^/gm, "    ")}`;
   }
   return `  [${name}]${failed} ${clip(JSON.stringify(input), 400)}`;
 }

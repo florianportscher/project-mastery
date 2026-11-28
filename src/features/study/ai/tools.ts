@@ -1,4 +1,4 @@
-import { hasToolCall, tool } from "ai";
+import { tool, type StopCondition, type ToolSet } from "ai";
 import { z } from "zod";
 import {
   checkAnswers,
@@ -58,6 +58,15 @@ const getTopicInputSchema = z.object({
 const MAX_PARTS = 6;
 
 const askInputSchema = z.object({
+  // First, so the model writes it before the question it leads into. Part of
+  // the call, because text written ahead of it often ended the reply without
+  // the call.
+  leadIn: z
+    .string()
+    .max(20_000)
+    .describe(
+      "Everything the Student reads in this reply above the card, in Markdown with LaTeX: your opening, feedback or explanation, and the line that leads into the task. Empty when you have nothing to say before the card.",
+    ),
   prompt: z
     .string()
     .min(1)
@@ -340,9 +349,10 @@ export function tutorTools(actions: TutorToolActions) {
     }),
     ask: tool({
       description:
-        "Ask the Student a graded question in parts: the Chat shows a card with the case and then each part with its own field, and it ends your reply. The Student fills in what they can and submits all parts at once; that Submit, or a photo they send, is their answer, which you grade with grade. Messages they type meanwhile are side questions, and the Question stays open. With a problemId, the card shows the Problem's own statement and page as the case in place of your prompt. Write any lead-in before calling it, and don't repeat the question in your text. Refused while the open Question is answered but not graded: grade it first.",
+        "Ask the Student a graded question in parts: the Chat shows a card with the case and then each part with its own field, and it ends your reply. The Student fills in what they can and submits all parts at once; that Submit, or a photo they send, is their answer, which you grade with grade. Messages they type meanwhile are side questions, and the Question stays open. With a problemId, the card shows the Problem's own statement and page as the case in place of your prompt. The Chat shows leadIn above the card: put everything you have to say there instead of writing it before the call, and don't repeat the question in it. Refused while the open Question is answered but not graded: grade it first. A refused call shows the Student nothing, leadIn included: call ask again.",
       inputSchema: askInputSchema,
-      execute: async ({ problemId, parts, ...question }) => {
+      // The Chat reads leadIn from the call's input; the Question stores none.
+      execute: async ({ problemId, parts, prompt }) => {
         parts.forEach(({ form, options }, index) => {
           if ((form === "choice") !== (options !== null)) {
             throw new TutorToolError(
@@ -357,7 +367,7 @@ export function tutorTools(actions: TutorToolActions) {
           );
         }
         const { questionId, problem } = await actions.ask({
-          ...question,
+          prompt,
           parts,
           problemId: problemId ?? null,
         });
@@ -588,6 +598,12 @@ export type TutorTools = ReturnType<typeof tutorTools>;
 
 /**
  * Ends a reply at a call that waits for the Student: a question (`ask`) or
- * a reading (`showReading`).
+ * a reading (`showReading`). Only a call that succeeded: a refused one shows
+ * the Student nothing, so the model takes another step to fix it.
  */
-export const endsReply = hasToolCall("ask", "showReading");
+export const endsReply: StopCondition<ToolSet> = ({ steps }) =>
+  steps
+    .at(-1)
+    ?.toolResults.some(({ toolName }) =>
+      ["ask", "showReading"].includes(toolName),
+    ) ?? false;

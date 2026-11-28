@@ -26,6 +26,8 @@ test("a session from the Today card: a question answered in its card is graded p
   await message.press("Enter");
   const question = page.getByTestId("question");
   await expect(question).toContainText("two plus two");
+  // The ask's lead-in is the reply's text, above the card.
+  await expect(page.getByText("Mock lead-in: try this one.")).toBeVisible();
   // The card sends nothing while a reply streams: wait for its end.
   await expect(page.getByRole("button", { name: "Regenerate" })).toBeVisible();
   const parts = question.getByTestId("question-part");

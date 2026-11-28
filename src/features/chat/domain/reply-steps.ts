@@ -1,4 +1,5 @@
 import { getToolName, isToolUIPart } from "ai";
+import { leadInText } from "@/lib/ai/reply";
 import type { ChatUIMessage } from "@/features/chat/types";
 import type {
   AskedProblem,
@@ -87,23 +88,33 @@ const TOOL_TITLES: Record<string, string> = {
 
 /**
  * An AI reply's parts as the Chat shows them, in order: each run of text as
- * one segment, a question it asked and a reading it opened as their own,
- * and each other tool call as a step. Other parts, such as `step-start`,
- * show nothing. Once the reply is no longer in progress, a call that never
- * returned (the Student stopped the reply) shows as stopped, not running.
+ * one segment, an `ask` call's lead-in included; a question it asked and a
+ * reading it opened as their own, and each other tool call as a step. Other
+ * parts, such as `step-start`, show nothing. Once the reply is no longer in
+ * progress, a call that never returned (the Student stopped the reply) shows
+ * as stopped, not running.
  */
 export function replySegments(
   parts: ChatUIMessage["parts"],
   { inProgress }: { inProgress: boolean },
 ): ReplySegment[] {
   const segments: ReplySegment[] = [];
+  const addText = (text: string, separator = "") => {
+    const last = segments.at(-1);
+    if (last?.kind === "text") last.text += separator + text;
+    else if (text !== "") segments.push({ kind: "text", text });
+  };
   for (const part of parts) {
     if (part.type === "text") {
-      const last = segments.at(-1);
-      if (last?.kind === "text") last.text += part.text;
-      else if (part.text !== "")
-        segments.push({ kind: "text", text: part.text });
+      addText(part.text);
     } else if (isToolUIPart(part)) {
+      const leadIn = leadInText(part);
+      if (leadIn !== "") addText(leadIn, "\n\n");
+      // A lead-in streaming in stays the last segment, so it renders as
+      // streaming text.
+      if (leadIn !== "" && inProgress && part.state === "input-streaming") {
+        continue;
+      }
       const question = askedQuestion(part);
       const reading = shownReading(part);
       segments.push(

@@ -170,14 +170,17 @@ export async function sendMessage(
       log(`  ${part.type}: ${part.errorText}`);
     }
   }
-  // Each step's text is its own part in the Chat: keep them apart.
+  // Each step's text is its own part in the Chat, and so is an ask's
+  // lead-in: keep them apart.
   const reply = chunks
     .map((part) =>
       part.type === "text-delta"
         ? part.delta
         : part.type === "text-start"
           ? "\n\n"
-          : "",
+          : part.type === "tool-input-available" && part.toolName === "ask"
+            ? `\n\n${part.input?.leadIn ?? ""}`
+            : "",
     )
     .join("")
     .trim();
