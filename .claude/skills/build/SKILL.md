@@ -18,7 +18,7 @@ Build an issue as written, all of it. When it cannot be built that way (a depend
 
 ## Waiting for a builder
 
-Builders run in the background and notify you when they end. For each running builder, start one `sleep 1800` in the background as a safety timer: a builder stopped by the usage limit can fail without a notification, and your next turn is what makes Claude Code wait for the reset. When a timer ends, start no new one unless a builder is still running. After a reset, send the builder a `SendMessage` to continue from what it committed. A builder that stopped early for another reason (a blocker) gets a `SendMessage` with the most likely way around it.
+Builders run in the background and notify you when they end. For each running builder, start one `sleep 1800` in the background as a safety timer: a builder stopped by the usage limit can fail without a notification, and your next turn is what makes Claude Code wait for the reset. When a builder's notification arrives, stop its timer with `TaskStop`. A timer that ends means its builder is still running: start it a new one. After a reset, send the builder a `SendMessage` to continue from what it committed. A builder that stopped early for another reason (a blocker) gets a `SendMessage` with the most likely way around it.
 
 ## A change request
 
