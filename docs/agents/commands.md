@@ -54,6 +54,7 @@ In an agent worktree the local database is shared: see [worktrees.md](worktrees.
 | `pnpm -s agent up` · `down` · `status`                             | Start and stop the local stack and dev server                                                                                                                                                                                |
 | `pnpm -s agent up --mock-fault <error\|timeout\|empty\|malformed>` | Restart the dev server so every mock model call fails that way; `up` alone turns it off                                                                                                                                      |
 | `pnpm -s agent login` · `open` · `act`                             | Drive the app in a browser as a test user, with compact page snapshots                                                                                                                                                       |
+| `pnpm -s agent login staging`                                      | Sign in on the staging deployment as the agent's own Student, for agent test runs ([ADR 0036](../adr/0036-agent-test-runs-on-staging.md))                                                                                    |
 | `pnpm -s agent check` · `sql` · `mail`                             | Compile and runtime errors, SQL with Row Level Security, the latest email                                                                                                                                                    |
 | `pnpm -s agent staging*`                                           | Read the staging project, and write to it for testing ([ADR 0029](../adr/0029-agent-writes-to-staging.md))                                                                                                                   |
 | `pnpm -s agent staging-reset-map <id>`                             | Archive, then delete a Course's whole map build on staging; Materials and chunks stay                                                                                                                                        |
@@ -99,19 +100,21 @@ Started in a Claude Code session. They live in `.claude/skills/`.
 | `/domain-modeling`    | Edits `GLOSSARY.md` and the ADRs                                                                                                                      |
 | `/langfuse`           | Reads and changes Langfuse data and docs                                                                                                              |
 | `/writing-for-agents` | Rules for writing skills, `AGENTS.md` and `CLAUDE.md`                                                                                                 |
-| `/retro`              | Reviews recent agent runs. Parked until launch                                                                                                        |
+| `/retro`              | Reviews recent agent runs, every 14 days as a shift routine                                                                                           |
+| `/test-run`           | Plays a Student on the agent's own staging account to check the observations of an **Agent test run** issue, archives each run as a case (Sonnet)     |
 
 ## Scripts the skills call
 
-| Command                              | Owner                                                                                                                                                      |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tools/build/setup.sh <issue>`       | `/build`: prepares the worktree and branch                                                                                                                 |
-| `tools/build/ready.sh <pr> <body>`   | `/build`: marks a PR ready and arms auto-merge                                                                                                             |
-| `tools/build/cleanup.sh [issue ...]` | `/build`: removes finished worktrees                                                                                                                       |
-| `tools/sitting/brief.sh [--dry]`     | `/sitting`: the opening briefing (Goal, Your turn, Since, Due, Inbox); keeps one milestone per Now item of ROADMAP.md                                      |
-| `tools/sitting/waiting.sh [pr ...]`  | `/sitting`: what stands in the way of each waiting PR                                                                                                      |
-| `pnpm -s retro`                      | `/retro`: digests recent Claude Code runs. Parked                                                                                                          |
-| `tools/garden/setup.sh [areas]`      | `/garden`: prepares the worktree, lists closed garden PRs to record and the areas                                                                          |
-| `pnpm -s garden:areas`               | `/garden`: areas with change counts and numbers; `map` for an area's structure; `pick`, `measure`, `write`, `reject`, `rejected` for the ledger and report |
+| Command                                     | Owner                                                                                                                                                      |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tools/build/setup.sh <issue>`              | `/build`: prepares the worktree and branch                                                                                                                 |
+| `tools/build/ready.sh <pr> <body>`          | `/build`: marks a PR ready and arms auto-merge                                                                                                             |
+| `tools/build/cleanup.sh [issue ...]`        | `/build`: removes finished worktrees                                                                                                                       |
+| `tools/shift/session.sh <model> "<prompt>"` | `/build`: runs a shift job (analysis, routine, agent test run) as its own session and prints its last message                                              |
+| `tools/sitting/brief.sh [--dry]`            | `/sitting`: the opening briefing (Goal, Your turn, Since, Due, Inbox); keeps one milestone per Now item of ROADMAP.md                                      |
+| `tools/sitting/waiting.sh [pr ...]`         | `/sitting`: what stands in the way of each waiting PR                                                                                                      |
+| `pnpm -s retro`                             | `/retro`: digests recent Claude Code runs                                                                                                                  |
+| `tools/garden/setup.sh [areas]`             | `/garden`: prepares the worktree, lists closed garden PRs to record and the areas                                                                          |
+| `pnpm -s garden:areas`                      | `/garden`: areas with change counts and numbers; `map` for an area's structure; `pick`, `measure`, `write`, `reject`, `rejected` for the ledger and report |
 
 `pnpm prepare` installs the Git hooks and runs by itself on `pnpm install`.

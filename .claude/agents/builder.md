@@ -23,7 +23,7 @@ Each review finding is a claim: confirm it in the code, fix the real ones, and g
 
 ## A change request
 
-Your prompt gives the open points of a PR that waits for the maintainer: their comments, a failed check's log, a conflict with `main`. For a conflict, merge `origin/main` into the branch and keep what both sides meant. A comment of the maintainer is a decision already made: build it as written, and where it leaves the how open, pick the simplest option. Check a changed page in the running app with the `run-app` skill, and commit. Your handoff has one line per point: what you changed, or why it needed no change.
+Your prompt gives the open points of a PR that waits for the maintainer: their comments, a failed check's log, a conflict with `main`. For a conflict, merge `origin/main` into the branch and keep what both sides meant. A comment of the maintainer is a decision already made: build it as written, and where it leaves the how open, pick the simplest option. On a PR of `/retro` or `/reality-check` (its report is in `docs/retros/` or `docs/reality-checks/`), the maintainer's comment holds their picks among the numbered proposals: apply only those, as the skill's apply step says, and mark in the report which were applied. Check a changed page in the running app with the `run-app` skill, and commit. Your handoff has one line per point: what you changed, or why it needed no change.
 
 ## Garden jobs
 

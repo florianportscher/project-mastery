@@ -46,6 +46,8 @@ const ALLOWED_FILES = [
   "tools/leak-guard/*.ts",
   // Merge script that moves observations to to-test and fills the test run issue.
   "tools/test-run/*.ts",
+  // Session runner of the shift: one Claude Code session per job.
+  "tools/shift/*.ts",
 ];
 
 /** Unit tests sit next to the file they test, under the same name. */

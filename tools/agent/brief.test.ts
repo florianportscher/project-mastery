@@ -76,10 +76,12 @@ describe("dueLines", () => {
       codeChangedSinceGarden: false,
       featsSinceReadme: 10,
     });
-    expect(lines[0]).toMatch(/14 days ago: due, run \/retro/);
-    expect(lines[1]).toMatch(/15 PRs merged since: due, run \/reality-check/);
+    expect(lines[0]).toMatch(/14 days ago: due, routine \/retro/);
+    expect(lines[1]).toMatch(
+      /15 PRs merged since: due, routine \/reality-check/,
+    );
     expect(lines[2]).toMatch(/no code changed since$/);
-    expect(lines[3]).toMatch(/: due, run \/showcase/);
+    expect(lines[3]).toMatch(/: due, routine \/showcase/);
   });
 });
 
