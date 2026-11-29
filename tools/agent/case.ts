@@ -12,6 +12,8 @@ import {
   type UiMessage,
   type UiPart,
 } from "./case-chat";
+import { allRows } from "./archive";
+import { type Chunk, cards } from "./case-cards";
 import { AgentError } from "./config";
 import {
   type Call,
@@ -362,13 +364,35 @@ function scan(caseIds: string[], env: Env): string {
   );
 }
 
-const USAGE =
-  "Usage: pnpm case list | show <caseId> [section|calls] | scan <caseId>… | call <caseId> <callId> | cite <caseId> <issue>…";
+/** The Questions of a Chat with their slides, for an agent that answers blind. */
+async function cardsOf(caseId: string, env: Env): Promise<string> {
+  const { manifest, run } = loadCase(caseId, env);
+  if (manifest.kind !== "chat")
+    throw new AgentError(`${caseId} is a map case; cards reads Chat cases.`);
+  let chunks = run.chunks as Chunk[] | undefined;
+  const from = chunks ? "the archive" : "staging (the archive holds no chunks)";
+  chunks ??= await allRows<Chunk>(
+    `chunks?course_id=eq.${manifest.course.id}&select=id,markdown&order=id`,
+    env,
+  );
+  return [
+    `case ${caseId} · cards · sources from ${from}`,
+    "",
+    ...cards(run.messages as UiMessage[], run.snapshot as Snapshot, chunks),
+  ].join("\n");
+}
 
-export function caseCommand(args: string[], env: Env = process.env): string {
+const USAGE =
+  "Usage: pnpm case list | show <caseId> [section|calls] | scan <caseId>… | cards <caseId> | call <caseId> <callId> | cite <caseId> <issue>…";
+
+export function caseCommand(
+  args: string[],
+  env: Env = process.env,
+): string | Promise<string> {
   const [what, caseId, more] = args;
   if (what === "list") return list(env);
   if (what === "scan" && caseId) return scan(args.slice(1), env);
+  if (what === "cards" && caseId) return cardsOf(caseId, env);
   if (what === "show" && caseId) return show(caseId, more, env);
   if (what === "cite" && caseId && more)
     return cite(caseId, args.slice(2), env);
