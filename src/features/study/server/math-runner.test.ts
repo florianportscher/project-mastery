@@ -1,4 +1,5 @@
 // @vitest-environment node
+import * as childProcess from "node:child_process";
 import { describe, expect, test, vi } from "vitest";
 import {
   MAX_PROGRAM_LENGTH,
@@ -6,6 +7,7 @@ import {
 } from "@/features/study/server/math-runner";
 
 vi.mock("server-only", () => ({}));
+vi.mock("node:child_process", { spy: true });
 
 const run = mathRunner.run;
 
@@ -70,6 +72,30 @@ describe("mathRunner", () => {
       error: expect.stringMatching(/out of memory|ran longer than 2 s/),
     });
     expect((await run(thrust)).ok).toBe(true);
+  });
+
+  test("says so when the process fails before it is ready", async () => {
+    const real = childProcess.spawn;
+    vi.mocked(childProcess.spawn).mockImplementationOnce(((
+      command: string,
+      args: string[],
+      options: childProcess.SpawnOptions,
+    ) =>
+      real(
+        command,
+        [...args.slice(0, -1), 'throw new Error("no mathjs");'],
+        options,
+      )) as typeof childProcess.spawn);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(run("x = 1")).resolves.toEqual({
+      ok: false,
+      error: "The math runner could not start.",
+    });
+    expect(log).toHaveBeenCalledWith(
+      "The math runner could not start:",
+      expect.stringContaining("no mathjs"),
+    );
+    log.mockRestore();
   });
 
   test("fails a program over the length cap", async () => {
