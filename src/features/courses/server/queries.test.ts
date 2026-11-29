@@ -16,6 +16,7 @@ function createDb() {
       FakeRow[]
     >,
     userId: STUDENT,
+    primaryKeys: { briefs: ["course_id"] },
     foreignKeys: {
       briefs: { course_id: "courses" },
       materials: { course_id: "courses" },

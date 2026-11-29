@@ -219,6 +219,13 @@ export function fakeSupabase<Table extends string>(
         const children = rowsOf(child).filter(
           (other) => visible(child, other) && other[column!] === row.id,
         );
+        // A child whose primary key is the foreign key is one-to-one: PostgREST
+        // embeds one row or null.
+        const keys = options.primaryKeys?.[child];
+        if (!count && keys?.length === 1 && keys[0] === column) {
+          embedded[child] = children[0] ?? null;
+          continue;
+        }
         embedded[child] = count
           ? [{ count: children.length }]
           : sorted(children, childOrders).slice(0, limit);

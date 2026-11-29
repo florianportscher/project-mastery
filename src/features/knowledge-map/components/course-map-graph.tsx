@@ -37,8 +37,8 @@ type TopicNode = Node<TopicNodeData, "topic">;
 type BoxNode = Node<BoxNodeData, "box">;
 
 /**
- * A Topic: its name, central question, how many of its KCs are learned
- * and its Readiness, opening the Topic page.
+ * A Topic: its name, central question and how many of its skills are
+ * learned, opening the Topic page.
  */
 function TopicNodeView({ data }: NodeProps<TopicNode>) {
   const { topic, href, study, badges } = data;

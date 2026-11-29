@@ -22,9 +22,9 @@ import { MapNotice } from "./map-notice";
  * (`statusLine`, a slot, since the study feature that owns it depends on
  * this one) and at most one `MapNotice`, the Today card (`today`, a slot
  * too), then its Topic tree as a graph of nested boxes filling the rest of
- * the page, each with how many of its KCs are learned and its Readiness
- * from `topicStudies` and its plan badges from `topicBadges`, which the
- * page passes in since the study feature computes them. The first build's
+ * the page, each with how many of its skills are learned (from
+ * `topicStudies`) and its plan badges from `topicBadges`, which the page
+ * passes in since the study feature computes them. The first build's
  * panel replaces the graph while it runs. The page refreshes itself while a
  * build runs. The Update map controls and the check report live on the
  * Materials tab.
@@ -81,9 +81,7 @@ export function CourseMap({
     <div className="flex min-h-0 w-full flex-1 flex-col gap-6 px-4 pt-8 pb-4 sm:px-6">
       <div className="flex flex-col gap-3">
         <PageHeader title={courseName} />
-        {kcs.length > 0 && (
-          <div className="text-sm text-muted-foreground">{statusLine}</div>
-        )}
+        <div className="text-sm text-muted-foreground">{statusLine}</div>
         {!showsBuildPanel && (
           <MapNotice
             courseId={map.courseId}

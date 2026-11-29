@@ -17,13 +17,13 @@ import { PlanBadges, TopicStudyLine } from "./topic-study";
 
 /**
  * A Topic's page: its name, its central question as subtitle (the Topic it
- * sits in without one), how many of its KCs are learned, the Topics
- * inside it, "Builds on" (its anchors, each
- * linking to the Topic that holds it, or plain text without one), its own
- * KCs in teaching order, its Reading sections and the Topics before and
- * after it. Below sits the KC graph restricted to its own KCs and anchors.
- * A Topic without KCs of its own shows only its place in the tree and the
- * Topics inside it. `topics` is the whole Topic tree in tree order; `map`,
+ * sits in without one), the study line and plan row (the "Study this Topic"
+ * button, the plan menu and badges), the Topics inside it, "Builds on" (its
+ * anchors, each linking to the Topic that holds it, or plain text without
+ * one), "What you'll learn" (its own KCs in teaching order), its Reading
+ * sections and the Topics before and after it. Below sits the KC graph
+ * restricted to its own KCs and anchors. A Topic without KCs of its own
+ * shows only its place in the tree and the Topics inside it. `topics` is the whole Topic tree in tree order; `map`,
  * `priorities`, `learning` and `details` are what `KnowledgeMap` takes.
  * `startControl` and `controls` (the plan menu) sit in one row with the
  * plan badges.

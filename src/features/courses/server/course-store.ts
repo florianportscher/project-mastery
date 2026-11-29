@@ -26,8 +26,7 @@ export async function listCourses(
   return data.map(({ id, name, chats, materials, briefs }) => ({
     id,
     name,
-    // A one-to-one embed is one row or null; the test fake embeds a list.
-    examDate: (Array.isArray(briefs) ? briefs[0] : briefs)?.exam_date ?? null,
+    examDate: briefs?.exam_date ?? null,
     chatCount: chats[0]?.count ?? 0,
     materialCount: materials[0]?.count ?? 0,
   }));
