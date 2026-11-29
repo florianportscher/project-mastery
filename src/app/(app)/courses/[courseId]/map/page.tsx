@@ -14,8 +14,7 @@ import {
 import {
   ExamResultCard,
   mockExamPath,
-  ProgressLine,
-  ReadinessLine,
+  CourseStatusLine,
   TodayCard,
   topicBadges,
 } from "@/features/study";
@@ -49,6 +48,8 @@ export default async function CourseMapPage({
 
   return (
     <CourseMap
+      courseName={course.name}
+      materialsHref={materialsPath(courseId)}
       map={map}
       topics={topics.map(({ id, parentId, name, centralQuestion, kcs }) => ({
         id,
@@ -58,10 +59,9 @@ export default async function CourseMapPage({
         kcs,
       }))}
       topicStudies={study.topics}
-      progressLine={
-        <ProgressLine state={study} briefHref={briefPath(courseId)} />
+      statusLine={
+        <CourseStatusLine state={study} briefHref={briefPath(courseId)} />
       }
-      readinessLine={<ReadinessLine state={study} />}
       topicBadges={Object.fromEntries(
         study.scope.map((topic) => [topic.id, topicBadges(topic)]),
       )}
