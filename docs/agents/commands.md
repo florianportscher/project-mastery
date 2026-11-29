@@ -4,16 +4,16 @@ Every command and slash skill of this repo, one line each, for the maintainer an
 
 ## Daily work
 
-| Command                   | What it does                                                                     |
-| ------------------------- | -------------------------------------------------------------------------------- |
-| `pnpm sitting`            | Starts a `/sitting` session (Sonnet): PRs and inbox, then the next shift         |
-| `pnpm shift <issues>`     | Starts a `/build` session (Haiku) on the given spec issues                       |
-| `pnpm garden [--areas N]` | Starts a `/garden` session (Sonnet) on the N areas that changed most (default 2) |
-| `pnpm nit "<title>"`      | Files a one-line inbox issue                                                     |
-| `pnpm check`              | Lint, typecheck, format check and unit tests: what a PR must pass                |
-| `pnpm dev`                | Starts the dev server                                                            |
-| `pnpm build`              | Production build                                                                 |
-| `pnpm start`              | Serves the production build                                                      |
+| Command                              | What it does                                                                     |
+| ------------------------------------ | -------------------------------------------------------------------------------- |
+| `pnpm sitting`                       | Starts a `/sitting` session (Sonnet): PRs and inbox, then the next shift         |
+| `pnpm shift <issues>`                | Starts a `/build` session (Haiku) on the given spec issues                       |
+| `pnpm garden [--areas N]`            | Starts a `/garden` session (Sonnet) on the N areas that changed most (default 2) |
+| `pnpm nit "<title>" [--body-file F]` | Files an inbox issue and lists similar open issues                               |
+| `pnpm check`                         | Lint, typecheck, format check and unit tests: what a PR must pass                |
+| `pnpm dev`                           | Starts the dev server                                                            |
+| `pnpm build`                         | Production build                                                                 |
+| `pnpm start`                         | Serves the production build                                                      |
 
 ## Checks and tests
 

@@ -21,6 +21,7 @@ Start with one or two sentences on why the change exists, then use these heading
 - `## Try it`: the steps the maintainer takes in a browser on the PR's preview before approving, each with what they should see. Start from the issue's `Try it` steps as they turned out, and add a step for whatever only the maintainer's eyes can judge. When the change shows nothing in the app, write "Nothing to see in the app" and they approve from reading.
 - `## Test run`: copied unchanged from the issue's `Test run` section, when it names targets. Merging the PR runs `tools/test-run/` on it ([issue-tracker.md](issue-tracker.md)).
 - `## Checked`: what ran and passed, with the result of each live check and command the issue names.
-- `## Not verified`: what could not be checked, and why. Each line ends where it is picked up: a `Try it` step for the maintainer's eyes, or a `verify` issue ([issue-tracker.md](issue-tracker.md)) for what an agent can check with more time or a larger budget. A line worth neither says why.
+- `## Not verified`: what could not be checked, and why. Each line ends in a `Try it` step for the maintainer's eyes, or says why it needs none. What an agent could check with more time or a larger budget is a nit, listed under `## Filed`.
+- `## Filed`: `Filed: #n` for every inbox issue the work produced ([issue-tracker.md](issue-tracker.md)), in place of follow-ups in prose.
 
 End with `Closes #<n>` for every issue the PR resolves. Issues close when the PR merges, so leave them open.

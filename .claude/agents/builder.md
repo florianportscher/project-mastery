@@ -31,4 +31,4 @@ For the jobs `simplify`, `break` and `garden finish`, [.claude/skills/garden/job
 
 ## Handoff
 
-At most 200 words: what works now, the decisions you made, and what you could not verify, or what blocks you and what you tried. End with a map of the files later slices build on, one line each: `path`: purpose; main exports.
+At most 200 words: what works now, the decisions you made, `Filed: #n` for each inbox issue you filed (a follow-up or a check to run later is a nit, not prose), and what you could not verify, or what blocks you and what you tried. End with a map of the files later slices build on, one line each: `path`: purpose; main exports.
