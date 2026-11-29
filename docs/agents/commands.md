@@ -4,16 +4,16 @@ Every command and slash skill of this repo, one line each, for the maintainer an
 
 ## Daily work
 
-| Command                   | What it does                                                                     |
-| ------------------------- | -------------------------------------------------------------------------------- |
-| `pnpm sitting`            | Starts a `/sitting` session (Sonnet): PRs and inbox, then the next shift         |
-| `pnpm shift <issues>`     | Starts a `/build` session (Haiku) on the given spec issues                       |
-| `pnpm garden [--areas N]` | Starts a `/garden` session (Sonnet) on the N areas that changed most (default 2) |
-| `pnpm nit "<title>"`      | Files a one-line inbox issue                                                     |
-| `pnpm check`              | Lint, typecheck, format check and unit tests: what a PR must pass                |
-| `pnpm dev`                | Starts the dev server                                                            |
-| `pnpm build`              | Production build                                                                 |
-| `pnpm start`              | Serves the production build                                                      |
+| Command                              | What it does                                                                     |
+| ------------------------------------ | -------------------------------------------------------------------------------- |
+| `pnpm sitting`                       | Starts a `/sitting` session (Sonnet): PRs and inbox, then the next shift         |
+| `pnpm shift <issues>`                | Starts a `/build` session (Haiku) on the given spec issues                       |
+| `pnpm garden [--areas N]`            | Starts a `/garden` session (Sonnet) on the N areas that changed most (default 2) |
+| `pnpm nit "<title>" [--body-file F]` | Files an inbox issue and lists similar open issues                               |
+| `pnpm check`                         | Lint, typecheck, format check and unit tests: what a PR must pass                |
+| `pnpm dev`                           | Starts the dev server                                                            |
+| `pnpm build`                         | Production build                                                                 |
+| `pnpm start`                         | Serves the production build                                                      |
 
 ## Checks and tests
 
@@ -108,6 +108,7 @@ Started in a Claude Code session. They live in `.claude/skills/`.
 | `tools/build/setup.sh <issue>`       | `/build`: prepares the worktree and branch                                                                                                                 |
 | `tools/build/ready.sh <pr> <body>`   | `/build`: marks a PR ready and arms auto-merge                                                                                                             |
 | `tools/build/cleanup.sh [issue ...]` | `/build`: removes finished worktrees                                                                                                                       |
+| `tools/sitting/brief.sh [--dry]`     | `/sitting`: the opening briefing (Goal, Your turn, Since, Due, Inbox); keeps one milestone per Now item of ROADMAP.md                                      |
 | `tools/sitting/waiting.sh [pr ...]`  | `/sitting`: what stands in the way of each waiting PR                                                                                                      |
 | `pnpm -s retro`                      | `/retro`: digests recent Claude Code runs. Parked                                                                                                          |
 | `tools/garden/setup.sh [areas]`      | `/garden`: prepares the worktree, lists closed garden PRs to record and the areas                                                                          |

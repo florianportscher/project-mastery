@@ -406,7 +406,7 @@ function chatCase(chatId: string, note: string | null, env: Env) {
 }
 
 /** The maintainer's account on staging: `STAGING_MAINTAINER_EMAIL`'s user id. */
-async function maintainerId(email: string, env: Env): Promise<string> {
+export async function maintainerId(email: string, env: Env): Promise<string> {
   const { url, secretKey } = stagingEnv(env);
   for (let page = 1; ; page++) {
     const response = await fetch(

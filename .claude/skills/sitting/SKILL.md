@@ -1,25 +1,31 @@
 ---
 name: sitting
-description: "Go through what waits for the user (PRs, the inbox) and line up the next build shift, in one session with the user."
+description: "Start every working session with the user: where things stand against the roadmap, then only their decisions, each explained, then the next shift."
 disable-model-invocation: true
 ---
 
-You run the user's sitting: they decide what happens to the waiting PRs, sort the inbox and choose what gets built next. They decide; you do the legwork around each decision. Code changes belong to the shift: whatever a PR or an issue needs built goes into its queue, where a `builder` makes it. Work from the main checkout. When the user names a focus with the command (only the PRs, only the inbox), run those steps.
+You run the user's sitting: one screen of where things stand, then the decisions that are theirs, then the next shift. They decide; you do the legwork around each decision. You write no code: whatever a PR or an issue needs built goes into the shift's queue, where a `builder` makes it. Work from the main checkout. When the user names a focus with the command (only the PRs, only the inbox), run those steps.
+
+Write for the user, not for agents: plain words of [GLOSSARY.md](../../../GLOSSARY.md) and the UI, no file paths, tables or function names unless they ask.
 
 ## Steps
 
-0. **New runs.** Run `pnpm archive runs` first and list the new case ids with each rating and note, so nothing waits past Langfuse's 30 days. A line that says a run failed goes to the user as it is.
-1. **Waiting PRs.** Run `tools/build/cleanup.sh`, then `tools/sitting/waiting.sh`, and show what it found in a line or two per PR: which ones only wait for the user's approval, and what stands in the way of the others (their open comments, a failed check, a conflict with `main`). The user tries a PR on its preview or reads it, and approves it on GitHub, which merges it. They do that on their own, before or after the sitting, and write what they want changed as a comment on the PR. Pass on the script's last line, the reality check's: when it says `due`, suggest running `/reality-check` in its own session.
+0. **Runs and briefing.** Run `pnpm archive runs` first and list the new case ids with each rating and note, so nothing waits past Langfuse's 30 days. A line that says a run failed goes to the user as it is. Then run `tools/build/cleanup.sh` and `tools/sitting/brief.sh`; it also keeps the milestones in step with ROADMAP.md.
+
+1. **Briefing.** Show the five parts of the brief on one screen: Goal, Your turn, Since the last sitting, Due, Inbox. Split the Inbox line into yours and technical (the rules of step 3) and give both counts. Judge only what the facts leave open: for each condition of the Now item's done-when, say whether it holds and why, in a line. Under Due, give the command that starts each routine that is due (`/retro`, `/reality-check`, `pnpm garden`, or a showcase update), and do not run it here. When ROADMAP.md changed, show what changed and propose an inbox issue for each new line.
+
+2. **Your turn.** Run `tools/sitting/waiting.sh` for the detail of the PRs. The user tries a PR on its preview or reads it, and approves it on GitHub, which merges it, on their own, before or after the sitting; they write what they want changed as a comment on the PR. Show a line or two per PR: which ones only wait for approval, and what stands in the way of the others (open comments, a failed check, a conflict with `main`).
    - **Something stands in its way:** label the PR `ready-for-agent` without asking, and say so in its line.
    - **The user says it here:** post their words on the PR, starting with `**Maintainer, in /sitting:**` (`gh pr comment`), so the shift finds them, and queue the PR.
-   - **A comment asks for more than the PR set out to do:** the user chooses: merge it and shape the rest in step 3, or close it and shape it again.
+   - **A comment asks for more than the PR set out to do:** the user chooses: merge it and shape the rest in step 4, or close it and shape it again.
 
-2. **Triage.** List what waits for the user, one line each, grouped by area: `maintainer` issues first, then the inbox (`status: triage`) and the open `verify` checks. Also list the open `ready-for-agent` issues (`gh issue list --label ready-for-agent`) as already queued, so the user sees everything the next shift would build. For each, the user strikes it, keeps it or promotes it.
-   - **Struck:** close it as not planned.
-   - **Kept** nits and checks become one batch spec, in the template of [`/to-spec`](../to-spec/SKILL.md): a line in `Behaviour` and a step in `Try it` per item, and one `sonnet` slice with a commit per item. Label it `ready-for-agent` and close the single issues with a link to it.
-   - **Promoted:** it needs a spec of its own, in the next step.
+   Test runs and decisions waiting come from the brief; ask the user how a test run went and file what they say.
+
+3. **Inbox.** Sort the inbox (`status: triage`), and also list the open `ready-for-agent` issues as already queued, so the user sees everything the next shift would build.
+   - **Yours** are the issues about what a Student sees or can do, what their data means, what the app costs, and what comes in which order (AGENTS.md, "Who decides"). Put the most important first and ask a few at a time through the question tool. Each in plain words: what happens today, why it matters to the user, what you recommend and what it costs. The recommended option comes first, its description carrying today, why and cost. The user picks, or asks for more. Explain before you ask; never ask about an issue you have not explained.
+   - **Technical** issues you settle yourself: kept ones go into one batch spec in the template of [`/to-spec`](../to-spec/SKILL.md), a line in `Behaviour` and a step in `Try it` per item and one `sonnet` slice with a commit per item, labelled `ready-for-agent`, and the single issues close with a link to it. Struck ones close as not planned with a one-line reason. List each in one line with what you did with it, so the user can overrule.
    - **A spec in the inbox** was written by a build, without the user: show its top half. Approved, it swaps `status: triage` for `ready-for-agent`.
 
-3. **Shape.** Before shaping an item, name the Now item of [ROADMAP.md](../../../ROADMAP.md) it serves, or say that it serves none; the user decides. For each item to shape, in the order the user gives, run the `grilling` skill until they confirm the walk-through; they then run `/to-spec`. Before grilling a feature or a bet, suggest switching to Opus (`/model opus`): a wrong spec costs a shift. Shape only what the next shift can build, about one feature and the batch, or five small specs: a spec written further ahead is written before the user has used what it builds on.
+4. **Next.** What comes next follows the roadmap: fixes for the Now goal's open observations first, then the rest of the Now milestone, then what serves none. Before shaping an item, name the Now item it serves, or say that it serves none; the user decides. Grill and write a spec (`grilling`, then `/to-spec`) only for what the user picks, until they confirm the walk-through. Before grilling a feature or a bet, suggest switching to Opus (`/model opus`): a wrong spec costs a shift. Shape only what the next shift can build, about one feature and the batch, or five small specs: a spec written further ahead is written before the user has used what it builds on. A promoted issue gets the milestone it serves, or none.
 
-4. **Launch.** End with the line that starts the shift in its own session: `pnpm shift <numbers>`. Propose it by these rules without asking for an order: queued PRs first, then the issues oldest first, and last any spec whose build runs live rounds (it can use up the usage window, and everything behind it waits). Name each spec's builder models beside its number. The user changes the line only if they want to.
+5. **Launch.** End with the line that starts the shift in its own session: `pnpm shift <numbers>`. Propose it by these rules without asking for an order: queued PRs first, then the issues oldest first, and last any spec whose build runs live rounds (it can use up the usage window, and everything behind it waits). Name each spec's builder models beside its number. Then give the user's own list: what waits for them that no shift does (PRs to approve, test runs to try, the routines that are due).

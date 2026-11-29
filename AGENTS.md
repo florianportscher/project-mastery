@@ -16,7 +16,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Who decides
 
-The maintainer decides what a Student sees or can do, what their data means, what the app costs to run, and what gets built in which order: ask about those. Decide everything else yourself (schema, modules, libraries, thresholds) with the simplest option that works, and report each choice in one line with its reason. A problem or idea outside the current task becomes an inbox issue ([docs/agents/issue-tracker.md](docs/agents/issue-tracker.md)) while you stay on the task.
+The maintainer decides what a Student sees or can do, what their data means, what the app costs to run, and what gets built in which order: ask about those. Decide everything else yourself (schema, modules, libraries, thresholds) with the simplest option that works, and report each choice in one line with its reason. Every idea, problem, follow-up or open question becomes an inbox issue the moment it comes up, in every session (`pnpm nit`, [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md)); you stay on the task.
 
 ## Domain language
 
