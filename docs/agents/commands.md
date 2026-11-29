@@ -108,6 +108,7 @@ Started in a Claude Code session. They live in `.claude/skills/`.
 | `tools/build/setup.sh <issue>`       | `/build`: prepares the worktree and branch                                                                                                                 |
 | `tools/build/ready.sh <pr> <body>`   | `/build`: marks a PR ready and arms auto-merge                                                                                                             |
 | `tools/build/cleanup.sh [issue ...]` | `/build`: removes finished worktrees                                                                                                                       |
+| `tools/sitting/brief.sh [--dry]`     | `/sitting`: the opening briefing (Goal, Your turn, Since, Due, Inbox); keeps one milestone per Now item of ROADMAP.md                                      |
 | `tools/sitting/waiting.sh [pr ...]`  | `/sitting`: what stands in the way of each waiting PR                                                                                                      |
 | `pnpm -s retro`                      | `/retro`: digests recent Claude Code runs. Parked                                                                                                          |
 | `tools/garden/setup.sh [areas]`      | `/garden`: prepares the worktree, lists closed garden PRs to record and the areas                                                                          |
