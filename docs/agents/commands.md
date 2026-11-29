@@ -61,6 +61,7 @@ In an agent worktree the local database is shared: see [worktrees.md](worktrees.
 | `pnpm archive chat <chatId> [--note "…"]`                          | Keep a Chat, its Course's build snapshot and its model calls as a case                                                      |
 | `pnpm archive flagged`                                             | Archive every Chat and map build sent with "Send to developer", notes in the manifests; `/sitting` runs it first            |
 | `pnpm -s case list` · `show <caseId>` · `call <caseId> <callId>`   | Read archived cases: a Chat's transcript with its call ids, a map build as `inspect` shows it, one call's prompt and answer |
+| `pnpm -s case scan <caseId>…` · `cards <caseId>`                   | Chat cases' numbers side by side; a Chat's Questions and their slides, without answers or grades                            |
 | `pnpm -s case cite <caseId> <issue>…`                              | Record the observation issues a case shows in its manifest                                                                  |
 | `pnpm -s agent inspect <courseId>`                                 | A Course's stored map build and its model calls as text: the first stop for a wrong map                                     |
 | `pnpm -s agent walk <dir>` · `walk diff <a> <b>`                   | Seed data, snapshot every page as `student` (main pages as `classmate`); `diff` prints `same: N pages` or each changed page |
@@ -87,7 +88,7 @@ Started in a Claude Code session. They live in `.claude/skills/`.
 | --------------------- | -------------------------------------------------------------------------------------------- |
 | `/sitting`            | Goes through the PRs and the inbox with you and lines up the next shift                      |
 | `/to-spec`            | Turns a grilling session's decisions into a one-page spec issue                              |
-| `/analyze`            | Turns archived cases into observation issues, without fixes                                  |
+| `/analyze`            | Turns archived cases into observation issues with their layer, without fixes (Opus)          |
 | `/build`              | Builds queued issues end to end, one worktree each, and opens PRs                            |
 | `/garden`             | Simplifies the most changed areas structure first, hunts their bugs on mock AI, opens one PR |
 | `/grilling`           | Stress-tests a plan or decision by questioning you                                           |

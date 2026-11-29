@@ -9,6 +9,13 @@
  * variance. It prints the archived and the new answer side by side with the
  * cost, and keeps the result in the case's `replays/` in the cases repo.
  * Map build calls and Chat replies can be replayed, not page reads.
+ *
+ *   pnpm replay <caseId> <callId> --request <file> [--label <text>]
+ *
+ * sends the request in the file (`pnpm case call <caseId> <callId> --request`
+ * prints one to edit) in place of the archived one, with its own system
+ * prompt, messages and tools: `--prompt` does not apply. One Chat call at a
+ * time. The kept record carries the label, with the file gzipped beside it.
  */
 // Must come first: lets this script import features' `server.ts`.
 import "./next-aliases";
@@ -17,7 +24,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { gunzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { generateText, jsonSchema, tool, type ToolSet } from "ai";
 import { chatReplySettings } from "@/features/chat/server";
 import { MAP_CALL_REPLAYS } from "@/features/knowledge-map/server";
@@ -30,12 +37,13 @@ import {
   archivedPrompt,
   compareLine,
   offeredData,
+  parseRequest,
   ReplayError,
   toModelMessages,
 } from "./replay-call";
 
 const USAGE =
-  "Usage: pnpm replay <caseId> <callId>… [--prompt current|archived] [--model <id>]";
+  "Usage: pnpm replay <caseId> <callId>… [--prompt current|archived] [--model <id>]\n   or: pnpm replay <caseId> <callId> --request <file> [--label <text>] [--model <id>]";
 
 const casesDir = () =>
   process.env.MASTERY_CASES_DIR ??
@@ -149,6 +157,7 @@ async function replayOne(
   mode: Mode,
   modelOverride: string | undefined,
   version: string,
+  label?: string,
 ): Promise<{ lines: string[]; cost: number; record: object }> {
   const { request, instructionsChanged } = replayRequest(call, mode);
   const model =
@@ -165,11 +174,13 @@ async function replayOne(
   const after = newAnswer(result);
   const cost = costUsd(model, tokenUsage(result.usage));
   const prompt =
-    mode === "archived"
-      ? "archived prompt"
-      : instructionsChanged
-        ? "current prompt (instructions changed since the archive)"
-        : "current prompt (instructions as archived)";
+    label !== undefined
+      ? `request variant${label ? ` "${label}"` : ""}`
+      : mode === "archived"
+        ? "archived prompt"
+        : instructionsChanged
+          ? "current prompt (instructions changed since the archive)"
+          : "current prompt (instructions as archived)";
   return {
     cost,
     lines: [
@@ -187,6 +198,7 @@ async function replayOne(
       traceName: call.traceName,
       model,
       prompt: mode,
+      ...(label === undefined ? {} : { label }),
       instructionsChanged,
       code: version,
       replayedAt: new Date().toISOString(),
@@ -198,7 +210,11 @@ async function replayOne(
 }
 
 /** Keeps a replay in the case's `replays/` and pushes it to the cases repo. */
-function keep(caseDir: string, records: object[]): string {
+function keep(
+  caseDir: string,
+  records: object[],
+  requestText?: string,
+): string {
   const dir = path.join(caseDir, "replays");
   mkdirSync(dir, { recursive: true });
   const stamp = new Date().toISOString().replaceAll(":", "-").slice(0, 19);
@@ -206,6 +222,11 @@ function keep(caseDir: string, records: object[]): string {
   writeFileSync(file, `${JSON.stringify(records, null, 2)}\n`);
   const repo = casesDir();
   git(repo, ["add", path.relative(repo, file)]);
+  if (requestText !== undefined) {
+    const request = path.join(dir, `${stamp}.request.json.gz`);
+    writeFileSync(request, gzipSync(requestText));
+    git(repo, ["add", path.relative(repo, request)]);
+  }
   git(repo, ["commit", "-q", "-m", `replay ${path.relative(repo, file)}`]);
   git(repo, ["push", "-q"]);
   return path.relative(repo, file);
@@ -215,21 +236,39 @@ async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
-      prompt: { type: "string", default: "current" },
+      prompt: { type: "string" },
       model: { type: "string" },
+      request: { type: "string" },
+      label: { type: "string" },
     },
   });
   const [caseId, ...prefixes] = positionals;
-  const mode = values.prompt as Mode;
+  const mode = (values.prompt ?? "current") as Mode;
   if (
     !caseId ||
     prefixes.length === 0 ||
-    !["current", "archived"].includes(mode)
+    !["current", "archived"].includes(mode) ||
+    (values.label !== undefined && values.request === undefined)
   )
     throw new ReplayError(USAGE);
+  if (values.request !== undefined && values.prompt !== undefined)
+    throw new ReplayError(
+      "--prompt does not apply to --request: the file holds the system prompt.",
+    );
+  if (values.request !== undefined && prefixes.length !== 1)
+    throw new ReplayError("--request replays one call.");
   const caseDir = path.join(casesDir(), "cases", caseId);
   const calls = loadCalls(caseDir);
-  const chosen = prefixes.map((prefix) => findCall(calls, prefix));
+  let requestText: string | undefined;
+  if (values.request !== undefined) {
+    if (!existsSync(values.request))
+      throw new ReplayError(`No request file ${values.request}.`);
+    requestText = parseRequest(readFileSync(values.request, "utf8"));
+  }
+  const chosen = prefixes.map((prefix) => {
+    const call = findCall(calls, prefix);
+    return requestText === undefined ? call : { ...call, input: requestText };
+  });
   const version = codeVersion();
   const records: object[] = [];
   let total = 0;
@@ -237,9 +276,10 @@ async function main() {
     const { lines, cost, record } = await replayOne(
       caseId,
       call,
-      mode,
+      requestText === undefined ? mode : "archived",
       values.model,
       version,
+      requestText === undefined ? undefined : (values.label ?? ""),
     );
     console.log(lines.join("\n"));
     records.push(record);
@@ -251,7 +291,9 @@ async function main() {
     console.log(`${done}; on the mock, so not kept.`);
     return;
   }
-  console.log(`${done}; kept as ${keep(caseDir, records)} in the cases repo.`);
+  console.log(
+    `${done}; kept as ${keep(caseDir, records, requestText)} in the cases repo.`,
+  );
 }
 
 main().catch((error: unknown) => {

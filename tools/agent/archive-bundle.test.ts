@@ -152,6 +152,7 @@ describe("chatBundle", () => {
         { created_at: firstMessage },
         { created_at: "2026-11-22T18:00:00Z" },
       ],
+      chunks: [{ id: "k1", markdown: "# Heading" }],
       materials: [],
       observations: [
         call("late", "2026-11-22T18:00:02Z", {}),
@@ -165,6 +166,7 @@ describe("chatBundle", () => {
     expect(run).toMatchObject({
       chat: { id: "chat1" },
       messages: [{}, {}],
+      chunks: [{ id: "k1", markdown: "# Heading" }],
       snapshot: { course: { id: "c1" } },
     });
     expect(manifest).toMatchObject({
@@ -185,6 +187,7 @@ describe("chatBundle", () => {
         { created_at: "2026-11-22T17:00:00Z" },
         { created_at: "2026-11-22T18:00:00Z" },
       ],
+      chunks: [],
       materials: [],
       observations: [
         call("a", "2026-11-22T18:00:01Z", {
@@ -208,6 +211,7 @@ describe("chatBundle", () => {
       snapshot,
       chat: { id: "chat1" },
       messages: [],
+      chunks: [],
       materials: [],
       observations: [],
     });

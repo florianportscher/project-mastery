@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { citedObservations, transcript } from "./case";
+import { citedObservations, requestOf, transcript } from "./case";
+
+describe("requestOf", () => {
+  const call = (traceName: string, input: unknown) =>
+    ({ id: "x", traceName, input }) as Parameters<typeof requestOf>[0];
+
+  it("gives a chat-reply call's messages and tools as archived", () => {
+    const input = JSON.stringify({
+      messages: [{ role: "system", content: "You tutor." }],
+      tools: [{ name: "ask", inputSchema: {} }],
+    });
+    expect(requestOf(call("chat-reply", input))).toEqual(JSON.parse(input));
+  });
+
+  it("refuses other calls", () => {
+    expect(() => requestOf(call("chat-title", "[]"))).toThrow("chat-reply");
+  });
+});
 
 describe("citedObservations", () => {
   it("adds issues once, in order, with or without #", () => {
@@ -84,6 +101,51 @@ describe("transcript", () => {
   it("shows a Question in full with its KC count, and a failed tool call", () => {
     expect(text).toContain("  [ask, 2 KCs]\n    a) one\n    b) two");
     expect(text).toContain('  [getTopic] FAILED not found {"topicId":"t1"}');
+  });
+
+  it("shows each part of a Question and each part's grade unclipped", () => {
+    const long = "x".repeat(600);
+    const out = transcript(
+      [
+        {
+          role: "assistant",
+          created_at: "2026-11-24T13:28:49Z",
+          parts: [
+            {
+              type: "tool-ask",
+              input: {
+                leadIn: "Lead",
+                prompt: "The case.",
+                parts: [
+                  {
+                    form: "choice",
+                    kcId: "k1",
+                    prompt: "Pick",
+                    options: ["a", "b"],
+                  },
+                ],
+              },
+            },
+            {
+              type: "tool-getTopic",
+              output: { kcs: [{ id: "k1", name: "Bonds" }] },
+            },
+            {
+              type: "tool-grade",
+              input: {
+                help: "none",
+                results: [{ position: 1, result: "partial", note: long }],
+              },
+            },
+          ],
+        },
+      ],
+      [],
+    ).join("\n");
+    expect(out).toContain("[ask, 1 parts]");
+    expect(out).toContain("1. choice · Bonds");
+    expect(out).toContain("options: a | b");
+    expect(out).toContain(`part 1 partial: ${long}`);
   });
 
   it("leaves out reasoning", () => {

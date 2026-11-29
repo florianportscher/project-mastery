@@ -4,6 +4,16 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import type { ArchivedCall, Manifest } from "./archive-bundle";
+import {
+  chatFacts,
+  replyCallIds,
+  scanTable,
+  short,
+  type UiMessage,
+  type UiPart,
+} from "./case-chat";
+import { allRows } from "./archive";
+import { type Chunk, cards } from "./case-cards";
 import { AgentError } from "./config";
 import {
   type Call,
@@ -51,7 +61,6 @@ function loadCase(caseId: string, env: Env): Case {
   };
 }
 
-const short = (id: string) => id.slice(0, 8);
 const hhmm = (time: string) => new Date(time).toISOString().slice(11, 16);
 const clip = (text: string, max: number) =>
   text.length > max ? `${text.slice(0, max)}… (${text.length} chars)` : text;
@@ -74,21 +83,56 @@ function headerLines(m: Manifest): string[] {
   ];
 }
 
-type UiPart = {
-  type: string;
-  text?: string;
-  input?: unknown;
-  state?: string;
-  errorText?: string;
-};
-type UiMessage = { role: string; created_at: string; parts?: UiPart[] };
+const indent = (text: string, by = "    ") => text.replace(/^/gm, by);
 
-/** A tool call in the transcript: an ask's Question in full, others clipped. */
-function toolLine(part: UiPart): string {
+/** KC names by id, from the topics and grades a Chat's tool outputs carry. */
+function kcNames(messages: UiMessage[]): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const part of messages.flatMap((m) => m.parts ?? [])) {
+    const kcs = (part.output as { kcs?: unknown } | null)?.kcs;
+    if (!Array.isArray(kcs)) continue;
+    for (const kc of kcs as Array<{ id?: unknown; name?: unknown }>)
+      if (typeof kc?.id === "string" && typeof kc.name === "string")
+        names.set(kc.id, kc.name);
+  }
+  return names;
+}
+
+type AskedPart = {
+  form?: string;
+  kcId?: string;
+  prompt?: string;
+  options?: string[] | null;
+};
+
+/** A tool call in the transcript: an ask's Question and a grade in full, others clipped. */
+function toolLine(part: UiPart, names: Map<string, string>): string {
   const name = part.type.slice("tool-".length);
   const input = (part.input ?? {}) as Record<string, unknown>;
   const failed =
     part.state === "output-error" ? ` FAILED ${part.errorText ?? ""}` : "";
+  if (name === "ask" && Array.isArray(input.parts)) {
+    const leadIn = typeof input.leadIn === "string" ? input.leadIn : "";
+    const asked = (input.parts as AskedPart[]).map((p, i) =>
+      [
+        `${i + 1}. ${p.form ?? "?"} · ${names.get(p.kcId ?? "") ?? short(p.kcId ?? "unknown")}`,
+        indent(String(p.prompt ?? ""), "   "),
+        ...(p.options?.length ? [`   options: ${p.options.join(" | ")}`] : []),
+      ].join("\n"),
+    );
+    const shown = [leadIn, input.prompt, ...asked].filter(Boolean).join("\n\n");
+    return `  [ask, ${asked.length} parts]${failed}\n${indent(shown)}`;
+  }
+  if (name === "grade" && Array.isArray(input.results)) {
+    const results = (
+      input.results as Array<{
+        position?: number;
+        result?: string;
+        note?: string;
+      }>
+    ).map((r) => `part ${r.position} ${r.result}: ${r.note ?? ""}`);
+    return `  [grade, help ${String(input.help)}]${failed}\n${indent(results.join("\n"))}`;
+  }
   if (name === "ask" && typeof input.prompt === "string") {
     const kcs = Array.isArray(input.kcIds) ? input.kcIds.length : 0;
     const leadIn = typeof input.leadIn === "string" ? input.leadIn : "";
@@ -107,13 +151,10 @@ export function transcript(
   messages: UiMessage[],
   calls: Array<Pick<ArchivedCall, "id" | "traceName" | "startTime">>,
 ): string[] {
-  const replyCalls = calls.filter((c) => c.traceName === "chat-reply");
-  const userTimes = messages
-    .filter((m) => m.role === "user")
-    .map((m) => Date.parse(m.created_at));
+  const callIds = replyCallIds(messages, calls);
+  const names = kcNames(messages);
   const lines: string[] = [];
-  for (const message of messages) {
-    const at = Date.parse(message.created_at);
+  for (const [index, message] of messages.entries()) {
     const parts = message.parts ?? [];
     const text = parts
       .filter((p) => p.type === "text" && p.text)
@@ -123,21 +164,13 @@ export function transcript(
       lines.push(`${hhmm(message.created_at)} Student: ${text}`, "");
       continue;
     }
-    const from = Math.max(...userTimes.filter((t) => t <= at), 0);
-    const ids = replyCalls
-      .filter((c) => {
-        const t = Date.parse(c.startTime);
-        return (
-          t >= from &&
-          t <= at + 5 * 60_000 &&
-          !userTimes.some((u) => u > from && u <= t)
-        );
-      })
-      .map((c) => short(c.id));
+    const ids = callIds[index]!.map(short);
     lines.push(
       `${hhmm(message.created_at)} AI (${text.length} chars; calls ${ids.join(" ") || "none"}):`,
       text,
-      ...parts.filter((p) => p.type.startsWith("tool-")).map(toolLine),
+      ...parts
+        .filter((p) => p.type.startsWith("tool-"))
+        .map((p) => toolLine(p, names)),
       "",
     );
   }
@@ -194,6 +227,25 @@ function partText(part: GenAiPart): string {
   if (part.type === "tool_call_response")
     return `[result] ${clip(JSON.stringify(part.response), 2000)}`;
   return `[${part.type}] ${JSON.stringify(part)}`;
+}
+
+/**
+ * A chat-reply call's request as `pnpm replay --request` reads it: the
+ * system prompt, the messages and the tools, as archived.
+ */
+export function requestOf(c: ArchivedCall): {
+  messages: GenAiMessage[];
+  tools: unknown[];
+} {
+  if (c.traceName !== "chat-reply")
+    throw new AgentError(
+      `--request covers chat-reply calls, not ${c.traceName}.`,
+    );
+  const input = asJson(c.input) as
+    GenAiMessage[] | { messages?: GenAiMessage[]; tools?: unknown[] };
+  return Array.isArray(input)
+    ? { messages: input, tools: [] }
+    : { messages: input?.messages ?? [], tools: input?.tools ?? [] };
 }
 
 /** One archived call: its labels, prompt (system prompt by length only) and answer. */
@@ -319,16 +371,52 @@ function cite(caseId: string, issues: string[], env: Env): string {
   return `${caseId} cites ${observations.map((o) => `#${o}`).join(" ")}; pushed.`;
 }
 
-const USAGE =
-  "Usage: pnpm case list | show <caseId> [section|calls] | call <caseId> <callId> | cite <caseId> <issue>…";
+/** The numbers of Chat cases side by side (see `scanTable`). */
+function scan(caseIds: string[], env: Env): string {
+  return scanTable(
+    caseIds.map((id) => {
+      const { manifest, run, calls } = loadCase(id, env);
+      if (manifest.kind !== "chat")
+        throw new AgentError(`${id} is a map case; scan reads Chat cases.`);
+      return [id, chatFacts(manifest, run.messages as UiMessage[], calls)];
+    }),
+  );
+}
 
-export function caseCommand(args: string[], env: Env = process.env): string {
+/** The Questions of a Chat with their slides, for an agent that answers blind. */
+async function cardsOf(caseId: string, env: Env): Promise<string> {
+  const { manifest, run } = loadCase(caseId, env);
+  if (manifest.kind !== "chat")
+    throw new AgentError(`${caseId} is a map case; cards reads Chat cases.`);
+  let chunks = run.chunks as Chunk[] | undefined;
+  const from = chunks ? "the archive" : "staging (the archive holds no chunks)";
+  chunks ??= await allRows<Chunk>(
+    `chunks?course_id=eq.${manifest.course.id}&select=id,markdown&order=id`,
+    env,
+  );
+  return [
+    `case ${caseId} · cards · sources from ${from}`,
+    "",
+    ...cards(run.messages as UiMessage[], run.snapshot as Snapshot, chunks),
+  ].join("\n");
+}
+
+const USAGE =
+  "Usage: pnpm case list | show <caseId> [section|calls] | scan <caseId>… | cards <caseId> | call <caseId> <callId> [--request] | cite <caseId> <issue>…";
+
+export function caseCommand(
+  args: string[],
+  env: Env = process.env,
+): string | Promise<string> {
   const [what, caseId, more] = args;
   if (what === "list") return list(env);
+  if (what === "scan" && caseId) return scan(args.slice(1), env);
+  if (what === "cards" && caseId) return cardsOf(caseId, env);
   if (what === "show" && caseId) return show(caseId, more, env);
   if (what === "cite" && caseId && more)
     return cite(caseId, args.slice(2), env);
   if (what === "call" && caseId && more) {
+    const asRequest = args.includes("--request");
     const found = loadCase(caseId, env).calls.filter((c) =>
       c.id.startsWith(more),
     );
@@ -338,6 +426,7 @@ export function caseCommand(args: string[], env: Env = process.env): string {
           ? `No call ${more} in ${caseId}.`
           : `${more} names ${found.length} calls; give more of the id.`,
       );
+    if (asRequest) return JSON.stringify(requestOf(found[0]!), null, 2);
     return callDetail(found[0]!).join("\n");
   }
   throw new AgentError(USAGE);

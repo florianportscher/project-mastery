@@ -113,8 +113,13 @@ Staging (real data; reads, and REST writes for testing; from .env.local, ADR 002
   case show <caseId> [section|calls]
                          a case as text: a Chat's transcript with each reply's call ids,
                          or a map build as inspect shows it
+  case scan <caseId>…    Chat cases side by side: one column each, the numbers that
+                         show a regression between app versions
+  case cards <caseId>    a Chat's Questions in order, each with the slides it rests on and
+                         no answers, grades or KC names: the brief for a blind answer
   case call <caseId> <callId>
-                         one archived model call's prompt and answer
+                         one archived model call's prompt and answer; --request prints
+                         a chat reply's request as JSON, to edit and replay
   case cite <caseId> <issue>…
                          record the observation issues a case shows in its manifest
                          and push the cases repo

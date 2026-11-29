@@ -111,7 +111,7 @@ function repoRoots(): string[] {
 }
 
 /** Every row of a staging table query, 200 at a time. */
-async function allRows<T>(query: string, env: Env): Promise<T[]> {
+export async function allRows<T>(query: string, env: Env): Promise<T[]> {
   const rows: T[] = [];
   for (let offset = 0; ; offset += 200) {
     const page = JSON.parse(
@@ -354,6 +354,10 @@ function chatCase(chatId: string, note: string | null, env: Env) {
       env,
     );
     const snapshot = await fetchSnapshot(chat.course_id, env);
+    const chunks = await allRows<{ id: string; markdown: string }>(
+      `chunks?course_id=eq.${chat.course_id}&select=id,markdown&order=id`,
+      env,
+    );
     const materials = await copyMaterials(chat.course_id, dirs.materials, env);
     const observations = await allObservations(
       {
@@ -375,6 +379,7 @@ function chatCase(chatId: string, note: string | null, env: Env) {
           snapshot,
           chat,
           messages,
+          chunks,
           materials,
           observations,
         }),

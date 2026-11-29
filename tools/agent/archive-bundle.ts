@@ -241,6 +241,7 @@ export type ChatBundleInput = Common & {
   chat: { id: string };
   /** The Chat's messages, oldest first, as stored (each reply with its tutor context). */
   messages: Array<{ created_at: string }>;
+  chunks: Array<{ id: string; markdown: string }>;
   observations: Raw[];
 };
 
@@ -276,7 +277,7 @@ export function chatBundle(input: ChatBundleInput): {
           !!first && !!built && Date.parse(built) > Date.parse(first),
       },
     },
-    run: { chat, messages, snapshot },
+    run: { chat, messages, snapshot, chunks: input.chunks },
     calls,
   };
 }

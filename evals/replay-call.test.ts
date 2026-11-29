@@ -4,6 +4,7 @@ import {
   archivedPrompt,
   compareLine,
   offeredData,
+  parseRequest,
   ReplayError,
   toModelMessages,
 } from "./replay-call";
@@ -42,6 +43,18 @@ const chatInput = JSON.stringify({
       inputSchema: { type: "object" },
     },
   ],
+});
+
+describe("parseRequest", () => {
+  it("keeps a request with messages and tools", () => {
+    const text = '{"messages":[],"tools":[]}';
+    expect(parseRequest(text)).toBe(text);
+  });
+
+  it("refuses a file that is not a request", () => {
+    expect(() => parseRequest("nope")).toThrow(ReplayError);
+    expect(() => parseRequest('{"messages":[]}')).toThrow("tools");
+  });
 });
 
 describe("archivedPrompt and toModelMessages", () => {
