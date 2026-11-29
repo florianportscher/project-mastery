@@ -1,16 +1,35 @@
 "use client";
 
+import { ChevronDownIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { MAX_SKIP_REASON_LENGTH } from "@/features/study/schemas";
 import { setTopicChoice } from "@/features/study/server/actions";
 
+type Choice = "pinned" | "skipped" | null;
+
+const LABELS = { pinned: "In my plan", skipped: "Skip", normal: "Normal" };
+
 /**
- * Pin and Skip on a Topic's page. `choice` is the Student's current one;
- * choosing the other replaces it, and Unpin or Unskip clears it. A skip
- * takes an optional reason for the Brief's notes, which the page says it
- * didn't keep when they are full.
+ * A Topic's plan menu: In my plan (pinned), Normal (no choice) and Skip.
+ * Skip asks for an optional reason in a dialog and writes it to the
+ * Brief's notes; the page says it didn't keep it when they are full.
  */
 export function TopicChoiceControls({
   courseId,
@@ -19,15 +38,16 @@ export function TopicChoiceControls({
 }: {
   courseId: string;
   topicId: string;
-  choice: "pinned" | "skipped" | null;
+  choice: Choice;
 }) {
   const [reason, setReason] = useState("");
+  const [asking, setAsking] = useState(false);
   const [status, setStatus] = useState<
     { kind: "reason-lost" } | { kind: "error"; message: string } | null
   >(null);
   const [isPending, startTransition] = useTransition();
 
-  function choose(next: "pinned" | "skipped" | null) {
+  function choose(next: Choice) {
     startTransition(async () => {
       const result = await setTopicChoice({
         courseId,
@@ -35,6 +55,7 @@ export function TopicChoiceControls({
         choice: next,
         reason: next === "skipped" ? reason : undefined,
       });
+      setAsking(false);
       if (!result.ok) {
         setStatus({ kind: "error", message: result.message });
         return;
@@ -44,50 +65,79 @@ export function TopicChoiceControls({
     });
   }
 
+  function pick(value: string) {
+    if (value === "skipped") setAsking(true);
+    else choose(value === "pinned" ? "pinned" : null);
+  }
+
   return (
-    <div className="flex max-w-xl flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={isPending}
-          onClick={() => choose(choice === "pinned" ? null : "pinned")}
-        >
-          {choice === "pinned" ? "Unpin" : "Pin"}
-        </Button>
-        {choice === "skipped" ? (
+    <div className="flex flex-col gap-2">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
           <Button
             type="button"
             size="sm"
             variant="outline"
             disabled={isPending}
-            onClick={() => choose(null)}
+            aria-label="Plan"
           >
-            Unskip
+            {LABELS[choice ?? "normal"]}
+            <ChevronDownIcon />
           </Button>
-        ) : (
-          <>
-            <Input
-              aria-label="Reason for skipping (optional)"
-              placeholder="Reason for skipping (optional)"
-              value={reason}
-              maxLength={MAX_SKIP_REASON_LENGTH}
-              className="h-8 max-w-64"
-              onChange={(event) => setReason(event.target.value)}
-            />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          <DropdownMenuRadioGroup
+            value={choice ?? "normal"}
+            onValueChange={pick}
+          >
+            <DropdownMenuRadioItem value="pinned">
+              {LABELS.pinned}
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="normal">
+              {LABELS.normal}
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="skipped">
+              {LABELS.skipped}
+            </DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <Dialog open={asking} onOpenChange={setAsking}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Skip this Topic?</DialogTitle>
+            <DialogDescription>
+              It leaves your plan. You can add a reason, which goes into your
+              Brief&apos;s notes.
+            </DialogDescription>
+          </DialogHeader>
+          <Input
+            aria-label="Reason for skipping (optional)"
+            placeholder="Reason for skipping (optional)"
+            value={reason}
+            maxLength={MAX_SKIP_REASON_LENGTH}
+            onChange={(event) => setReason(event.target.value)}
+          />
+          <DialogFooter>
             <Button
               type="button"
-              size="sm"
               variant="outline"
+              onClick={() => setAsking(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
               disabled={isPending}
               onClick={() => choose("skipped")}
             >
-              Skip
+              Skip Topic
             </Button>
-          </>
-        )}
-      </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {status?.kind === "reason-lost" && (
         <p role="status" className="text-sm text-muted-foreground">
           Skipped. Your reason wasn&apos;t kept: the Brief&apos;s notes are

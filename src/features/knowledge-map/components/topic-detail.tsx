@@ -16,15 +16,17 @@ import { KnowledgeMap } from "./knowledge-map";
 import { PlanBadges, TopicStudyLine } from "./topic-study";
 
 /**
- * A Topic's page: its name, the Topic it sits in, how many of its KCs are
- * learned and its Readiness, central question, the Topics inside it, its anchors (each
+ * A Topic's page: its name, its central question as subtitle (the Topic it
+ * sits in without one), how many of its KCs are learned, the Topics
+ * inside it, "Builds on" (its anchors, each
  * linking to the Topic that holds it, or plain text without one), its own
  * KCs in teaching order, its Reading sections and the Topics before and
  * after it. Below sits the KC graph restricted to its own KCs and anchors.
  * A Topic without KCs of its own shows only its place in the tree and the
  * Topics inside it. `topics` is the whole Topic tree in tree order; `map`,
  * `priorities`, `learning` and `details` are what `KnowledgeMap` takes.
- * `controls` is the pin and skip slot below the badges.
+ * `startControl` and `controls` (the plan menu) sit in one row with the
+ * plan badges.
  */
 export function TopicDetail({
   courseId,
@@ -67,27 +69,24 @@ export function TopicDetail({
     <div className="flex min-h-0 w-full flex-1 flex-col gap-6 px-4 pt-8 pb-4 sm:px-6">
       <PageHeader
         title={topic.name}
-        description={parent && `Part of ${parent.name}`}
+        description={
+          topic.centralQuestion ?? (parent && `Part of ${parent.name}`)
+        }
       />
       {ownKcs && (
         <>
-          <div className="flex max-w-sm items-end gap-3">
-            <PlanBadges badges={badges} />
-            <div className="flex-1">
-              <TopicStudyLine study={study} />
-            </div>
+          <div className="max-w-sm">
+            <TopicStudyLine study={study} />
           </div>
-          {startControl}
-          {controls}
+          <div className="flex flex-wrap items-center gap-3">
+            {startControl}
+            {controls}
+            <PlanBadges badges={badges} />
+          </div>
         </>
       )}
 
       <div className="flex max-w-3xl flex-col gap-4 text-sm">
-        {topic.centralQuestion !== null && (
-          <Section title="Central question">
-            <p>{topic.centralQuestion}</p>
-          </Section>
-        )}
         {children.length > 0 && (
           <Section title="Topics inside">
             <ul className="list-disc pl-5">
@@ -105,7 +104,7 @@ export function TopicDetail({
           </Section>
         )}
         {topic.anchors.length > 0 && (
-          <Section title="Anchors">
+          <Section title="Builds on">
             <ul className="list-disc pl-5">
               {topic.anchors.map((anchor) => {
                 const held = holder(anchor.id);
@@ -137,7 +136,7 @@ export function TopicDetail({
           </Section>
         )}
         {topic.readingSections.length > 0 && (
-          <Section title="Reading">
+          <Section title="Read">
             <ul className="list-disc pl-5">
               {topic.readingSections.map((section) => (
                 <li key={section.href}>

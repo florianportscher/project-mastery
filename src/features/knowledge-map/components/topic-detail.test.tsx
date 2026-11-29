@@ -150,7 +150,7 @@ describe("TopicDetail", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Nozzle flow" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Part of Basics")).toBeInTheDocument();
+    expect(screen.queryByText("Part of Basics")).toBeNull();
     expect(
       screen.getByText("How does a nozzle speed up gas?"),
     ).toBeInTheDocument();
@@ -182,9 +182,6 @@ describe("TopicDetail", () => {
     expect(
       screen.queryByRole("region", { name: "What you'll learn" }),
     ).toBeNull();
-    expect(
-      screen.queryByRole("region", { name: "Central question" }),
-    ).toBeNull();
     expect(screen.queryByRole("button", { name: "Pin" })).toBeNull();
     expect(screen.getByRole("region", { name: "Topics inside" })).toBeVisible();
   });
@@ -204,7 +201,7 @@ describe("TopicDetail", () => {
 
   test("links an anchor to its Topic and shows one in no Topic as text", () => {
     renderTopic(topic);
-    const anchors = screen.getByRole("region", { name: "Anchors" });
+    const anchors = screen.getByRole("region", { name: "Builds on" });
     expect(
       within(anchors).getByRole("link", { name: "Momentum" }),
     ).toHaveAttribute("href", "/courses/c1/map/t1");

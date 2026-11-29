@@ -45,7 +45,7 @@ One skill or understanding that a Student masters as a whole: a method with its 
 _Avoid_: Skill, learning objective, concept, node
 
 **Topic**:
-A named node of a Course's Topic tree, built from the Course's KCs, not from the layout of its Materials: one subject a Student learns as a block, usually a few to about ten KCs, joining what different Materials teach about it. The tree has at most two levels; a Topic can hold Topics inside it and KCs of its own, and every KC sits in exactly one Topic. One with KCs of its own has the central question they answer, its anchors (the Prerequisites outside it) and its Reading sections. It keeps its identity across Knowledge map updates while the tree call, or else the new Topic sharing most of its KCs, continues it.
+A named node of a Course's Topic tree, built from the Course's KCs, not from the layout of its Materials: one subject a Student learns as a block, usually a few to about ten KCs, joining what different Materials teach about it. The tree has at most two levels; a Topic can hold Topics inside it and KCs of its own, and every KC sits in exactly one Topic. One with KCs of its own has the central question they answer, its anchors (the Prerequisites outside it) and its Reading sections; its page shows them as the subtitle, **Builds on**, **What you'll learn** and **Read**, with a **Study this Topic** button. It keeps its identity across Knowledge map updates while the tree call, or else the new Topic sharing most of its KCs, continues it.
 _Avoid_: Big idea, chapter (a Material's own headings do not decide Topics), unit, lesson, module
 
 **Reading section**:
@@ -97,7 +97,7 @@ A Topic the Student's goal leaves out of the study plan, which the Student studi
 _Avoid_: Optional, left out, out of scope
 
 **Topic choice**:
-A Student's _pin_ or _skip_ of a Topic, one at a time. A pinned Topic is always in the study plan and comes first in its order; a skipped Topic never is. A skip's optional reason goes into the Brief's notes.
+A Student's _pin_ or _skip_ of a Topic, one at a time, set in the plan menu on the Topic's page: **In my plan** (pinned), **Normal** (no choice) or **Skip**. A pinned Topic is always in the study plan and comes first in its order; a skipped Topic never is. A skip's optional reason goes into the Brief's notes.
 _Avoid_: Favourite, hide, exclude (an excluded Material is something else)
 
 **Today card**:

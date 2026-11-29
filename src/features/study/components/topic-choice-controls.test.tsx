@@ -15,10 +15,24 @@ beforeEach(() => {
 const renderControls = (choice: "pinned" | "skipped" | null) =>
   render(<TopicChoiceControls courseId="c1" topicId="t1" choice={choice} />);
 
+async function choose(label: string) {
+  fireEvent.keyDown(screen.getByRole("button", { name: "Plan" }), {
+    key: "Enter",
+  });
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: label }));
+}
+
 describe("TopicChoiceControls", () => {
-  test("pins a Topic with no choice", async () => {
+  test("the menu shows the current choice", () => {
+    renderControls("pinned");
+    expect(screen.getByRole("button", { name: "Plan" })).toHaveTextContent(
+      "In my plan",
+    );
+  });
+
+  test("In my plan pins the Topic", async () => {
     renderControls(null);
-    fireEvent.click(screen.getByRole("button", { name: "Pin" }));
+    await choose("In my plan");
     await waitFor(() =>
       expect(setTopicChoice).toHaveBeenCalledWith({
         courseId: "c1",
@@ -29,9 +43,9 @@ describe("TopicChoiceControls", () => {
     );
   });
 
-  test("offers Unpin on a pinned Topic and clears the choice", async () => {
+  test("Normal clears the choice", async () => {
     renderControls("pinned");
-    fireEvent.click(screen.getByRole("button", { name: "Unpin" }));
+    await choose("Normal");
     await waitFor(() =>
       expect(setTopicChoice).toHaveBeenCalledWith(
         expect.objectContaining({ choice: null }),
@@ -39,12 +53,15 @@ describe("TopicChoiceControls", () => {
     );
   });
 
-  test("skips with a reason", async () => {
+  test("Skip asks for a reason in a dialog, then skips", async () => {
     renderControls(null);
-    fireEvent.change(screen.getByLabelText("Reason for skipping (optional)"), {
-      target: { value: "Not on my exam" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    await choose("Skip");
+    expect(setTopicChoice).not.toHaveBeenCalled();
+    fireEvent.change(
+      await screen.findByLabelText("Reason for skipping (optional)"),
+      { target: { value: "Not on my exam" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Skip Topic" }));
     await waitFor(() =>
       expect(setTopicChoice).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -55,22 +72,11 @@ describe("TopicChoiceControls", () => {
     );
   });
 
-  test("offers Unskip, without a reason field, on a skipped Topic", () => {
-    renderControls("skipped");
-    expect(screen.getByRole("button", { name: "Unskip" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
-    expect(
-      screen.queryByLabelText("Reason for skipping (optional)"),
-    ).toBeNull();
-  });
-
   test("says the reason wasn't kept when the Brief's notes are full", async () => {
     setTopicChoice.mockResolvedValue({ ok: true, data: { reasonKept: false } });
     renderControls(null);
-    fireEvent.change(screen.getByLabelText("Reason for skipping (optional)"), {
-      target: { value: "Too hard" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    await choose("Skip");
+    fireEvent.click(await screen.findByRole("button", { name: "Skip Topic" }));
     expect(await screen.findByRole("status")).toHaveTextContent(
       "reason wasn't kept",
     );
