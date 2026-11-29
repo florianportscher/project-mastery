@@ -118,7 +118,8 @@ Staging (real data; reads, and REST writes for testing; from .env.local, ADR 002
   case cards <caseId>    a Chat's Questions in order, each with the slides it rests on and
                          no answers, grades or KC names: the brief for a blind answer
   case call <caseId> <callId>
-                         one archived model call's prompt and answer
+                         one archived model call's prompt and answer; --request prints
+                         a chat reply's request as JSON, to edit and replay
   case cite <caseId> <issue>…
                          record the observation issues a case shows in its manifest
                          and push the cases repo

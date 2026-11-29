@@ -6,4 +6,6 @@
 
 **Amendment, 2026-11-25.** `pnpm replay <caseId> <callId>…` sends archived build calls and Chat replies again, on demand and never in CI: a build call is rebuilt by the current prompt code from the data its user message carried, a Chat step gets the current tutor instructions, so a prompt change is tried on the calls that showed a problem without a rebuild. It is a tool for the maintainer's judgement, not an eval: it prints both answers and the cost, judges nothing, and keeps each live replay in the case.
 
+**Amendment, 2026-11-29.** A Chat case's `run.json.gz` also carries the Chat's chunks, so its Questions can be read with the slides they rest on. `pnpm replay <caseId> <callId> --request <file>` sends an edited copy of a chat reply's archived request (printed by `pnpm case call … --request`) in place of the archived one, and keeps the file gzipped beside the record.
+
 **Consequences.** A run can be read and later replayed after its Course and its Langfuse traces are gone, and its labels say which commit and model made it. A case older than 30 days keeps the calls Langfuse still had; the manifest counts the missing ones. Each archive costs Langfuse reads only, no model calls. The cases repo grows with every case; a bundle is compressed, and the PDFs are stored once per file. Layout and commands: [docs/agents/cases.md](../agents/cases.md).
