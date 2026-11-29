@@ -165,69 +165,29 @@ test("a map whose update stopped before its Topics asks for an update", () => {
   expect(
     screen.getByRole("heading", { name: "Update map to finish your Topics" }),
   ).toBeVisible();
-  expect(screen.getAllByRole("button", { name: "Update map" })).toHaveLength(2);
+  expect(screen.getAllByRole("button", { name: "Update map" })).toHaveLength(1);
   expect(screen.queryByRole("application")).toBeNull();
 });
 
-describe("the map check", () => {
-  const weak = {
-    ...map,
-    checkReport: {
-      uncitedPages: [{ material: "Notes", pages: [1, 2] }],
-      exercisesWithoutKcs: [],
-      duplicates: [],
-      unitsBelowCoverage: [{ unit: "Notes p. 3–9", coverage: 0.3 }],
-      unreadPages: [{ material: "Notes", pages: [10, 36, 37, 38] }],
-      unitsNotExtracted: [],
-      exercisesNotGrouped: false,
-    },
-  };
-  const renderCheck = (view: KnowledgeMapView, checkDetails: boolean) =>
-    render(
-      <CourseMap
-        map={view}
-        topics={[]}
-        topicStudies={{}}
-        topicBadges={{}}
-        progressLine={null}
-        checkDetails={checkDetails}
-      />,
-    );
-
-  test("tells the Student in one line what the AI missed, with Update map", () => {
-    renderCheck(weak, false);
-    const note = screen.getByRole("note", { name: "Map check" });
-    expect(note).toHaveTextContent(
-      "The AI couldn't read pp. 10, 36–38 and covered Notes p. 3–9 only in part.",
-    );
-    expect(
-      within(note).getByRole("button", { name: "Update map" }),
-    ).toBeVisible();
-    expect(within(note).queryByText("Check report")).toBeNull();
-  });
-
-  test("shows the full lists outside production", () => {
-    renderCheck(weak, true);
-    const note = screen.getByRole("note", { name: "Map check" });
-    expect(note).toHaveTextContent("Pages without KCs");
-    expect(note).toHaveTextContent("Notes pp. 1–2");
-    expect(note).toHaveTextContent("Notes p. 3–9: 30%");
-  });
-
-  test("says nothing of a full build to the Student", () => {
-    renderCheck(
-      {
-        ...weak,
-        checkReport: {
-          ...weak.checkReport,
-          unitsBelowCoverage: [],
-          unreadPages: [],
-        },
+test("the Course home has no Update map button or check report beside the title", () => {
+  renderMap(
+    {
+      ...map,
+      checkReport: {
+        uncitedPages: [],
+        exercisesWithoutKcs: [],
+        duplicates: [],
+        unitsBelowCoverage: [],
+        unreadPages: [{ material: "Notes", pages: [10] }],
+        unitsNotExtracted: [],
+        exercisesNotGrouped: false,
       },
-      false,
-    );
-    expect(screen.queryByRole("note", { name: "Map check" })).toBeNull();
-  });
+    },
+    topics,
+  );
+  expect(screen.queryByRole("button", { name: "Update map" })).toBeNull();
+  expect(screen.queryByRole("note", { name: "Map check" })).toBeNull();
+  expect(screen.queryByText(/Last built/)).toBeNull();
 });
 
 test("a map whose Materials or old exams changed since its build asks for Update map", () => {

@@ -3,6 +3,7 @@
 // through the ingestion and courses features, which never import it.
 export { CourseMap } from "./components/course-map";
 export { CourseMapLink } from "./components/course-map-link";
+export { MapBuildState } from "./components/map-build-controls";
 export { TopicDetail } from "./components/topic-detail";
 export { TopicTitle } from "./components/topic-title";
 export { courseMapPath, topicPath } from "./domain/map-paths";

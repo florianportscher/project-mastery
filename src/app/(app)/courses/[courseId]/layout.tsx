@@ -4,19 +4,18 @@ import { AppShell } from "@/components/app-shell";
 import { PathBreadcrumb } from "@/components/path-breadcrumb";
 import { SettingsProvider, UserMenu } from "@/features/auth";
 import { getDisplayName } from "@/features/auth/server";
-import { BriefLink, briefPath } from "@/features/brief";
+import { briefPath } from "@/features/brief";
 import {
   ChatList,
   ChatListProvider,
   ChatTitle,
-  NewChatLink,
   newChatPath,
 } from "@/features/chat";
 import { getChatList } from "@/features/chat/server";
 import {
   COURSE_LIST_PATH,
   CourseSwitcher,
-  MaterialsLink,
+  SetupLink,
   materialsPath,
 } from "@/features/courses";
 import { getCourse, getCourseList } from "@/features/courses/server";
@@ -32,10 +31,10 @@ import { getUser } from "@/lib/auth/user";
 import { isSidebarOpen } from "@/lib/sidebar-state";
 
 /**
- * Shell inside a Course: the sidebar shows the Course switcher, New chat,
- * Materials, the Brief, the Course map, for a developer outside production
- * the developer view, and the Course's Chats, and the top
- * bar where in the Course the page is. An unknown or another Student's
+ * Shell inside a Course: the sidebar shows the Course switcher, Home (the
+ * Course map), for a developer outside production the developer view, the
+ * Course's Chats with a `+` for a new one, and Setup above the account menu;
+ * the top bar shows where in the Course the page is. An unknown or another Student's
  * Course is not found.
  *
  * It only reads the user: each page calls `requireUser` with its own path, so
@@ -68,6 +67,11 @@ export default async function CourseLayout({
   ]);
   // Signed out, the page sends the Student to sign in instead.
   if (user && !course) notFound();
+  const courseCrumb = {
+    href: courseMapPath(courseId),
+    label: course?.name ?? "",
+  };
+  const setupCrumb = { href: materialsPath(courseId), label: "Setup" };
 
   return (
     <SettingsProvider email={user?.email} displayName={displayName}>
@@ -79,9 +83,6 @@ export default async function CourseLayout({
             course && (
               <>
                 <CourseSwitcher course={course} courses={courses} />
-                <NewChatLink />
-                <MaterialsLink courseId={course.id} />
-                <BriefLink courseId={course.id} />
                 <CourseMapLink courseId={course.id} />
                 {developer && <DevLink courseId={course.id} />}
               </>
@@ -91,26 +92,39 @@ export default async function CourseLayout({
           breadcrumb={
             course && (
               <PathBreadcrumb
-                trail={[
-                  { href: COURSE_LIST_PATH, label: "Courses" },
-                  { href: courseMapPath(course.id), label: course.name },
-                ]}
+                trail={[]}
                 sections={[
                   {
                     path: newChatPath(course.id),
                     label: "New chat",
                     exact: true,
+                    parents: [courseCrumb],
                   },
-                  { path: newChatPath(course.id), label: <ChatTitle /> },
+                  {
+                    path: newChatPath(course.id),
+                    label: <ChatTitle />,
+                    parents: [courseCrumb],
+                  },
                   {
                     path: materialsPath(course.id),
                     label: "Materials",
+                    parents: [courseCrumb, setupCrumb],
                     href: materialsPath(course.id),
                   },
-                  { path: briefPath(course.id), label: "Brief" },
+                  {
+                    path: briefPath(course.id),
+                    label: "Brief",
+                    parents: [courseCrumb, setupCrumb],
+                  },
+                  // `mockExamPath` takes a Mock exam's id; this is its parent.
+                  {
+                    path: `/courses/${course.id}/mock`,
+                    label: "Mock exam",
+                    parents: [courseCrumb],
+                  },
                   {
                     path: courseMapPath(course.id),
-                    label: "Course map",
+                    label: course.name,
                     href: courseMapPath(course.id),
                     detail: (
                       <TopicTitle courseId={course.id} topics={topicNames} />
@@ -121,7 +135,17 @@ export default async function CourseLayout({
             )
           }
           footer={
-            user && <UserMenu email={user.email} displayName={displayName} />
+            user && (
+              <>
+                {course && (
+                  <SetupLink
+                    href={materialsPath(course.id)}
+                    paths={[materialsPath(course.id), briefPath(course.id)]}
+                  />
+                )}
+                <UserMenu email={user.email} displayName={displayName} />
+              </>
+            )
           }
         >
           {children}

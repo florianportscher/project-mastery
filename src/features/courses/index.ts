@@ -9,7 +9,7 @@ export { MaterialPicker } from "./components/material-picker";
 export { MaterialFile } from "./components/material-file";
 export { MaterialViewer } from "./components/material-viewer";
 export { Materials } from "./components/materials";
-export { MaterialsLink } from "./components/materials-link";
+export { SetupLink } from "./components/setup-link";
 export {
   COURSE_LIST_PATH,
   materialChunksPath,

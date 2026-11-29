@@ -33,8 +33,12 @@ What a Course's Materials teach, built from them by the AI: its Knowledge compon
 _Avoid_: Topic map, concept map, knowledge graph, syllabus
 
 **Course map**:
-The Course's home: its Topics drawn as nested boxes, with the arrows between Topics that their KCs' Prerequisites imply. It shows the Knowledge map at Topic level.
+The Course's home, "Home" in the sidebar: its Topics drawn as nested boxes, with the arrows between Topics that their KCs' Prerequisites imply. It shows the Knowledge map at Topic level.
 _Avoid_: Dashboard, overview, home page
+
+**Setup**:
+The Course's page with its Materials and Brief tabs, opened from the sidebar. The Materials tab also holds the map's state and Update map.
+_Avoid_: Settings, Config
 
 **Knowledge component (KC)**:
 One skill or understanding that a Student masters as a whole: a method with its variants and special cases, a concept with its properties, a result with its use. Two things are separate KCs only when a Student could master one and still fail the other. Motivation, previews and illustrating findings are no KCs of their own. It has the chunks of the Materials that teach it. It also lists, as text, what it assumes that no KC means. Every KC sits in one Topic; a KC whose chunks are all gone is retired and keeps its Attempts.

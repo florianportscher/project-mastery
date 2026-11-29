@@ -1,12 +1,14 @@
 "use client";
 
-import { MoreHorizontalIcon } from "lucide-react";
+import { MoreHorizontalIcon, PlusIcon } from "lucide-react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { RowActionsMenu } from "@/components/row-actions-menu";
 import { SidebarLink } from "@/components/sidebar-link";
 import {
   SidebarGroup,
+  SidebarGroupAction,
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarMenu,
@@ -14,7 +16,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { chatPath } from "@/features/chat/domain/chat-paths";
+import { chatPath, newChatPath } from "@/features/chat/domain/chat-paths";
 import { DeleteChatDialog } from "@/features/chat/components/delete-chat-dialog";
 import { RenameChatDialog } from "@/features/chat/components/rename-chat-dialog";
 import { useChatList } from "@/features/chat/hooks/use-chat-list";
@@ -27,11 +29,24 @@ import type { ChatListItem } from "@/features/chat/types";
 export function ChatList() {
   const { courseId, chats } = useChatList();
   const pathname = usePathname();
+  const { isMobile, setOpenMobile } = useSidebar();
 
   return (
-    <SidebarGroup role="navigation" aria-label="Chats">
+    <SidebarGroup>
       <SidebarGroupLabel>Chats</SidebarGroupLabel>
-      <SidebarGroupContent>
+      <SidebarGroupAction asChild>
+        <Link
+          href={newChatPath(courseId)}
+          aria-label="New chat"
+          title="New chat"
+          onClick={() => {
+            if (isMobile) setOpenMobile(false);
+          }}
+        >
+          <PlusIcon />
+        </Link>
+      </SidebarGroupAction>
+      <SidebarGroupContent role="navigation" aria-label="Chats">
         {chats.length === 0 ? (
           <p className="px-2 text-sm text-muted-foreground">No chats yet.</p>
         ) : (

@@ -11,9 +11,8 @@ test.describe("signed in", () => {
     course,
   }) => {
     await page.goto(`/courses/${course.id}/materials`);
-    await page
-      .getByRole("link", { name: "Tell the AI about your exam" })
-      .click();
+    // The Brief tab carries a dot until the Brief is done.
+    await page.getByRole("link", { name: /^Brief/ }).click();
     await expect(page).toHaveURL(`/courses/${course.id}/brief`);
 
     const log = page.getByRole("log");

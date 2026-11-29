@@ -25,7 +25,6 @@ import {
   getStudyState,
 } from "@/features/study/server";
 import { requireUser } from "@/lib/auth/user";
-import { isProductionDeployment } from "@/lib/deployment-env";
 
 export const metadata: Metadata = {
   title: "Course map",
@@ -63,7 +62,6 @@ export default async function CourseMapPage({
         <ProgressLine state={study} briefHref={briefPath(courseId)} />
       }
       readinessLine={<ReadinessLine state={study} />}
-      checkDetails={!isProductionDeployment()}
       topicBadges={Object.fromEntries(
         study.scope.map((topic) => [topic.id, topicBadges(topic)]),
       )}

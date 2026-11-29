@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { SidebarProvider } from "@/components/ui/sidebar";
 
@@ -22,11 +22,19 @@ const renderLink = () =>
     </SidebarProvider>,
   );
 
-test("links to the Course map, marked current on that page", () => {
+test("links Home to the Course map, marked current on that page and a Topic's", () => {
+  pathname = `/courses/${COURSE}/map/t1`;
+  renderLink();
+  expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  cleanup();
+
   pathname = `/courses/${COURSE}/map`;
   renderLink();
 
-  const link = screen.getByRole("link", { name: "Course map" });
+  const link = screen.getByRole("link", { name: "Home" });
   expect(link).toHaveAttribute("href", `/courses/${COURSE}/map`);
   expect(link).toHaveAttribute("aria-current", "page");
 });
@@ -34,7 +42,7 @@ test("links to the Course map, marked current on that page", () => {
 test("is not current on another page of the Course", () => {
   pathname = `/courses/${COURSE}/materials`;
   renderLink();
-  expect(screen.getByRole("link", { name: "Course map" })).not.toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Home" })).not.toHaveAttribute(
     "aria-current",
   );
 });

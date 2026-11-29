@@ -175,7 +175,7 @@ test("Back to a Chat shows its uploaded file as a file, not as deleted", async (
 
   // Leave the Chat by a link, so that Back returns through the router cache.
   await openSidebar(page);
-  await page.getByRole("link", { name: "Materials" }).click();
+  await page.getByRole("link", { name: "Setup" }).click();
   await expect(page).toHaveURL(`/courses/${course.id}/materials`);
   await page.goBack();
 
