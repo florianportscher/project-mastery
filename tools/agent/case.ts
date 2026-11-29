@@ -229,6 +229,25 @@ function partText(part: GenAiPart): string {
   return `[${part.type}] ${JSON.stringify(part)}`;
 }
 
+/**
+ * A chat-reply call's request as `pnpm replay --request` reads it: the
+ * system prompt, the messages and the tools, as archived.
+ */
+export function requestOf(c: ArchivedCall): {
+  messages: GenAiMessage[];
+  tools: unknown[];
+} {
+  if (c.traceName !== "chat-reply")
+    throw new AgentError(
+      `--request covers chat-reply calls, not ${c.traceName}.`,
+    );
+  const input = asJson(c.input) as
+    GenAiMessage[] | { messages?: GenAiMessage[]; tools?: unknown[] };
+  return Array.isArray(input)
+    ? { messages: input, tools: [] }
+    : { messages: input?.messages ?? [], tools: input?.tools ?? [] };
+}
+
 /** One archived call: its labels, prompt (system prompt by length only) and answer. */
 function callDetail(c: ArchivedCall): string[] {
   const input = asJson(c.input);
@@ -383,7 +402,7 @@ async function cardsOf(caseId: string, env: Env): Promise<string> {
 }
 
 const USAGE =
-  "Usage: pnpm case list | show <caseId> [section|calls] | scan <caseId>… | cards <caseId> | call <caseId> <callId> | cite <caseId> <issue>…";
+  "Usage: pnpm case list | show <caseId> [section|calls] | scan <caseId>… | cards <caseId> | call <caseId> <callId> [--request] | cite <caseId> <issue>…";
 
 export function caseCommand(
   args: string[],
@@ -397,6 +416,7 @@ export function caseCommand(
   if (what === "cite" && caseId && more)
     return cite(caseId, args.slice(2), env);
   if (what === "call" && caseId && more) {
+    const asRequest = args.includes("--request");
     const found = loadCase(caseId, env).calls.filter((c) =>
       c.id.startsWith(more),
     );
@@ -406,6 +426,7 @@ export function caseCommand(
           ? `No call ${more} in ${caseId}.`
           : `${more} names ${found.length} calls; give more of the id.`,
       );
+    if (asRequest) return JSON.stringify(requestOf(found[0]!), null, 2);
     return callDetail(found[0]!).join("\n");
   }
   throw new AgentError(USAGE);

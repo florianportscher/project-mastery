@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { citedObservations, transcript } from "./case";
+import { citedObservations, requestOf, transcript } from "./case";
+
+describe("requestOf", () => {
+  const call = (traceName: string, input: unknown) =>
+    ({ id: "x", traceName, input }) as Parameters<typeof requestOf>[0];
+
+  it("gives a chat-reply call's messages and tools as archived", () => {
+    const input = JSON.stringify({
+      messages: [{ role: "system", content: "You tutor." }],
+      tools: [{ name: "ask", inputSchema: {} }],
+    });
+    expect(requestOf(call("chat-reply", input))).toEqual(JSON.parse(input));
+  });
+
+  it("refuses other calls", () => {
+    expect(() => requestOf(call("chat-title", "[]"))).toThrow("chat-reply");
+  });
+});
 
 describe("citedObservations", () => {
   it("adds issues once, in order, with or without #", () => {

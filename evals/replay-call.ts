@@ -215,3 +215,19 @@ export function compareLine(before: Answer, after: Answer): string {
     ...counts,
   ].join(" · ");
 }
+
+/** The text of a request file, checked to hold messages and tools. */
+export function parseRequest(fileText: string): string {
+  let value: unknown;
+  try {
+    value = JSON.parse(fileText);
+  } catch {
+    throw new ReplayError("The request file is not JSON.");
+  }
+  const { messages, tools } = (value ?? {}) as Record<string, unknown>;
+  if (!Array.isArray(messages) || !Array.isArray(tools))
+    throw new ReplayError(
+      'The request file needs "messages" and "tools" lists, as `case call --request` prints them.',
+    );
+  return JSON.stringify(value);
+}
