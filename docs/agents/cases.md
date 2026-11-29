@@ -32,6 +32,9 @@ Read one with `gunzip -c calls.jsonl.gz | head -1`.
 
 `pnpm -s case list` lists the cases with their note and the observations they cite. `pnpm -s case show <caseId>` prints a Chat's transcript, each reply with its time (UTC), its Questions in full and the ids of the model calls that made it, or a map build as `agent inspect` prints it (`show <caseId> <section>` for one section, `calls` for the call list). `pnpm -s case call <caseId> <callId>` prints one call's messages and answer, the system prompt by length only. `/analyze` turns cases into observations.
 
+- `pnpm -s case scan <caseId>…` puts Chat cases side by side, one column each: app commit and model, minutes, Student messages by kind, replies that ended on text after a tool step or used all 5 steps, refused tool calls, Questions made in a reply's first and in a later step, parts and their verdicts, tokens and cost. Below the table, the call ids behind the counts that point at a problem.
+- `pnpm -s case cards <caseId>` prints each Question of a Chat as the Student saw it, with the Markdown of the slides behind it under **Sources**. It never prints Student answers, grades, notes, KC names or the tutor context, so an agent can answer it blind. A case archived without chunks reads them from staging, read-only, and says so in its header.
+
 ## Citing a case
 
 An observation issue names the case id and the call ids that show the problem in its **Seen on** line ([issue-tracker.md](issue-tracker.md)), for example `slides, finance; case 2026-11-23-map-1, calls 7725afb9…, 77ee2161…`. `pnpm -s case cite <caseId> <issue>…` records the issues in the case's `observations` and pushes the cases repo.

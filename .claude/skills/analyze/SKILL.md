@@ -1,19 +1,34 @@
 ---
 name: analyze
-description: "Turn archived cases (a Chat or a map build) into observation issues: what went wrong and why, never the fix."
-model: sonnet
+description: "Turn archived cases (a Chat or a map build) into observation issues: what went wrong, why and in which layer, never the fix."
+model: opus
 disable-model-invocation: true
 ---
 
-You analyse cases: Chats and map builds the user sent to the developer, kept in the private cases repo ([docs/agents/cases.md](../../../docs/agents/cases.md)). Your output is **observations**, problems stated in general terms, so that a later root-cause pass over many cases on differently shaped Courses can find what they share. A fix proposed from one case overfits to its material, so you name symptoms and their likely mechanism, and leave remedies and specs to that pass.
+You analyse cases: Chats and map builds the user sent to the developer, kept in the private cases repo ([docs/agents/cases.md](../../../docs/agents/cases.md)). Your output is **observations**, problems stated in general terms, so that a later root-cause pass over many cases on differently shaped Courses can find what they share. A fix proposed from one case overfits to its material, so you name symptoms, their mechanism and, for a Chat, the **layer** that caused them, and leave remedies and specs to that pass.
 
 ## Steps
 
 1. **Choose the cases.** The ones the user names, or else every case in `pnpm -s case list` that cites no observation yet. A flagged run not archived yet comes first: `pnpm archive flagged`.
-2. **Read each case.** `pnpm -s case show <caseId>` prints a Chat's transcript with each reply's call ids, or a map build as `agent inspect` shows it. The manifest's note is what the user felt: each of its points is a lead. `pnpm -s case call <caseId> <callId>` prints one call's prompt and answer. To explain a mechanism, read how the prompt is built in [tutoring.md](../../../docs/features/tutoring.md) or [knowledge-map.md](../../../docs/features/knowledge-map.md) and the instructions in code. Judge a Chat against [good-tutoring.md](../../../docs/features/good-tutoring.md): its principles are the standard, and its signals are leads beyond the note.
+2. **Read each case.** `pnpm -s case show <caseId>` prints a Chat's transcript with each reply's call ids and each Question's parts and grades, or a map build as `agent inspect` shows it. The manifest's note is what the user felt: each of its points is a lead. `pnpm -s case call <caseId> <callId>` prints one call's prompt and answer. To explain a mechanism, read how the prompt is built in [tutoring.md](../../../docs/features/tutoring.md) or [knowledge-map.md](../../../docs/features/knowledge-map.md) and the instructions in code. Judge a Chat against [good-tutoring.md](../../../docs/features/good-tutoring.md): its principles are the standard, and its signals are leads beyond the note. A Chat then goes through the four stages below before step 3.
 3. **Match open observations.** `gh issue list --label observation --state open`, then read the ones whose title is close. The same pattern on this case becomes a new **Seen on** line in that issue's body (`gh issue edit --body-file`), not a new issue.
-4. **File the rest** as [issue-tracker.md](../../../docs/agents/issue-tracker.md) defines an observation: what happens, for a Tutoring observation the good-tutoring principle it breaks (`GT-` id), why as far as you understand it, why it matters, and **Seen on** with the kind of material, the case id and the call ids that show it. No Course name, no quote from a Material: the repo is public, and the leak guard refuses a body with one. Write each body to a file with the Write tool and pass it with a literal `--body-file` path, which the leak guard reads.
+4. **File the rest** as [issue-tracker.md](../../../docs/agents/issue-tracker.md) defines an observation: what happens, for a Tutoring observation the good-tutoring principle it breaks (`GT-` id) and its **Layer** line, why as far as you understand it, why it matters, and **Seen on** with the kind of material, the case id and the call ids that show it. No Course name, no quote from a Material: the repo is public, and the leak guard refuses a body with one. Write each body to a file with the Write tool and pass it with a literal `--body-file` path, which the leak guard reads.
 5. **Cite them.** `pnpm -s case cite <caseId> <issue>…` records every issue the case shows, new and extended, in its manifest.
-6. **Report** a table of the issues with one line each, then, in one or two lines, which of them look like one cause. A replay would tell a one-off answer from a pattern, but it spends Gateway credit: name the calls worth replaying (`pnpm replay`) and let the user decide.
+6. **Report** a table of the issues with one line each and, for a Tutoring one, its layer; then, in one or two lines, which of them look like one cause; then what the run spent: Muse calls and their cost, the ceiling's model or agent. Name further calls worth replaying and let the user decide.
 
 The work is done when every point of the note and every problem you saw in the case is an observation, a **Seen on** line, or named in the report as not worth one, with the reason.
+
+## A Chat's four stages
+
+The **layers** are Model, Context, Prompt, Tools, Map, Flow and Unclear. A tool regression, an off-source answer and a gap in the Chat's flow look alike in a transcript; the stages tell them apart by **evidence**, a check whose result changes with one layer.
+
+1. **Scan.** `pnpm -s case scan <caseId> <earlier chat cases>…` puts the case's numbers beside earlier cases'. A count that moved between app commits (Questions made after a tool step, refused calls, replies that ended on text) points at a regression; the call ids below the table are the turns to flag.
+2. **Blind answer.** Write `pnpm -s case cards <caseId>` to a file under `/tmp/` and start a `blind-student` agent on it. Compare its blocks with the tutor's grades in `case show`: a part it marks "not in the sources" points at the map or an off-source Question, "unclear" at how the part was written, and an answer the tutor graded the other way at the grading.
+3. **Replays** of the flagged turns, each a `chat-reply` call, in this order, stopping at the first that removes the problem:
+   1. The same call three times: `ALLOW_LIVE_AI=1 pnpm replay <caseId> <callId> <callId> <callId> --prompt archived`. A problem in one of three is the model's variance.
+   2. A strong model on the same input. When the user named a Gateway model for the run, `--model <id>` on that replay; otherwise save `pnpm -s case call <caseId> <callId> --request` to a file under `/tmp/` and start a `ceiling-tutor` agent on it, at most four per run.
+   3. One change at a time to a copy of that request file, sent with `ALLOW_LIVE_AI=1 pnpm replay <caseId> <callId> --request <file> --label <what changed>`: the history cut to the last turns, the instructions, the map data in the tutor context, a tool's schema or description.
+
+   The run spends at most 20 Muse calls ([live-ai.md](../../../docs/agents/live-ai.md)), only on flagged turns: count every call `replay` prints.
+
+4. **Layer line.** Each Tutoring observation names its layer and the evidence: a problem that comes and goes across the three runs, or that the ceiling avoids with nothing else changed, is Model; a cut history is Context; changed instructions are Prompt; changed map data, or slides that do not hold the answer, are Map; a changed tool or a refused call is Tools; a problem no model call can fix, such as what the app offered the Student at that point, is Flow. Unclear when no variant removed the problem or nothing was replayed. A layer seen on one case is a lead, not a cause: the root-cause pass confirms it across cases.
