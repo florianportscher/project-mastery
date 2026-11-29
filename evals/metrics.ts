@@ -4,6 +4,7 @@
  * writes through the `MetricsLangfuse` that tests replace.
  */
 import { isMockReply } from "@/lib/ai/mock-provider";
+import { textPieces } from "@/lib/ai/reply";
 import type { MetricsLangfuse, SessionScore } from "./langfuse";
 
 /** One stored message of a Chat. */
@@ -38,20 +39,8 @@ export type ChatMetrics = {
 /** A gap between the Student's messages counts as active up to this long. */
 const ACTIVE_GAP_CAP_MS = 5 * 60 * 1000;
 
-function messageText(parts: unknown): string {
-  if (!Array.isArray(parts)) return "";
-  return parts
-    .filter(
-      (part): part is { type: "text"; text: string } =>
-        typeof part === "object" &&
-        part !== null &&
-        part.type === "text" &&
-        typeof part.text === "string",
-    )
-    .map((part) => part.text)
-    .join("\n")
-    .trim();
-}
+const replyText = (parts: unknown) =>
+  textPieces(parts).filter(Boolean).join("\n").trim();
 
 const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
@@ -62,7 +51,7 @@ const endsInQuestion = (text: string) => /\?[\s*_)\]"'`»”’]*$/.test(text);
 function hasRealReplies(chat: MetricsChat): boolean {
   return chat.messages.some((message) => {
     if (message.role !== "assistant") return false;
-    const text = messageText(message.parts);
+    const text = replyText(message.parts);
     return text !== "" && !isMockReply(text);
   });
 }
@@ -77,7 +66,7 @@ export function chatMetrics(chat: MetricsChat): ChatMetrics {
   let costUsd = 0;
 
   for (const message of chat.messages) {
-    const text = messageText(message.parts);
+    const text = replyText(message.parts);
     if (message.role === "user") {
       studentWords += wordCount(text);
       const at = Date.parse(message.createdAt);

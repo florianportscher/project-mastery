@@ -423,10 +423,13 @@ describe("showReading", () => {
     expect(purpose("Why?\nHow?")).toBe(false);
   });
 
-  test.each(["showReading", "ask"])("a %s call ends the reply", (toolName) => {
-    const step = (name: string) => ({ toolCalls: [{ toolName: name }] });
-    expect(endsReply({ steps: [step(toolName)] } as never)).toBe(true);
-    expect(endsReply({ steps: [step("getTopic")] } as never)).toBe(false);
+  test.each(["showReading", "ask"])("a %s result ends the reply", (name) => {
+    const after = (toolResults: unknown[]) =>
+      endsReply({ steps: [{ toolResults }] } as never);
+    expect(after([{ toolName: name }])).toBe(true);
+    expect(after([{ toolName: "getTopic" }])).toBe(false);
+    // A refused call has no result.
+    expect(after([])).toBe(false);
   });
 });
 
@@ -446,6 +449,7 @@ describe("ask", () => {
       ask: async () => ({ questionId: "q-2", problem: posed }),
     }).ask.execute!(
       {
+        leadIn: "",
         prompt: "Go.",
         parts: [
           { prompt: "Name it.", kcId: "k1", form: "short", options: null },
@@ -456,14 +460,10 @@ describe("ask", () => {
     );
 
   test("takes 1 to 6 parts, each short or long", () => {
-    const part = {
-      prompt: "Name it.",
-      kcId: "k1",
-      form: "short",
-      options: null,
-    };
+    const part = { prompt: "Name it.", kcId: "k1", options: null };
     const parts = (n: number, form = "short") =>
       accepts("ask", {
+        leadIn: "",
         prompt: "Case.",
         parts: Array.from({ length: n }, () => ({ ...part, form })),
       });
@@ -478,6 +478,7 @@ describe("ask", () => {
     const part = { prompt: "Which?", kcId: "k1" };
     const choice = (options: string[] | null) =>
       accepts("ask", {
+        leadIn: "",
         prompt: "Case.",
         parts: [{ ...part, form: "choice", options }],
       });
@@ -487,7 +488,7 @@ describe("ask", () => {
 
     const run = (form: "short" | "choice", options: string[] | null) =>
       tutorTools({ ...noActions }).ask.execute!(
-        { prompt: "Go.", parts: [{ ...part, form, options }] },
+        { leadIn: "", prompt: "Go.", parts: [{ ...part, form, options }] },
         { toolCallId: "1", messages: [] } as never,
       );
     await expect(run("choice", null)).rejects.toThrow("give options");

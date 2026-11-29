@@ -9,7 +9,7 @@ describe("buildCloseInput", () => {
         role: "assistant",
         parts: [
           { type: "text", text: "Let's start." },
-          { type: "tool-ask", input: { prompt: "Why?" } },
+          { type: "tool-ask", input: { leadIn: "Try this.", prompt: "Why?" } },
           { type: "data-material", data: {} },
         ],
       },
@@ -26,11 +26,11 @@ describe("buildCloseInput", () => {
     memory: "x".repeat(3_001),
   };
 
-  test("keeps the messages' text, leaves tool calls out and condenses a long Memory", () => {
+  test("keeps the messages' text and lead-ins, leaves tool calls out and condenses a long Memory", () => {
     expect(buildCloseInput(source)).toEqual({
       transcript: [
         { role: "student", text: "Hi" },
-        { role: "tutor", text: "Let's start." },
+        { role: "tutor", text: "Let's start.\nTry this." },
       ],
       questions: source.questions,
       topics: source.topics,

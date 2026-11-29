@@ -170,14 +170,32 @@ export async function sendMessage(
       log(`  ${part.type}: ${part.errorText}`);
     }
   }
-  // Each step's text is its own part in the Chat: keep them apart.
+  // Each step's text is its own part in the Chat, and so is an ask's
+  // lead-in: keep them apart. A failed ask that a later one retries shows
+  // no lead-in, as in the Chat.
+  const asks = chunks.filter(
+    (part) => part.type === "tool-input-available" && part.toolName === "ask",
+  );
+  const failed = new Set(
+    chunks
+      .filter((part) => part.type === "tool-output-error")
+      .map((part) => part.toolCallId),
+  );
+  const retried = new Set(
+    asks
+      .slice(0, -1)
+      .map((part) => part.toolCallId)
+      .filter((id) => failed.has(id)),
+  );
   const reply = chunks
     .map((part) =>
       part.type === "text-delta"
         ? part.delta
         : part.type === "text-start"
           ? "\n\n"
-          : "",
+          : asks.includes(part) && !retried.has(part.toolCallId)
+            ? `\n\n${part.input?.leadIn ?? ""}`
+            : "",
     )
     .join("")
     .trim();

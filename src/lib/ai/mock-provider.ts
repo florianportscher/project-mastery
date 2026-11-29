@@ -200,6 +200,7 @@ const MOCK_READING_REQUEST = "Read with me";
 
 const MOCK_READING_PURPOSE = "Mock purpose: what makes thrust?";
 
+const MOCK_LEAD_IN = "Mock lead-in: try this one.";
 const MOCK_QUESTION = "Mock question: two plus two.";
 
 /** The mock Question's parts: a short one, then a long one. */
@@ -395,11 +396,13 @@ function mockTutorQuestions(
   if (kcIds.length === 0) return null;
   if (text.startsWith(MOCK_CHOICE_REQUEST)) {
     return call("mock-ask", "ask", {
+      leadIn: MOCK_LEAD_IN,
       prompt: MOCK_QUESTION,
       parts: [{ ...MOCK_CHOICE_PART, kcId: kcIds[0] }],
     });
   }
   return call("mock-ask", "ask", {
+    leadIn: MOCK_LEAD_IN,
     prompt: MOCK_QUESTION,
     parts: MOCK_PARTS.map((part, index) => ({
       ...part,

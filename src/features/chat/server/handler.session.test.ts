@@ -73,7 +73,14 @@ test("a message with a photo answers the whole open Question; a typed one doesn'
   };
   useMockModels({
     chat: mockToolModel(
-      [[{ toolName: "ask", input: { prompt: "A jet.", parts: [part] } }]],
+      [
+        [
+          {
+            toolName: "ask",
+            input: { leadIn: "", prompt: "A jet.", parts: [part] },
+          },
+        ],
+      ],
       "",
     ),
   });

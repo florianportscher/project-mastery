@@ -31,6 +31,7 @@ const asking = (kcIds: string[] = [MAP.thrust, MAP.efficiency]) =>
         {
           toolName: "ask",
           input: {
+            leadIn: "",
             prompt: "A jet engine.",
             parts: kcIds.map((kcId, index) => ({
               prompt: `Part ${index + 1}?`,
@@ -171,6 +172,32 @@ test("ask stores the parts, a Submit their answers, and grade a result per part 
   expect(newestQuestion().graded_at).not.toBeNull();
 });
 
+test("a rejected ask is called again in the same reply", async () => {
+  seedMap();
+  const parts = [
+    { prompt: "Why?", kcId: MAP.thrust, form: "short", options: null },
+  ];
+  const ask = (sent: unknown) => [
+    {
+      toolName: "ask",
+      input: { leadIn: "Try this.", prompt: "A jet.", parts: sent },
+    },
+  ];
+  // Muse Ember has sent `parts` as a JSON string.
+  useMockModels({
+    chat: mockToolModel([ask(JSON.stringify(parts)), ask(parts)], ""),
+  });
+
+  await send({
+    chatId: randomUUID(),
+    courseId: COURSE,
+    message: userMessage("Quiz me"),
+  });
+
+  expect(toolError("ask")).toContain("Invalid input");
+  expect(db.tables.questions).toMatchObject([{ prompt: "A jet." }]);
+});
+
 test("a typed message is a side question: the Question stays open", async () => {
   const chatId = await useAskedChat();
 
@@ -265,6 +292,7 @@ test("a choice part stores its options, the picked option and the why; a pick ou
           {
             toolName: "ask",
             input: {
+              leadIn: "",
               prompt: "Two cases.",
               parts: [
                 {

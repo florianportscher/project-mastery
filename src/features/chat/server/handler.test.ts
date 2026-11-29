@@ -419,6 +419,7 @@ describe("a question", () => {
             {
               toolName: "ask",
               input: {
+                leadIn: "One to start with.",
                 prompt: "State the thrust equation.",
                 parts: [
                   {

@@ -233,6 +233,7 @@ describe("ask with a problemId", () => {
           {
             toolName: "ask",
             input: {
+              leadIn: "",
               prompt: "Compute the thrust.",
               parts: thrustPart,
               problemId,
@@ -363,6 +364,7 @@ describe("ask and grade on a generated Problem", () => {
           {
             toolName: "ask",
             input: {
+              leadIn: "",
               prompt: "Compute the thrust.",
               parts: thrustPart,
               problemId: id,
