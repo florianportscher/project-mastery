@@ -44,6 +44,8 @@ const ALLOWED_FILES = [
   "tools/garden/*.ts",
   // Allowlist of document files and its hooks (leak guards for real Materials).
   "tools/leak-guard/*.ts",
+  // Merge script that moves observations to to-test and fills the test run issue.
+  "tools/test-run/*.ts",
 ];
 
 /** Unit tests sit next to the file they test, under the same name. */

@@ -105,9 +105,10 @@ Staging (real data; reads, and REST writes for testing; from .env.local, ADR 002
                          cases repo and push it (also \`pnpm archive\`; docs/agents/cases.md)
   archive chat <chatId> [--note "…"]
                          keep a Chat, its Course's build and its model calls the same way
-  archive flagged        archive every Chat and map build the developer sent with
-                         "Send to developer" and set the flag's case id; a build flag
-                         is skipped when the Course was rebuilt since
+  archive runs           archive each closed Chat and finished map build of the
+                         maintainer (STAGING_MAINTAINER_EMAIL) that has no case, with
+                         its Session rating; add "Send to developer" notes to their
+                         cases and set the flags' case id
   case list              the archived cases, with their notes and observations
                          (also \`pnpm case\`; reads the cases repo only)
   case show <caseId> [section|calls]

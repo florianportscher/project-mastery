@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
   statSync,
@@ -15,10 +16,21 @@ import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 import {
   type ArchivedMaterial,
+  type Manifest,
   chatBundle,
   mapBundle,
   nextCaseId,
 } from "./archive-bundle";
+import {
+  appendNote,
+  type ArchivedRun,
+  type Build,
+  CASE_ID,
+  type Flag,
+  flagTarget,
+  runsToArchive,
+  type Session,
+} from "./archive-runs";
 import { AgentError } from "./config";
 import { fetchSnapshot, noKeys, observations, type Raw, UUID } from "./inspect";
 import { queryStaging, stagingEnv, writeStaging } from "./staging";
@@ -353,6 +365,10 @@ function chatCase(chatId: string, note: string | null, env: Env) {
       `chat_messages?chat_id=eq.${chatId}&select=*&order=created_at`,
       env,
     );
+    const [session] = await allRows<{
+      rating: number | null;
+      rating_note: string | null;
+    }>(`study_sessions?chat_id=eq.${chatId}&select=rating,rating_note`, env);
     const snapshot = await fetchSnapshot(chat.course_id, env);
     const chunks = await allRows<{ id: string; markdown: string }>(
       `chunks?course_id=eq.${chat.course_id}&select=id,markdown&order=id`,
@@ -376,6 +392,8 @@ function chatCase(chatId: string, note: string | null, env: Env) {
           caseId,
           note,
           archivedAt,
+          rating: session?.rating ?? null,
+          ratingNote: session?.rating_note ?? null,
           snapshot,
           chat,
           messages,
@@ -387,131 +405,161 @@ function chatCase(chatId: string, note: string | null, env: Env) {
   });
 }
 
-/** A row of `developer_flags` as `archive flagged` reads it. */
-export type Flag = {
-  id: string;
-  course_id: string | null;
-  chat_id: string | null;
-  note: string;
-  app_commit: string | null;
-  finished_at: string | null;
-};
-
-/** The Course's current build, as the snapshot reports it. */
-export type CurrentBuild = {
-  appCommit: string | null;
-  finishedAt: string | null;
-} | null;
-
-/**
- * What to do with one unarchived flag: archive a Chat or the build it was sent
- * for, or skip it. A map build flag is refused when the Course's current
- * build is another one, so a rebuild is never archived under an old note.
- */
-export function flagAction(
-  flag: Flag,
-  current: CurrentBuild,
-):
-  | { action: "chat"; chatId: string }
-  | { action: "map"; courseId: string }
-  | { action: "lost" }
-  | { action: "stale"; reason: string } {
-  if (!flag.course_id) return { action: "lost" };
-  if (flag.chat_id) return { action: "chat", chatId: flag.chat_id };
-  const time = (value: string | null) =>
-    value === null ? null : Date.parse(value);
-  const same =
-    current !== null &&
-    current.appCommit === flag.app_commit &&
-    time(current.finishedAt) === time(flag.finished_at);
-  if (!same)
-    return {
-      action: "stale",
-      reason: current
-        ? `the Course was rebuilt since (flagged commit ${flag.app_commit ?? "-"} finished ${flag.finished_at ?? "-"}, now commit ${current.appCommit ?? "-"} finished ${current.finishedAt ?? "-"})`
-        : "the Course has no build any more",
+/** The maintainer's account on staging: `STAGING_MAINTAINER_EMAIL`'s user id. */
+async function maintainerId(email: string, env: Env): Promise<string> {
+  const { url, secretKey } = stagingEnv(env);
+  for (let page = 1; ; page++) {
+    const response = await fetch(
+      `${url}/auth/v1/admin/users?page=${page}&per_page=200`,
+      { headers: { apikey: secretKey, Authorization: `Bearer ${secretKey}` } },
+    );
+    if (!response.ok)
+      throw new AgentError(
+        `Staging auth returned ${response.status}: ${(await response.text()).slice(0, 300)}`,
+      );
+    const { users } = (await response.json()) as {
+      users: Array<{ id: string; email?: string }>;
     };
-  return { action: "map", courseId: flag.course_id };
-}
-
-async function markFlag(id: string, caseId: string, env: Env): Promise<void> {
-  await writeStaging(
-    `PATCH developer_flags?id=eq.${id}`,
-    JSON.stringify({ case_id: caseId }),
-    env,
-  );
-}
-
-/** One flag's line for the report, archiving it when it can be. */
-async function archiveFlag(flag: Flag, env: Env): Promise<string> {
-  const label = flag.chat_id
-    ? `Chat ${flag.chat_id}`
-    : `build of Course ${flag.course_id ?? "(deleted)"}`;
-  const snapshot = flag.course_id
-    ? await fetchSnapshot(flag.course_id, env)
-    : null;
-  const build = snapshot?.build;
-  const todo = flagAction(
-    flag,
-    build
-      ? { appCommit: build.appCommit ?? null, finishedAt: build.finishedAt }
-      : null,
-  );
-  if (todo.action === "lost") {
-    return `${label}: lost, its Course was deleted`;
-  }
-  if (todo.action === "stale") {
-    const root = path.join(real(casesDir(env)), "cases");
-    const would = nextCaseId(
-      existsSync(root) ? readdirSync(root) : [],
-      new Date().toISOString().slice(0, 10),
-      "map",
+    const found = users.find(
+      (u) => u.email?.toLowerCase() === email.toLowerCase(),
     );
-    return `${label}: not archived, ${todo.reason}. It would have been case ${would}.`;
+    if (found) return found.id;
+    if (users.length < 200)
+      throw new AgentError(`No user ${email} on staging.`);
   }
-  const note = flag.note || null;
-  const { caseId } =
-    todo.action === "chat"
-      ? await chatCase(todo.chatId, note, env)
-      : await courseCase(todo.courseId, note, env);
-  try {
-    await markFlag(flag.id, caseId, env);
-  } catch (error) {
-    // The case is pushed: name it, so the flag can be set by hand.
-    throw new Error(
-      `case ${caseId} was archived but the flag was not marked (${error instanceof Error ? error.message : String(error)}); set developer_flags.case_id by hand`,
-    );
-  }
-  return `${label}: case ${caseId}`;
 }
 
-/**
- * `pnpm archive flagged`: archives each developer flag that has no case yet,
- * with its note, and sets the flag's `case_id`. One line per flag.
- */
-async function archiveFlagged(env: Env): Promise<string> {
+/** The runs the cases repo already keeps, read from the manifests. */
+function archivedRuns(env: Env): ArchivedRun[] {
+  const root = path.join(real(casesDir(env)), "cases");
+  if (!existsSync(root)) return [];
+  return readdirSync(root).flatMap((id) => {
+    const file = path.join(root, id, "manifest.json");
+    if (!existsSync(file)) return [];
+    const m = JSON.parse(readFileSync(file, "utf8")) as Manifest;
+    return [
+      {
+        caseId: id,
+        kind: m.kind,
+        courseId: m.course.id,
+        chatId: m.chat?.id ?? null,
+        startedAt: m.run.startedAt,
+        finishedAt: m.run.finishedAt,
+      },
+    ];
+  });
+}
+
+/** Adds a flag's note to the case's manifest, commits and pushes. */
+function appendCaseNote(caseId: string, flagNote: string, env: Env): void {
+  if (!CASE_ID.test(caseId)) throw new AgentError(`Not a case id: ${caseId}`);
+  const dir = real(casesDir(env));
+  const relative = path.join("cases", caseId, "manifest.json");
+  const file = path.join(dir, relative);
+  const manifest = JSON.parse(readFileSync(file, "utf8")) as Manifest;
+  writeFileSync(
+    file,
+    `${JSON.stringify({ ...manifest, note: appendNote(manifest.note, flagNote) }, null, 2)}\n`,
+  );
+  git(dir, ["add", "--", relative]);
+  git(dir, [
+    "commit",
+    "--quiet",
+    "-m",
+    `case ${caseId}: note from Send to developer`,
+    "--",
+    relative,
+  ]);
+  git(dir, ["push", "--quiet", "origin", "HEAD:main"]);
+}
+
+/** Adds each unmarked flag's note to its case and marks the flag. One line per flag. */
+async function noteFlags(env: Env): Promise<string[]> {
   const flags = await allRows<Flag>(
-    "developer_flags?case_id=is.null&select=id,course_id,chat_id,note,app_commit,finished_at&order=created_at",
+    "developer_flags?case_id=is.null&select=id,course_id,chat_id,note,finished_at&order=created_at",
     env,
   );
-  if (flags.length === 0) return "no flagged runs waiting";
+  const cases = archivedRuns(env);
   const lines: string[] = [];
   for (const flag of flags) {
+    const label = flag.chat_id
+      ? `flag on Chat ${flag.chat_id}`
+      : `flag on the build of Course ${flag.course_id ?? "(deleted)"}`;
+    const todo = flagTarget(flag, cases);
+    if (todo.action === "lost") {
+      lines.push(`${label}: lost, its Course was deleted`);
+      continue;
+    }
+    if (todo.action === "wait") {
+      lines.push(`${label}: waits, ${todo.reason}`);
+      continue;
+    }
     try {
-      lines.push(await archiveFlag(flag, env));
+      if (flag.note.trim()) appendCaseNote(todo.caseId, flag.note, env);
+      await writeStaging(
+        `PATCH developer_flags?id=eq.${flag.id}`,
+        JSON.stringify({ case_id: todo.caseId }),
+        env,
+      );
+      lines.push(`${label}: note added to case ${todo.caseId}`);
     } catch (error) {
       lines.push(
-        `flag ${flag.id}: failed, ${error instanceof Error ? error.message : String(error)}`,
+        `${label}: failed, ${error instanceof Error ? error.message : String(error)}`,
       );
     }
   }
-  return lines.join("\n");
+  return lines;
+}
+
+/**
+ * `pnpm archive runs`: archives each Chat of the maintainer's account whose
+ * session closed and each finished map build of their Courses that has no
+ * case, then adds the notes of **Send to developer** flags to their cases.
+ */
+async function archiveRuns(env: Env): Promise<string> {
+  const email = env.STAGING_MAINTAINER_EMAIL;
+  if (!email)
+    return "STAGING_MAINTAINER_EMAIL is not set in .env.local: nothing was archived.";
+  const owner = await maintainerId(email, env);
+  const [sessions, builds] = await Promise.all([
+    allRows<Session>(
+      `study_sessions?owner=eq.${owner}&chat_id=not.is.null&select=chat_id,closed_at&order=started_at`,
+      env,
+    ),
+    allRows<Build>(
+      `knowledge_map_builds?owner=eq.${owner}&select=course_id,started_at,finished_at&order=started_at`,
+      env,
+    ),
+  ]);
+  const todo = runsToArchive(sessions, builds, archivedRuns(env));
+  const lines: string[] = [];
+  const run = async (label: string, archiveOne: () => Promise<string>) => {
+    try {
+      lines.push(`${label}: case ${await archiveOne()}`);
+    } catch (error) {
+      lines.push(
+        `${label}: failed, ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  };
+  for (const chatId of todo.chats)
+    await run(
+      `Chat ${chatId}`,
+      async () => (await chatCase(chatId, null, env)).caseId,
+    );
+  for (const courseId of todo.courses)
+    await run(
+      `build of Course ${courseId}`,
+      async () => (await courseCase(courseId, null, env)).caseId,
+    );
+  lines.push(...(await noteFlags(env)));
+  return lines.length ? lines.join("\n") : "no runs waiting";
 }
 
 const USAGE =
-  'Usage: pnpm archive <course|chat> <id> [--note "…"] | pnpm archive flagged';
+  'Usage: pnpm archive <course|chat> <id> [--note "…"] | pnpm archive runs';
 
-/** `pnpm archive course <courseId> [--note "…"]`, `pnpm archive chat <chatId> [--note "…"]`. */
+/** `pnpm archive course <courseId> [--note "…"]`, `pnpm archive chat <chatId> [--note "…"]`, `pnpm archive runs`. */
 export async function archive(
   args: string[],
   env: Env = process.env,
@@ -522,7 +570,7 @@ export async function archive(
     options: { note: { type: "string" } },
   });
   const [kind, id] = positionals;
-  if (kind === "flagged") return archiveFlagged(env);
+  if (kind === "runs") return archiveRuns(env);
   if (!id) throw new AgentError(USAGE);
   const note = values.note ?? null;
   if (kind === "course") return archiveCourse(id, note, env);

@@ -49,22 +49,22 @@ In an agent worktree the local database is shared: see [worktrees.md](worktrees.
 
 `pnpm -s agent help` is the full, current list and the only place that explains each subcommand. In short:
 
-| Command                                                            | What it does                                                                                                                |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm -s agent up` · `down` · `status`                             | Start and stop the local stack and dev server                                                                               |
-| `pnpm -s agent up --mock-fault <error\|timeout\|empty\|malformed>` | Restart the dev server so every mock model call fails that way; `up` alone turns it off                                     |
-| `pnpm -s agent login` · `open` · `act`                             | Drive the app in a browser as a test user, with compact page snapshots                                                      |
-| `pnpm -s agent check` · `sql` · `mail`                             | Compile and runtime errors, SQL with Row Level Security, the latest email                                                   |
-| `pnpm -s agent staging*`                                           | Read the staging project, and write to it for testing ([ADR 0029](../adr/0029-agent-writes-to-staging.md))                  |
-| `pnpm -s agent staging-reset-map <id>`                             | Archive, then delete a Course's whole map build on staging; Materials and chunks stay                                       |
-| `pnpm archive course <courseId> [--note "…"]`                      | Keep a Course's current map build as a case in the private cases repo ([cases.md](cases.md))                                |
-| `pnpm archive chat <chatId> [--note "…"]`                          | Keep a Chat, its Course's build snapshot and its model calls as a case                                                      |
-| `pnpm archive flagged`                                             | Archive every Chat and map build sent with "Send to developer", notes in the manifests; `/sitting` runs it first            |
-| `pnpm -s case list` · `show <caseId>` · `call <caseId> <callId>`   | Read archived cases: a Chat's transcript with its call ids, a map build as `inspect` shows it, one call's prompt and answer |
-| `pnpm -s case scan <caseId>…` · `cards <caseId>`                   | Chat cases' numbers side by side; a Chat's Questions and their slides, without answers or grades                            |
-| `pnpm -s case cite <caseId> <issue>…`                              | Record the observation issues a case shows in its manifest                                                                  |
-| `pnpm -s agent inspect <courseId>`                                 | A Course's stored map build and its model calls as text: the first stop for a wrong map                                     |
-| `pnpm -s agent walk <dir>` · `walk diff <a> <b>`                   | Seed data, snapshot every page as `student` (main pages as `classmate`); `diff` prints `same: N pages` or each changed page |
+| Command                                                            | What it does                                                                                                                                                                                                                 |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm -s agent up` · `down` · `status`                             | Start and stop the local stack and dev server                                                                                                                                                                                |
+| `pnpm -s agent up --mock-fault <error\|timeout\|empty\|malformed>` | Restart the dev server so every mock model call fails that way; `up` alone turns it off                                                                                                                                      |
+| `pnpm -s agent login` · `open` · `act`                             | Drive the app in a browser as a test user, with compact page snapshots                                                                                                                                                       |
+| `pnpm -s agent check` · `sql` · `mail`                             | Compile and runtime errors, SQL with Row Level Security, the latest email                                                                                                                                                    |
+| `pnpm -s agent staging*`                                           | Read the staging project, and write to it for testing ([ADR 0029](../adr/0029-agent-writes-to-staging.md))                                                                                                                   |
+| `pnpm -s agent staging-reset-map <id>`                             | Archive, then delete a Course's whole map build on staging; Materials and chunks stay                                                                                                                                        |
+| `pnpm archive course <courseId> [--note "…"]`                      | Keep a Course's current map build as a case in the private cases repo ([cases.md](cases.md))                                                                                                                                 |
+| `pnpm archive chat <chatId> [--note "…"]`                          | Keep a Chat, its Course's build snapshot and its model calls as a case                                                                                                                                                       |
+| `pnpm archive runs`                                                | Archive each closed Chat and finished map build of the maintainer (`STAGING_MAINTAINER_EMAIL`) without a case, with its Session rating; add "Send to developer" notes to their cases; `/sitting` and `/analyze` run it first |
+| `pnpm -s case list` · `show <caseId>` · `call <caseId> <callId>`   | Read archived cases: a Chat's transcript with its call ids, a map build as `inspect` shows it, one call's prompt and answer                                                                                                  |
+| `pnpm -s case scan <caseId>…` · `cards <caseId>`                   | Chat cases' numbers side by side; a Chat's Questions and their slides, without answers or grades                                                                                                                             |
+| `pnpm -s case cite <caseId> <issue>…` · `analyzed <caseId>`        | Record the observation issues a case shows in its manifest · set its `analyzedAt`                                                                                                                                            |
+| `pnpm -s agent inspect <courseId>`                                 | A Course's stored map build and its model calls as text: the first stop for a wrong map                                                                                                                                      |
+| `pnpm -s agent walk <dir>` · `walk diff <a> <b>`                   | Seed data, snapshot every page as `student` (main pages as `classmate`); `diff` prints `same: N pages` or each changed page                                                                                                  |
 
 ## Live AI and evals
 
@@ -84,22 +84,22 @@ These call real models and cost money; read [live-ai.md](live-ai.md) first.
 
 Started in a Claude Code session. They live in `.claude/skills/`.
 
-| Skill                 | What it does                                                                                 |
-| --------------------- | -------------------------------------------------------------------------------------------- |
-| `/sitting`            | Goes through the PRs and the inbox with you and lines up the next shift                      |
-| `/to-spec`            | Turns a grilling session's decisions into a one-page spec issue                              |
-| `/analyze`            | Turns archived cases into observation issues with their layer, without fixes (Opus)          |
-| `/build`              | Builds queued issues end to end, one worktree each, and opens PRs                            |
-| `/garden`             | Simplifies the most changed areas structure first, hunts their bugs on mock AI, opens one PR |
-| `/grilling`           | Stress-tests a plan or decision by questioning you                                           |
-| `/wait-what`          | Re-pitches the last message when it did not land                                             |
-| `/reality-check`      | Tests the product and `ROADMAP.md` against evidence, writes `docs/reality-checks/`           |
-| `/showcase`           | Brings README, screenshots, demo and repo description up to date                             |
-| `/run-app`            | Runs and drives the app with `pnpm -s agent`                                                 |
-| `/domain-modeling`    | Edits `GLOSSARY.md` and the ADRs                                                             |
-| `/langfuse`           | Reads and changes Langfuse data and docs                                                     |
-| `/writing-for-agents` | Rules for writing skills, `AGENTS.md` and `CLAUDE.md`                                        |
-| `/retro`              | Reviews recent agent runs. Parked until launch                                               |
+| Skill                 | What it does                                                                                                                                          |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/sitting`            | Goes through the PRs and the inbox with you and lines up the next shift                                                                               |
+| `/to-spec`            | Turns a grilling session's decisions into a one-page spec issue                                                                                       |
+| `/analyze`            | Turns archived cases into observation issues with their layer, without fixes, and closes, reopens or keeps fixed observations and the test run (Opus) |
+| `/build`              | Builds queued issues end to end, one worktree each, and opens PRs                                                                                     |
+| `/garden`             | Simplifies the most changed areas structure first, hunts their bugs on mock AI, opens one PR                                                          |
+| `/grilling`           | Stress-tests a plan or decision by questioning you                                                                                                    |
+| `/wait-what`          | Re-pitches the last message when it did not land                                                                                                      |
+| `/reality-check`      | Tests the product and `ROADMAP.md` against evidence, writes `docs/reality-checks/`                                                                    |
+| `/showcase`           | Brings README, screenshots, demo and repo description up to date                                                                                      |
+| `/run-app`            | Runs and drives the app with `pnpm -s agent`                                                                                                          |
+| `/domain-modeling`    | Edits `GLOSSARY.md` and the ADRs                                                                                                                      |
+| `/langfuse`           | Reads and changes Langfuse data and docs                                                                                                              |
+| `/writing-for-agents` | Rules for writing skills, `AGENTS.md` and `CLAUDE.md`                                                                                                 |
+| `/retro`              | Reviews recent agent runs. Parked until launch                                                                                                        |
 
 ## Scripts the skills call
 

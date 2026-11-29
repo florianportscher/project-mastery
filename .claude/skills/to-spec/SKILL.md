@@ -52,6 +52,10 @@ What was cut or deferred and why, one line each, so each can become its own issu
 
 1. A step on the preview, and what the user should see.
 
+## Test run
+
+`Tutoring` or `Map build` on the first line, then one `Targets #n` line per observation the spec fixes and `Watch for:` lines in Student words for what the next run should show. `None` when the spec fixes no observation or changes neither tutoring nor map building. Observations never go in `Closes`.
+
 ## Build decisions
 
 Every decision the builder must not guess, each with its reason: modules and interfaces, schema with RLS, states and transitions, model task and cost accounting, failure and overlap behaviour. Group them under `###` subheadings when there are more than about eight.

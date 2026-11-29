@@ -1,0 +1,26 @@
+name: Staging branch
+
+# Every commit on `main` is pushed to the branch `staging`. Vercel builds that
+# branch as a Preview on the staging project, so its branch alias is one fixed
+# address that always runs the newest `main` (docs/agents/cases.md).
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: staging-branch
+  cancel-in-progress: false
+
+jobs:
+  push:
+    name: Push main to staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Push
+        run: git push --force origin HEAD:refs/heads/staging
