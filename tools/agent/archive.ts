@@ -25,6 +25,7 @@ import {
   appendNote,
   type ArchivedRun,
   type Build,
+  CASE_ID,
   type Flag,
   flagTarget,
   runsToArchive,
@@ -451,6 +452,7 @@ function archivedRuns(env: Env): ArchivedRun[] {
 
 /** Adds a flag's note to the case's manifest, commits and pushes. */
 function appendCaseNote(caseId: string, flagNote: string, env: Env): void {
+  if (!CASE_ID.test(caseId)) throw new AgentError(`Not a case id: ${caseId}`);
   const dir = real(casesDir(env));
   const relative = path.join("cases", caseId, "manifest.json");
   const file = path.join(dir, relative);

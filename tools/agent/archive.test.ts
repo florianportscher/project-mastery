@@ -3,6 +3,8 @@ import { checkCasesRepo } from "./archive";
 import {
   appendNote,
   type ArchivedRun,
+  CASE_ID,
+  cleanNote,
   type Flag,
   flagTarget,
   runsToArchive,
@@ -107,6 +109,18 @@ describe("flagTarget", () => {
 
   it("reports a flag whose Course is gone as lost", () => {
     expect(flagTarget({ ...flag, course_id: null }, []).action).toBe("lost");
+  });
+});
+
+describe("note and case id validation", () => {
+  it("keeps newline and tab, drops other control characters, caps the length", () => {
+    expect(cleanNote("a\tb\r\nc\u0000\u001bd\u0007")).toBe("a\tb\ncd");
+    expect(cleanNote("x".repeat(1500))).toHaveLength(1000);
+  });
+  it("accepts case ids and rejects paths", () => {
+    expect(CASE_ID.test("2026-11-29-chat-1")).toBe(true);
+    expect(CASE_ID.test("../2026-11-29-chat-1")).toBe(false);
+    expect(CASE_ID.test("2026-11-29-chat-1/../../x")).toBe(false);
   });
 });
 

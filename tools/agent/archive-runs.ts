@@ -100,6 +100,23 @@ export function flagTarget(
       };
 }
 
-/** A note with a flag's note added below it. */
+/** A case id as `nextCaseId` makes it, e.g. 2026-11-29-chat-1. */
+export const CASE_ID = /^\d{4}-\d{2}-\d{2}-(map|chat)-\d+$/;
+
+const MAX_NOTE = 1000;
+
+/** A flag's note as plain text: control characters other than newline and tab removed, trimmed, capped. */
+export const cleanNote = (note: string) =>
+  Array.from(note.replace(/\r\n?/g, "\n"))
+    .filter((ch) => {
+      const c = ch.codePointAt(0)!;
+      if (c === 9 || c === 10) return true;
+      return c > 31 && !(c >= 127 && c <= 159) && c !== 0x2028 && c !== 0x2029;
+    })
+    .join("")
+    .trim()
+    .slice(0, MAX_NOTE);
+
+/** A note with a flag's cleaned note added below it. */
 export const appendNote = (note: string | null, flagNote: string) =>
-  [note, flagNote.trim()].filter(Boolean).join("\n");
+  [note, cleanNote(flagNote)].filter(Boolean).join("\n");
