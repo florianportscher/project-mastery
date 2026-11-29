@@ -8,7 +8,7 @@ Verified on 2026-10-25 with the installed `mathjs` (15.x) under Node, for M5b (#
 - `import(...)` is undefined in the expression language, and the parser has no access to JavaScript.
 - A self-recursive function (`f(x) = f(x) + 1`) throws `RangeError` after about 25 ms. `zeros(3000,3000)` takes about 40 ms, and `sum(map(range(1,1e6), f(x)=x^2))` about 160 ms, so a larger range can stall the thread: run programs under a time limit.
 - `derivative('x^2*sin(x)', 'x')` works; there is no equation solver.
-- **A worker thread's `resourceLimits` don't contain a large allocation.** `sum(range(1, 1e8))` in a worker with `maxOldGenerationSizeMb: 256` hits V8's fatal out-of-memory and aborts the whole Node process (Node 24). The runner therefore evaluates each program in its own `node -e` process with `--max-old-space-size`, which only takes itself down; spawning it and loading mathjs costs about 0.4 s.
+- **A worker thread's `resourceLimits` don't contain a large allocation.** `sum(range(1, 1e8))` in a worker with `maxOldGenerationSizeMb: 256` hits V8's fatal out-of-memory and aborts the whole Node process (Node 24). The runner therefore evaluates each program in its own `node --input-type=module -e` process (mathjs imported as ESM: a deployed function ships only the ESM files, so `require` fails there) with `--max-old-space-size`, which only takes itself down; spawning it and loading mathjs costs about 0.4 s.
 - `math.Unit.isValuelessUnit(name)` tells a unit name (`m`, `km`, `N`, `g`, `T`) from a free one (`a`, `thrust`); a parsed program's `AssignmentNode`s and `FunctionAssignmentNode`s carry the assigned `name`.
 
 Verified on 2026-11-06 for the answer keys (#249):

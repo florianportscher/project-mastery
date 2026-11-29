@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from "vitest";
 import {
   MAX_PROGRAM_LENGTH,
   mathRunner,
+  runInProcess,
 } from "@/features/study/server/math-runner";
 
 vi.mock("server-only", () => ({}));
@@ -70,6 +71,15 @@ describe("mathRunner", () => {
       error: expect.stringMatching(/out of memory|ran longer than 2 s/),
     });
     expect((await run(thrust)).ok).toBe(true);
+  });
+
+  test("says so when the process fails before it is ready", async () => {
+    await expect(
+      runInProcess("x = 1", [], 'throw new Error("no mathjs");'),
+    ).resolves.toEqual({
+      ok: false,
+      error: "The math runner could not start.",
+    });
   });
 
   test("fails a program over the length cap", async () => {

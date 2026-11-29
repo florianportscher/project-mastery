@@ -61,13 +61,15 @@ export type MathRunner = {
 };
 
 /**
- * The runner process's source, as CommonJS passed to `node -e` so it loads
- * the same under Next.js, Vitest and the smoke checks: it sends `ready` once mathjs
+ * The runner process's source, an ES module passed to
+ * `node --input-type=module -e`. It imports mathjs as ESM, the files that
+ * the server's own import makes tracing ship (a `require` needs mathjs's
+ * CommonJS files, which a deployed function lacks). It sends `ready` once mathjs
  * has loaded, takes one program, and sends the run's result. Every failure
  * rule but the length and time limits is here.
  */
 const RUNNER_SOURCE = String.raw`
-const math = require("mathjs");
+import * as math from "mathjs";
 process.send({ type: "ready" });
 const done = (result) => process.send({ type: "done", result });
 const fail = (error) => done({ ok: false, error });
@@ -176,9 +178,11 @@ type RunnerMessage = { type: "ready" } | { type: "done"; result: ProgramRun };
  * allocation such as `range(1, 1e8)`, whose out-of-memory error aborts the
  * whole server, while a process only takes itself down.
  */
-function runInProcess(
+export function runInProcess(
   program: string,
   answers: DeclaredAnswer[] = [],
+  /** Only tests pass another source, to see how a failing process reports. */
+  source: string = RUNNER_SOURCE,
 ): Promise<ProgramRun> {
   if (program.length > MAX_PROGRAM_LENGTH) {
     return Promise.resolve(
@@ -190,14 +194,21 @@ function runInProcess(
   return new Promise((resolve) => {
     const child = spawn(
       process.execPath,
-      [`--max-old-space-size=${MAX_HEAP_MB}`, "-e", RUNNER_SOURCE],
+      [
+        `--max-old-space-size=${MAX_HEAP_MB}`,
+        "--input-type=module",
+        "-e",
+        source,
+      ],
       // No environment, so a program can never reach the server's secrets.
       {
         env: { NODE_ENV: "production" },
-        stdio: ["ignore", "ignore", "ignore", "ipc"],
+        // stderr goes to the server log, so a start failure shows its cause.
+        stdio: ["ignore", "ignore", "inherit", "ipc"],
       },
     );
     let settled = false;
+    let ready = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const finish = (run: ProgramRun) => {
       if (settled) return;
@@ -212,6 +223,7 @@ function runInProcess(
     );
     child.on("message", (message: RunnerMessage) => {
       if (message.type === "done") return finish(message.result);
+      ready = true;
       clearTimeout(timer);
       timer = setTimeout(
         () =>
@@ -230,11 +242,15 @@ function runInProcess(
     child.on("exit", () =>
       finish(
         failed(
-          "The program stopped without a result: it may have run out of memory.",
+          ready
+            ? "The program stopped without a result: it may have run out of memory."
+            : "The math runner could not start.",
         ),
       ),
     );
   });
 }
 
-export const mathRunner: MathRunner = { run: runInProcess };
+export const mathRunner: MathRunner = {
+  run: (program, answers) => runInProcess(program, answers),
+};
