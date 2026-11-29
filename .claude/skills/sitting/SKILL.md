@@ -14,7 +14,7 @@ You run the user's sitting: they decide what happens to the waiting PRs, sort th
    - **The user says it here:** post their words on the PR, starting with `**Maintainer, in /sitting:**` (`gh pr comment`), so the shift finds them, and queue the PR.
    - **A comment asks for more than the PR set out to do:** the user chooses: merge it and shape the rest in step 3, or close it and shape it again.
 
-2. **Triage.** List what waits for the user, one line each, grouped by area: `status: blocked` issues first, then the inbox (`status: triage`) and the open `verify` checks. Also list the open `ready-for-agent` issues (`gh issue list --label ready-for-agent`) as already queued, so the user sees everything the next shift would build. For each, the user strikes it, keeps it or promotes it.
+2. **Triage.** List what waits for the user, one line each, grouped by area: `maintainer` issues first, then the inbox (`status: triage`) and the open `verify` checks. Also list the open `ready-for-agent` issues (`gh issue list --label ready-for-agent`) as already queued, so the user sees everything the next shift would build. For each, the user strikes it, keeps it or promotes it.
    - **Struck:** close it as not planned.
    - **Kept** nits and checks become one batch spec, in the template of [`/to-spec`](../to-spec/SKILL.md): a line in `Behaviour` and a step in `Try it` per item, and one `sonnet` slice with a commit per item. Label it `ready-for-agent` and close the single issues with a link to it.
    - **Promoted:** it needs a spec of its own, in the next step.
