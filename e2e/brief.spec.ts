@@ -81,8 +81,9 @@ test.describe("signed in", () => {
     await expect(log.getByText(/looks like an old exam/)).toHaveCount(1);
 
     const panel = await openBriefData(page);
-    await expect(
-      panel.getByRole("region", { name: "Old exams" }).getByText("None"),
-    ).toBeVisible();
+    // The panel leaves an empty section out.
+    await expect(panel.getByRole("region", { name: "Old exams" })).toHaveCount(
+      0,
+    );
   });
 });
