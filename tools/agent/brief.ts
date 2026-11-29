@@ -13,7 +13,7 @@
  * so the briefing fits one terminal screen.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { maintainerId } from "./archive";
 import { queryStagingSql } from "./staging";
@@ -21,7 +21,7 @@ import { queryStagingSql } from "./staging";
 const DAY = 86_400_000;
 
 /** Due thresholds: days since the newest report, or PRs merged since. */
-export const DUE = {
+const DUE = {
   retroDays: 14,
   realityDays: 14,
   realityPrs: 15,
@@ -92,7 +92,7 @@ export function planMilestones(
   return changes;
 }
 
-export function describeChange(c: MilestoneChange): string {
+function describeChange(c: MilestoneChange): string {
   if (c.number === undefined) return `created milestone "${c.title}"`;
   const what = [
     c.state === "closed" && "closed (no longer under Now)",
@@ -101,7 +101,7 @@ export function describeChange(c: MilestoneChange): string {
   return `milestone "${c.title}": ${what.join(", ")}`;
 }
 
-export function daysBetween(from: string, to: string): number {
+function daysBetween(from: string, to: string): number {
   return Math.floor((Date.parse(to) - Date.parse(from)) / DAY);
 }
 
@@ -202,16 +202,16 @@ export function observationsSince(obs: Observation[], since: string) {
   };
 }
 
-export type Rating = { at: string; rating: number; course: string };
-export type Pr = {
+type Rating = { at: string; rating: number; course: string };
+type Pr = {
   number: number;
   title: string;
   preview?: string;
   labels: string[];
 };
-export type Issue = { number: number; title: string; body: string };
+type Issue = { number: number; title: string; body: string };
 
-export type Brief = {
+type Brief = {
   since: string;
   firstRun: boolean;
   now: NowItem[];
@@ -234,7 +234,7 @@ const refs = (ns: number[]) =>
   ns.length ? ns.map((n) => `#${n}`).join(" ") : "none";
 
 /** The briefing, about 40 lines. */
-export function renderBrief(b: Brief): string[] {
+function renderBrief(b: Brief): string[] {
   const out: string[] = [];
   for (const item of b.now) {
     const m = b.milestones.find((e) => e.title === item.name);
@@ -476,10 +476,14 @@ export async function brief(): Promise<string> {
     "sitting-last",
   );
   const nowIso = new Date().toISOString();
-  const firstRun = !existsSync(mark);
-  const since = firstRun
-    ? new Date(Date.now() - 7 * DAY).toISOString()
-    : readFileSync(mark, "utf8").trim();
+  let last = "";
+  try {
+    last = readFileSync(mark, "utf8").trim();
+  } catch {
+    // no mark yet: first briefing
+  }
+  const firstRun = last === "";
+  const since = firstRun ? new Date(Date.now() - 7 * DAY).toISOString() : last;
 
   let ref = "origin/main";
   try {
@@ -572,6 +576,8 @@ export async function brief(): Promise<string> {
       "number",
     ]).map((i) => i.number),
   };
-  writeFileSync(mark, `${nowIso}\n`);
+  const tmp = `${mark}.${process.pid}.tmp`;
+  writeFileSync(tmp, `${nowIso}\n`);
+  renameSync(tmp, mark);
   return renderBrief(brief).join("\n");
 }
