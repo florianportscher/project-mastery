@@ -14,13 +14,18 @@ const nextConfig: NextConfig = {
   // so tracing ships its ESM files in node_modules, which the math runner's
   // own process imports (src/features/study/server/math-runner.ts).
   serverExternalPackages: ["@napi-rs/canvas", "pdfjs-dist", "mathjs"],
-  // Font and character map files are read at runtime, so tracing cannot see
-  // them; without them a deployed function renders pages with no text.
   outputFileTracingIncludes: {
+    // Font and character map files are read at runtime, so tracing cannot
+    // see them; without them a deployed function renders pages with no text.
+    // mathjs's package.json brings the `node_modules/mathjs` link, which the
+    // math runner's process resolves `mathjs` through: the server reaches
+    // mathjs through a hashed link of its own, so tracing ships no plain one.
     "/.well-known/workflow/v1/flow": [
       "./node_modules/pdfjs-dist/standard_fonts/**",
       "./node_modules/pdfjs-dist/cmaps/**",
+      "./node_modules/mathjs/package.json",
     ],
+    "/api/chat": ["./node_modules/mathjs/package.json"],
   },
 };
 

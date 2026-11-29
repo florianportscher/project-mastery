@@ -86,10 +86,16 @@ describe("mathRunner", () => {
         [...args.slice(0, -1), 'throw new Error("no mathjs");'],
         options,
       )) as typeof childProcess.spawn);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(run("x = 1")).resolves.toEqual({
       ok: false,
       error: "The math runner could not start.",
     });
+    expect(log).toHaveBeenCalledWith(
+      "The math runner could not start:",
+      expect.stringContaining("no mathjs"),
+    );
+    log.mockRestore();
   });
 
   test("fails a program over the length cap", async () => {

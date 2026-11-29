@@ -20,6 +20,9 @@ const START_LIMIT_MS = 20_000;
 /** The runner process's heap, beyond which it dies and the run fails. */
 const MAX_HEAP_MB = 256;
 
+/** How much of the runner process's stderr a start failure logs. */
+const MAX_STDERR_LENGTH = 4_000;
+
 type DeclaredAnswer = {
   variable: string;
   /** A mathjs unit such as "kN" or "m/s^2"; null for a plain number. */
@@ -200,12 +203,18 @@ function runInProcess(
       // No environment, so a program can never reach the server's secrets.
       {
         env: { NODE_ENV: "production" },
-        // stderr goes to the server log, so a start failure shows its cause.
-        stdio: ["ignore", "ignore", "inherit", "ipc"],
+        // stderr is collected, so a start failure logs its cause: Vercel's
+        // logs miss what a child writes to an inherited stderr.
+        stdio: ["ignore", "ignore", "pipe", "ipc"],
       },
     );
     let settled = false;
     let ready = false;
+    let stderr = "";
+    child.stderr?.setEncoding("utf8");
+    child.stderr?.on("data", (chunk: string) => {
+      if (stderr.length < MAX_STDERR_LENGTH) stderr += chunk;
+    });
     let timer: ReturnType<typeof setTimeout> | undefined;
     const finish = (run: ProgramRun) => {
       if (settled) return;
@@ -236,15 +245,20 @@ function runInProcess(
     child.on("error", (error) =>
       finish(failed(`The math runner failed: ${error.message}`)),
     );
-    child.on("exit", () =>
-      finish(
-        failed(
-          ready
-            ? "The program stopped without a result: it may have run out of memory."
-            : "The math runner could not start.",
-        ),
-      ),
-    );
+    // "close", not "exit": it fires once stderr has been read to the end.
+    child.on("close", () => {
+      if (ready) {
+        return finish(
+          failed(
+            "The program stopped without a result: it may have run out of memory.",
+          ),
+        );
+      }
+      if (!settled) {
+        console.error("The math runner could not start:", stderr.trim());
+      }
+      finish(failed("The math runner could not start."));
+    });
   });
 }
 
