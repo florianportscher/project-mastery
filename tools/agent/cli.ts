@@ -40,12 +40,7 @@ import {
   resetStagingMap,
   writeStaging,
 } from "./staging";
-import {
-  examplesDir,
-  listExamples,
-  stagingAppEnv,
-  targetUrl,
-} from "./staging-app";
+import { stagingAppEnv, targetUrl } from "./staging-app";
 import { formatSqlResult } from "./sql-format";
 import {
   ensurePersonas,
@@ -95,8 +90,6 @@ Data
                          run SQL; --as applies Row Level Security for that user
   mail [email] [--body]  latest email (to <email>): subject and links
   users                  test users and their password
-  examples               the example Courses for agent test runs (MASTERY_EXAMPLES_DIR,
-                         default ~/mastery-examples): one folder each, with its files
 
 Staging (real data; reads, and REST writes for testing; from .env.local, ADR 0025, 0029)
   staging "<table>?<params>"
@@ -426,8 +419,6 @@ async function run(
       if (!args[0]) throw new AgentError("Usage: agent walk <dir>");
       return walk(path.resolve(args[0]), await requireDevServer(), login);
     }
-    case "examples":
-      return listExamples(examplesDir());
     case "users":
       return Object.entries(PERSONAS)
         .map(([name, { email }]) => `${name.padEnd(10)}${email}`)

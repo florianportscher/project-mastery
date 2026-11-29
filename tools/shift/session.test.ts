@@ -64,10 +64,7 @@ describe("waitForDone", () => {
     ]);
   });
 
-  it("fails when the session crashed or left the list", async () => {
-    await expect(
-      waitForDone("127a4c26", fake([agent("idle", "crashed")]).poll),
-    ).rejects.toThrow(/ended crashed; claude attach 127a4c26/);
+  it("fails when the session left the list", async () => {
     await expect(waitForDone("127a4c26", fake([]).poll)).rejects.toThrow(
       /not in claude agents/,
     );

@@ -23,9 +23,6 @@ export type Agent = {
   state?: string;
 };
 
-/** States after which a session never works again without a new prompt. */
-const FAILED = new Set(["failed", "crashed", "error", "killed", "stopped"]);
-
 /** The short id that `claude --bg` prints after "backgrounded". */
 export function parseBackgroundId(output: string): string | undefined {
   const plain = output.replace(/\u001b\[[0-9;]*m/g, "");
@@ -41,7 +38,7 @@ export type Poll = {
 
 /**
  * Polls until the session is idle with its turn done, and returns it. Throws
- * when it is gone from the list or ended in a failed state.
+ * when it is gone from the list.
  */
 export async function waitForDone(id: string, poll: Poll): Promise<Agent> {
   let last = "";
@@ -51,11 +48,6 @@ export async function waitForDone(id: string, poll: Poll): Promise<Agent> {
     const now = `${agent.status}/${agent.state ?? "?"}`;
     if (now !== last) poll.log(`session ${id}: ${now}`);
     last = now;
-    if (agent.state && FAILED.has(agent.state)) {
-      throw new Error(
-        `Session ${id} ended ${agent.state}; claude attach ${id} opens it.`,
-      );
-    }
     if (agent.status === "idle" && agent.state === "done") return agent;
     await poll.sleep(poll.intervalMs);
   }

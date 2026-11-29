@@ -4,6 +4,8 @@ disable-model-invocation: true
 description: "Bring the repository's public face up to date after larger changes: README, its diagrams and screenshot, demo, repo description. Run by the user, from time to time."
 ---
 
+**Started with `shift`**, from the shift, nobody answers: decide where something is open and note it in your last message.
+
 The README is a **landing page**: a visitor who knows nothing about the app skims it in two minutes and leaves knowing three things. Everything else lives in the docs it links to.
 
 ## The shape
