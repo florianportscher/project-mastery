@@ -1,6 +1,6 @@
 ---
 name: analyze
-description: "Turn archived cases (a Chat or a map build) into observation issues: what went wrong, why and in which layer, never the fix."
+description: "Turn archived cases (a Chat or a map build) into observation issues, and check fixed ones against them: what went wrong, why and in which layer, never the fix."
 model: opus
 disable-model-invocation: true
 ---
@@ -9,12 +9,18 @@ You analyse cases: Chats and map builds the user sent to the developer, kept in 
 
 ## Steps
 
-1. **Choose the cases.** The ones the user names, or else every case in `pnpm -s case list` that cites no observation yet. Run `pnpm archive runs` first, so runs not archived yet are among them.
+1. **Choose the cases.** The ones the user names, or else every case in `pnpm -s case list` not marked `analyzed`. Run `pnpm archive runs` first, so runs not archived yet are among them.
 2. **Read each case.** `pnpm -s case show <caseId>` prints a Chat's transcript with each reply's call ids and each Question's parts and grades, or a map build as `agent inspect` shows it. The manifest's note is what the user felt: each of its points is a lead. `pnpm -s case call <caseId> <callId>` prints one call's prompt and answer. To explain a mechanism, read how the prompt is built in [tutoring.md](../../../docs/features/tutoring.md) or [knowledge-map.md](../../../docs/features/knowledge-map.md) and the instructions in code. Judge a Chat against [good-tutoring.md](../../../docs/features/good-tutoring.md): its principles are the standard, and its signals are leads beyond the note. A Chat then goes through the four stages below before step 3.
-3. **Match open observations.** `gh issue list --label observation --state open`, then read the ones whose title is close. The same pattern on this case becomes a new **Seen on** line in that issue's body (`gh issue edit --body-file`), not a new issue.
-4. **File the rest** as [issue-tracker.md](../../../docs/agents/issue-tracker.md) defines an observation: what happens, for a Tutoring observation the good-tutoring principle it breaks (`GT-` id) and its **Layer** line, why as far as you understand it, why it matters, and **Seen on** with the kind of material, the case id and the call ids that show it. No Course name, no quote from a Material: the repo is public, and the leak guard refuses a body with one. Write each body to a file with the Write tool and pass it with a literal `--body-file` path, which the leak guard reads.
-5. **Cite them.** `pnpm -s case cite <caseId> <issue>…` records every issue the case shows, new and extended, in its manifest.
-6. **Report** a table of the issues with one line each and, for a Tutoring one, its layer; then, in one or two lines, which of them look like one cause; then what the run spent: Muse calls and their cost, the ceiling's model or agent. Name further calls worth replaying and let the user decide.
+3. **Compare with the test run.** The area is the case's kind: a Chat is **Tutoring**, a map build is **Map build**. The items are each `Targets #n` line of the open issue `Test run: <area>` (`gh issue list --label maintainer --state open`), whose fix PR merged before the case's run started (`run started` in `case show`; `gh pr view <pr> --json mergedAt`), and each observation of that area closed in the last 30 days (`gh issue list --label observation --state closed --search "closed:>=<date>"`, title starting with the area). Give each a verdict from the case's calls, naming the call ids:
+   - **Gone**: the run reached what the observation describes and it did not happen. Close it with `gh issue close <n> --comment "Gone in case <id> (calls …)"`, and take `to-test` off.
+   - **Seen again**: it happened. Add a **Seen on** line to its body with today's date, the case, the calls and the fix that did not hold; take `to-test` off; comment "Came back after #<pr> in case <id>"; reopen it if it is closed. Step 4 then adds nothing for it.
+   - **Not reached**: the run did not touch what it describes. Change nothing.
+   A `Watch for:` line gets what the case showed, as a line in the report and no action. A closed observation without a fix PR in its comments is judged like the others.
+4. **Match open observations.** `gh issue list --label observation --state open`, then read the ones whose title is close. The same pattern on this case becomes a new **Seen on** line in that issue's body (`gh issue edit --body-file`), not a new issue.
+5. **File the rest** as [issue-tracker.md](../../../docs/agents/issue-tracker.md) defines an observation: what happens, for a Tutoring observation the good-tutoring principle it breaks (`GT-` id) and its **Layer** line, why as far as you understand it, why it matters, and **Seen on** with the kind of material, the case id and the call ids that show it. No Course name, no quote from a Material: the repo is public, and the leak guard refuses a body with one. Write each body to a file with the Write tool and pass it with a literal `--body-file` path, which the leak guard reads.
+6. **Cite them.** `pnpm -s case cite <caseId> <issue>…` records every issue the case shows, new and extended, in its manifest.
+7. **Close the test run.** A case of the maintainer's account (not an agent's test run) closes the open `Test run: <area>` for its area: a comment with one verdict per item (gone, seen again, not reached, each watch line with what it showed) and `gh issue close`. When items were not reached, open the next `Test run: <area>` (label `maintainer`) with their `Targets` and `Watch for` lines copied. Then `pnpm -s case analyzed <caseId>`.
+8. **Report** a table of the issues with one line each and, for a Tutoring one, its layer; then, in one or two lines, which of them look like one cause; then what the run spent: Muse calls and their cost, the ceiling's model or agent. Name further calls worth replaying and let the user decide.
 
 The work is done when every point of the note and every problem you saw in the case is an observation, a **Seen on** line, or named in the report as not worth one, with the reason.
 

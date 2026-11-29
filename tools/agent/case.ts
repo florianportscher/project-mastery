@@ -28,7 +28,8 @@ import {
  * `pnpm case list | show <caseId> [section] | call <caseId> <callId>`: reads
  * the cases archived in the private cases repo (docs/agents/cases.md), as
  * text for analysis, from its files. `cite <caseId> <issue>…` records the
- * observation issues a case shows in its manifest and pushes the cases repo.
+ * observation issues a case shows in its manifest and pushes the cases repo;
+ * `analyzed <caseId>` sets its `analyzedAt` the same way.
  */
 
 type Env = Record<string, string | undefined>;
@@ -76,6 +77,8 @@ function headerLines(m: Manifest): string[] {
     `case ${m.caseId} · ${m.kind} · ${m.course.name} (${m.course.id})`,
     `shape: ${materials.length} Materials, ${pages} pages, ${languages.join("/") || "language unknown"}`,
     `archived ${m.archivedAt} · code ${m.appCommits.join(", ") || "unknown"} · ${m.models.join(", ")} · ${m.calls.archived} calls (${m.calls.missing} missing) · $${m.cost.toFixed(4)}`,
+    ...(m.run.startedAt ? [`run started ${m.run.startedAt}`] : []),
+    ...(m.rating ? [`rating: ${m.rating}/5 ${m.ratingNote ?? ""}`.trim()] : []),
     ...(m.observations.length > 0
       ? [`observations: ${m.observations.map((o) => `#${o}`).join(" ")}`]
       : []),
@@ -283,7 +286,7 @@ function list(env: Env): string {
       ) as Manifest;
       const obs = m.observations.map((o) => `#${o}`).join(" ");
       const note = (m.note ?? "").split("\n")[0]!;
-      const rating = m.rating ? `  ${m.rating}/5` : "";
+      const rating = `${m.rating ? `  ${m.rating}/5` : ""}${m.analyzedAt ? "  analyzed" : ""}`;
       return `${id}  ${m.course.name}  ${m.calls.archived} calls $${m.cost.toFixed(3)}${rating}${obs ? `  ${obs}` : ""}${note ? `  "${clip(note, 70)}"` : ""}`;
     })
     .join("\n");
@@ -344,32 +347,57 @@ export function citedObservations(
 
 /** Records observation issues in a case's manifest and pushes the cases repo. */
 function cite(caseId: string, issues: string[], env: Env): string {
-  const file = path.join(casesRoot(env), caseId, "manifest.json");
-  let manifest: Manifest;
+  const manifest = readManifest(caseId, env);
+  const observations = citedObservations(manifest.observations, issues);
+  const list = observations.map((o) => `#${o}`).join(" ");
+  if (observations.length === manifest.observations.length)
+    return `${caseId} already cites ${list}.`;
+  pushManifest(
+    caseId,
+    { ...manifest, observations },
+    `case ${caseId}: observations ${list}`,
+    env,
+  );
+  return `${caseId} cites ${list}; pushed.`;
+}
+
+/** Sets a case's `analyzedAt` to now (`/analyze` read it) and pushes the cases repo. */
+function markAnalyzed(caseId: string, env: Env): string {
+  const manifest = readManifest(caseId, env);
+  if (manifest.analyzedAt) return `${caseId} was already analyzed.`;
+  pushManifest(
+    caseId,
+    { ...manifest, analyzedAt: new Date().toISOString() },
+    `case ${caseId}: analyzed`,
+    env,
+  );
+  return `${caseId} marked analyzed; pushed.`;
+}
+
+function readManifest(caseId: string, env: Env): Manifest {
   try {
-    manifest = JSON.parse(readFileSync(file, "utf8")) as Manifest;
+    return JSON.parse(
+      readFileSync(path.join(casesRoot(env), caseId, "manifest.json"), "utf8"),
+    ) as Manifest;
   } catch {
     throw new AgentError(`No case ${caseId}.`);
   }
-  const observations = citedObservations(manifest.observations, issues);
-  if (observations.length === manifest.observations.length)
-    return `${caseId} already cites ${observations.map((o) => `#${o}`).join(" ")}.`;
-  writeFileSync(
-    file,
-    `${JSON.stringify({ ...manifest, observations }, null, 2)}\n`,
-  );
+}
+
+function pushManifest(
+  caseId: string,
+  manifest: Manifest,
+  message: string,
+  env: Env,
+): void {
+  const file = path.join(casesRoot(env), caseId, "manifest.json");
+  writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
   const repo = path.dirname(casesRoot(env));
   const git = (args: string[]) =>
     execFileSync("git", args, { cwd: repo, stdio: "ignore" });
   git(["add", path.relative(repo, file)]);
-  git([
-    "commit",
-    "-q",
-    "-m",
-    `case ${caseId}: observations ${observations.map((o) => `#${o}`).join(" ")}`,
-  ]);
+  git(["commit", "-q", "-m", message]);
   git(["push", "-q"]);
-  return `${caseId} cites ${observations.map((o) => `#${o}`).join(" ")}; pushed.`;
 }
 
 /** The numbers of Chat cases side by side (see `scanTable`). */
@@ -403,7 +431,7 @@ async function cardsOf(caseId: string, env: Env): Promise<string> {
 }
 
 const USAGE =
-  "Usage: pnpm case list | show <caseId> [section|calls] | scan <caseId>… | cards <caseId> | call <caseId> <callId> [--request] | cite <caseId> <issue>…";
+  "Usage: pnpm case list | show <caseId> [section|calls] | scan <caseId>… | cards <caseId> | call <caseId> <callId> [--request] | cite <caseId> <issue>… | analyzed <caseId>";
 
 export function caseCommand(
   args: string[],
@@ -416,6 +444,7 @@ export function caseCommand(
   if (what === "show" && caseId) return show(caseId, more, env);
   if (what === "cite" && caseId && more)
     return cite(caseId, args.slice(2), env);
+  if (what === "analyzed" && caseId) return markAnalyzed(caseId, env);
   if (what === "call" && caseId && more) {
     const asRequest = args.includes("--request");
     const found = loadCase(caseId, env).calls.filter((c) =>
