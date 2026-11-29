@@ -117,11 +117,11 @@ export type DueFacts = {
   featsSinceReadme: number;
 };
 
-/** One line per routine, ending in the command that starts it when due. */
+/** One line per routine, ending in the routine to propose when due. */
 export function dueLines(f: DueFacts): string[] {
   const age = (d: string) => daysBetween(`${d}T00:00:00Z`, f.now);
   const line = (name: string, facts: string, due: boolean, run: string) =>
-    `  ${name.padEnd(14)}${facts}${due ? `: due, run ${run}` : ""}`;
+    `  ${name.padEnd(14)}${facts}${due ? `: due, routine ${run}` : ""}`;
   const since = (d: string | undefined, what: string) =>
     d ? `newest ${d}, ${age(d)} days ago` : `no ${what} yet`;
   return [
@@ -129,7 +129,7 @@ export function dueLines(f: DueFacts): string[] {
       "retro",
       since(f.retro, "report"),
       !f.retro || age(f.retro) >= DUE.retroDays,
-      "/retro in its own session",
+      "/retro",
     ),
     line(
       "reality check",
@@ -137,20 +137,20 @@ export function dueLines(f: DueFacts): string[] {
       !f.reality ||
         age(f.reality) > DUE.realityDays ||
         f.mergedSinceReality >= DUE.realityPrs,
-      "/reality-check in its own session",
+      "/reality-check",
     ),
     line(
       "garden",
       `${since(f.garden, "report")}${f.codeChangedSinceGarden ? ", code changed since" : ", no code changed since"}`,
       f.codeChangedSinceGarden &&
         (!f.garden || age(f.garden) >= DUE.gardenDays),
-      "pnpm garden",
+      "/garden",
     ),
     line(
       "showcase",
       `${f.featsSinceReadme} feat PRs merged since README.md changed`,
       f.featsSinceReadme >= DUE.showcaseFeats,
-      "/showcase in its own session",
+      "/showcase",
     ),
   ];
 }

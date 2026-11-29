@@ -1,11 +1,13 @@
 ---
 name: retro
-description: "Review recent agent runs, write a report to docs/retros/, and apply the improvements the user picks. Parked until launch."
+description: "Review recent agent runs, write a report to docs/retros/, and apply the improvements the user picks. Due every 14 days; the shift runs it as a routine."
 disable-model-invocation: true
 model: opus
 ---
 
 You review recent agent runs and improve the repo so later runs cost less and ship better code. [docs/agents/harness.md](../../../docs/agents/harness.md) says what a good fix looks like here.
+
+**Started with `shift`**, from the shift, nobody answers: you start in its worktree, and stop after step 5. Number the proposed fixes in the report, then open the PR as step 7 says, with the report alone and the numbered fixes, one line each, in its body. The next sitting asks the maintainer about each, and their picks come back as a comment on the PR, which the shift applies as steps 6 and 7 say.
 
 ## Steps
 
