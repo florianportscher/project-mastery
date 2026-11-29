@@ -11,9 +11,8 @@ test.describe("signed in", () => {
     course,
   }) => {
     await page.goto(`/courses/${course.id}/materials`);
-    await page
-      .getByRole("link", { name: "Tell the AI about your exam" })
-      .click();
+    // The Brief tab carries a dot until the Brief is done.
+    await page.getByRole("link", { name: /^Brief/ }).click();
     await expect(page).toHaveURL(`/courses/${course.id}/brief`);
 
     const log = page.getByRole("log");
@@ -82,8 +81,9 @@ test.describe("signed in", () => {
     await expect(log.getByText(/looks like an old exam/)).toHaveCount(1);
 
     const panel = await openBriefData(page);
-    await expect(
-      panel.getByRole("region", { name: "Old exams" }).getByText("None"),
-    ).toBeVisible();
+    // The panel leaves an empty section out.
+    await expect(panel.getByRole("region", { name: "Old exams" })).toHaveCount(
+      0,
+    );
   });
 });

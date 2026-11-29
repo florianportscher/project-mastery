@@ -23,6 +23,8 @@ export type BreadcrumbSection = {
   exact?: boolean;
   /** Where the crumb leads when the current page is below `path`. */
   href?: string;
+  /** Link crumbs between the trail and the section, such as its group. */
+  parents?: Crumb[];
   /** A last crumb after the section, shown on the pages below `path`. */
   detail?: ReactNode;
 };
@@ -53,7 +55,9 @@ export function PathBreadcrumb({
 }) {
   const pathname = usePathname();
   const section = sectionOf(pathname, sections);
-  const links = section ? trail : trail.slice(0, -1);
+  const links = section
+    ? [...trail, ...(section.parents ?? [])]
+    : trail.slice(0, -1);
   const last = section ?? trail.at(-1);
 
   return (

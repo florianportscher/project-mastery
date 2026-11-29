@@ -15,17 +15,17 @@ export function PlanBadges({ badges = [] }: { badges?: string[] }) {
 }
 
 /**
- * Where the Student stands on a Topic: "n of m learned" and its Readiness
- * as a labelled bar. Nothing without a study.
+ * Where the Student stands on a Topic: "n of m learned" and a bar of that
+ * share. Nothing without a study.
  */
 export function TopicStudyLine({ study }: { study?: MapTopicStudy }) {
   if (!study) return null;
-  const percent = Math.round((study.readiness ?? 0) * 100);
+  const percent =
+    study.total === 0 ? 0 : Math.round((study.learned / study.total) * 100);
   return (
     <div className="flex flex-col gap-1">
       <span className="text-xs text-muted-foreground">
         {study.learned} of {study.total} learned
-        {study.readiness !== null && ` · Readiness ${percent}%`}
       </span>
       <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-muted">
         <div

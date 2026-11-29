@@ -1,5 +1,5 @@
 import path from "node:path";
-import { expect, test } from "./fixtures";
+import { adminClient, expect, test } from "./fixtures";
 
 const PDF = path.join(
   __dirname,
@@ -15,7 +15,13 @@ const PDF = path.join(
 test("an uploaded PDF is parsed into chunks the Student can read", async ({
   page,
   course,
+  student,
 }) => {
+  // "View chunks" is for developers.
+  const added = await adminClient()
+    .from("developers")
+    .insert({ user_id: student.id });
+  expect(added.error).toBeNull();
   await page.goto(`/courses/${course.id}/materials`);
   // The "Upload files" button opens this hidden picker.
   await page.locator("input[type=file]").setInputFiles(PDF);
@@ -25,7 +31,7 @@ test("an uploaded PDF is parsed into chunks the Student can read", async ({
     .getByRole("listitem")
     .filter({ hasText: "two-page-lecture" });
   // The page refreshes itself while the parse runs (mock AI).
-  await expect(entry.getByText("Parsed", { exact: true })).toBeVisible({
+  await expect(entry.getByRole("link", { name: "View chunks" })).toBeVisible({
     timeout: 30_000,
   });
 

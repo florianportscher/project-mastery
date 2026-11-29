@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import {
   adminClient,
   allFilePaths,
@@ -24,6 +24,12 @@ const materialEntry = (page: Page, name: string) =>
     .getByRole("list", { name: "Materials" })
     .getByRole("listitem")
     .filter({ hasText: name });
+
+/** A parsed Material shows no parse state: it is neither waiting, parsing nor failed. */
+const expectParsed = (entry: Locator) =>
+  expect(entry).not.toContainText(/Waiting|Parsing|Not parsed|Failed/, {
+    timeout: 30_000,
+  });
 
 /** Sets a seeded Material's parse state, as an earlier parse left it. */
 async function setParseState(
@@ -59,9 +65,7 @@ test("a Material uploaded before parsing existed is parsed with Parse", async ({
   await expect(entry.getByText("Not parsed")).toBeVisible();
   await entry.getByRole("button", { name: "Parse" }).click();
 
-  await expect(entry.getByText("Parsed", { exact: true })).toBeVisible({
-    timeout: 30_000,
-  });
+  await expectParsed(entry);
   await expect(entry.getByRole("button", { name: "Parse" })).toHaveCount(0);
 });
 
@@ -85,9 +89,7 @@ test("a failed parse shows its reason, and Retry finishes it", async ({
   await expect(entry.getByText("Failed: Daily limit reached")).toBeVisible();
   await entry.getByRole("button", { name: "Retry" }).click();
 
-  await expect(entry.getByText("Parsed", { exact: true })).toBeVisible({
-    timeout: 30_000,
-  });
+  await expectParsed(entry);
 });
 
 test("a parse without a heartbeat for 30 minutes shows it stopped, and Retry finishes it", async ({
@@ -112,9 +114,7 @@ test("a parse without a heartbeat for 30 minutes shows it stopped, and Retry fin
   ).toBeVisible();
   await entry.getByRole("button", { name: "Retry" }).click();
 
-  await expect(entry.getByText("Parsed", { exact: true })).toBeVisible({
-    timeout: 30_000,
-  });
+  await expectParsed(entry);
 });
 
 test("a parsed Material lists the pages that could not be read", async ({
@@ -154,9 +154,7 @@ test("a parsed Material keeps only its file in Storage, and deleting it removes 
   await page.goto(`/courses/${course.id}/materials`);
   await page.locator("input[type=file]").setInputFiles(PDF);
   const entry = materialEntry(page, "two-page-lecture");
-  await expect(entry.getByText("Parsed", { exact: true })).toBeVisible({
-    timeout: 30_000,
-  });
+  await expectParsed(entry);
   // Parsing stores no page images or figure crops next to the upload.
   expect(await allFilePaths(`${student.id}/${course.id}`)).toHaveLength(1);
 

@@ -64,7 +64,7 @@ export function KnowledgeMap({
     onSelect: setSelectedId,
   });
   const panel = selected?.panel ?? null;
-  const panelLabel = selected?.label ?? "KC details";
+  const panelLabel = selected?.label ?? "Details";
 
   return (
     <>
@@ -171,7 +171,7 @@ function selectedPanel({
   const kc = map.kcs.find((k) => k.id === id);
   if (kc) {
     return {
-      label: "KC details",
+      label: kc.name,
       panel: (
         <KcPanel
           kc={kc}
@@ -187,7 +187,7 @@ function selectedPanel({
   const exercise = map.exercises.find((e) => e.id === id);
   if (exercise) {
     return {
-      label: "Exercise details",
+      label: exercise.name,
       panel: (
         <ExercisePanel
           exercise={exercise}

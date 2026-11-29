@@ -3,6 +3,8 @@
  * item takes by its difficulty, and the aids the Brief allows.
  */
 
+import { aidNames, type ExamAids } from "@/lib/exam-aids";
+
 export const MOCK_MINUTES = 90;
 
 /** An item's minutes by its difficulty; one point counts one minute. */
@@ -14,25 +16,11 @@ export function itemMinutes(difficulty: number): number {
   return ITEM_MINUTES[level];
 }
 
-/** The Brief's answers on aids, each null until answered. */
-export type ExamAids = {
-  openBook: boolean | null;
-  formulaSheet: boolean | null;
-  calculator: boolean | null;
-};
-
 export type ExamProfile = {
   minutes: number;
   aids: string[];
 };
 
 export function examProfile(aids: ExamAids): ExamProfile {
-  return {
-    minutes: MOCK_MINUTES,
-    aids: [
-      aids.openBook && "Open book",
-      aids.formulaSheet && "Formula sheet",
-      aids.calculator && "Calculator",
-    ].filter((aid): aid is string => typeof aid === "string"),
-  };
+  return { minutes: MOCK_MINUTES, aids: aidNames(aids) };
 }

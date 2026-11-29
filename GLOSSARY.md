@@ -33,15 +33,19 @@ What a Course's Materials teach, built from them by the AI: its Knowledge compon
 _Avoid_: Topic map, concept map, knowledge graph, syllabus
 
 **Course map**:
-The Course's home: its Topics drawn as nested boxes, with the arrows between Topics that their KCs' Prerequisites imply. It shows the Knowledge map at Topic level.
+The Course's home, "Home" in the sidebar: its Topics drawn as nested boxes, with the arrows between Topics that their KCs' Prerequisites imply. It shows the Knowledge map at Topic level.
 _Avoid_: Dashboard, overview, home page
+
+**Setup**:
+The Course's page with its Materials and Brief tabs, opened from the sidebar. The Materials tab also holds the map's state and Update map.
+_Avoid_: Settings, Config
 
 **Knowledge component (KC)**:
 One skill or understanding that a Student masters as a whole: a method with its variants and special cases, a concept with its properties, a result with its use. Two things are separate KCs only when a Student could master one and still fail the other. Motivation, previews and illustrating findings are no KCs of their own. It has the chunks of the Materials that teach it. It also lists, as text, what it assumes that no KC means. Every KC sits in one Topic; a KC whose chunks are all gone is retired and keeps its Attempts.
 _Avoid_: Skill, learning objective, concept, node
 
 **Topic**:
-A named node of a Course's Topic tree, built from the Course's KCs, not from the layout of its Materials: one subject a Student learns as a block, usually a few to about ten KCs, joining what different Materials teach about it. The tree has at most two levels; a Topic can hold Topics inside it and KCs of its own, and every KC sits in exactly one Topic. One with KCs of its own has the central question they answer, its anchors (the Prerequisites outside it) and its Reading sections. It keeps its identity across Knowledge map updates while the tree call, or else the new Topic sharing most of its KCs, continues it.
+A named node of a Course's Topic tree, built from the Course's KCs, not from the layout of its Materials: one subject a Student learns as a block, usually a few to about ten KCs, joining what different Materials teach about it. The tree has at most two levels; a Topic can hold Topics inside it and KCs of its own, and every KC sits in exactly one Topic. One with KCs of its own has the central question they answer, its anchors (the Prerequisites outside it) and its Reading sections; its page shows them as the subtitle, **Builds on**, **What you'll learn** and **Read**, with a **Study this Topic** button. It keeps its identity across Knowledge map updates while the tree call, or else the new Topic sharing most of its KCs, continues it.
 _Avoid_: Big idea, chapter (a Material's own headings do not decide Topics), unit, lesson, module
 
 **Reading section**:
@@ -81,11 +85,11 @@ The one ordered list of what is worth doing next in a Course, derived on every r
 _Avoid_: Plan order, queue, schedule
 
 **Readiness**:
-How much of a Course's exam weight a Student is likely to recall on the exam day: the Priority-weighted recall of its KCs on that day, with 0 for an untaught KC, per Topic and per Course. It shows beside the latest graded Mock exam's score and is never a grade.
+How much of a Course's exam weight a Student is likely to recall on the exam day: the Priority-weighted recall of its KCs on that day, with 0 for an untaught KC, per Topic and per Course. It is never a grade. Not shown to the Student; developers see it.
 _Avoid_: Score, grade, prediction
 
 **Progress**:
-How many of the KCs in the study plan a Student has learned (answered fully without help at least once), with the days since the first Attempt and the days to the exam, such as "34 of 120 KCs learned · 12 days in · 30 days left". It falls only when the plan or the map changes. Shown on the Course map and in the Brief's panel.
+How much of the study plan a Student has learned (what they answered fully without help at least once), with the days to the exam, such as "28% of your plan learned · 30 days left". It falls only when the plan or the map changes. Shown on the Course home; a Topic shows its own as "3 of 8 learned".
 _Avoid_: Mastery, completion
 
 **If time allows**:
@@ -93,11 +97,11 @@ A Topic the Student's goal leaves out of the study plan, which the Student studi
 _Avoid_: Optional, left out, out of scope
 
 **Topic choice**:
-A Student's _pin_ or _skip_ of a Topic, one at a time. A pinned Topic is always in the study plan and comes first in its order; a skipped Topic never is. A skip's optional reason goes into the Brief's notes.
+A Student's _pin_ or _skip_ of a Topic, one at a time, set in the plan menu on the Topic's page: **In my plan** (pinned), **Normal** (no choice) or **Skip**. A pinned Topic is always in the study plan and comes first in its order; a skipped Topic never is. A skip's optional reason goes into the Brief's notes.
 _Avoid_: Favourite, hide, exclude (an excluded Material is something else)
 
 **Today card**:
-The head of the Ranking, on the Course map and in a new Chat: the due Reviews, then the next Topic, or the first 5 items in the final stretch. The Student picks the session's length there: 15, 30 or 45 minutes, or Open, preselected with their last choice in the Course. Its buttons open a new Chat of that length that sends a first message as the Student: "Let's start.", "Let's review." when Reviews are due and "Exam problems please." once a KC is taught.
+The head of the Ranking, on the Course map and in a new Chat: the due Reviews, then the next Topic, or the first 5 items in the final stretch. The Student picks the session's length there: 15, 30 or 45 minutes, or Open, preselected with their last choice in the Course. Its primary button, Start (with the length, "Start · 30 min"), opens a new Chat of that length that sends "Let's start." as the Student; smaller buttons follow when they apply: Just review ("Let's review.", Reviews due) and Exam problems ("Exam problems please.", once a KC is taught). A Topic's page has the same length control and **Study this Topic**, which opens a new Chat that sends "Let's study <Topic name>." as the Student.
 _Avoid_: Dashboard, daily plan, agenda
 
 **AI**:

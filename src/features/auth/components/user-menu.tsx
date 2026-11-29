@@ -24,16 +24,23 @@ import { signOut } from "@/features/auth/server/actions";
 type UserMenuProps = {
   email: string | undefined;
   displayName: string | null;
+  /** Where it sits: the sidebar's footer (default) or a top bar's right end. */
+  placement?: "sidebar" | "top-bar";
 };
 
 /**
- * The account menu at the bottom of the app sidebar: the signed-in Student's
- * avatar and name (their email while no name is set), opening a menu with
- * settings and sign-out.
+ * The account menu, at the bottom of the app sidebar or in a top bar: the
+ * signed-in Student's avatar and name (their email while no name is set),
+ * opening a menu with settings and sign-out. It needs a `SidebarProvider`.
  */
-export function UserMenu({ email, displayName }: UserMenuProps) {
+export function UserMenu({
+  email,
+  displayName,
+  placement = "sidebar",
+}: UserMenuProps) {
   const { isMobile } = useSidebar();
   const openSettings = useOpenSettings();
+  const topBar = placement === "top-bar";
   const label = displayName || email;
   const initial = label?.charAt(0).toUpperCase() || "?";
 
@@ -42,8 +49,11 @@ export function UserMenu({ email, displayName }: UserMenuProps) {
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <SidebarMenuButton size="lg" aria-label="Account menu">
-              <Avatar className="size-8">
+            <SidebarMenuButton
+              size={topBar ? "default" : "lg"}
+              aria-label="Account menu"
+            >
+              <Avatar className={topBar ? "size-6" : "size-8"}>
                 <AvatarFallback>{initial}</AvatarFallback>
               </Avatar>
               <span className="min-w-0 flex-1 truncate">{label}</span>
@@ -51,7 +61,7 @@ export function UserMenu({ email, displayName }: UserMenuProps) {
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            side={isMobile ? "top" : "right"}
+            side={topBar ? "bottom" : isMobile ? "top" : "right"}
             align="end"
             className="min-w-56"
           >

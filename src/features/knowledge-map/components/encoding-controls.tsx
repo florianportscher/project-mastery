@@ -39,7 +39,7 @@ export function EncodingControls({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-56">
-        <DropdownMenuLabel>Colour KCs by</DropdownMenuLabel>
+        <DropdownMenuLabel>Colour by</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={colorBy}
           onValueChange={(value) => onColorBy(value as ColorBy)}
@@ -56,7 +56,7 @@ export function EncodingControls({
           onSelect={(event) => event.preventDefault()}
           onCheckedChange={onSizeByPriority}
         >
-          Size by Priority
+          Size by how much it matters
         </DropdownMenuCheckboxItem>
       </DropdownMenuContent>
     </DropdownMenu>

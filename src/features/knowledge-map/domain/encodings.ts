@@ -13,8 +13,8 @@ export const COLOR_BYS = ["band", "priority"] as const;
 export type ColorBy = (typeof COLOR_BYS)[number];
 
 export const COLOR_BY_NAMES: Record<ColorBy, string> = {
-  band: "Recall band",
-  priority: "Priority",
+  band: "How well you know it",
+  priority: "How much it matters",
 };
 
 export type MapSettings = {

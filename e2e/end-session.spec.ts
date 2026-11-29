@@ -12,7 +12,7 @@ test("a session from the Today card: a question answered in its card is graded p
 
   const today = page.getByRole("region", { name: "Today" });
   await today.getByRole("radio", { name: "15 min" }).click();
-  await today.getByRole("link", { name: "Let's start." }).click();
+  await today.getByRole("link", { name: "Start · 15 min" }).click();
   await expect(
     page.getByText("it never calls a real model.", { exact: false }),
   ).toBeVisible();

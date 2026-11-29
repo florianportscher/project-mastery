@@ -6,7 +6,7 @@ import type {
   KnowledgeMapView,
   MapTopic,
 } from "@/features/knowledge-map/types";
-import { ProgressLine } from "@/features/study";
+import { CourseStatusLine } from "@/features/study";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }) }));
 // The study feature's index also exports its Memory card's server action.
@@ -97,9 +97,10 @@ const topics: MapTopic[] = [
   },
 ];
 
-const plan: ComponentProps<typeof ProgressLine>["state"] = {
+const plan: ComponentProps<typeof CourseStatusLine>["state"] = {
   examDate: "2026-12-03",
   progress: { learned: 34, total: 120, daysIn: 12, daysLeft: 30 },
+  lastMockPercent: 62,
 };
 
 const renderMap = (
@@ -109,12 +110,13 @@ const renderMap = (
 ) =>
   render(
     <CourseMap
+      courseName="Rockets"
+      materialsHref="/materials"
       map={view}
       topics={mapTopics}
       topicStudies={{ t1: { learned: 1, total: 3, readiness: 0.624 } }}
       topicBadges={{ t2: ["pinned"] }}
-      progressLine={<ProgressLine state={progressPlan} briefHref="/brief" />}
-      readinessLine={<p>Readiness line</p>}
+      statusLine={<CourseStatusLine state={progressPlan} briefHref="/brief" />}
     />,
   );
 
@@ -150,14 +152,10 @@ test("each card shows how many of its KCs are learned", async () => {
   );
 });
 
-test("the header shows the Readiness line and a card its Readiness", async () => {
+test("a card shows no Readiness", async () => {
   renderMap(map, topics);
-  expect(screen.getByText("Readiness line")).toBeVisible();
   const card = await screen.findByRole("link", { name: "Momentum" });
-  expect(card).toHaveTextContent("Readiness 62%");
-  expect(screen.getByRole("link", { name: "Nozzles" })).not.toHaveTextContent(
-    "Readiness",
-  );
+  expect(card).not.toHaveTextContent("Readiness");
 });
 
 test("a map whose update stopped before its Topics asks for an update", () => {
@@ -165,86 +163,62 @@ test("a map whose update stopped before its Topics asks for an update", () => {
   expect(
     screen.getByRole("heading", { name: "Update map to finish your Topics" }),
   ).toBeVisible();
-  expect(screen.getAllByRole("button", { name: "Update map" })).toHaveLength(2);
+  expect(screen.getAllByRole("button", { name: "Update map" })).toHaveLength(1);
   expect(screen.queryByRole("application")).toBeNull();
 });
 
-describe("the map check", () => {
-  const weak = {
-    ...map,
-    checkReport: {
-      uncitedPages: [{ material: "Notes", pages: [1, 2] }],
-      exercisesWithoutKcs: [],
-      duplicates: [],
-      unitsBelowCoverage: [{ unit: "Notes p. 3–9", coverage: 0.3 }],
-      unreadPages: [{ material: "Notes", pages: [10, 36, 37, 38] }],
-      unitsNotExtracted: [],
-      exercisesNotGrouped: false,
-    },
-  };
-  const renderCheck = (view: KnowledgeMapView, checkDetails: boolean) =>
-    render(
-      <CourseMap
-        map={view}
-        topics={[]}
-        topicStudies={{}}
-        topicBadges={{}}
-        progressLine={null}
-        checkDetails={checkDetails}
-      />,
-    );
-
-  test("tells the Student in one line what the AI missed, with Update map", () => {
-    renderCheck(weak, false);
-    const note = screen.getByRole("note", { name: "Map check" });
-    expect(note).toHaveTextContent(
-      "The AI couldn't read pp. 10, 36–38 and covered Notes p. 3–9 only in part.",
-    );
-    expect(
-      within(note).getByRole("button", { name: "Update map" }),
-    ).toBeVisible();
-    expect(within(note).queryByText("Check report")).toBeNull();
-  });
-
-  test("shows the full lists outside production", () => {
-    renderCheck(weak, true);
-    const note = screen.getByRole("note", { name: "Map check" });
-    expect(note).toHaveTextContent("Pages without KCs");
-    expect(note).toHaveTextContent("Notes pp. 1–2");
-    expect(note).toHaveTextContent("Notes p. 3–9: 30%");
-  });
-
-  test("says nothing of a full build to the Student", () => {
-    renderCheck(
-      {
-        ...weak,
-        checkReport: {
-          ...weak.checkReport,
-          unitsBelowCoverage: [],
-          unreadPages: [],
-        },
+test("the Course home has no Update map button or check report beside the title", () => {
+  renderMap(
+    {
+      ...map,
+      checkReport: {
+        uncitedPages: [],
+        exercisesWithoutKcs: [],
+        duplicates: [],
+        unitsBelowCoverage: [],
+        unreadPages: [{ material: "Notes", pages: [10] }],
+        unitsNotExtracted: [],
+        exercisesNotGrouped: false,
       },
-      false,
-    );
-    expect(screen.queryByRole("note", { name: "Map check" })).toBeNull();
-  });
+    },
+    topics,
+  );
+  expect(screen.queryByRole("button", { name: "Update map" })).toBeNull();
+  expect(screen.queryByRole("note", { name: "Map check" })).toBeNull();
+  expect(screen.queryByText(/Last built/)).toBeNull();
+});
+
+test("the title is the Course name, with no notice on an up-to-date map", () => {
+  renderMap(map, topics);
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+    "Rockets",
+  );
+  expect(screen.queryByRole("status", { name: "Map notice" })).toBeNull();
 });
 
 test("a map whose Materials or old exams changed since its build asks for Update map", () => {
   renderMap({ ...map, needsUpdate: true }, topics);
-  const note = screen.getByRole("note", { name: "Map update" });
-  expect(note).toHaveTextContent("Your Materials changed");
+  const note = screen.getByRole("status", { name: "Map notice" });
+  expect(note).toHaveTextContent("Your materials changed.");
   expect(
     within(note).getByRole("button", { name: "Update map" }),
   ).toBeVisible();
 });
 
-test("without a map, the page says so", () => {
-  renderMap({ ...map, build: null, kcs: [] }, []);
-  expect(screen.getByRole("heading", { name: "No map yet" })).toBeVisible();
-  expect(
-    screen.getByRole("button", { name: "Build knowledge map" }),
-  ).toBeVisible();
+describe("without a map", () => {
+  test("a parsed Material offers Build map", () => {
+    renderMap({ ...map, build: null, kcs: [] }, []);
+    expect(screen.getByRole("heading", { name: "No map yet" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Build map" })).toBeVisible();
+  });
+
+  test("without one, it links to Upload materials", () => {
+    renderMap({ ...map, build: null, kcs: [], canBuild: false }, []);
+    expect(
+      screen.getByRole("link", { name: "Upload materials" }),
+    ).toHaveAttribute("href", "/materials");
+    expect(screen.queryByRole("button", { name: "Build map" })).toBeNull();
+  });
 });
 
 describe("the first build's panel", () => {
@@ -321,7 +295,7 @@ describe("an Update map and a failed build", () => {
     ...over,
   });
 
-  test("an update keeps the map and shows the stage under the title", () => {
+  test("an update keeps the map and shows the stage in the notice", () => {
     renderMap(
       {
         ...map,
@@ -329,7 +303,8 @@ describe("an Update map and a failed build", () => {
       },
       topics,
     );
-    const status = screen.getByRole("status", { name: "Build status" });
+    const status = screen.getByRole("status", { name: "Map notice" });
+    expect(status).toHaveTextContent("Updating your map…");
     expect(status).toHaveTextContent(
       "Reading your Materials · 3 of 4 sections",
     );
@@ -361,10 +336,11 @@ describe("an Update map and a failed build", () => {
     ).toBeVisible();
   });
 
-  test("a failed update keeps the map and shows the reason with Try again", () => {
+  test("a failed update keeps the map and says so with Try again", () => {
     renderMap(
       {
         ...map,
+        needsUpdate: true,
         build: build({
           status: "failed",
           failureReason: "The AI stopped answering.",
@@ -372,8 +348,9 @@ describe("an Update map and a failed build", () => {
       },
       topics,
     );
-    const status = screen.getByRole("status", { name: "Build status" });
-    expect(status).toHaveTextContent("The AI stopped answering.");
+    const status = screen.getByRole("status", { name: "Map notice" });
+    expect(status).toHaveTextContent("The map update failed.");
+    expect(screen.queryByText(/materials changed/)).toBeNull();
     expect(
       within(status).getByRole("button", { name: "Try again" }),
     ).toBeVisible();
@@ -381,46 +358,34 @@ describe("an Update map and a failed build", () => {
   });
 });
 
-describe("the Progress line", () => {
-  test("shows the bar and the line", () => {
+describe("the status line", () => {
+  test("shows days left, the share of the plan learned and the last mock", () => {
     renderMap(map, topics);
-    const bar = screen.getByRole("progressbar", { name: "Progress" });
-    expect(bar).toHaveAttribute("aria-valuenow", "34");
-    expect(bar).toHaveAttribute("aria-valuemax", "120");
     expect(
-      screen.getByText("34 of 120 KCs learned · 12 days in · 30 days left"),
+      screen.getByText(
+        "30 days left · 28% of your plan learned · Last mock 62%",
+      ),
     ).toBeVisible();
     expect(screen.queryByRole("link", { name: /exam date/ })).toBeNull();
-    expect(screen.getByText("Readiness line")).toBeVisible();
   });
 
-  test("leaves out the days it lacks and links to the Brief without a date", () => {
+  test("leaves out what it lacks and starts with a link to the Brief without a date", () => {
     renderMap(map, topics, {
       examDate: null,
-      progress: { learned: 0, total: 1, daysIn: null, daysLeft: null },
+      progress: { learned: 1, total: 4, daysIn: null, daysLeft: null },
+      lastMockPercent: null,
     });
-    expect(screen.getByText("0 of 1 KC learned")).toBeVisible();
+    expect(screen.getByText("25% of your plan learned")).toBeVisible();
     expect(
-      screen.getByRole("link", { name: "Add your exam date in the Brief" }),
+      screen.getByRole("link", { name: "Set your exam date" }),
     ).toHaveAttribute("href", "/brief");
   });
 
   test("reads Exam today on the exam day", () => {
     renderMap(map, topics, {
       ...plan,
-      progress: { ...plan.progress, daysIn: 1, daysLeft: 0 },
+      progress: { ...plan.progress, daysLeft: 0 },
     });
-    expect(
-      screen.getByText("34 of 120 KCs learned · 1 day in · Exam today"),
-    ).toBeVisible();
-  });
-
-  test("shows nothing without in-plan KCs", () => {
-    renderMap(map, topics, {
-      examDate: null,
-      progress: { learned: 0, total: 0, daysIn: 3, daysLeft: null },
-    });
-    expect(screen.queryByRole("progressbar")).toBeNull();
-    expect(screen.queryByRole("link", { name: /exam date/ })).toBeNull();
+    expect(screen.getByText(/^Exam today · 28%/)).toBeVisible();
   });
 });

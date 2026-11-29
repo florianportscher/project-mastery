@@ -4,11 +4,13 @@ import { Chat, newChatPath } from "@/features/chat";
 import { newChat } from "@/features/chat/server";
 import { getCourse, getMaterialList } from "@/features/courses/server";
 import { courseMapPath, topicPath } from "@/features/knowledge-map";
+import { getTopicNames } from "@/features/knowledge-map/server";
 import {
   isTodayMessage,
   MOCK_REVIEW_MESSAGE,
   sessionLength,
   TodayCard,
+  topicMessageFor,
 } from "@/features/study";
 import { getStudyState } from "@/features/study/server";
 import { getDailyLimitStatus } from "@/features/usage/server";
@@ -24,26 +26,29 @@ export const metadata: Metadata = {
  * stored with its first message. With `?say=` naming one of the Today
  * card's first messages, it sends that message as the Student at once.
  * With `?mock=` naming a graded Mock exam, its session goes through that
- * mock, and it starts at once. With a Today message, `?minutes=` gives the
- * session its length.
+ * mock, and it starts at once. With `?topic=` naming a Topic of this Course,
+ * it sends "Let's study <name>." at once. With a Today message or a Topic,
+ * `?minutes=` gives the session its length.
  */
 export default async function NewChatPage({
   params,
   searchParams,
 }: PageProps<"/courses/[courseId]/chat">) {
   const { courseId } = await params;
-  const { say, mock, minutes } = await searchParams;
+  const { say, mock, minutes, topic } = await searchParams;
   // The server checks it is the Student's graded mock of this Course.
   const mockId = typeof mock === "string" ? mock : undefined;
   const user = await requireUser(newChatPath(courseId));
-  const [course, dailyLimit, materials, study] = await Promise.all([
+  const [course, dailyLimit, materials, study, topicNames] = await Promise.all([
     getCourse(courseId),
     getDailyLimitStatus(),
     getMaterialList(courseId),
     getStudyState(courseId),
+    typeof topic === "string" ? getTopicNames(courseId) : [],
   ]);
   if (!course) notFound();
   const chat = newChat(course.id);
+  const topicMessage = topicMessageFor(topicNames, topic);
 
   return (
     <Chat
@@ -53,10 +58,12 @@ export default async function NewChatPage({
       materials={materials}
       ownerId={user.id}
       initialMessage={
-        mockId ? MOCK_REVIEW_MESSAGE : isTodayMessage(say) ? say : undefined
+        mockId ? MOCK_REVIEW_MESSAGE : isTodayMessage(say) ? say : topicMessage
       }
       mockId={mockId}
-      minutes={isTodayMessage(say) ? sessionLength(minutes) : undefined}
+      minutes={
+        isTodayMessage(say) || topicMessage ? sessionLength(minutes) : undefined
+      }
       emptyState={
         <TodayCard
           state={study}

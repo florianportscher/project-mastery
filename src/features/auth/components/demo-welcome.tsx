@@ -93,16 +93,17 @@ export function DemoWelcome({
         <p>
           Project Mastery is an AI tutor for university exams: you upload your
           course in <Section href={materialsHref}>Materials</Section>, tell the
-          AI about the exam in the <Section href={briefHref}>Brief</Section>,
-          see what to learn on this <Section>Course map</Section>, and start a{" "}
-          <Section href={chatHref}>New chat</Section> to be tutored. Each part,
-          from the sidebar:
+          AI about the exam in the <Section href={briefHref}>Brief</Section>{" "}
+          (both under Setup in the sidebar), see what to learn on this{" "}
+          <Section>Home</Section> page, and start a{" "}
+          <Section href={chatHref}>New chat</Section> to be tutored. Each part:
         </p>
         <ul className="flex list-disc flex-col gap-1.5 pl-5">
           <li>
             <Section href={materialsHref}>Materials</Section>: the files of the
             course, such as slides, lecture notes and old exams. Here it&apos;s
-            one lecture script that an AI wrote for this demo.
+            one lecture script that an AI wrote for this demo. After you change
+            them, Update map lives here too.
           </li>
           <li>
             <Section href={briefHref}>Brief</Section>: a short conversation
@@ -110,9 +111,9 @@ export function DemoWelcome({
             the lecturer stresses. The study plan follows from it.
           </li>
           <li>
-            <Section>Course map</Section>, this page: everything the course
-            teaches, as Topics in the order you need to learn them. Click a box
-            to see what it&apos;s made of and the pages it comes from. The{" "}
+            <Section>Home</Section>, this page: everything the course teaches,
+            as Topics in the order you need to learn them. Click a box to see
+            what it&apos;s made of and the pages it comes from. The{" "}
             <Section>Today</Section> card says what to study now.
           </li>
           <li>
