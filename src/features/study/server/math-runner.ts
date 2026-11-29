@@ -62,9 +62,8 @@ export type MathRunner = {
 
 /**
  * The runner process's source, an ES module passed to
- * `node --input-type=module -e`. It imports mathjs as ESM, the files that
- * the server's own import makes tracing ship (a `require` needs mathjs's
- * CommonJS files, which a deployed function lacks). It sends `ready` once mathjs
+ * `node --input-type=module -e`. It imports mathjs as ESM: a `require` needs
+ * mathjs's CommonJS files, which a deployed function lacks. It sends `ready` once mathjs
  * has loaded, takes one program, and sends the run's result. Every failure
  * rule but the length and time limits is here.
  */
@@ -178,11 +177,9 @@ type RunnerMessage = { type: "ready" } | { type: "done"; result: ProgramRun };
  * allocation such as `range(1, 1e8)`, whose out-of-memory error aborts the
  * whole server, while a process only takes itself down.
  */
-export function runInProcess(
+function runInProcess(
   program: string,
   answers: DeclaredAnswer[] = [],
-  /** Only tests pass another source, to see how a failing process reports. */
-  source: string = RUNNER_SOURCE,
 ): Promise<ProgramRun> {
   if (program.length > MAX_PROGRAM_LENGTH) {
     return Promise.resolve(
@@ -198,7 +195,7 @@ export function runInProcess(
         `--max-old-space-size=${MAX_HEAP_MB}`,
         "--input-type=module",
         "-e",
-        source,
+        RUNNER_SOURCE,
       ],
       // No environment, so a program can never reach the server's secrets.
       {
@@ -252,5 +249,5 @@ export function runInProcess(
 }
 
 export const mathRunner: MathRunner = {
-  run: (program, answers) => runInProcess(program, answers),
+  run: runInProcess,
 };

@@ -1,12 +1,13 @@
 // @vitest-environment node
+import * as childProcess from "node:child_process";
 import { describe, expect, test, vi } from "vitest";
 import {
   MAX_PROGRAM_LENGTH,
   mathRunner,
-  runInProcess,
 } from "@/features/study/server/math-runner";
 
 vi.mock("server-only", () => ({}));
+vi.mock("node:child_process", { spy: true });
 
 const run = mathRunner.run;
 
@@ -74,9 +75,18 @@ describe("mathRunner", () => {
   });
 
   test("says so when the process fails before it is ready", async () => {
-    await expect(
-      runInProcess("x = 1", [], 'throw new Error("no mathjs");'),
-    ).resolves.toEqual({
+    const real = childProcess.spawn;
+    vi.mocked(childProcess.spawn).mockImplementationOnce(((
+      command: string,
+      args: string[],
+      options: childProcess.SpawnOptions,
+    ) =>
+      real(
+        command,
+        [...args.slice(0, -1), 'throw new Error("no mathjs");'],
+        options,
+      )) as typeof childProcess.spawn);
+    await expect(run("x = 1")).resolves.toEqual({
       ok: false,
       error: "The math runner could not start.",
     });
