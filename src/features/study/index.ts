@@ -13,6 +13,7 @@ export { MockTaskSheet } from "./components/mock-task-sheet";
 export { mockExamPath } from "./domain/mock-exam";
 export { ProblemFlagControl } from "./components/problem-flag-control";
 export { TopicChoiceControls } from "./components/topic-choice-controls";
+export { StudyTopicButton } from "./components/start-buttons";
 export { TodayCard } from "./components/today-card";
 export { topicBadges } from "./domain/plan";
 export {
@@ -20,6 +21,7 @@ export {
   MOCK_REVIEW_MESSAGE,
   QUICK_REPLIES,
   sessionLength,
+  topicMessageFor,
 } from "./domain/today-messages";
 export { sessionEndedMessage } from "./schemas";
 export type {

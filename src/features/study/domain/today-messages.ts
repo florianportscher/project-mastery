@@ -9,6 +9,24 @@ export const TODAY_MESSAGES = {
   exam: "Exam problems please.",
 } as const;
 
+/** The first message of a Chat that studies one Topic. */
+export function topicMessage(name: string): string {
+  return `Let's study ${name}.`;
+}
+
+/**
+ * The first message for `?topic=<id>` in a new Chat: built from the name of
+ * a stored Topic of this Course, so a link can't put free text in the
+ * Student's mouth. An unknown id, or one of another Course, gives none.
+ */
+export function topicMessageFor(
+  topics: ReadonlyArray<{ id: string; name: string }>,
+  topicId: unknown,
+): string | undefined {
+  const topic = topics.find(({ id }) => id === topicId);
+  return topic && topicMessage(topic.name);
+}
+
 /** The fixed messages the Chat's quick replies send as the Student. */
 export const QUICK_REPLIES = [
   "Explain it differently.",

@@ -44,6 +44,36 @@ export function LengthControl({
   );
 }
 
+/**
+ * "Study this Topic" on a Topic's page: a button that links to the new Chat
+ * with `?topic=` and, unless Open, `&minutes=`, and the length control.
+ */
+export function StudyTopicButton({
+  topicId,
+  chatHref,
+  lastMinutes,
+}: {
+  topicId: string;
+  chatHref: string;
+  lastMinutes: number | null;
+}) {
+  const [minutes, setMinutes] = useState<number | null>(
+    lastMinutes ?? DEFAULT_MINUTES,
+  );
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <Button asChild>
+        <Link
+          href={`${chatHref}?topic=${encodeURIComponent(topicId)}${minutes === null ? "" : `&minutes=${minutes}`}`}
+        >
+          Study this Topic
+        </Link>
+      </Button>
+      <LengthControl minutes={minutes} onChange={setMinutes} />
+    </div>
+  );
+}
+
 const LABELS: Record<string, string> = {
   [TODAY_MESSAGES.review]: "Just review",
   [TODAY_MESSAGES.exam]: "Exam problems",

@@ -35,6 +35,7 @@ export function TopicDetail({
   learning,
   details = false,
   controls,
+  startControl,
   study,
   badges,
 }: {
@@ -50,6 +51,8 @@ export function TopicDetail({
   priorities: MapPriorities;
   learning: MapKcLearning;
   controls?: ReactNode;
+  /** The "Study this Topic" slot, above the pin and skip slot. */
+  startControl?: ReactNode;
 }) {
   const parent = topics.find(({ id }) => id === topic.parentId);
   const children = topics.filter(({ parentId }) => parentId === topic.id);
@@ -74,6 +77,7 @@ export function TopicDetail({
               <TopicStudyLine study={study} />
             </div>
           </div>
+          {startControl}
           {controls}
         </>
       )}

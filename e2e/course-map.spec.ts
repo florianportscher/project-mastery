@@ -142,3 +142,25 @@ test("the Today card names the next Topic, and Let's start. opens a Chat that se
   ).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/courses/${course.id}/chat/.+`));
 });
+
+test("Study this Topic opens a Chat that sends its message", async ({
+  page,
+  student,
+  course,
+}) => {
+  await seedTree(student.id, course.id);
+  await page.goto(`/courses/${course.id}/map`);
+  await page
+    .getByRole("application", { name: "Course map graph" })
+    .getByRole("link", { name: "Propulsion" })
+    .click();
+  await page.getByRole("radio", { name: "15 min" }).click();
+  await page.getByRole("link", { name: "Study this Topic" }).click();
+
+  await expect(
+    page
+      .getByTestId("message-text")
+      .filter({ hasText: "Let's study Propulsion." }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/courses/${course.id}/chat/.+`));
+});

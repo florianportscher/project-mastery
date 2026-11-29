@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { materialChunksPath } from "@/features/courses";
+import { newChatPath } from "@/features/chat";
 import { TopicDetail, topicPath } from "@/features/knowledge-map";
 import {
   getKnowledgeMap,
@@ -8,7 +9,11 @@ import {
 } from "@/features/knowledge-map/server";
 import { chunkAnchor } from "@/features/ingestion/server";
 import { getPriorities } from "@/features/priorities/server";
-import { TopicChoiceControls, topicBadges } from "@/features/study";
+import {
+  StudyTopicButton,
+  TopicChoiceControls,
+  topicBadges,
+} from "@/features/study";
 import { getKcLearning, getStudyState } from "@/features/study/server";
 import { requireUser } from "@/lib/auth/user";
 import { isProductionDeployment } from "@/lib/deployment-env";
@@ -66,6 +71,13 @@ export default async function TopicPage({
       priorities={priorities}
       learning={learning}
       details={!isProductionDeployment()}
+      startControl={
+        <StudyTopicButton
+          topicId={topicId}
+          chatHref={newChatPath(courseId)}
+          lastMinutes={study.lastMinutes}
+        />
+      }
       controls={
         <TopicChoiceControls
           courseId={courseId}
