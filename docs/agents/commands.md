@@ -54,6 +54,7 @@ In an agent worktree the local database is shared: see [worktrees.md](worktrees.
 | `pnpm -s agent up` · `down` · `status`                             | Start and stop the local stack and dev server                                                                                                                                                                                |
 | `pnpm -s agent up --mock-fault <error\|timeout\|empty\|malformed>` | Restart the dev server so every mock model call fails that way; `up` alone turns it off                                                                                                                                      |
 | `pnpm -s agent login` · `open` · `act`                             | Drive the app in a browser as a test user, with compact page snapshots                                                                                                                                                       |
+| `pnpm -s agent login staging` · `examples`                         | Sign in on the staging deployment as the agent's own Student, and list the example Courses for agent test runs ([ADR 0036](../adr/0036-agent-test-runs-on-staging.md))                                                       |
 | `pnpm -s agent check` · `sql` · `mail`                             | Compile and runtime errors, SQL with Row Level Security, the latest email                                                                                                                                                    |
 | `pnpm -s agent staging*`                                           | Read the staging project, and write to it for testing ([ADR 0029](../adr/0029-agent-writes-to-staging.md))                                                                                                                   |
 | `pnpm -s agent staging-reset-map <id>`                             | Archive, then delete a Course's whole map build on staging; Materials and chunks stay                                                                                                                                        |
@@ -100,6 +101,7 @@ Started in a Claude Code session. They live in `.claude/skills/`.
 | `/langfuse`           | Reads and changes Langfuse data and docs                                                                                                              |
 | `/writing-for-agents` | Rules for writing skills, `AGENTS.md` and `CLAUDE.md`                                                                                                 |
 | `/retro`              | Reviews recent agent runs, every 14 days as a shift routine                                                                                           |
+| `/test-run`           | Plays a Student on the agent's own staging account to check the observations of an **Agent test run** issue, archives each run as a case (Sonnet)     |
 
 ## Scripts the skills call
 

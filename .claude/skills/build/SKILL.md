@@ -18,7 +18,7 @@ Each number is one kind of job:
 
 - An open PR is a change request.
 - An issue labelled `routine` runs the skill its title names (`Routine: /retro`) as a session job.
-- An issue titled `Agent test run` runs `/test-run <issue>` as a session job on Sonnet, then `/analyze` on the cases it archived, as another.
+- An issue titled `Agent test run: <area>` runs `/test-run <issue>` as a session job on Sonnet, then `/analyze` on the cases its last line names (`Cases: …`), as another.
 - Any other issue goes through the steps.
 
 Build an issue as written, all of it. When it cannot be built that way (a dependency that is not merged, a cost you doubt), build none of it: comment on it with what stopped the build, label it `maintainer` and go on to the next.

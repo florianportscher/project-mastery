@@ -20,7 +20,7 @@ Write for the user, not for agents: plain words of [GLOSSARY.md](../../../GLOSSA
    - **A retro or reality check PR** lists numbered proposals: ask the user one line each (accept, reject or reword), and post the picks on the PR as a maintainer comment, as above, so the shift applies them.
    - **A comment asks for more than the PR set out to do:** the user chooses: merge it and shape the rest in step 4, or close it and shape it again.
 
-   Test runs and decisions waiting come from the brief; ask the user how a test run went and file what they say.
+   Test runs and decisions waiting come from the brief; ask the user how a test run went and file what they say. What their run did not reach goes to the shift, not to their next test run: `/analyze` copies it into an `Agent test run: <area>` issue.
 
 3. **Inbox.** Sort the inbox (`status: triage`), and also list the open `ready-for-agent` issues as already queued, so the user sees everything the next shift would build.
    - **Yours** are the issues about what a Student sees or can do, what their data means, what the app costs, and what comes in which order (AGENTS.md, "Who decides"). Put the most important first and ask a few at a time through the question tool. Each in plain words: what happens today, why it matters to the user, what you recommend and what it costs. The recommended option comes first, its description carrying today, why and cost. The user picks, or asks for more. Explain before you ask; never ask about an issue you have not explained.

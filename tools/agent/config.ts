@@ -81,6 +81,8 @@ export type State = {
   seenErrors?: string[];
   /** The `--mock-fault` the dev server started with. */
   mockFault?: string;
+  /** Signed in on staging (`login staging`): browser commands go there. */
+  staging?: boolean;
 };
 
 const STATE_FILE = path.join(CACHE_DIR, "state.json");

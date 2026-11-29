@@ -15,7 +15,7 @@ The archive reads staging (`.env.local`'s `STAGING_*` variables) and Langfuse (`
 
 ## Staging address
 
-`.github/workflows/staging-branch.yml` pushes every `main` commit to the branch `staging`. Vercel builds it as a Preview on the staging project (`vercel.json` keeps `main`'s own deployment off), so the branch alias of `staging` is one fixed address that always runs the newest `main`. The alias is read from the first deployment of the branch: Vercel's dashboard lists it under the deployment's domains. Previews sit behind Vercel's login, which the maintainer's browser passes.
+`.github/workflows/staging-branch.yml` pushes every `main` commit to the branch `staging`. Vercel builds it as a Preview on the staging project (`vercel.json` keeps `main`'s own deployment off), so the branch alias of `staging` is one fixed address that always runs the newest `main`. The alias is read from the first deployment of the branch: Vercel's dashboard lists it under the deployment's domains. Previews sit behind Vercel's login, which the maintainer's browser passes. `pnpm -s agent login staging` passes it with the Protection Bypass for Automation secret (`VERCEL_PROTECTION_BYPASS`) and signs in as the agent's own Student at `STAGING_APP_URL`, the branch alias, for agent test runs ([ADR 0036](../adr/0036-agent-test-runs-on-staging.md)).
 
 ## Folders
 

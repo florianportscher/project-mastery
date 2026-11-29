@@ -40,6 +40,12 @@ import {
   resetStagingMap,
   writeStaging,
 } from "./staging";
+import {
+  examplesDir,
+  listExamples,
+  stagingAppEnv,
+  targetUrl,
+} from "./staging-app";
 import { formatSqlResult } from "./sql-format";
 import {
   ensurePersonas,
@@ -63,6 +69,10 @@ Setup
 
 Browser (one session per checkout, login survives restarts)
   login [persona]        sign in through the login form (default: student)
+  login staging          sign in on the staging deployment (STAGING_APP_URL) as the agent's
+                         own Student (STAGING_AGENT_*, past Vercel's login with
+                         VERCEL_PROTECTION_BYPASS); open, look and act then go there,
+                         until \`login <persona>\` or \`logout\` (ADR 0036)
   logout                 clear the session cookies
   open <path|url>        navigate; print URL, page snapshot and new errors
   look                   print URL, page snapshot and new errors
@@ -85,6 +95,8 @@ Data
                          run SQL; --as applies Row Level Security for that user
   mail [email] [--body]  latest email (to <email>): subject and links
   users                  test users and their password
+  examples               the example Courses for agent test runs (MASTERY_EXAMPLES_DIR,
+                         default ~/mastery-examples): one folder each, with its files
 
 Staging (real data; reads, and REST writes for testing; from .env.local, ADR 0025, 0029)
   staging "<table>?<params>"
@@ -136,12 +148,21 @@ Staging (real data; reads, and REST writes for testing; from .env.local, ADR 002
                          one model call's input and output (needs Langfuse keys)`;
 
 const appUrl = (port: number, target: string) =>
-  /^https?:\/\//.test(target)
-    ? target
-    : `http://localhost:${port}${target.startsWith("/") ? "" : "/"}${target}`;
+  targetUrl(`http://localhost:${port}`, target);
 
-/** URL, snapshot, and only the problems that are new since the last look. */
-async function look(port: number) {
+/**
+ * Where browser commands go: the staging deployment after `login staging`,
+ * else this checkout's dev server, whose port also reports its errors.
+ */
+async function appTarget(): Promise<{ base: string; port?: number }> {
+  if (readState().staging) return { base: stagingAppEnv().url };
+  const port = await requireDevServer();
+  return { base: `http://localhost:${port}`, port };
+}
+
+/** URL, snapshot, and only the problems that are new since the last look (local app only). */
+async function look(port?: number) {
+  if (port === undefined) return snapshot();
   const [page, problems] = await Promise.all([snapshot(), newProblems(port)]);
   return problems.length === 0 ? page : `${page}\n\n${problems.join("\n")}`;
 }
@@ -217,14 +238,34 @@ async function status() {
 }
 
 async function login(name = "student") {
+  if (name === "staging") {
+    const staging = stagingAppEnv();
+    await browser(["cookies", "clear"]);
+    // The first request carries the bypass secret; Vercel answers with a cookie.
+    await browser([
+      "open",
+      targetUrl(staging.url, "/login"),
+      "--headers",
+      staging.bypassHeaders,
+    ]);
+    await signIn(staging.email, staging.password);
+    writeState({ staging: true });
+    return `signed in on staging as the agent (${staging.email}) · ${staging.url}`;
+  }
   const port = await requireDevServer();
   const { email } = persona(name);
   await ensurePersonas();
   await browser(["cookies", "clear"]);
   await browser(["open", appUrl(port, "/login")]);
+  await signIn(email, PERSONA_PASSWORD);
+  writeState({ staging: false });
+  return `signed in as ${name} (${email})`;
+}
+
+async function signIn(email: string, password: string) {
   await settle();
   await browser(["find", "label", "Email", "fill", email]);
-  await browser(["find", "label", "Password", "fill", PERSONA_PASSWORD]);
+  await browser(["find", "label", "Password", "fill", password]);
   await browser([
     "find",
     "role",
@@ -244,7 +285,6 @@ async function login(name = "student") {
     throw new AgentError(
       `Sign-in did not reach /courses:\n${await snapshot()}`,
     );
-  return `signed in as ${name} (${email})`;
 }
 
 async function sql(args: string[]) {
@@ -304,20 +344,21 @@ async function run(
       return login(args[0]);
     case "logout":
       await browser(["cookies", "clear"]);
+      writeState({ staging: false });
       return "signed out";
     case "open": {
       if (!args[0]) throw new AgentError("Usage: agent open <path|url>");
-      const port = await requireDevServer();
-      await browser(["open", appUrl(port, args[0])]);
+      const { base, port } = await appTarget();
+      await browser(["open", targetUrl(base, args[0])]);
       await settle();
       return look(port);
     }
     case "look":
-      return look(await requireDevServer());
+      return look((await appTarget()).port);
     case "act": {
       if (args.length === 0)
         throw new AgentError("Usage: agent act <agent-browser command>");
-      const port = await requireDevServer();
+      const { port } = await appTarget();
       const { output } = await browser(args);
       await settle();
       const page = await look(port);
@@ -385,6 +426,8 @@ async function run(
       if (!args[0]) throw new AgentError("Usage: agent walk <dir>");
       return walk(path.resolve(args[0]), await requireDevServer(), login);
     }
+    case "examples":
+      return listExamples(examplesDir());
     case "users":
       return Object.entries(PERSONAS)
         .map(([name, { email }]) => `${name.padEnd(10)}${email}`)
