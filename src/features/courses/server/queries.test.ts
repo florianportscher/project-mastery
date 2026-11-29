@@ -11,12 +11,13 @@ let db = createDb();
 
 function createDb() {
   return fakeSupabase({
-    tables: { courses: [], materials: [], chats: [] } as Record<
-      "courses" | "materials" | "chats",
+    tables: { courses: [], materials: [], chats: [], briefs: [] } as Record<
+      "courses" | "materials" | "chats" | "briefs",
       FakeRow[]
     >,
     userId: STUDENT,
     foreignKeys: {
+      briefs: { course_id: "courses" },
       materials: { course_id: "courses" },
       chats: { course_id: "courses" },
     },
@@ -66,9 +67,27 @@ describe("getCourseList", () => {
     seedMaterial(STUDENT, recent, "Lecture 2");
     db.tables.chats.push({ id: randomUUID(), owner: STUDENT, course_id: old });
 
+    db.tables.briefs.push({
+      course_id: old,
+      owner: STUDENT,
+      exam_date: "2026-12-15",
+    });
+
     expect(await getCourseList()).toEqual([
-      { id: recent, name: "Statistics", chatCount: 0, materialCount: 2 },
-      { id: old, name: "Analysis", chatCount: 1, materialCount: 0 },
+      {
+        id: recent,
+        name: "Statistics",
+        chatCount: 0,
+        materialCount: 2,
+        examDate: null,
+      },
+      {
+        id: old,
+        name: "Analysis",
+        chatCount: 1,
+        materialCount: 0,
+        examDate: "2026-12-15",
+      },
     ]);
   });
 

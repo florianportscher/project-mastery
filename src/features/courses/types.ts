@@ -28,4 +28,6 @@ export type StoredMaterial = {
 export type CourseWithCounts = CourseListItem & {
   chatCount: number;
   materialCount: number;
+  /** The Brief's exam date, `YYYY-MM-DD`, or null when it has none. */
+  examDate: string | null;
 };

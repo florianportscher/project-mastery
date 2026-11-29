@@ -172,25 +172,6 @@ test("Settings saves the name into the sidebar, and clearing it brings the email
   await expect(settings).toBeHidden();
 });
 
-test("on a phone, the logo closes the slide-over even on the page it leads to", async ({
-  page,
-  course,
-}) => {
-  test.skip(test.info().project.name !== "mobile", "A phone-only slide-over.");
-  await page.goto("/courses");
-  await expect(
-    page.getByRole("list", { name: "Courses" }).getByRole("link"),
-  ).toHaveText([course.name]);
-  await page.getByRole("button", { name: "Toggle Sidebar" }).click();
-  const sidebar = page.getByRole("dialog", { name: "Sidebar" });
-  await expect(sidebar.getByRole("link", { name: "Courses" })).toBeVisible();
-
-  await sidebar.getByRole("link", { name: "Project Mastery" }).click();
-
-  await expect(sidebar).toBeHidden();
-  await expect(page).toHaveURL(/\/courses$/);
-});
-
 test("a collapsed sidebar stays collapsed after a reload", async ({
   page,
   course,

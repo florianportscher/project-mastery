@@ -1,43 +1,46 @@
-import { cookies } from "next/headers";
-import { AppShell } from "@/components/app-shell";
-import { PathBreadcrumb } from "@/components/path-breadcrumb";
+import Link from "next/link";
+import { Logo } from "@/components/logo";
+import { SidebarProvider } from "@/components/ui/sidebar";
 import { SettingsProvider, UserMenu } from "@/features/auth";
 import { getDisplayName } from "@/features/auth/server";
-import { COURSE_LIST_PATH, CourseListLink } from "@/features/courses";
+import { COURSE_LIST_PATH } from "@/features/courses";
 import { getUser } from "@/lib/auth/user";
-import { isSidebarOpen } from "@/lib/sidebar-state";
 
 /**
- * Shell of the Course list. The page lists the Courses, so the sidebar only
- * links to it. It only reads the user: the page calls `requireUser` with its
- * own path, so signing in returns there.
+ * Shell of the Course list: the page fills the width under a plain top bar
+ * with the logo and the account menu, no sidebar. It only reads the user: the
+ * page calls `requireUser` with its own path, so signing in returns there.
  */
 export default async function CourseListLayout({
   children,
 }: LayoutProps<"/courses">) {
-  const [user, displayName, cookieStore] = await Promise.all([
-    getUser(),
-    getDisplayName(),
-    cookies(),
-  ]);
+  const [user, displayName] = await Promise.all([getUser(), getDisplayName()]);
 
   return (
     <SettingsProvider email={user?.email} displayName={displayName}>
-      <AppShell
-        defaultOpen={isSidebarOpen(cookieStore)}
-        homeHref={COURSE_LIST_PATH}
-        header={<CourseListLink />}
-        breadcrumb={
-          <PathBreadcrumb
-            trail={[{ href: COURSE_LIST_PATH, label: "Courses" }]}
-          />
-        }
-        footer={
-          user && <UserMenu email={user.email} displayName={displayName} />
-        }
-      >
-        {children}
-      </AppShell>
+      {/* The account menu is built from the sidebar's parts, which need it. */}
+      <SidebarProvider className="h-svh min-h-0 flex-col">
+        <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b px-4">
+          <Link
+            href={COURSE_LIST_PATH}
+            className="rounded-md px-1 py-1 outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Logo />
+          </Link>
+          {user && (
+            <div className="w-56 max-w-[60vw]">
+              <UserMenu
+                email={user.email}
+                displayName={displayName}
+                placement="top-bar"
+              />
+            </div>
+          )}
+        </header>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          {children}
+        </div>
+      </SidebarProvider>
     </SettingsProvider>
   );
 }

@@ -11,6 +11,7 @@ import { CourseNameDialog } from "@/features/courses/components/course-name-dial
 import { DeleteCourseDialog } from "@/features/courses/components/delete-course-dialog";
 import { createCourse, renameCourse } from "@/features/courses/server/actions";
 import { coursePath } from "@/features/courses/domain/course-paths";
+import { examCountdown } from "@/features/courses/domain/exam-countdown";
 import type { CourseWithCounts } from "@/features/courses/types";
 
 /**
@@ -65,9 +66,6 @@ export function CourseList({ courses }: { courses: CourseWithCounts[] }) {
   );
 }
 
-const plural = (count: number, noun: string) =>
-  `${count} ${noun}${count === 1 ? "" : "s"}`;
-
 /**
  * One Course in the list, a card that opens a new Chat in it, with its "…"
  * menu to rename or delete it.
@@ -92,8 +90,7 @@ function CourseListEntry({ course }: { course: CourseWithCounts }) {
           {course.name}
         </Link>
         <p className="text-sm text-muted-foreground">
-          {plural(course.materialCount, "material")} ·{" "}
-          {plural(course.chatCount, "chat")}
+          {examCountdown(course.examDate, new Date())}
         </p>
       </div>
       <div className="relative -my-1 -mr-2">
