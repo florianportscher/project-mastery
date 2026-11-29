@@ -45,11 +45,11 @@ describe("planMilestones", () => {
       ...rest,
     }) as Milestone;
 
-  it("creates, updates, reopens and closes to match Now", () => {
+  it("creates, updates and closes to match Now", () => {
     expect(
       planMilestones(parseNow(roadmap), [
         m(1, "Improve tutoring", { description: "old" }),
-        m(2, "Second goal", { description: "Not set yet.", state: "closed" }),
+        m(2, "Second goal", { description: "Not set yet." }),
         m(3, "Gone goal"),
         m(4, "Old closed", { state: "closed" }),
       ]),
@@ -59,7 +59,6 @@ describe("planMilestones", () => {
         title: "Improve tutoring",
         description: "three sessions rated 4 or 5.",
       },
-      { number: 2, title: "Second goal", state: "open" },
       { number: 3, title: "Gone goal", state: "closed" },
     ]);
     expect(planMilestones(parseNow(roadmap), [])).toHaveLength(2);
@@ -75,7 +74,6 @@ describe("dueLines", () => {
       mergedSinceReality: 15,
       garden: "2026-11-23",
       codeChangedSinceGarden: false,
-      readme: "2026-12-01T00:00:00Z",
       featsSinceReadme: 10,
     });
     expect(lines[0]).toMatch(/14 days ago: due, run \/retro/);

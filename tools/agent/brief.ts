@@ -2,15 +2,15 @@
  * The facts `/sitting` opens with, in five parts: Goal, Your turn, Since the
  * last sitting, Due and Inbox (`tools/sitting/brief.sh`, issue #487).
  *
- *   tools/sitting/brief.sh [--dry]     (runs `pnpm -s agent brief`)
+ *   tools/sitting/brief.sh     (runs `pnpm -s agent brief`)
  *
  * It reads GitHub, the staging database and the repo as on `origin/main`, and
  * keeps one GitHub milestone per Now item of ROADMAP.md: its title the item's
  * bold name, its description the done-when. A missing one is created, a
  * changed description updated, and the milestone of an item no longer under
  * Now closed. "Since" starts at the previous briefing, kept in
- * `.git/sitting-last`, or 7 days back on the first run. `--dry` prints the
- * milestone changes without making them and leaves `.git/sitting-last` alone.
+ * `.git/sitting-last`, or 7 days back on the first run. Each list is capped
+ * so the briefing fits one terminal screen.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -83,8 +83,7 @@ export function planMilestones(
     const change: MilestoneChange = { number: m.number, title: m.title };
     if (m.description.trim() !== item.doneWhen)
       change.description = item.doneWhen;
-    if (m.state === "closed") change.state = "open";
-    if (change.description !== undefined || change.state) changes.push(change);
+    if (change.description !== undefined) changes.push(change);
   }
   for (const m of existing) {
     if (m.state === "open" && !now.some((i) => i.name === m.title))
@@ -97,7 +96,6 @@ export function describeChange(c: MilestoneChange): string {
   if (c.number === undefined) return `created milestone "${c.title}"`;
   const what = [
     c.state === "closed" && "closed (no longer under Now)",
-    c.state === "open" && "reopened",
     c.description !== undefined && "done-when updated",
   ].filter(Boolean);
   return `milestone "${c.title}": ${what.join(", ")}`;
@@ -116,8 +114,6 @@ export type DueFacts = {
   mergedSinceReality: number;
   garden?: string;
   codeChangedSinceGarden: boolean;
-  /** ISO time `README.md` last changed. */
-  readme?: string;
   featsSinceReadme: number;
 };
 
@@ -265,27 +261,23 @@ export function renderBrief(b: Brief): string[] {
     "",
     "YOUR TURN",
   );
-  for (const pr of b.prs) {
-    const flags = [
-      pr.labels.includes("maintainer") && "blocked",
-      pr.labels.includes("ready-for-agent") && "queued",
-    ].filter(Boolean);
+  for (const pr of b.prs.slice(0, 4)) {
     out.push(
-      `  PR #${pr.number} ${cut(pr.title, 60)}${flags.length ? ` [${flags.join(", ")}]` : ""}`,
+      `  PR #${pr.number} ${cut(pr.title, 60)}`,
       `    ${pr.preview ?? "no preview yet"}`,
     );
   }
+  if (b.prs.length > 4) out.push(`  and ${b.prs.length - 4} more PRs`);
   if (b.prs.length === 0) out.push("  no PR waits for you");
-  for (const i of b.maintainer) {
+  for (const i of b.maintainer.slice(0, 4)) {
     if (i.title.startsWith("Test run:")) {
-      const targets = i.body.match(/^- Targets #\d+/gm)?.length ?? 0;
-      out.push(
-        `  test run #${i.number} ${i.title.slice(9).trim()}: ${targets} targets, watch for`,
-      );
-      for (const w of i.body.matchAll(/^- Watch for[^:]*:\s*(.+)$/gm))
-        out.push(`    - ${cut(w[1]!, 90)}`);
+      out.push(`  test run #${i.number} ${i.title.slice(9).trim()}, watch for`);
+      const watch = [...i.body.matchAll(/^- Watch for[^:]*:\s*(.+)$/gm)];
+      for (const w of watch.slice(0, 2)) out.push(`    - ${cut(w[1]!, 90)}`);
     } else out.push(`  decision #${i.number} ${cut(i.title, 70)}`);
   }
+  if (b.maintainer.length > 4)
+    out.push(`  and ${b.maintainer.length - 4} more for you`);
   out.push(
     "",
     `SINCE ${b.since.slice(0, 16).replace("T", " ")}${b.firstRun ? " (first briefing: the last 7 days)" : ""}`,
@@ -306,12 +298,10 @@ export function renderBrief(b: Brief): string[] {
     "DUE",
     ...b.due,
     "",
-    `INBOX  ${b.inbox.length} issues: ${refs(b.inbox)}`,
+    `INBOX  ${b.inbox.length} issues, to split into yours and technical: ${refs(b.inbox.slice(0, 8))}${b.inbox.length > 8 ? " …" : ""}`,
   );
   return out;
 }
-
-// --- Reading GitHub, git and staging -------------------------------------
 
 function run(cmd: string, args: string[]): string {
   return execFileSync(cmd, args, { encoding: "utf8" }).trim();
@@ -478,8 +468,8 @@ function roadmapAdded(ref: string, since: string): string[] {
     .map((l) => l.slice(1).trim());
 }
 
-/** Gathers the facts, syncs the milestones unless `dry`, and renders the briefing. */
-export async function brief(dry: boolean): Promise<string> {
+/** Gathers the facts, syncs the milestones and renders the briefing. */
+export async function brief(): Promise<string> {
   const root = git(["rev-parse", "--show-toplevel"]);
   const mark = path.join(
     path.resolve(root, git(["rev-parse", "--git-common-dir"])),
@@ -500,7 +490,7 @@ export async function brief(dry: boolean): Promise<string> {
   const now = parseNow(git(["show", `${ref}:ROADMAP.md`]));
   let existing = milestones();
   const planned = planMilestones(now, existing);
-  if (!dry && planned.length) {
+  if (planned.length) {
     for (const c of planned) applyChange(c);
     existing = milestones();
   }
@@ -532,9 +522,7 @@ export async function brief(dry: boolean): Promise<string> {
     firstRun,
     now,
     milestones: existing,
-    changes: planned.map((c) =>
-      dry ? `[dry, not made] ${describeChange(c)}` : describeChange(c),
-    ),
+    changes: planned.map(describeChange),
     ratings: await ratings(process.env),
     observations,
     prs: waitingPrs(),
@@ -566,7 +554,6 @@ export async function brief(dry: boolean): Promise<string> {
           "--",
           "src",
         ]) !== "",
-      readme: readme || undefined,
       featsSinceReadme: readme
         ? mergedSince(readme).filter((p) => /^feat(\(|:|!)/.test(p.title))
             .length
@@ -585,6 +572,6 @@ export async function brief(dry: boolean): Promise<string> {
       "number",
     ]).map((i) => i.number),
   };
-  if (!dry) writeFileSync(mark, `${nowIso}\n`);
+  writeFileSync(mark, `${nowIso}\n`);
   return renderBrief(brief).join("\n");
 }
