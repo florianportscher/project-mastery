@@ -101,7 +101,9 @@ test("the Course map nests a Topic in its parent, which opens with its own KCs a
     page.getByRole("heading", { name: "Propulsion", level: 1 }),
   ).toBeVisible();
   await expect(
-    page.getByRole("region", { name: "KCs" }).getByText("Momentum"),
+    page
+      .getByRole("region", { name: "What you'll learn" })
+      .getByText("Momentum"),
   ).toBeVisible();
   await page
     .getByRole("region", { name: "Topics inside" })
@@ -113,7 +115,9 @@ test("the Course map nests a Topic in its parent, which opens with its own KCs a
   ).toBeVisible();
   await expect(page.getByText("Part of Propulsion")).toBeVisible();
   await expect(
-    page.getByRole("region", { name: "KCs" }).getByText("Thrust equation"),
+    page
+      .getByRole("region", { name: "What you'll learn" })
+      .getByText("Thrust equation"),
   ).toBeVisible();
   await expect(page.getByText("0 of 1 learned")).toBeVisible();
 });

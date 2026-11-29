@@ -134,7 +134,7 @@ test("clicking a KC node opens its panel", async () => {
   renderMap(nozzlesLearning);
   fireEvent.click(await screen.findByRole("button", { name: "Nozzles" }));
 
-  const panel = screen.getByRole("complementary", { name: "KC details" });
+  const panel = screen.getByRole("complementary", { name: "Nozzles" });
   const section = (name: string) => within(panel).getByRole("region", { name });
   expect(section("Overview")).toHaveTextContent("About Nozzles.");
   expect(section("Learning")).toHaveTextContent("RecallStrong");
@@ -156,7 +156,7 @@ test("in production the KC panel shows only the band, recall today and next revi
   renderMap(nozzlesLearning, false);
   fireEvent.click(await screen.findByRole("button", { name: "Nozzles" }));
 
-  const panel = screen.getByRole("complementary", { name: "KC details" });
+  const panel = screen.getByRole("complementary", { name: "Nozzles" });
   const learning = within(panel).getByRole("region", { name: "Learning" });
   expect(learning).toHaveTextContent("Recall today93%");
   expect(learning).toHaveTextContent("Next review");
@@ -185,7 +185,7 @@ test("an Exercise node shows its difficulty and opens its panel", async () => {
   expect(node).toHaveTextContent("Hard");
   fireEvent.click(node);
 
-  const panel = screen.getByRole("complementary", { name: "Exercise details" });
+  const panel = screen.getByRole("complementary", { name: "Ex. 7.2b" });
   const section = (name: string) => within(panel).getByRole("region", { name });
   expect(section("Question")).toHaveTextContent("Find the exit speed.");
   expect(section("Solution")).toHaveTextContent("Show the solution");
@@ -195,7 +195,7 @@ test("an Exercise node shows its difficulty and opens its panel", async () => {
   fireEvent.click(
     within(section("Tests")).getByRole("button", { name: "Nozzles" }),
   );
-  const kcPanel = screen.getByRole("complementary", { name: "KC details" });
+  const kcPanel = screen.getByRole("complementary", { name: "Nozzles" });
   expect(
     within(kcPanel).getByRole("region", { name: "Exercises" }),
   ).toHaveTextContent("Ex. 7.2battempted");

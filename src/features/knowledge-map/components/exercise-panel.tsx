@@ -52,7 +52,7 @@ export function ExercisePanel({
 
       <Section title="Tests">
         {exercise.kcs.length === 0 ? (
-          <None>It tests no KC on the map.</None>
+          <None>It tests nothing on the map yet.</None>
         ) : (
           <ul className="flex flex-col gap-1 text-sm">
             {exercise.kcs.map((id) => (

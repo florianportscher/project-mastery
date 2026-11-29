@@ -132,7 +132,7 @@ export function CourseMap({
           <EmptyState
             icon={<WaypointsIcon />}
             title="Update map to finish your Topics"
-            description="The last update stopped before it grouped your KCs into Topics."
+            description="The last update stopped before it grouped what you'll learn into Topics."
             action={buildButton}
           />
         </div>

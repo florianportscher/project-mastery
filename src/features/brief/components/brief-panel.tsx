@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Markdown } from "@/components/markdown";
+import { aidNames, aidsText } from "@/lib/exam-aids";
 import { goalLabel } from "@/features/brief/domain/goal-label";
 import type { BriefFields } from "@/features/brief/domain/intake";
 import type { BriefWithMessages } from "@/features/brief/types";
@@ -13,8 +14,6 @@ const dayFormat = new Intl.DateTimeFormat("en", {
   dateStyle: "medium",
   timeZone: "UTC",
 });
-
-const yesNo = (value: boolean) => (value ? "Yes" : "No");
 
 function Time({ iso }: { iso: string }) {
   return (
@@ -36,14 +35,11 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-const None = () => <p className="text-sm text-muted-foreground">None</p>;
-
 function MaterialLinks({
   materials,
 }: {
   materials: Array<{ id: string; name: string; href: string }>;
 }) {
-  if (materials.length === 0) return <None />;
   return (
     <ul className="flex flex-col gap-1 text-sm">
       {materials.map((material) => (
@@ -60,12 +56,11 @@ function MaterialLinks({
 /**
  * Everything the Brief holds and what follows from it, beside its
  * conversation: the exam facts, the excluded Materials, the old exams, the
- * exam scope, the notes, the Progress and the Memory (slots, since the study
- * feature that owns them depends on this one).
+ * exam scope, the notes and the Memory (a slot, since the study feature that
+ * owns it depends on this one). Empty sections are left out.
  */
 export function BriefPanel({
   brief,
-  progress,
   memory,
 }: {
   brief: Pick<
@@ -78,7 +73,6 @@ export function BriefPanel({
     | "examScopes"
     | "reservedExams"
   >;
-  progress: ReactNode;
   memory: ReactNode;
 }) {
   return (
@@ -87,24 +81,22 @@ export function BriefPanel({
       <Section title="Exam">
         <ExamFacts fields={brief.fields} reservedExams={brief.reservedExams} />
       </Section>
-      <Section title="Excluded Materials">
-        <MaterialLinks materials={brief.excludedMaterials} />
-      </Section>
-      <Section title="Old exams">
-        {brief.oldExams.length === 0 ? (
-          <None />
-        ) : (
+      {brief.excludedMaterials.length > 0 && (
+        <Section title="Excluded materials">
+          <MaterialLinks materials={brief.excludedMaterials} />
+        </Section>
+      )}
+      {brief.oldExams.length > 0 && (
+        <Section title="Old exams">
           <ul className="flex flex-col gap-1 text-sm">
             {brief.oldExams.map((exam) => (
               <li key={exam.id}>{exam.name}</li>
             ))}
           </ul>
-        )}
-      </Section>
-      <Section title="Exam scope">
-        {brief.examScopes.length === 0 ? (
-          <None />
-        ) : (
+        </Section>
+      )}
+      {brief.examScopes.length > 0 && (
+        <Section title="Exam scope">
           <ul className="flex flex-col gap-1 text-sm">
             {brief.examScopes.map((scope) => (
               <li key={scope.name}>
@@ -119,10 +111,10 @@ export function BriefPanel({
               </li>
             ))}
           </ul>
-        )}
-      </Section>
-      <Section title="Notes">
-        {brief.notes ? (
+        </Section>
+      )}
+      {brief.notes && (
+        <Section title="Notes">
           <div className="flex flex-col gap-1 text-sm">
             <Markdown>{brief.notes}</Markdown>
             {brief.notesUpdatedAt && (
@@ -131,13 +123,8 @@ export function BriefPanel({
               </p>
             )}
           </div>
-        ) : (
-          <None />
-        )}
-      </Section>
-      <Section title="Progress">
-        <div className="text-sm">{progress}</div>
-      </Section>
+        </Section>
+      )}
       <Section title="Memory">{memory}</Section>
     </div>
   );
@@ -157,16 +144,14 @@ function ExamFacts({
         dayFormat.format(new Date(`${fields.examDate}T00:00Z`)),
     ],
     ["Goal", fields.goal && goalLabel(fields.goal)],
-    ["Open book", fields.openBook === null ? null : yesNo(fields.openBook)],
     [
-      "Formula sheet",
-      fields.formulaSheet === null ? null : yesNo(fields.formulaSheet),
+      "Aids",
+      fields.openBook === null &&
+      fields.formulaSheet === null &&
+      fields.calculator === null
+        ? null
+        : aidsText(aidNames(fields)),
     ],
-    [
-      "Calculator",
-      fields.calculator === null ? null : yesNo(fields.calculator),
-    ],
-    ["Scope confirmed", yesNo(fields.scopeConfirmed)],
   ];
   return (
     <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">

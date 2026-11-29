@@ -111,7 +111,7 @@ function StepDetails({ detail }: { detail: StepDetail }) {
                 </span>
               </p>
               <p className="text-muted-foreground">
-                KCs: {exercise.kcs.map(({ name }) => name).join(", ")}
+                Tests: {exercise.kcs.map(({ name }) => name).join(", ")}
               </p>
               <Markdown>{exercise.question}</Markdown>
               <Fold label={`Solution: ${exercise.solution.status}`}>

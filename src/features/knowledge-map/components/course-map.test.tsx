@@ -152,13 +152,10 @@ test("each card shows how many of its KCs are learned", async () => {
   );
 });
 
-test("a card shows its Readiness", async () => {
+test("a card shows no Readiness", async () => {
   renderMap(map, topics);
   const card = await screen.findByRole("link", { name: "Momentum" });
-  expect(card).toHaveTextContent("Readiness 62%");
-  expect(screen.getByRole("link", { name: "Nozzles" })).not.toHaveTextContent(
-    "Readiness",
-  );
+  expect(card).not.toHaveTextContent("Readiness");
 });
 
 test("a map whose update stopped before its Topics asks for an update", () => {

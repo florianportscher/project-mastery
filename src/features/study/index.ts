@@ -8,7 +8,6 @@ export { EndSessionButton } from "./components/end-session-button";
 export { ExamResultCard } from "./components/exam-result-card";
 export { MemoryCard } from "./components/memory-card";
 export { CourseStatusLine } from "./components/course-status-line";
-export { ProgressLine } from "./components/progress-line";
 export { MockExamStatus } from "./components/mock-exam-status";
 export { MockTaskSheet } from "./components/mock-task-sheet";
 export { mockExamPath } from "./domain/mock-exam";

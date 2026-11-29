@@ -169,7 +169,7 @@ function OtherStats({
             </li>
           ))}
         </LinkList>
-        <LinkList title="Needed by" empty="No KC builds on it.">
+        <LinkList title="Needed by" empty="Nothing builds on it.">
           {neededBy.map((link) => (
             <li key={link.to}>
               <KcButton kc={kcs.get(link.to)} onSelect={onSelect} />

@@ -32,10 +32,7 @@ import {
 } from "@/features/courses/components/delete-material-dialog";
 import { MaterialViewer } from "@/features/courses/components/material-viewer";
 import { materialChunksPath } from "@/features/courses/domain/course-paths";
-import {
-  formatFileSize,
-  materialTypeLabel,
-} from "@/features/courses/domain/material-format";
+import { materialTypeLabel } from "@/features/courses/domain/material-format";
 import {
   type MaterialUpload,
   useMaterialUploads,
@@ -64,6 +61,8 @@ type MaterialsProps = {
   /** The signed-in Student, whose Storage folder uploads go to. */
   ownerId: string;
   courseId: string;
+  /** Whether the Student is a developer, who gets the link to chunks. */
+  developer: boolean;
   materials: MaterialListItem[];
   /** In how many Chats a Material is attached, for its delete warning. */
   countMaterialChats: CountMaterialChats;
@@ -77,6 +76,7 @@ type MaterialsProps = {
 export function Materials({
   ownerId,
   courseId,
+  developer,
   materials,
   countMaterialChats,
 }: MaterialsProps) {
@@ -176,6 +176,7 @@ export function Materials({
             <MaterialEntry
               key={material.id}
               courseId={courseId}
+              developer={developer}
               material={material}
               canMoveUp={index > 0}
               canMoveDown={index < materials.length - 1}
@@ -271,29 +272,33 @@ function MaterialIcon({ mediaType }: { mediaType: string }) {
 function ParseStateLine({
   courseId,
   material,
+  developer,
 }: {
   courseId: string;
   material: MaterialListItem;
+  developer: boolean;
 }) {
   const { parse } = material;
   return (
     <span className="flex flex-wrap items-center gap-x-2 text-sm">
-      <span
-        className={cn(
-          "inline-flex items-center gap-1.5",
-          parse.status === "failed"
-            ? "text-destructive"
-            : "text-muted-foreground",
-        )}
-      >
-        {isParseRunning(parse) && <Spinner className="size-3" />}
-        {parseStateLabel(parse)}
-        {parse.status === "failed" && parse.failure && `: ${parse.failure}`}
-      </span>
+      {parse.status !== "parsed" && (
+        <span
+          className={cn(
+            "inline-flex items-center gap-1.5",
+            parse.status === "failed"
+              ? "text-destructive"
+              : "text-muted-foreground",
+          )}
+        >
+          {isParseRunning(parse) && <Spinner className="size-3" />}
+          {parseStateLabel(parse)}
+          {parse.status === "failed" && parse.failure && `: ${parse.failure}`}
+        </span>
+      )}
       {canStartParse(parse) && (
         <ParseButton materialId={material.id} status={parse.status} />
       )}
-      {parse.status === "parsed" && (
+      {developer && parse.status === "parsed" && (
         <Link
           href={materialChunksPath(courseId, material.id)}
           className="font-medium underline-offset-4 hover:underline"
@@ -383,6 +388,7 @@ function useParsePolling(materials: MaterialListItem[]) {
  */
 function MaterialEntry({
   courseId,
+  developer,
   material,
   canMoveUp,
   canMoveDown,
@@ -390,6 +396,7 @@ function MaterialEntry({
   onOpen,
 }: {
   courseId: string;
+  developer: boolean;
   material: MaterialListItem;
   canMoveUp: boolean;
   canMoveDown: boolean;
@@ -420,13 +427,18 @@ function MaterialEntry({
         </button>
         <span className="text-sm text-muted-foreground">
           {materialTypeLabel(material.mediaType)} ·{" "}
-          {formatFileSize(material.sizeBytes)} ·{" "}
+          {material.parse.pagesTotal !== null &&
+            `${material.parse.pagesTotal} ${material.parse.pagesTotal === 1 ? "page" : "pages"} · `}
           {/* Formatted in the viewer's time zone, which the server lacks. */}
           <time dateTime={material.createdAt} suppressHydrationWarning>
             {dateFormat.format(new Date(material.createdAt))}
           </time>
         </span>
-        <ParseStateLine courseId={courseId} material={material} />
+        <ParseStateLine
+          courseId={courseId}
+          material={material}
+          developer={developer}
+        />
       </div>
       <RowActionsMenu
         label="Material actions"

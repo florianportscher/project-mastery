@@ -159,7 +159,9 @@ describe("TopicDetail", () => {
   test("a parent lists its own KCs and the Topics inside it", () => {
     renderTopic({ ...basics, anchors: [], readingSections: [] });
     expect(
-      within(screen.getByRole("region", { name: "KCs" })).getByText("Momentum"),
+      within(
+        screen.getByRole("region", { name: "What you'll learn" }),
+      ).getByText("Momentum"),
     ).toBeInTheDocument();
     expect(
       within(screen.getByRole("region", { name: "Topics inside" })).getByRole(
@@ -177,7 +179,9 @@ describe("TopicDetail", () => {
       anchors: [],
       readingSections: [],
     });
-    expect(screen.queryByRole("region", { name: "KCs" })).toBeNull();
+    expect(
+      screen.queryByRole("region", { name: "What you'll learn" }),
+    ).toBeNull();
     expect(
       screen.queryByRole("region", { name: "Central question" }),
     ).toBeNull();
@@ -192,11 +196,10 @@ describe("TopicDetail", () => {
     expect(screen.getByRole("button", { name: "Pin" })).toBeInTheDocument();
   });
 
-  test("shows how many of its KCs are learned and its Readiness", () => {
+  test("shows how many of its items are learned, without Readiness", () => {
     renderTopic(topic);
-    expect(
-      screen.getByText("2 of 3 learned · Readiness 91%"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("2 of 3 learned")).toBeInTheDocument();
+    expect(screen.queryByText(/Readiness/)).toBeNull();
   });
 
   test("links an anchor to its Topic and shows one in no Topic as text", () => {
@@ -214,7 +217,9 @@ describe("TopicDetail", () => {
   test("lists the KCs, the Reading sections and the neighbouring Topics", () => {
     renderTopic(topic);
     expect(
-      within(screen.getByRole("region", { name: "KCs" })).getByText("Nozzles"),
+      within(
+        screen.getByRole("region", { name: "What you'll learn" }),
+      ).getByText("Nozzles"),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Lecture 1, pp. 2–4" }),

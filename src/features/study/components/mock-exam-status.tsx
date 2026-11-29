@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Markdown } from "@/components/markdown";
+import { aidsText } from "@/lib/exam-aids";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -89,9 +90,7 @@ export function MockExamStatus({
             {mock.durationMinutes} min, {mock.itemCount}{" "}
             {mock.itemCount === 1 ? "task" : "tasks"}
           </p>
-          <p>
-            Aids: {mock.aids.length > 0 ? mock.aids.join(", ") : "none allowed"}
-          </p>
+          <p>Aids: {aidsText(mock.aids)}</p>
           {mock.finalExam !== null && (
             <p className="text-muted-foreground">
               This is your reserved exam {mock.finalExam}.

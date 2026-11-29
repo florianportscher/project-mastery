@@ -85,11 +85,11 @@ The one ordered list of what is worth doing next in a Course, derived on every r
 _Avoid_: Plan order, queue, schedule
 
 **Readiness**:
-How much of a Course's exam weight a Student is likely to recall on the exam day: the Priority-weighted recall of its KCs on that day, with 0 for an untaught KC, per Topic and per Course. It shows beside the latest graded Mock exam's score and is never a grade.
+How much of a Course's exam weight a Student is likely to recall on the exam day: the Priority-weighted recall of its KCs on that day, with 0 for an untaught KC, per Topic and per Course. It is never a grade. Not shown to the Student; developers see it.
 _Avoid_: Score, grade, prediction
 
 **Progress**:
-How many of the KCs in the study plan a Student has learned (answered fully without help at least once), with the days since the first Attempt and the days to the exam, such as "34 of 120 KCs learned · 12 days in · 30 days left". It falls only when the plan or the map changes. Shown on the Course map and in the Brief's panel.
+How much of the study plan a Student has learned (what they answered fully without help at least once), with the days to the exam, such as "28% of your plan learned · 30 days left". It falls only when the plan or the map changes. Shown on the Course home; a Topic shows its own as "3 of 8 learned".
 _Avoid_: Mastery, completion
 
 **If time allows**:

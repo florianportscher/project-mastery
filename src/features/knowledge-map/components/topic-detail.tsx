@@ -124,7 +124,7 @@ export function TopicDetail({
           </Section>
         )}
         {ownKcs && (
-          <Section title="KCs">
+          <Section title="What you'll learn">
             <ol className="list-decimal pl-5">
               {topic.kcs.map((kc) => (
                 <li key={kc.id}>{kc.name}</li>
