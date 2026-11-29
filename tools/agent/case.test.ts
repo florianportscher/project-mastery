@@ -86,6 +86,51 @@ describe("transcript", () => {
     expect(text).toContain('  [getTopic] FAILED not found {"topicId":"t1"}');
   });
 
+  it("shows each part of a Question and each part's grade unclipped", () => {
+    const long = "x".repeat(600);
+    const out = transcript(
+      [
+        {
+          role: "assistant",
+          created_at: "2026-11-24T13:28:49Z",
+          parts: [
+            {
+              type: "tool-ask",
+              input: {
+                leadIn: "Lead",
+                prompt: "The case.",
+                parts: [
+                  {
+                    form: "choice",
+                    kcId: "k1",
+                    prompt: "Pick",
+                    options: ["a", "b"],
+                  },
+                ],
+              },
+            },
+            {
+              type: "tool-getTopic",
+              output: { kcs: [{ id: "k1", name: "Bonds" }] },
+            },
+            {
+              type: "tool-grade",
+              input: {
+                help: "none",
+                results: [{ position: 1, result: "partial", note: long }],
+              },
+            },
+          ],
+        },
+      ],
+      [],
+    ).join("\n");
+    expect(out).toContain("[ask, 1 parts]");
+    expect(out).toContain("1. choice · Bonds");
+    expect(out).toContain("options: a | b");
+    expect(out).toContain(`part 1 partial: ${long}`);
+  });
+
   it("leaves out reasoning", () => {
     expect(text).not.toContain("thinking");
   });
