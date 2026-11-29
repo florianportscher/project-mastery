@@ -283,7 +283,8 @@ function list(env: Env): string {
       ) as Manifest;
       const obs = m.observations.map((o) => `#${o}`).join(" ");
       const note = (m.note ?? "").split("\n")[0]!;
-      return `${id}  ${m.course.name}  ${m.calls.archived} calls $${m.cost.toFixed(3)}${obs ? `  ${obs}` : ""}${note ? `  "${clip(note, 70)}"` : ""}`;
+      const rating = m.rating ? `  ${m.rating}/5` : "";
+      return `${id}  ${m.course.name}  ${m.calls.archived} calls $${m.cost.toFixed(3)}${rating}${obs ? `  ${obs}` : ""}${note ? `  "${clip(note, 70)}"` : ""}`;
     })
     .join("\n");
 }

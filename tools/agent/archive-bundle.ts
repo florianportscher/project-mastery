@@ -37,6 +37,11 @@ export type Manifest = {
   calls: { archived: number; missing: number };
   /** The observation issues that cite the case (`pnpm case cite`). */
   observations: number[];
+  /** A Chat's Session rating (1 to 5) and its note; null for a map build or an unrated Chat. Cases from before #486 have neither field. */
+  rating?: number | null;
+  ratingNote?: string | null;
+  /** When `/analyze` read the case; null until then. */
+  analyzedAt?: string | null;
   /** A Chat's case: the Chat, and whether the map was rebuilt after its first message. */
   chat?: { id: string; mapRebuiltAfterFirstMessage: boolean };
 };
@@ -172,7 +177,7 @@ function archivedCall(o: Raw, sha: Map<string, string>): ArchivedCall {
 type Common = Pick<
   MapBundleInput,
   "caseId" | "note" | "archivedAt" | "snapshot" | "materials"
->;
+> & { rating?: number | null; ratingNote?: string | null };
 
 /** The manifest fields both kinds share. */
 function manifestOf(
@@ -214,6 +219,9 @@ function manifestOf(
     cost: Number(calls.reduce((sum, c) => sum + (c.cost ?? 0), 0).toFixed(6)),
     calls: { archived: calls.length, missing },
     observations: [],
+    rating: input.rating ?? null,
+    ratingNote: input.ratingNote ?? null,
+    analyzedAt: null,
   };
 }
 

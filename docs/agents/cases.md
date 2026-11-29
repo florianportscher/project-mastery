@@ -6,12 +6,16 @@ A case keeps one map build or Chat from staging with everything needed to unders
 
 - `pnpm archive course <courseId> [--note "…"]`: archives the Course's current map build on staging, commits it to the cases repo's `main` and pushes. It prints the case id and the bundle's files with their sizes.
 - `pnpm archive chat <chatId> [--note "…"]`: the same for a Chat on staging. `run.json.gz` is `{ chat, messages, snapshot, chunks }`: the Chat row, its messages with each reply's `tutor_context`, its Course's build snapshot and every chunk's id and Markdown (older Chat cases have no `chunks`). `calls.jsonl.gz` holds every call of the Chat's Langfuse session (`sessionId` = the Chat id). The manifest has `chat: { id, mapRebuiltAfterFirstMessage }`; `true` means the Course's map was rebuilt after the Chat's first message, so the snapshot is not the map the Chat saw. The Course's Materials are copied as for a map case.
-- `pnpm archive flagged`: archives each `developer_flags` row without a `case_id` (a Chat or map build sent from the app with **Send to developer**), with its note, and sets the row's `case_id` through `staging-write`. A map flag is skipped, with the case id it would have been, when the Course was rebuilt since it was sent. A flag whose Course is deleted is reported as lost and stays unmarked. If the case is pushed but the flag cannot be marked, the line names the case id: set it by hand.
+- `pnpm archive runs`: archives each Chat of the maintainer's staging account whose Study session has closed, and each finished map build of their Courses, that has no case yet (one case per closed session or finished build). Then it adds the note of each `developer_flags` row (**Send to developer**) to the case of its run and sets the row's `case_id` through `staging-write`. The account is `STAGING_MAINTAINER_EMAIL` in `.env.local`; without it the command says so and archives nothing. A flag on an open Chat waits until its session closes, and a flag on a build that was rebuilt since has no case and waits. A flag whose Course is deleted is reported as lost and stays unmarked. A Chat case's manifest holds the session's `rating` and `ratingNote`; `analyzedAt` stays null until `/analyze` reads the case. `/sitting` step 0 and `/analyze` step 1 run it.
 - `pnpm -s agent staging-reset-map <courseId>` archives the build the same way first, with the note `before staging-reset-map`, when the Course has any map rows, and deletes nothing when the archive fails or a build started meanwhile.
 
-`archive flagged` also writes `case_id` to staging.
+`archive runs` also writes `case_id` to staging.
 
 The archive reads staging (`.env.local`'s `STAGING_*` variables) and Langfuse (`LANGFUSE_*`), and makes no model calls. It refuses to write unless the cases repo's `origin` is private (`gh repo view`) and both folders below lie outside this repo.
+
+## Staging address
+
+`.github/workflows/staging-branch.yml` pushes every `main` commit to the branch `staging`. Vercel builds it as a Preview on the staging project (`vercel.json` keeps `main`'s own deployment off), so the branch alias of `staging` is one fixed address that always runs the newest `main`. The alias is read from the first deployment of the branch: Vercel's dashboard lists it under the deployment's domains. Previews sit behind Vercel's login, which the maintainer's browser passes.
 
 ## Folders
 
@@ -30,7 +34,7 @@ Read one with `gunzip -c calls.jsonl.gz | head -1`.
 
 ## Reading a case
 
-`pnpm -s case list` lists the cases with their note and the observations they cite. `pnpm -s case show <caseId>` prints a Chat's transcript, each reply with its time (UTC), its Questions in full and the ids of the model calls that made it, or a map build as `agent inspect` prints it (`show <caseId> <section>` for one section, `calls` for the call list). `pnpm -s case call <caseId> <callId>` prints one call's messages and answer, the system prompt by length only. `/analyze` turns cases into observations.
+`pnpm -s case list` lists the cases with their rating, note and the observations they cite. `pnpm -s case show <caseId>` prints a Chat's transcript, each reply with its time (UTC), its Questions in full and the ids of the model calls that made it, or a map build as `agent inspect` prints it (`show <caseId> <section>` for one section, `calls` for the call list). `pnpm -s case call <caseId> <callId>` prints one call's messages and answer, the system prompt by length only. `/analyze` turns cases into observations.
 
 - `pnpm -s case scan <caseId>…` puts Chat cases side by side, one column each: app commit and model, minutes, Student messages by kind, replies that ended on text after a tool step or used all 5 steps, refused tool calls, Questions made in a reply's first and in a later step, parts and their verdicts, tokens and cost. Below the table, the call ids behind the counts that point at a problem.
 - `pnpm -s case cards <caseId>` prints each Question of a Chat as the Student saw it, with the Markdown of the slides behind it under **Sources**. It never prints Student answers, grades, notes, KC names or the tutor context, so an agent can answer it blind. A case archived without chunks reads them from staging, read-only, and says so in its header.
