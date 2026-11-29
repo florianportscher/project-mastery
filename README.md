@@ -1,156 +1,74 @@
 # Project Mastery
 
 [![CI](https://github.com/florianportscher/project-mastery/actions/workflows/ci.yml/badge.svg)](https://github.com/florianportscher/project-mastery/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/florianportscher/project-mastery/actions/workflows/codeql.yml/badge.svg)](https://github.com/florianportscher/project-mastery/actions/workflows/codeql.yml)
 [![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue)](LICENSE)
 
-**A personal AI tutor that gets you ready for a university exam, using your own course materials.**
+**A personal AI tutor that gets you ready for a university exam, from your own course materials.**
 
-You upload the slides, lecture notes and old exams of a course and tell the app when the exam is and what grade you want. It works out what the course teaches and in which order, tells you what to study each day, and tutors you through it: it asks you questions, checks your answers, explains from your own notes when you're stuck, and brings things back just before you would forget them.
+**[▶ Try the live demo](https://project-mastery-dun.vercel.app/demo)**: no sign-up, opens a sample Linear Algebra course.
 
-> _The AI handles everything about learning except the learning itself._
+Built by **Florian Portscher** with a team of Claude Code agents: I decide the product and architecture and review every change, and agents write the code ([how](#how-it-is-built-one-developer-a-team-of-agents)).
 
-**[Try the live demo →](https://project-mastery-dun.vercel.app/demo)** No sign-up: the link opens a sample Linear Algebra course ([what's in it](#the-demo)).
+![The Course home: what to study today on top, and the course's Topics as a map in the order you need to learn them](docs/screenshots/map.png)
 
-Built by **Florian Portscher**: I own the product, the architecture and the review of what every change does; Claude Code agents write the code in a workflow I designed ([how it was built](#how-it-was-built-one-developer-a-team-of-agents)).
+## What it is for
 
-![The Course map of a Linear Algebra course: Topics in prerequisite order with their Readiness, and a Today card that proposes the next Topic](docs/screenshots/map.png)
+Students lose much of their study time to organizing: finding what matters in hundreds of slides, guessing what the exam asks, planning. The rest often goes into rereading and cramming, which don't last. What works (testing yourself, reviewing just before you'd forget, solving problems yourself) is hard to keep up alone. Project Mastery does the organizing and keeps you on those methods.
 
-_The Course map: everything the course teaches, as Topics in the order you need to learn them, with what to do today on top._
+1. **Set up the course:** upload slides, scripts and old exams, and tell the AI about the exam: date, goal, allowed aids.
+2. **Get a map:** the AI turns the materials into Topics in the order you need to learn them.
+3. **Study what Today proposes:** the reviews that are due, then the next Topic, sized to the time you have.
+4. **Learn in a Chat:** the tutor asks, grades your answers, and teaches from your own materials, citing the page, when you're stuck. Mock exams show how ready you are.
 
-## Why it exists
+## How it works: the knowledge map
 
-Most students spend a large share of their study time not learning: finding what matters across hundreds of slides, guessing what the exam will ask, making a plan and failing to stick to it. Much of the rest goes into methods that feel productive but don't last, such as rereading, highlighting and cramming the night before.
+Everything rests on one data structure, built once per course and then used in every study session.
 
-What works is well known from learning research: testing yourself instead of rereading, coming back to a topic just before you'd forget it, and solving problems yourself instead of reading solutions. It is just hard to keep up alone. Project Mastery does the organizing and keeps you on those methods, so your time goes into understanding the material.
+```mermaid
+flowchart LR
+  materials[/"Materials<br/>slides, scripts, old exams"/] --> build["Map build<br/>AI, once per course"]
+  build --> map[("Knowledge map<br/>Topics → KCs → Prerequisites<br/>+ Exercises, page sources")]
+  map --> tutor["Tutor in a Chat"]
+  tutor -- "each graded answer" --> log[("Attempts log<br/>per KC")]
+  log --> recall["Recall per KC<br/>spaced repetition"]
+  map --> plan
+  recall --> plan["Ranking<br/>what to study next"]
+  plan --> tutor
+```
 
-|                                      | Studying alone                 | A general AI chatbot             | Project Mastery                                              |
-| ------------------------------------ | ------------------------------ | -------------------------------- | ------------------------------------------------------------ |
-| Knows your course                    | Only if you've read everything | No, it answers from the internet | Yes, it answers from your materials and cites the page       |
-| Tells you what to study today        | You plan it yourself           | No                               | Yes, from your exam date, your goal and what you know        |
-| Makes you do the thinking            | If you're disciplined          | Hands you the answer             | Asks first, checks your answer, helps step by step           |
-| Remembers what you're forgetting     | No                             | No                               | Schedules a review of each thing just before you'd forget it |
-| Tells you honestly how ready you are | A gut feeling                  | No                               | Estimates how much of the exam you'd recall, topic by topic  |
+- **The map build** reads the materials and extracts _Knowledge components_ (KCs): small things an exam task can test and a student can learn in one sitting. It links them by Prerequisites, attaches the Exercises and old exam tasks that test them, and groups them into Topics. Every KC points back to the pages it came from.
+- **Knowledge tracking** happens per KC. Each graded answer is one row in an attempts log, the only stored learning state. A spaced-repetition model ([FSRS](docs/adr/0027-per-day-scheduling-and-one-ranking.md)) turns it into how well you'll recall each KC on the exam day.
+- **The plan is code, not a prompt.** A pure ranking function weighs the exam date, your goal, how much each KC matters in the exam and your recall, and proposes what to do next. The tutor gets that proposal and teaches freely. Answers are graded against answer keys by a math engine.
 
-## How it works
+Details: [knowledge map](docs/features/knowledge-map.md), [tutoring](docs/features/tutoring.md), [architecture](docs/ARCHITECTURE.md), and the [ADRs](docs/adr/) behind each decision. The stack is Next.js, Supabase (Postgres with Row Level Security, pgvector), the Vercel AI SDK and Vercel Workflow.
 
-1. **Upload** your course materials: slides, lecture notes, exercise sheets and old exams.
-2. **Tell it about the exam** in a short conversation: the date, your goal, what's allowed and what the lecturer stresses.
-3. **Get a map of the course.** The AI breaks your materials into Topics, each made of small things you can learn in one sitting, and puts them in the order you need them.
-4. **Study what the Today card proposes.** Every day it lists the reviews that are due and the next Topic.
-5. **Learn with the tutor.** In a Chat, the tutor asks you questions on the Topic, grades your answers, and teaches from your materials when you're stuck.
-6. **Check you're ready** with practice problems and a timed mock exam, graded like the real one.
+## How it is built: one developer, a team of agents
 
-## The demo
+Almost every commit comes from Claude Code agents in a workflow I designed. I make the decisions and check behavior; agents write, review and verify the code; nothing reaches `main` without my approval on GitHub.
 
-The [demo link](https://project-mastery-dun.vercel.app/demo) signs you into a shared demo account and opens its course, **Linear Algebra I**, a first-semester university course. Its material is one lecture script that an AI wrote for this demo, so you can see the app on a full course without anyone's real lecture notes.
+```mermaid
+flowchart LR
+  idea(["Idea or bug"]) --> grill["/grilling<br/>agent interviews me<br/>until every decision is made"]
+  grill --> spec["/to-spec<br/>one-page spec issue"]
+  spec --> build["/build<br/>builder agents per slice,<br/>reviewer agents, all checks,<br/>live smoke test"]
+  build --> pr["Pull request<br/>+ Vercel preview"]
+  pr --> review{"I try it<br/>on the preview"}
+  review -- approve --> main(["merged to main"])
+  review -- "comment" --> build
+```
 
-Using the app comes down to four sections in the sidebar: you upload your course in **Materials**, tell the AI about the exam in the **Brief**, see what to learn on the **Course map**, and start a **New chat** to be tutored. In the demo:
+| You type     | What happens                                                                            |
+| ------------ | --------------------------------------------------------------------------------------- |
+| `/sitting`   | Goes through open PRs and the inbox with you, and lines up the next build queue         |
+| `/grilling`  | Questions you about a plan until every decision is settled                              |
+| `/to-spec`   | Turns those decisions into a spec issue                                                 |
+| `/build <n>` | Builds queued specs end to end, each in its own git worktree, and opens one PR per spec |
+| `/garden`    | Simplifies the code areas that changed most and tries to break them                     |
 
-- **Materials**: the files of the course, such as slides, lecture notes and old exams. Here it's the one script.
-- **Brief**: a short conversation where the student told the AI about the exam: its date, their goal and what the lecturer stresses. The study plan follows from it.
-- **Course map**, where the link lands: everything the course teaches, as Topics in the order you need to learn them. Each box is a Topic with the question it answers, and the arrows show what builds on what. Click a box to see what it's made of and the pages of the script it comes from. The **Today** card above the map says what to study now and how long it should take.
-- **New chat**: a tutoring session. You don't pick what to study: the tutor takes the reviews that are due and then the next Topic, quizzes you, grades your answers and teaches from the course materials when you're stuck. The Chat "Logic and proof" listed under Chats is an example of one.
+Agents verify their own work: they drive the running app in a real browser (`pnpm -s agent`), lint rules enforce the architecture's boundaries, and an agent cannot stop until `pnpm check` passes. The rules behind the setup are in [docs/agents/harness.md](docs/agents/harness.md), and all commands are listed in [commands.md](docs/agents/commands.md).
 
-The numbers on the map are at 0% because the demo student has barely started: progress and readiness grow as you answer questions in Chats. The app runs on free AI models, so a new reply or a map update can take a minute or more. The demo account is shared, so other visitors may have left Chats of their own.
+## Status
 
-## What it does in detail
+A working prototype: the whole loop runs on real course material, but it is not yet tested with students. It runs on free-credit AI models, so replies and map builds can be slow. Next steps are in [ROADMAP.md](ROADMAP.md), and the product principles in [VISION.md](VISION.md).
 
-1. **Upload.** Slides, scripts, exercise sheets and old exams are parsed into searchable chunks by a durable background workflow.
-2. **Brief.** A conversation captures the exam. What else the student says is kept as notes the tutor reads in every Chat.
-3. **Knowledge map.** The AI builds a graph of what the Materials teach: nested Topics, Knowledge components (KCs), the Prerequisites between them and the Exercises that test them.
-4. **Plan.** Plain code, not a model, ranks what is worth doing next from the exam date, the goal and the Student's recall. A Today card shows it next to Progress and Readiness.
-5. **Tutor.** One Study session at a time: the Chat answers from the course, checks the student's answers against answer keys with a math engine, and schedules reviews with the [FSRS](docs/adr/0027-per-day-scheduling-and-one-ranking.md) spaced-repetition algorithm.
-6. **Practice.** Verified generated problems and mock exams, graded against the same answer keys.
-
-### Words you will see
-
-The app, the code and the issues share one vocabulary, so a capitalized word such as Brief or Topic is a term of the product, defined in full in [GLOSSARY.md](GLOSSARY.md). The ones on this page:
-
-| Term                             | Meaning                                                                                                                                      |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Course**, **Material**         | One exam's course, and a file uploaded to it: slides, a script, an exercise sheet or an old exam.                                            |
-| **Brief**                        | What the student told the AI about the exam: date, goal, allowed aids, which Materials and Topics count, and short notes.                    |
-| **Knowledge component (KC)**     | One thing an exam task could test on its own and a student could learn in one sitting, such as "Group homomorphisms and kernel".             |
-| **Topic**                        | A named group of KCs that the student learns and sees as one, such as "Groups". Topics nest and are ordered by their Prerequisites.          |
-| **Prerequisite**                 | A link saying one KC must be learned before another.                                                                                         |
-| **Course map**                   | The Course's home: its Topics as a graph in Prerequisite order, with the student's numbers on each.                                          |
-| **Today card**                   | What the ranking proposes now: the Reviews that are due, then the next Topic.                                                                |
-| **Progress**                     | How many KCs of the study plan the student has learned, with days in and days left.                                                          |
-| **Readiness**                    | How much of the exam's weight the student is likely to recall on the exam day, from their spaced-repetition model. An estimate, not a grade. |
-| **Study session**, **Chat**      | One sitting of study. A Chat is a tutoring session; it closes with notes the tutor reads next time.                                          |
-| **Mock exam**, **Reserved exam** | A timed exam without help, graded afterwards. A reserved exam is an old exam the student keeps unseen for their final mock exam.             |
-
-Below each AI reply the app shows the model, the tokens and what the reply cost. That line is there on purpose: running cost is part of the product's design ([ADR 0006](docs/adr/0006-ai-cost.md)).
-
-![The Brief: a conversation about the exam beside the facts the AI recorded, such as date, goal, allowed aids and old exams](docs/screenshots/brief.png)
-
-_The Brief: the student describes the exam in their own words, and the AI fills in the facts on the right._
-
-![A tutoring Chat on proof techniques: the AI grades the student's answers and, when the student says they don't know proofs yet, teaches from the script and cites the page](docs/screenshots/chat.png)
-
-_A Study session: answers are graded, and when the student is stuck the tutor teaches from the script and cites the page it draws on._
-
-[VISION.md](VISION.md) sets out the product and its principles: the student does the thinking, everything is grounded in the course, and the AI recommends while the student stays in control.
-
-## Status and roadmap
-
-Project Mastery is a working prototype, not a finished product. The whole loop runs end to end on real course material, but it has not yet been tested with students. Known limitations:
-
-- **Speed.** The app runs on free-credit models, which are slow. Parsing, the map build and Chat replies can take a long time, and a model call sometimes times out with no answer.
-- **Knowledge map quality.** The map build works, but the Topics and KCs it extracts still need tuning.
-- **Tutor behavior.** The tutor's teaching (when to ask, when to explain, how to grade and when to move on) needs substantial tuning. So far its quality is judged by hand on [gold course materials](evals/gold/), because automated evals are paused until a paid model and a strong judge are affordable.
-- **Polish.** There are smaller bugs and rough edges throughout, and a first-time user needs a lot of steps to reach their first Study session.
-
-The roadmap is in [ROADMAP.md](ROADMAP.md): better tutoring, real courses with zero data retention, a paid plan with a few real students.
-
-Open work is tracked on the [project board](https://github.com/users/florianportscher/projects/5).
-
-## Engineering highlights
-
-- **Security in the database.** The app talks to Postgres as the signed-in student, and Row Level Security does the access control. Every table's policies are covered by pgTAP tests ([ADR 0003](docs/adr/0003-supabase-js-with-rls.md), [`supabase/tests/`](supabase/tests/)).
-- **Architecture the build enforces.** Code is organized in feature modules whose layers depend in one direction only. Custom ESLint rules fail the build on a file in the wrong place or an import across a boundary, and the message says where the code belongs ([ADR 0014](docs/adr/0014-feature-modules-with-lint-boundaries.md), [`eslint/architecture.mjs`](eslint/architecture.mjs)).
-- **Durable AI pipelines.** Parsing and the map build are Vercel Workflows that survive restarts and retry per step. Every model call is sized to fit a serverless function's time limit, and a weak build shows on the map instead of passing silently ([`build-knowledge-map.ts`](src/features/knowledge-map/workflows/build-knowledge-map.ts), [ADR 0009](docs/adr/0009-durable-background-jobs.md)).
-- **Deterministic where it counts.** What to study next is a pure ranking function, not a prompt ([`ranking.ts`](src/features/study/domain/ranking.ts)), and answers are checked by a math engine that handles units, vectors, matrices and symbolic expressions ([`answer-keys.ts`](src/features/knowledge-map/domain/answer-keys.ts)). The model teaches; code decides and grades.
-- **AI cost under control.** Every model call goes through one metered path with a per-student daily limit and is traced in Langfuse. Each upload is processed once and reused, and each task uses the smallest model that does it well ([ADR 0006](docs/adr/0006-ai-cost.md)).
-- **Tests that need no API keys.** A deterministic mock AI provider lets unit tests, the Playwright suite and CI run the whole app offline. Live smoke checks against a real model run before each feature PR.
-- **Decisions on record.** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) shows how the parts fit, and the [ADRs](docs/adr/) explain why each choice was made, including the ones later superseded.
-
-| Area           | Choice                                                                         |
-| -------------- | ------------------------------------------------------------------------------ |
-| App            | Next.js (App Router, React Server Components, Server Actions), TypeScript, Zod |
-| UI             | Tailwind CSS, shadcn/ui, AI Elements, KaTeX, React Flow with ELK, react-pdf    |
-| Data           | Supabase: Postgres with pgvector, Auth, Storage, Row Level Security            |
-| AI             | Vercel AI SDK through Vercel AI Gateway, Langfuse tracing, mathjs              |
-| Background     | Vercel Workflow                                                                |
-| Tests          | Vitest and React Testing Library, Playwright, pgTAP                            |
-| Quality and CI | ESLint, Prettier, Husky, GitHub Actions, CodeQL, Dependabot, release-please    |
-| Hosting        | Vercel and Supabase, both in the EU                                            |
-
-## How it was built: one developer, a team of agents
-
-I make the product and architecture decisions; Claude Code agents write the code, in a workflow I designed. Almost every commit comes from the `agent-florianportscher` account, and agents reach `main` only through pull requests that auto-merge once I approve them on GitHub.
-
-Review is split by what each reviewer does best:
-
-- **I review behavior against the spec.** I settle every decision of a spec in a `/grilling` interview and approve the spec, then check that the PR does what it says: in the running app, on the gold course and staging data, and in the PR's own account of its decisions and what it could not verify. When the behavior is wrong, it goes back to the agents as a bug or a new spec.
-- **LLMs review the code.** In every `/build`, two `reviewer` agents read the diff, one against the spec and one against the repo's standards, and a `builder` agent confirms or rejects each finding before the PR opens.
-- **Automated checks enforce the rest.** Type checks, very strict ESLint rules for the architecture's boundaries, unit, end-to-end and pgTAP tests, and CodeQL gate every PR, and a feature PR also passes a live smoke check against a real model.
-
-The workflow:
-
-1. **Decide.** `/grilling` interviews me about a plan until every decision is made, and `/to-spec` turns the answers into a one-page spec issue.
-2. **Build.** `/build` works through a queue of specs, each in its own git worktree: a fresh `builder` agent per slice, a `reviewer` pass against the spec and the repo's standards, a live smoke check against a real model, then a PR set to auto-merge on my approval.
-3. **Verify.** Agents check their own work. `pnpm -s agent` drives the running app in a real browser and database, hooks lint every edit, and an agent cannot stop until the full `pnpm check` passes.
-4. **Accept.** I try each PR against its spec on its Vercel preview, which runs on staging data, and approve it on GitHub, which merges it. What I want changed I write on the PR, and the next build shift settles it on the same branch. A `/sitting` session shows what stands in each PR's way, sorts the inbox and shapes the next queue.
-5. **Clean up.** From time to time, `/retro` reviews what recent runs cost and where they went wrong.
-
-The harness follows a few rules: fix a failure in the environment (a lint rule, a script, a hook) before adding a sentence to a prompt, keep always-loaded instructions short, and use the cheapest model that does a role well. They are written down in [docs/agents/harness.md](docs/agents/harness.md), with the skills and agents in [`.claude/`](.claude/) and run reports in [docs/retros/](docs/retros/).
-
-## Run it locally
-
-The live demo needs no setup. To run the app yourself or change it, see [CONTRIBUTING.md](CONTRIBUTING.md): local Supabase in Docker, AI keys, scripts and the agent CLI. [All commands and slash skills](docs/agents/commands.md) are listed in one place.
-
-## License
-
-Source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE): you may read, run and modify the code for noncommercial use such as study, research and hobby projects. This is not an open source license. Third-party agent skills in `.claude/skills/` keep their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+To run it locally, see [CONTRIBUTING.md](CONTRIBUTING.md). Source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE) (not open source); third-party skills in `.claude/skills/` keep their own licenses ([notices](THIRD_PARTY_NOTICES.md)).
