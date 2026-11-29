@@ -45,11 +45,12 @@ export function parseTestRun(body: string): TestRun | undefined {
   for (const line of section.slice(1)) {
     const t = /^[-*]?\s*Targets?\b(.*)$/i.exec(line);
     if (t) {
-      for (const m of t[1].matchAll(/#(\d+)/g)) targets.push(Number(m[1]));
+      for (const m of (t[1] ?? "").matchAll(/#(\d+)/g))
+        targets.push(Number(m[1]));
       continue;
     }
     const w = /^[-*]?\s*Watch for:?\s*(.+)$/i.exec(line);
-    if (w) watches.push(w[1].trim());
+    if (w) watches.push((w[1] ?? "").trim());
   }
   return { area, targets: [...new Set(targets)], watches };
 }
@@ -181,7 +182,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const fileAt = args.indexOf("--section-file");
   const body =
-    fileAt >= 0 ? readFileSync(args[fileAt + 1], "utf8") : realGh.prBody(pr);
+    fileAt >= 0
+      ? readFileSync(args[fileAt + 1] ?? "", "utf8")
+      : realGh.prBody(pr);
   const parsed = parseTestRun(body);
   if (!parsed) {
     console.log(`PR #${pr} has no Test run section.`);

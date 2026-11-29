@@ -39,7 +39,7 @@ function fake(issues: Record<number, Issue>, open?: number) {
   const calls: string[] = [];
   const gh: Gh = {
     prBody: () => "",
-    issue: (n) => issues[n],
+    issue: (n) => issues[n]!,
     addLabel: (n, l) => calls.push(`label ${n} ${l}`),
     comment: (n, b) => calls.push(`comment ${n} ${b}`),
     findOpenIssue: () => open,
