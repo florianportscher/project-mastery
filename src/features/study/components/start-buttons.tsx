@@ -14,7 +14,7 @@ const DEFAULT_MINUTES = 30;
  * The session length picker: 15, 30 or 45 minutes, or Open (null). A
  * radio group, the chosen length shown filled.
  */
-export function LengthControl({
+function LengthControl({
   minutes,
   onChange,
 }: {

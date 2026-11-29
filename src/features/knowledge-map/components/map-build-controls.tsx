@@ -26,7 +26,7 @@ const dateFormat = new Intl.DateTimeFormat("en", {
 
 const BUILD_POLL_MS = 2000;
 
-export function FormattedTime({ iso }: { iso: string }) {
+function FormattedTime({ iso }: { iso: string }) {
   return (
     <time dateTime={iso} suppressHydrationWarning>
       {dateFormat.format(new Date(iso))}
@@ -126,7 +126,7 @@ export function MapBuildState({
  * left pages unread or parts covered only in part, with Update map, and
  * with `details` (outside production) its full lists.
  */
-export function MapCheck({
+function MapCheck({
   report,
   details,
   updateButton,

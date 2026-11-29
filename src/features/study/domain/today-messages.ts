@@ -10,7 +10,7 @@ export const TODAY_MESSAGES = {
 } as const;
 
 /** The first message of a Chat that studies one Topic. */
-export function topicMessage(name: string): string {
+function topicMessage(name: string): string {
   return `Let's study ${name}.`;
 }
 
