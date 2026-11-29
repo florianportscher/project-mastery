@@ -101,7 +101,7 @@ A Student's _pin_ or _skip_ of a Topic, one at a time. A pinned Topic is always 
 _Avoid_: Favourite, hide, exclude (an excluded Material is something else)
 
 **Today card**:
-The head of the Ranking, on the Course map and in a new Chat: the due Reviews, then the next Topic, or the first 5 items in the final stretch. The Student picks the session's length there: 15, 30 or 45 minutes, or Open, preselected with their last choice in the Course. Its buttons open a new Chat of that length that sends a first message as the Student: "Let's start.", "Let's review." when Reviews are due and "Exam problems please." once a KC is taught.
+The head of the Ranking, on the Course map and in a new Chat: the due Reviews, then the next Topic, or the first 5 items in the final stretch. The Student picks the session's length there: 15, 30 or 45 minutes, or Open, preselected with their last choice in the Course. Its primary button, Start (with the length, "Start · 30 min"), opens a new Chat of that length that sends "Let's start." as the Student; smaller buttons follow when they apply: Just review ("Let's review.", Reviews due) and Exam problems ("Exam problems please.", once a KC is taught).
 _Avoid_: Dashboard, daily plan, agenda
 
 **AI**:

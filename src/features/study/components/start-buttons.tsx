@@ -3,14 +3,57 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { SESSION_LENGTHS } from "@/features/study/domain/today-messages";
+import {
+  SESSION_LENGTHS,
+  TODAY_MESSAGES,
+} from "@/features/study/domain/today-messages";
 
 const DEFAULT_MINUTES = 30;
 
 /**
- * The Today card's way into a new Chat: the length of the session (15, 30
- * or 45 minutes, or Open) and one button per first message. Each button
- * links to `chatHref` with `?say=` and, unless Open, `&minutes=`.
+ * The session length picker: 15, 30 or 45 minutes, or Open (null). A
+ * radio group, the chosen length shown filled.
+ */
+export function LengthControl({
+  minutes,
+  onChange,
+}: {
+  minutes: number | null;
+  onChange: (minutes: number | null) => void;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Session length"
+      className="inline-flex w-fit gap-0.5 rounded-lg border bg-muted p-0.5"
+    >
+      {[...SESSION_LENGTHS, null].map((length) => (
+        <Button
+          key={length ?? "open"}
+          type="button"
+          role="radio"
+          aria-checked={minutes === length}
+          size="sm"
+          variant={minutes === length ? "default" : "ghost"}
+          onClick={() => onChange(length)}
+        >
+          {length === null ? "Open" : `${length} min`}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+const LABELS: Record<string, string> = {
+  [TODAY_MESSAGES.review]: "Just review",
+  [TODAY_MESSAGES.exam]: "Exam problems",
+};
+
+/**
+ * The Today card's way into a new Chat: the length control and one button
+ * per first message. "Let's start." is the primary button, "Start · 30
+ * min" ("Start" for Open); the others are smaller. Each links to
+ * `chatHref` with `?say=` and, unless Open, `&minutes=`.
  */
 export function StartButtons({
   messages,
@@ -26,39 +69,23 @@ export function StartButtons({
   );
   const href = (text: string) =>
     `${chatHref}?say=${encodeURIComponent(text)}${minutes === null ? "" : `&minutes=${minutes}`}`;
+  const start = messages.includes(TODAY_MESSAGES.start);
+  const others = messages.filter((text) => text !== TODAY_MESSAGES.start);
   return (
     <>
-      <div
-        role="radiogroup"
-        aria-label="Session length"
-        className="flex flex-wrap gap-1"
-      >
-        {[...SESSION_LENGTHS, null].map((length) => (
-          <Button
-            key={length ?? "open"}
-            type="button"
-            role="radio"
-            aria-checked={minutes === length}
-            size="sm"
-            variant={minutes === length ? "secondary" : "ghost"}
-            onClick={() => setMinutes(length)}
-          >
-            {length === null ? "Open" : `${length} min`}
-          </Button>
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {messages.map((text, index) => (
-          <Button
-            key={text}
-            asChild
-            size="sm"
-            variant={index === 0 ? "default" : "outline"}
-          >
-            <Link href={href(text)}>{text}</Link>
-          </Button>
-        ))}
-      </div>
+      <LengthControl minutes={minutes} onChange={setMinutes} />
+      {start && (
+        <Button asChild>
+          <Link href={href(TODAY_MESSAGES.start)}>
+            {minutes === null ? "Start" : `Start · ${minutes} min`}
+          </Link>
+        </Button>
+      )}
+      {others.map((text) => (
+        <Button key={text} asChild size="sm" variant="outline">
+          <Link href={href(text)}>{LABELS[text] ?? text}</Link>
+        </Button>
+      ))}
     </>
   );
 }

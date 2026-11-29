@@ -72,10 +72,10 @@ test("shows the due Reviews, then the next Topic with its link, without minutes"
   expect(card()).toHaveTextContent("Next Topic");
   expect(card()).toHaveTextContent("How does a nozzle speed up its gas?");
   expect(buttons()).toEqual([
-    ["Let's start.", "/courses/c1/chat?say=Let's%20start.&minutes=30"],
-    ["Let's review.", "/courses/c1/chat?say=Let's%20review.&minutes=30"],
+    ["Start · 30 min", "/courses/c1/chat?say=Let's%20start.&minutes=30"],
+    ["Just review", "/courses/c1/chat?say=Let's%20review.&minutes=30"],
     [
-      "Exam problems please.",
+      "Exam problems",
       "/courses/c1/chat?say=Exam%20problems%20please.&minutes=30",
     ],
   ]);
@@ -86,18 +86,23 @@ test("preselects the last session's length, and the buttons carry the chosen one
   const length = (name: string) => screen.getByRole("radio", { name });
   expect(length("45 min")).toBeChecked();
   expect(buttons()[0]![1]).toContain("&minutes=45");
+  expect(buttons()[0]![0]).toBe("Start · 45 min");
 
   fireEvent.click(length("15 min"));
   expect(length("15 min")).toBeChecked();
   expect(buttons()[0]![1]).toContain("&minutes=15");
+  expect(buttons()[0]![0]).toBe("Start · 15 min");
 
   fireEvent.click(length("Open"));
-  expect(buttons()[0]![1]).toBe("/courses/c1/chat?say=Let's%20start.");
+  expect(buttons()[0]).toEqual([
+    "Start",
+    "/courses/c1/chat?say=Let's%20start.",
+  ]);
 });
 
-test("offers only Let's start. before anything is taught or due", () => {
+test("offers only Start before anything is taught or due", () => {
   renderCard({ ranking: [topic] });
-  expect(buttons().map(([text]) => text)).toEqual(["Let's start."]);
+  expect(buttons().map(([text]) => text)).toEqual(["Start · 30 min"]);
 });
 
 test("lists the first 5 items in the final stretch", () => {
@@ -111,10 +116,10 @@ test("lists the first 5 items in the final stretch", () => {
   expect(items[1]).toHaveTextContent("ReviewKC a");
 });
 
-test("says so with nothing left in the ranking, keeping Exam problems please.", () => {
+test("says so with nothing left in the ranking, keeping Exam problems", () => {
   renderCard({ taught: true });
   expect(card()).toHaveTextContent("Nothing left to study right now.");
-  expect(buttons().map(([text]) => text)).toEqual(["Exam problems please."]);
+  expect(buttons().map(([text]) => text)).toEqual(["Exam problems"]);
 });
 
 test.each([

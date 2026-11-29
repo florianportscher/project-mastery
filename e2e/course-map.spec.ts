@@ -130,7 +130,7 @@ test("the Today card names the next Topic, and Let's start. opens a Chat that se
   await expect(today.getByText("Next Topic")).toBeVisible();
   await expect(today.getByRole("link", { name: "Propulsion" })).toBeVisible();
   await expect(today).not.toContainText("about");
-  await today.getByRole("link", { name: "Let's start." }).click();
+  await today.getByRole("link", { name: "Start · 30 min" }).click();
 
   // The message is sent as the Student, and the Chat gets its own address.
   await expect(
