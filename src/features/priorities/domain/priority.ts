@@ -150,36 +150,40 @@ export function kcPriorities(input: PriorityInput): Record<string, KcPriority> {
     const kc = kcById.get(to);
     if (kc) dependents.set(from, [...(dependents.get(from) ?? []), kc]);
   }
-  const done = new Map<string, { priority: number; reasons: string[] }>();
-  const resolve = (
-    kc: PriorityKc,
-    visiting: Set<string>,
-  ): { priority: number; reasons: string[] } => {
-    const known = done.get(kc.id);
-    if (known) return known;
-    const mine = own.get(kc.id) as Own;
-    let best = { priority: 0, from: null as PriorityKc | null };
+  // The highest own Priority of a KC and everything that builds on it,
+  // directly or not, and the dependent it comes through.
+  type Reach = { priority: number; from: PriorityKc | null };
+  const reached = new Map<string, Reach>();
+  const reach = (kc: PriorityKc, visiting: Set<string>): number => {
+    const known = reached.get(kc.id);
+    if (known) return known.priority;
+    let best: Reach = { priority: 0, from: null };
     visiting.add(kc.id);
     for (const dependent of dependents.get(kc.id) ?? []) {
       if (visiting.has(dependent.id)) continue;
-      const { priority } = resolve(dependent, visiting);
+      const priority = reach(dependent, visiting);
       if (priority > best.priority) best = { priority, from: dependent };
     }
     visiting.delete(kc.id);
-    // An excluded KC stays at 0: the Student confirmed it.
-    const result =
-      !mine.excluded && best.from && best.priority > mine.priority
-        ? {
-            priority: best.priority,
-            reasons: [...mine.reasons, `Needed for ${best.from.name}`],
-          }
-        : mine;
-    done.set(kc.id, result);
-    return result;
+    const mine = (own.get(kc.id) as Own).priority;
+    reached.set(
+      kc.id,
+      mine >= best.priority ? { priority: mine, from: null } : best,
+    );
+    return Math.max(mine, best.priority);
   };
-  const resolved = input.kcs.map(
-    (kc) => [kc.id, resolve(kc, new Set())] as const,
-  );
+  const resolved = input.kcs.map((kc) => {
+    reach(kc, new Set());
+    const mine = own.get(kc.id) as Own;
+    const { priority, from } = reached.get(kc.id) as Reach;
+    // An excluded KC stays at 0: the Student confirmed it.
+    return [
+      kc.id,
+      !mine.excluded && from
+        ? { priority, reasons: [...mine.reasons, `Needed for ${from.name}`] }
+        : mine,
+    ] as const;
+  });
   const ranked = resolved
     .map(([, { priority }]) => priority)
     .filter((priority) => priority > 0);
