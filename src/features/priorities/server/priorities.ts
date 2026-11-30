@@ -43,15 +43,10 @@ async function computePriorities(
   return kcPriorities({
     kcs: map.kcs.map((kc) => {
       const topicId = topicOf.get(kc.id);
-      return {
-        id: kc.id,
-        name: kc.name,
-        topics: topicId ? topicLineage(topicId, parentOf) : [],
-        sources: kc.sources,
-      };
+      return { ...kc, topics: topicId ? topicLineage(topicId, parentOf) : [] };
     }),
     prerequisites: map.prerequisites,
-    exercises: map.exercises.map(({ kcs, oldExam }) => ({ kcs, oldExam })),
+    exercises: map.exercises,
     ...chunks,
     excludedMaterialIds,
     examScopes,
