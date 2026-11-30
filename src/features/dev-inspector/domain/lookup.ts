@@ -40,6 +40,14 @@ export function buildLookup(snapshot: Snapshot, units: readonly DevUnit[]) {
     for (const id of unit.chunkIds) push(unitsOfChunk, id, unit);
     for (const id of unit.extraction?.kcIds ?? []) push(unitsOfKc, id, unit);
   }
+  // A KC no stored extraction names belongs to its sources' units.
+  for (const k of snapshot.kcs) {
+    if (unitsOfKc.has(k.id)) continue;
+    const ofSources = new Set(
+      k.sources.flatMap((id) => unitsOfChunk.get(id) ?? []),
+    );
+    if (ofSources.size > 0) unitsOfKc.set(k.id, [...ofSources]);
+  }
 
   const requires = new Map<string, string[]>();
   const requiredBy = new Map<string, string[]>();
