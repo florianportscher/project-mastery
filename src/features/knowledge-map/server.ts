@@ -35,18 +35,11 @@ export {
 export { loadStoredTopics, loadTopicTree } from "./server/stored-topics";
 export { topicLineage } from "./domain/topic-tree";
 export { buildKnowledgeMap } from "./workflows/build-knowledge-map";
-// The map smoke check reads the units a KC may cite from.
+// The map smoke check reads the units a KC may cite from; the developer
+// view shows them.
 export { loadCourseUnits, unitKey } from "./workflows/course-units";
 // The grouping smoke check runs the grouping step alone.
 export { groupExercises } from "./workflows/group-steps";
-// The developer view forms the units from its snapshot.
-export {
-  batchTitle,
-  teachingBatches,
-  UNIT_CHARS,
-} from "./domain/teaching-batches";
-export { extractionDigest } from "./workflows/course-units";
-export { exerciseBatches } from "./domain/exercise-groups";
 export { MIN_UNIT_COVERAGE } from "./domain/unit-coverage";
 // `pnpm replay` rebuilds archived build calls with the current prompts.
 export { MAP_CALL_REPLAYS } from "./ai/replay";

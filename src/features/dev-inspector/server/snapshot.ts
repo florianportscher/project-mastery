@@ -3,15 +3,12 @@ import { buildFlags } from "@/features/dev-inspector/domain/flags";
 import type { DevUnit, Flags, Snapshot } from "@/features/dev-inspector/types";
 import {
   MIN_UNIT_COVERAGE,
-  UNIT_CHARS,
-  batchTitle,
-  extractionDigest,
-  exerciseBatches,
-  teachingBatches,
+  loadCourseUnits,
   unitKey,
 } from "@/features/knowledge-map/server";
 import { failed } from "@/lib/supabase/failed";
 import { createClient } from "@/lib/supabase/server";
+import type { Supabase } from "@/lib/supabase/types";
 
 export type CourseInspection = {
   snapshot: Snapshot;
@@ -35,7 +32,7 @@ export async function getCourseInspection(
   if (data === null) return null;
   // The SQL function defines the shape (types.ts).
   const snapshot = data as unknown as Snapshot;
-  const units = courseUnits(snapshot);
+  const units = await courseUnits(supabase, courseId, snapshot);
   return {
     snapshot,
     units,
@@ -44,68 +41,38 @@ export async function getCourseInspection(
 }
 
 /**
- * The batches the current chunks form, as the build forms them
- * (`loadCourseUnits`): teaching batches in Course order, then exercise
- * batches of the stored Exercises by position, each by its question chunks.
+ * The batches the build forms from the current chunks and its stored
+ * Exercise grouping (`loadCourseUnits`): teaching batches in Course order,
+ * then exercise batches, each with its stored extraction if any.
  */
-function courseUnits(snapshot: Snapshot): DevUnit[] {
+async function courseUnits(
+  supabase: Supabase,
+  courseId: string,
+  snapshot: Snapshot,
+): Promise<DevUnit[]> {
   const extractionOf = new Map(
     snapshot.extractions.map((e) => [unitKey(e), e]),
   );
-  const chunkOf = new Map(snapshot.chunks.map((c) => [c.id, c]));
-  const nameOf = new Map(snapshot.materials.map((m) => [m.id, m.name]));
-  const unit = (
-    kind: DevUnit["kind"],
-    materialId: string,
-    batch: number,
-    chunkIds: string[],
-  ): DevUnit => {
-    const key = unitKey({ materialId, kind, batch });
+  const units = (
+    await Promise.all([
+      loadCourseUnits(supabase, courseId, "content"),
+      loadCourseUnits(supabase, courseId, "exercise"),
+    ])
+  ).flat();
+  return units.map((unit) => {
+    const key = unitKey(unit);
     const extraction = extractionOf.get(key) ?? null;
     return {
       key,
-      kind,
-      materialId,
-      batch,
-      title: batchTitle(
-        nameOf.get(materialId) ?? "",
-        chunkIds.map((id) => chunkOf.get(id)!),
-      ),
-      chunkIds,
+      kind: unit.kind,
+      materialId: unit.materialId,
+      batch: unit.batch,
+      title: unit.title,
+      chunkIds: unit.chunks.map((chunk) => chunk.id),
       extraction,
-      promptCurrent: extraction?.promptDigest === extractionDigest(kind),
+      promptCurrent: extraction?.promptDigest === unit.promptDigest,
     };
-  };
-  const teaching = snapshot.materials.flatMap((material) =>
-    teachingBatches(
-      snapshot.chunks
-        .filter((c) => c.materialId === material.id && c.label === "content")
-        .toSorted((a, b) => a.position - b.position),
-    ).map((ids, batch) => unit("content", material.id, batch, ids)),
-  );
-  const exercises = snapshot.exercises
-    .toSorted((a, b) => a.position - b.position)
-    .flatMap((exercise) => {
-      const first = chunkOf.get(exercise.questionChunkId);
-      if (!first) return [];
-      const chars = [...exercise.questionChunkIds, ...exercise.solutionChunkIds]
-        .map((id) => chunkOf.get(id)?.chars ?? 0)
-        .reduce((sum, n) => sum + n, 0);
-      return [{ material: first.materialId, chars, id: first.id }];
-    });
-  const batchesOf = new Map<string, number>();
-  const practice = exerciseBatches(exercises, UNIT_CHARS).map((items) => {
-    const materialId = items[0]!.material;
-    const batch = batchesOf.get(materialId) ?? 0;
-    batchesOf.set(materialId, batch + 1);
-    return unit(
-      "exercise",
-      materialId,
-      batch,
-      items.map((item) => item.id),
-    );
   });
-  return [...teaching, ...practice];
 }
 
 /** One chunk's Markdown, for a developer who owns it; null for any other. */

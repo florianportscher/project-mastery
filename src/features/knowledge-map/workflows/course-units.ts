@@ -14,7 +14,7 @@ import {
 import { partialHash } from "@/features/knowledge-map/domain/unit-pieces";
 import { allRows } from "@/lib/supabase/all-rows";
 import { failed } from "@/lib/supabase/failed";
-import type { AdminSupabase } from "@/lib/supabase/types";
+import type { AdminSupabase, Supabase } from "@/lib/supabase/types";
 
 /**
  * The Course's units: the teaching batches and exercise batches its
@@ -54,9 +54,10 @@ type BatchExercise = ExerciseGroup & {
  * The Course's units of one kind in Course order: its teaching batches, by
  * Materials by position, then their batches in reading order
  * (`teachingBatches`); or its exercise batches (`loadExerciseBatches`).
+ * Reads on the admin client or a Student's session client.
  */
 export async function loadCourseUnits(
-  supabase: AdminSupabase,
+  supabase: Supabase,
   courseId: string,
   kind: CourseUnit["kind"],
 ): Promise<CourseUnit[]> {
@@ -115,7 +116,7 @@ export async function loadCourseUnits(
 export type StoredGroups = { exercises: ExerciseGroup[]; fallback: boolean };
 
 export async function loadStoredGroups(
-  supabase: AdminSupabase,
+  supabase: Supabase,
   courseId: string,
 ): Promise<{ groups: StoredGroups | null; hash: string | null }> {
   const { data, error } = await supabase
@@ -142,7 +143,7 @@ const joined = (markdowns: string[]) => markdowns.join("\n\n");
  * chunk.
  */
 async function loadExerciseBatches(
-  supabase: AdminSupabase,
+  supabase: Supabase,
   courseId: string,
 ): Promise<CourseUnit[]> {
   const [{ groups }, materials, chunks] = await Promise.all([
@@ -227,13 +228,6 @@ async function loadExerciseBatches(
       },
     ];
   });
-}
-
-/** The prompt digest of a unit kind's extraction call. */
-export function extractionDigest(kind: CourseUnit["kind"]): string {
-  return kind === "content"
-    ? chapterExtractionDigest()
-    : exerciseExtractionDigest();
 }
 
 export const unitKey = (unit: {
