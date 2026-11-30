@@ -99,22 +99,25 @@ export async function registerMaterial(input: {
   const supabase = await createClient();
 
   const parsed = parseActionInput(registerMaterialSchema, input);
-  // The ids alone locate the upload, so it is removed even when the name,
-  // type or size is refused.
-  const upload = parseActionInput(uploadIdsSchema, input);
-  const path =
-    upload.ok &&
-    materialStoragePath(user.id, upload.data.courseId, upload.data.materialId);
-  const removeUpload = async () => {
-    if (path) await removeStoredFiles(supabase, [path]);
-  };
-
   if (!parsed.ok) {
-    await removeUpload();
+    // The ids alone locate the upload, so it is removed even when the name,
+    // type or size is refused.
+    const upload = uploadIdsSchema.safeParse(input);
+    if (upload.success) {
+      const { courseId, materialId } = upload.data;
+      await removeStoredFiles(supabase, [
+        materialStoragePath(user.id, courseId, materialId),
+      ]);
+    }
     return parsed;
   }
   const material = parsed.data;
-  if (!path) throw new Error("A valid Material has a storage path.");
+  const path = materialStoragePath(
+    user.id,
+    material.courseId,
+    material.materialId,
+  );
+  const removeUpload = () => removeStoredFiles(supabase, [path]);
 
   if (!(await findCourse(supabase, material.courseId))) {
     await removeUpload();
