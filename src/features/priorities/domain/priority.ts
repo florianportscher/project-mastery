@@ -166,15 +166,14 @@ export function kcPriorities(input: PriorityInput): Record<string, KcPriority> {
       if (priority > best.priority) best = { priority, from: dependent };
     }
     visiting.delete(kc.id);
-    let result = { priority: mine.priority, reasons: mine.reasons };
-    if (mine.excluded) {
-      // The Student confirmed it: stays at 0.
-    } else if (best.from && best.priority > mine.priority) {
-      result = {
-        priority: best.priority,
-        reasons: [...mine.reasons, `Needed for ${best.from.name}`],
-      };
-    }
+    // An excluded KC stays at 0: the Student confirmed it.
+    const result =
+      !mine.excluded && best.from && best.priority > mine.priority
+        ? {
+            priority: best.priority,
+            reasons: [...mine.reasons, `Needed for ${best.from.name}`],
+          }
+        : mine;
     done.set(kc.id, result);
     return result;
   };
