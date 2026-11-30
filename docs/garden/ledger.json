@@ -89,6 +89,36 @@
         "tests": 190,
         "coverage": 83
       }
+    },
+    "courses": {
+      "commit": "1536b7e2ee09ad134bff6980aeaff750996ce925",
+      "date": "2026-11-30",
+      "measure": {
+        "files": 25,
+        "loc": 2043,
+        "exports": 29,
+        "usedOutside": 29,
+        "knip": 0,
+        "clones": 0,
+        "complex": 3,
+        "tests": 112,
+        "coverage": 68
+      }
+    },
+    "app": {
+      "commit": "1536b7e2ee09ad134bff6980aeaff750996ce925",
+      "date": "2026-11-30",
+      "measure": {
+        "files": 27,
+        "loc": 861,
+        "exports": 44,
+        "usedOutside": 0,
+        "knip": 0,
+        "clones": 0,
+        "complex": 0,
+        "tests": 2,
+        "coverage": 1
+      }
     }
   },
   "rejected": [
