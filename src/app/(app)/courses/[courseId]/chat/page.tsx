@@ -38,7 +38,17 @@ export default async function NewChatPage({
   const { say, mock, minutes, topic } = await searchParams;
   // The server checks it is the Student's graded mock of this Course.
   const mockId = typeof mock === "string" ? mock : undefined;
-  const user = await requireUser(newChatPath(courseId));
+  // Signing in returns with the query, so the message is still sent.
+  const query = new URLSearchParams(
+    Object.entries({ say, mock, minutes, topic }).filter(
+      (entry): entry is [string, string] => typeof entry[1] === "string",
+    ),
+  );
+  const user = await requireUser(
+    query.size > 0
+      ? `${newChatPath(courseId)}?${query}`
+      : newChatPath(courseId),
+  );
   const [course, dailyLimit, materials, study, topicNames] = await Promise.all([
     getCourse(courseId),
     getDailyLimitStatus(),
