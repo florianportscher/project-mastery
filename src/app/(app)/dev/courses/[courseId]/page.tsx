@@ -27,12 +27,7 @@ export default async function DevCoursePage({
   // After the snapshot, so another Student's Course id reads nothing here.
   const calls = await getCourseCalls(courseId);
   const { build } = inspection.snapshot;
-  const buildSent = build
-    ? await isBuildFlagged(courseId, {
-        appCommit: build.appCommit,
-        finishedAt: build.finishedAt,
-      })
-    : null;
+  const buildSent = build ? await isBuildFlagged(courseId, build) : null;
   return (
     <CourseInspector
       {...inspection}
