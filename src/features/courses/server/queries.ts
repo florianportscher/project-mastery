@@ -26,13 +26,17 @@ export async function getCourseList(): Promise<CourseWithCounts[]> {
   return listCourses(await createClient());
 }
 
+/** Whether a Course id from a URL is a uuid, which the database requires. */
+const isWellFormed = (courseId: string) => z.uuid().safeParse(courseId).success;
+
 /**
  * The signed-in Student's Materials in a Course, in Course order. Empty for
- * another Student's Course.
+ * a malformed id or another Student's Course.
  */
 export async function getMaterialList(
   courseId: string,
 ): Promise<MaterialListItem[]> {
+  if (!isWellFormed(courseId)) return [];
   if (!(await getUser())) return [];
   return listMaterials(await createClient(), courseId);
 }
@@ -44,7 +48,7 @@ export async function getMaterialList(
  */
 export const getCourse = cache(
   async (courseId: string): Promise<CourseListItem | null> => {
-    if (!z.uuid().safeParse(courseId).success) return null;
+    if (!isWellFormed(courseId)) return null;
     if (!(await getUser())) return null;
     return findCourse(await createClient(), courseId);
   },
