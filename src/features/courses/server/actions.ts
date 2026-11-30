@@ -81,8 +81,8 @@ export async function renameCourse(input: {
 /**
  * Registers a file the browser uploaded to Storage as a Material of the
  * Course. The upload went to `<owner>/<course>/<material id>` first, because
- * Server Action bodies are too small for the file. When registering fails,
- * the uploaded file is removed again, so no file stays behind without a
+ * Server Action bodies are too small for the file. When it refuses the
+ * upload, it removes the file again, so no file stays behind without a
  * Material. It does not revalidate pages: the client refreshes the router
  * when it suits the page, because revalidating would replace a new Chat's page
  * while the Student writes the message.
