@@ -371,4 +371,8 @@ test("signed out, a Today link still sends its message after sign-in", async ({
   await expect(
     page.getByTestId("message-text").filter({ hasText: "Let's start." }),
   ).toBeVisible();
+  // The message shows before it is sent, so only the reply proves the send.
+  await expect(
+    page.getByRole("log").getByText(REPLY_END, { exact: false }),
+  ).toBeVisible();
 });
