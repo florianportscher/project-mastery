@@ -1,6 +1,10 @@
 import "server-only";
 import { z } from "zod";
-import { getMaterialList, materialChunksPath } from "@/features/courses/server";
+import {
+  getMaterialList,
+  materialChunksPath,
+  pagesLabel,
+} from "@/features/courses/server";
 import { chunkAnchor, loadChunkSources } from "@/features/ingestion/server";
 import {
   canBuildMap,
@@ -97,10 +101,7 @@ export async function getKnowledgeMap(
       .map((chunk) => ({
         chunkId: chunk.id,
         material: chunk.materialName,
-        pages:
-          chunk.pageFrom === chunk.pageTo
-            ? `p. ${chunk.pageFrom}`
-            : `pp. ${chunk.pageFrom}–${chunk.pageTo}`,
+        pages: pagesLabel(chunk.pageFrom, chunk.pageTo),
         link: `${materialChunksPath(courseId, chunk.materialId)}#${chunkAnchor(chunk.id)}`,
         markdown: chunk.markdown,
       }));
