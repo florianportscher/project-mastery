@@ -150,8 +150,8 @@ Only the folders a feature needs exist. Inside a feature, files import each othe
 | `project/server-action-validation`   | A Server Action that takes input calls `parseActionInput`                                    |
 | `max-lines`                          | At most 500 lines of code per file (generated code excepted): split by behaviour             |
 | `check-file/*`                       | Kebab-case file and folder names (route folders may use Next.js conventions)                 |
-| `no-restricted-imports`              | `@/` alias instead of `../` paths                                                            |
-| `no-restricted-syntax`               | No `export *`: modules list their exports by name                                            |
+| `no-restricted-imports`              | `@/` alias instead of `../` paths; `courses` shows a Material's type with `MaterialTypeIcon` |
+| `no-restricted-syntax`               | No `export *`, long `.in()` lists through `inSlices`, page ranges through `pagesLabel`       |
 | `no-restricted-properties`           | `process.env` only in env modules (`env.ts`, `*-env.ts`), tests and `src/instrumentation.ts` |
 
 Restricted modules: `@supabase/*` only in `lib/supabase/` (type imports are allowed anywhere); the admin client only in `workflows/`, `evals/smoke.ts`, `evals/smoke/` and `evals/metrics-cli.ts`; Supabase clients never directly in `app/`; `workflow` only in features' `workflows/` and `server/`; AI provider packages only in `lib/ai/`; Langfuse and OpenTelemetry only in `lib/tracing/` and `evals/`.

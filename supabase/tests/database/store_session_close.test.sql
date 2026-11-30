@@ -61,7 +61,8 @@ select is(
       {"topic_id": "dddddddd-0000-0000-0000-000000000002", "text": "The area rule clicked."},
       {"topic_id": "dddddddd-0000-0000-0000-000000000003", "text": "Another Course."}]',
     'Exam is open book.',
-    (select updated_at from public.memories)),
+    (select updated_at from public.memories
+      where course_id = 'aaaaaaaa-0000-0000-0000-000000000001')),
   true, 'the first store succeeds');
 select isnt((select closed_at from public.study_sessions
     where chat_id = 'cccccccc-0000-0000-0000-000000000001'),

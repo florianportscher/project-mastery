@@ -1,14 +1,12 @@
 import "server-only";
-import {
-  courseFolder,
-  MATERIALS_BUCKET,
-} from "@/features/courses/domain/material-storage";
+import { courseFolder } from "@/features/courses/domain/material-storage";
 import type {
   MaterialListItem,
   StoredMaterial,
 } from "@/features/courses/types";
 import type { ParseStatus } from "@/features/ingestion";
 import { withLease } from "@/features/ingestion/server";
+import { MATERIALS_BUCKET } from "@/lib/supabase/buckets";
 import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
 
@@ -119,15 +117,6 @@ export async function removeCourseFiles(
   return removeFolder(supabase, courseFolder(owner, courseId));
 }
 
-export type NewMaterial = {
-  id: string;
-  courseId: string;
-  name: string;
-  mediaType: string;
-  sizeBytes: number;
-  storagePath: string;
-};
-
 /**
  * Stores a Material owned by the signed-in Student. Returns "duplicate" when
  * a Material with this id already exists, and "denied" when the Course is not
@@ -135,7 +124,7 @@ export type NewMaterial = {
  */
 export async function insertMaterial(
   supabase: Supabase,
-  material: NewMaterial,
+  material: StoredMaterial,
 ): Promise<"ok" | "duplicate" | "denied"> {
   const { error } = await supabase.from("materials").insert({
     id: material.id,
@@ -149,32 +138,6 @@ export async function insertMaterial(
   if (error.code === "23505") return "duplicate";
   if (error.code === "42501") return "denied";
   failed("Registering the Material", error);
-}
-
-/** The Student's Material with this id, or null when it is missing or not theirs. */
-export async function findMaterial(
-  supabase: Supabase,
-  materialId: string,
-): Promise<{
-  courseId: string;
-  name: string;
-  mediaType: string;
-  storagePath: string;
-} | null> {
-  const { data, error } = await supabase
-    .from("materials")
-    .select("course_id, name, media_type, storage_path")
-    .eq("id", materialId)
-    .maybeSingle();
-  if (error) failed("Loading the Material", error);
-  return (
-    data && {
-      courseId: data.course_id,
-      name: data.name,
-      mediaType: data.media_type,
-      storagePath: data.storage_path,
-    }
-  );
 }
 
 /**

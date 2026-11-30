@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { materialChunksPath } from "@/features/courses";
 import { newChatPath } from "@/features/chat";
+import { materialChunksPath, pagesLabel } from "@/features/courses";
+import { chunkAnchor } from "@/features/ingestion/server";
 import { TopicDetail, topicPath } from "@/features/knowledge-map";
 import {
   getKnowledgeMap,
   loadCourseTopics,
 } from "@/features/knowledge-map/server";
-import { chunkAnchor } from "@/features/ingestion/server";
 import { getPriorities } from "@/features/priorities/server";
 import {
   StudyTopicButton,
@@ -47,26 +47,13 @@ export default async function TopicPage({
       courseId={courseId}
       topic={{
         ...topic,
-        readingSections: topic.readingSections.flatMap((section) => {
-          const [firstChunk] = section.chunkIds;
-          if (!firstChunk) return [];
-          const pages =
-            section.pageFrom === section.pageTo
-              ? `p. ${section.pageFrom}`
-              : `pp. ${section.pageFrom}–${section.pageTo}`;
-          return {
-            label: `${section.materialName}, ${pages}`,
-            href: `${materialChunksPath(courseId, section.materialId)}#${chunkAnchor(firstChunk)}`,
-          };
-        }),
+        readingSections: topic.readingSections.map((section) => ({
+          label: `${section.materialName}, ${pagesLabel(section.pageFrom, section.pageTo)}`,
+          // A section is cut from at least one chunk.
+          href: `${materialChunksPath(courseId, section.materialId)}#${chunkAnchor(section.chunkIds[0]!)}`,
+        })),
       }}
-      topics={topics.map(({ id, parentId, name, centralQuestion, kcs }) => ({
-        id,
-        parentId,
-        name,
-        centralQuestion,
-        kcs,
-      }))}
+      topics={topics}
       map={map}
       priorities={priorities}
       learning={learning}

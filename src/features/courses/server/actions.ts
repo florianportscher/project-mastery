@@ -21,7 +21,7 @@ import {
   updateCourseName,
 } from "@/features/courses/server/course-store";
 import {
-  findMaterial,
+  findMaterials,
   findStoredFile,
   insertMaterial,
   moveMaterialPosition,
@@ -81,8 +81,8 @@ export async function renameCourse(input: {
 /**
  * Registers a file the browser uploaded to Storage as a Material of the
  * Course. The upload went to `<owner>/<course>/<material id>` first, because
- * Server Action bodies are too small for the file. When registering fails,
- * the uploaded file is removed again, so no file stays behind without a
+ * Server Action bodies are too small for the file. When it refuses the
+ * upload, it removes the file again, so no file stays behind without a
  * Material. It does not revalidate pages: the client refreshes the router
  * when it suits the page, because revalidating would replace a new Chat's page
  * while the Student writes the message.
@@ -99,22 +99,25 @@ export async function registerMaterial(input: {
   const supabase = await createClient();
 
   const parsed = parseActionInput(registerMaterialSchema, input);
-  // The ids alone locate the upload, so it is removed even when the name,
-  // type or size is refused.
-  const upload = parseActionInput(uploadIdsSchema, input);
-  const path =
-    upload.ok &&
-    materialStoragePath(user.id, upload.data.courseId, upload.data.materialId);
-  const removeUpload = async () => {
-    if (path) await removeStoredFiles(supabase, [path]);
-  };
-
   if (!parsed.ok) {
-    await removeUpload();
+    // The ids alone locate the upload, so it is removed even when the name,
+    // type or size is refused.
+    const upload = uploadIdsSchema.safeParse(input);
+    if (upload.success) {
+      const { courseId, materialId } = upload.data;
+      await removeStoredFiles(supabase, [
+        materialStoragePath(user.id, courseId, materialId),
+      ]);
+    }
     return parsed;
   }
   const material = parsed.data;
-  if (!path) throw new Error("A valid Material has a storage path.");
+  const path = materialStoragePath(
+    user.id,
+    material.courseId,
+    material.materialId,
+  );
+  const removeUpload = () => removeStoredFiles(supabase, [path]);
 
   if (!(await findCourse(supabase, material.courseId))) {
     await removeUpload();
@@ -214,7 +217,7 @@ export async function deleteMaterial(input: {
   if (!(await getUser())) return signedOut;
   const supabase = await createClient();
 
-  const material = await findMaterial(supabase, parsed.data.materialId);
+  const [material] = await findMaterials(supabase, [parsed.data.materialId]);
   if (!material) return materialNotFound;
   if (!(await removeMaterialFiles(supabase, material.storagePath))) {
     return {
@@ -247,7 +250,7 @@ export async function openMaterial(input: {
   if (!(await getUser())) return signedOut;
   const supabase = await createClient();
 
-  const material = await findMaterial(supabase, parsed.data.materialId);
+  const [material] = await findMaterials(supabase, [parsed.data.materialId]);
   if (!material) return materialNotFound;
   const url = await signFileUrl(
     supabase,

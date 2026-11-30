@@ -1,6 +1,5 @@
 "use client";
 
-import { FileTextIcon, ImageIcon } from "lucide-react";
 import { useState } from "react";
 import {
   Command,
@@ -11,13 +10,14 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { MaterialTypeIcon } from "@/features/courses/components/material-type-icon";
 import { materialTypeLabel } from "@/features/courses/domain/material-format";
 import type { MaterialListItem } from "@/features/courses/types";
 
 type MaterialPickerProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The Course's Materials, newest first. */
+  /** The Course's Materials, in Course order. */
   materials: MaterialListItem[];
   pickedIds: string[];
   max: number;
@@ -85,11 +85,7 @@ export function MaterialPicker({
                 data-checked={pickedIds.includes(material.id)}
                 onSelect={() => toggle(material)}
               >
-                {material.mediaType === "application/pdf" ? (
-                  <FileTextIcon />
-                ) : (
-                  <ImageIcon />
-                )}
+                <MaterialTypeIcon mediaType={material.mediaType} />
                 <span className="truncate">{material.name}</span>
                 <span className="text-xs text-muted-foreground">
                   {materialTypeLabel(material.mediaType)}

@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { silenceLogs } from "@/lib/log-testing";
 import type { UploadOutcome } from "@/lib/supabase/upload";
 
 const OWNER = "11111111-1111-1111-1111-111111111111";
@@ -10,7 +11,7 @@ const storage = vi.hoisted(() => ({
   uploaded: [] as string[],
   removed: [] as string[],
 }));
-const registered = vi.hoisted(() => ({ calls: 0 }));
+const registered = vi.hoisted(() => ({ calls: 0, answerLost: false }));
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
@@ -27,6 +28,7 @@ vi.mock("@/lib/supabase/upload", () => ({
 vi.mock("@/features/courses/server/actions", () => ({
   registerMaterial: async ({ materialId }: { materialId: string }) => {
     registered.calls++;
+    if (registered.answerLost) throw new TypeError("Failed to fetch");
     return { ok: true, data: { id: materialId } };
   },
 }));
@@ -47,6 +49,7 @@ beforeEach(() => {
   storage.uploaded = [];
   storage.removed = [];
   registered.calls = 0;
+  registered.answerLost = false;
   router.refresh.mockClear();
 });
 
@@ -94,6 +97,19 @@ describe("useMaterialUploads", () => {
 
     await waitFor(() => expect(registered.calls).toBe(1));
     await waitFor(() => expect(result.current.uploads).toEqual([]));
+    expect(storage.removed).toEqual([]);
+  });
+
+  test("keeps the file when the registration's answer is lost, since the Material may be stored", async () => {
+    registered.answerLost = true;
+    silenceLogs("error");
+    const { result } = renderUploads();
+
+    act(() => result.current.add([pdf()]));
+
+    await waitFor(() =>
+      expect(result.current.uploads[0]?.status).toBe("failed"),
+    );
     expect(storage.removed).toEqual([]);
   });
 

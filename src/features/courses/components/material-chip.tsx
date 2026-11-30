@@ -1,12 +1,7 @@
 "use client";
 
-import {
-  FileTextIcon,
-  FileXIcon,
-  ImageIcon,
-  RotateCwIcon,
-  XIcon,
-} from "lucide-react";
+import { FileXIcon, RotateCwIcon, XIcon } from "lucide-react";
+import { MaterialTypeIcon } from "@/features/courses/components/material-type-icon";
 import { cn } from "@/lib/utils";
 
 type MaterialChipProps = {
@@ -33,15 +28,18 @@ export function MaterialChip({
   error,
   onRetry,
 }: MaterialChipProps) {
-  const Icon = deleted
-    ? FileXIcon
-    : mediaType === "application/pdf"
-      ? FileTextIcon
-      : ImageIcon;
   const label = deleted ? `Deleted file: ${name}` : name;
   const content = (
     <>
-      <Icon className="size-3.5 shrink-0" aria-hidden />
+      {deleted ? (
+        <FileXIcon className="size-3.5 shrink-0" aria-hidden />
+      ) : (
+        <MaterialTypeIcon
+          mediaType={mediaType}
+          className="size-3.5 shrink-0"
+          aria-hidden
+        />
+      )}
       <span className="truncate">{label}</span>
     </>
   );

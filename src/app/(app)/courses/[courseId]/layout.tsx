@@ -66,86 +66,76 @@ export default async function CourseLayout({
     cookies(),
   ]);
   // Signed out, the page sends the Student to sign in instead.
-  if (user && !course) notFound();
-  const courseCrumb = {
-    href: courseMapPath(courseId),
-    label: course?.name ?? "",
-  };
+  if (!user) return children;
+  if (!course) notFound();
+  const courseCrumb = { href: courseMapPath(courseId), label: course.name };
   const setupCrumb = { href: materialsPath(courseId), label: "Setup" };
 
   return (
-    <SettingsProvider email={user?.email} displayName={displayName}>
+    <SettingsProvider email={user.email} displayName={displayName}>
       <ChatListProvider courseId={courseId} chats={chats}>
         <AppShell
           defaultOpen={isSidebarOpen(cookieStore)}
           homeHref={COURSE_LIST_PATH}
           header={
-            course && (
-              <>
-                <CourseSwitcher course={course} courses={courses} />
-                <CourseMapLink courseId={course.id} />
-                {developer && <DevLink courseId={course.id} />}
-              </>
-            )
+            <>
+              <CourseSwitcher course={course} courses={courses} />
+              <CourseMapLink courseId={course.id} />
+              {developer && <DevLink courseId={course.id} />}
+            </>
           }
-          content={course && <ChatList />}
+          content={<ChatList />}
           breadcrumb={
-            course && (
-              <PathBreadcrumb
-                trail={[]}
-                sections={[
-                  {
-                    path: newChatPath(course.id),
-                    label: "New chat",
-                    exact: true,
-                    parents: [courseCrumb],
-                  },
-                  {
-                    path: newChatPath(course.id),
-                    label: <ChatTitle />,
-                    parents: [courseCrumb],
-                  },
-                  {
-                    path: materialsPath(course.id),
-                    label: "Materials",
-                    parents: [courseCrumb, setupCrumb],
-                    href: materialsPath(course.id),
-                  },
-                  {
-                    path: briefPath(course.id),
-                    label: "Brief",
-                    parents: [courseCrumb, setupCrumb],
-                  },
-                  // `mockExamPath` takes a Mock exam's id; this is its parent.
-                  {
-                    path: `/courses/${course.id}/mock`,
-                    label: "Mock exam",
-                    parents: [courseCrumb],
-                  },
-                  {
-                    path: courseMapPath(course.id),
-                    label: course.name,
-                    href: courseMapPath(course.id),
-                    detail: (
-                      <TopicTitle courseId={course.id} topics={topicNames} />
-                    ),
-                  },
-                ]}
-              />
-            )
+            <PathBreadcrumb
+              trail={[]}
+              sections={[
+                {
+                  path: newChatPath(course.id),
+                  label: "New chat",
+                  exact: true,
+                  parents: [courseCrumb],
+                },
+                {
+                  path: newChatPath(course.id),
+                  label: <ChatTitle />,
+                  parents: [courseCrumb],
+                },
+                {
+                  path: materialsPath(course.id),
+                  label: "Materials",
+                  parents: [courseCrumb, setupCrumb],
+                  href: materialsPath(course.id),
+                },
+                {
+                  path: briefPath(course.id),
+                  label: "Brief",
+                  parents: [courseCrumb, setupCrumb],
+                },
+                // `mockExamPath` takes a Mock exam's id; this is its parent.
+                {
+                  path: `/courses/${course.id}/mock`,
+                  label: "Mock exam",
+                  parents: [courseCrumb],
+                },
+                {
+                  path: courseMapPath(course.id),
+                  label: course.name,
+                  href: courseMapPath(course.id),
+                  detail: (
+                    <TopicTitle courseId={course.id} topics={topicNames} />
+                  ),
+                },
+              ]}
+            />
           }
           footer={
-            user && (
-              <>
-                {course && (
-                  <SetupLink
-                    href={materialsPath(course.id)}
-                    paths={[materialsPath(course.id), briefPath(course.id)]}
-                  />
-                )}
-                <UserMenu email={user.email} displayName={displayName} />
-              </>
-            )
+            <>
+              <SetupLink
+                href={materialsPath(course.id)}
+                paths={[materialsPath(course.id), briefPath(course.id)]}
+              />
+              <UserMenu email={user.email} displayName={displayName} />
+            </>
           }
         >
           {children}

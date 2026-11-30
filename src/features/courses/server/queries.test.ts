@@ -32,7 +32,7 @@ vi.mock("@/lib/auth/user", () => ({
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db }));
 
-const { getCourse, getCourseList, getMaterials } = await import("./queries");
+const { getCourse, getCourseList, getMaterialList } = await import("./queries");
 
 beforeEach(() => {
   signedIn = STUDENT;
@@ -127,28 +127,12 @@ describe("getCourse", () => {
   });
 });
 
-describe("getMaterials", () => {
-  test("gives the Student's Materials among the ids, leaving out missing and others'", async () => {
-    const courseId = seedCourse(STUDENT, "Analysis", "2026-01-01T00:00:00Z");
-    const mine = seedMaterial(STUDENT, courseId);
-    const theirs = seedMaterial(
-      CLASSMATE,
-      seedCourse(CLASSMATE, "Thermodynamics", "2026-01-01T00:00:00Z"),
-    );
+describe("getMaterialList", () => {
+  test("is empty for a malformed id, which the database refuses", async () => {
+    vi.spyOn(db, "from").mockImplementation(() => {
+      throw new Error('invalid input syntax for type uuid: "not-a-uuid"');
+    });
 
-    expect(await getMaterials([mine, theirs, randomUUID()])).toEqual([
-      {
-        id: mine,
-        courseId,
-        name: "Lecture 1",
-        mediaType: "application/pdf",
-        sizeBytes: 8,
-        storagePath: `${STUDENT}/${courseId}/${mine}`,
-      },
-    ]);
-  });
-
-  test("is empty for no ids", async () => {
-    expect(await getMaterials([])).toEqual([]);
+    expect(await getMaterialList("not-a-uuid")).toEqual([]);
   });
 });

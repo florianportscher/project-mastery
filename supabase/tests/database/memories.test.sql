@@ -52,8 +52,9 @@ select throws_ok(
     values ('aaaaaaaa-0000-0000-0000-000000000001', 'Overwritten.')$$,
   '42501', null, 'another Student cannot write it');
 reset role;
-select is((select text from public.memories), 'Prefers short answers.',
-  'another Student''s update changed nothing');
+select is((select text from public.memories
+    where course_id = 'aaaaaaaa-0000-0000-0000-000000000001'),
+  'Prefers short answers.', 'another Student''s update changed nothing');
 
 -- append_memory, the `remember` tool's write, as the owner.
 set local role authenticated;

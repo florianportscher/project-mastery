@@ -353,3 +353,26 @@ test("signed out, a Chat page redirects to sign-in and returns there afterwards"
   await expect(page).toHaveURL(course.chatPath);
   await expect(messageInput(page)).toBeVisible();
 });
+
+test("signed out, a Today link still sends its message after sign-in", async ({
+  page,
+  context,
+  student,
+  course,
+}) => {
+  await context.clearCookies();
+  const todayLink = `${course.chatPath}?say=${encodeURIComponent("Let's start.")}&minutes=30`;
+
+  await page.goto(todayLink);
+  await page.getByLabel("Email").fill(student.email);
+  await page.getByLabel("Password").fill(student.password);
+  await page.getByRole("button", { name: "Sign in" }).last().click();
+
+  await expect(
+    page.getByTestId("message-text").filter({ hasText: "Let's start." }),
+  ).toBeVisible();
+  // The message shows before it is sent, so only the reply proves the send.
+  await expect(
+    page.getByRole("log").getByText(REPLY_END, { exact: false }),
+  ).toBeVisible();
+});

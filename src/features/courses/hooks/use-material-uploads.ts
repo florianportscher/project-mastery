@@ -3,15 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { materialNameFromFilename } from "@/features/courses/domain/material-name";
-import {
-  MATERIALS_BUCKET,
-  materialStoragePath,
-} from "@/features/courses/domain/material-storage";
+import { materialStoragePath } from "@/features/courses/domain/material-storage";
 import {
   materialFileSchema,
   type MaterialReference,
 } from "@/features/courses/schemas";
 import { registerMaterial } from "@/features/courses/server/actions";
+import { MATERIALS_BUCKET } from "@/lib/supabase/buckets";
 import { removeUploadedFile, uploadFile } from "@/lib/supabase/upload";
 
 export type MaterialUpload = {
@@ -65,10 +63,7 @@ export function useMaterialUploads({
   useEffect(() => {
     registeredCallback.current = onRegistered;
   });
-  const waitForListing = useRef(false);
-  useEffect(() => {
-    waitForListing.current = listedIds !== undefined;
-  });
+  const waitForListing = listedIds !== undefined;
   const files = useRef(new Map<string, File>());
   const controllers = useRef(new Map<string, AbortController>());
 
@@ -165,9 +160,9 @@ export function useMaterialUploads({
           sizeBytes: file.size,
         });
       } catch (error) {
-        // The action was never reached, so the file is removed here.
+        // The Material may be stored and only the answer lost, so the file
+        // stays. Deleting the Course removes a file left without a Material.
         console.error("Registering a Material failed", error);
-        await removeUploadedFile(MATERIALS_BUCKET, path);
         result = { ok: false, message: uploadFailed };
       }
       controllers.current.delete(key);
@@ -179,14 +174,14 @@ export function useMaterialUploads({
           name,
           mediaType: file.type as MaterialReference["mediaType"],
         });
-        if (waitForListing.current) update(key, { materialId });
+        if (waitForListing) update(key, { materialId });
         else forget(key);
         return;
       }
       const fieldError = Object.values(result.fieldErrors ?? {})[0]?.[0];
       update(key, { status: "failed", message: fieldError ?? result.message });
     },
-    [courseId, ownerId, refresh, router, update, forget],
+    [courseId, ownerId, refresh, router, update, forget, waitForListing],
   );
 
   const add = useCallback(

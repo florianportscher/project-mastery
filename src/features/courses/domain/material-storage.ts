@@ -1,5 +1,3 @@
-export { MATERIALS_BUCKET } from "@/lib/supabase/buckets";
-
 /** The folder in `MATERIALS_BUCKET` that holds a Course's files. */
 export function courseFolder(owner: string, courseId: string): string {
   return `${owner}/${courseId}`;

@@ -3,9 +3,6 @@
 import {
   ArrowDownIcon,
   ArrowUpIcon,
-  FileIcon,
-  FileTextIcon,
-  ImageIcon,
   RotateCwIcon,
   UploadIcon,
   XIcon,
@@ -25,11 +22,12 @@ import { PageHeader } from "@/components/page-header";
 import { RowActionsMenu } from "@/components/row-actions-menu";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { CourseNameDialog } from "@/features/courses/components/course-name-dialog";
+import { NameDialog } from "@/components/name-dialog";
 import {
   DeleteMaterialDialog,
   type CountMaterialChats,
 } from "@/features/courses/components/delete-material-dialog";
+import { MaterialTypeIcon } from "@/features/courses/components/material-type-icon";
 import { MaterialViewer } from "@/features/courses/components/material-viewer";
 import { materialChunksPath } from "@/features/courses/domain/course-paths";
 import { materialTypeLabel } from "@/features/courses/domain/material-format";
@@ -253,18 +251,12 @@ function UploadEntry({
 const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
 
 function MaterialIcon({ mediaType }: { mediaType: string }) {
-  const Icon =
-    mediaType === "application/pdf"
-      ? FileTextIcon
-      : mediaType.startsWith("image/")
-        ? ImageIcon
-        : FileIcon;
   return (
     <div
       aria-hidden
       className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-background text-muted-foreground"
     >
-      <Icon className="size-4" />
+      <MaterialTypeIcon mediaType={mediaType} className="size-4" />
     </div>
   );
 }
@@ -463,12 +455,12 @@ function MaterialEntry({
           </>
         }
       />
-      <CourseNameDialog
+      <NameDialog
         open={dialog === "rename"}
         onOpenChange={(open) => setDialog(open ? "rename" : null)}
         title="Rename material"
         submitLabel="Save"
-        initialName={material.name}
+        initialValue={material.name}
         maxLength={MAX_MATERIAL_NAME_LENGTH}
         placeholder="Lecture 3"
         onSave={(name) => renameMaterial({ materialId: material.id, name })}

@@ -84,6 +84,38 @@ const RESTRICTED_PACKAGES = [
   },
 ];
 
+// Imports across folders use the `@/` alias, so moving a file never breaks
+// another one and every import shows which layer it targets.
+const ALIAS_IMPORTS = {
+  regex: "^\\.\\./",
+  message:
+    "Import from another folder with the @/ alias (e.g. @/features/auth/schemas), not a ../ path.",
+};
+
+const RESTRICTED_SYNTAX = [
+  // Public entry files list their exports, so the API stays deliberate.
+  {
+    selector: "ExportAllDeclaration",
+    message:
+      "List exports by name instead of `export *`, so a module's public API stays explicit.",
+  },
+  // An .in() filter's ids go in the query string, so one helper reads long
+  // lists in slices.
+  {
+    selector:
+      "CallExpression[callee.property.name='in'] > CallExpression[callee.property.name='slice']",
+    message:
+      "Read a long id list with inSlices (@/lib/supabase/in-slices) instead of slicing it for .in() by hand.",
+  },
+];
+
+// A page range reads the same everywhere.
+const PAGE_RANGE = {
+  selector: "TemplateElement[value.raw=/^pp\\. /]",
+  message:
+    "Label a page range with pagesLabel (@/features/courses, or @/features/courses/server in server code) instead of writing it by hand.",
+};
+
 /** A path pattern matching files outside all the given patterns. */
 const notIn = (patterns) =>
   patterns.length === 1 ? `!${patterns[0]}` : `!{${patterns.join(",")}}`;
@@ -297,38 +329,38 @@ export const architecture = [
           "src/!(app)/**/": "KEBAB_CASE",
         },
       ],
-      // Imports across folders use the `@/` alias, so moving a file never
-      // breaks another one and every import shows which layer it targets.
+      "no-restricted-imports": ["error", { patterns: [ALIAS_IMPORTS] }],
+      "no-restricted-syntax": ["error", ...RESTRICTED_SYNTAX, PAGE_RANGE],
+      "import-x/no-cycle": ["error", { ignoreExternal: true }],
+    },
+  },
+  {
+    // Where pagesLabel is defined, the only file that writes a page range.
+    name: "project/pages-label",
+    files: ["src/features/courses/domain/course-paths.ts"],
+    rules: { "no-restricted-syntax": ["error", ...RESTRICTED_SYNTAX] },
+  },
+  {
+    // A Material's type shows as one icon everywhere, chosen in one place.
+    // Other features show Materials through courses' components.
+    name: "project/material-type-icon",
+    files: ["src/features/courses/**/*.tsx"],
+    ignores: ["src/features/courses/components/material-type-icon.tsx"],
+    rules: {
       "no-restricted-imports": [
         "error",
         {
-          patterns: [
+          patterns: [ALIAS_IMPORTS],
+          paths: [
             {
-              regex: "^\\.\\./",
+              name: "lucide-react",
+              importNames: ["FileTextIcon", "ImageIcon"],
               message:
-                "Import from another folder with the @/ alias (e.g. @/features/auth/schemas), not a ../ path.",
+                "Show a Material's type with MaterialTypeIcon (@/features/courses/components/material-type-icon).",
             },
           ],
         },
       ],
-      "no-restricted-syntax": [
-        "error",
-        // Public entry files list their exports, so the API stays deliberate.
-        {
-          selector: "ExportAllDeclaration",
-          message:
-            "List exports by name instead of `export *`, so a module's public API stays explicit.",
-        },
-        // An .in() filter's ids go in the query string, so one helper reads
-        // long lists in slices.
-        {
-          selector:
-            "CallExpression[callee.property.name='in'] > CallExpression[callee.property.name='slice']",
-          message:
-            "Read a long id list with inSlices (@/lib/supabase/in-slices) instead of slicing it for .in() by hand.",
-        },
-      ],
-      "import-x/no-cycle": ["error", { ignoreExternal: true }],
     },
   },
   {

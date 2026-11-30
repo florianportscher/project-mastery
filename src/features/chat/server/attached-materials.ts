@@ -4,8 +4,8 @@ import { modelHistory } from "@/features/chat/domain/model-history";
 import type { ChatUIMessage } from "@/features/chat/types";
 import type { Supabase } from "@/lib/supabase/types";
 import {
-  getMaterials,
-  readMaterialFile,
+  findMaterials,
+  downloadStoredFile,
   type StoredMaterial,
 } from "@/features/courses/server";
 
@@ -67,7 +67,7 @@ export async function attachmentRefusal(
     ...new Set(materialParts([message]).map((part) => part.data.materialId)),
   ];
   if (ids.length === 0) return null;
-  const materials = await getMaterials(ids, supabase);
+  const materials = await findMaterials(supabase, ids);
   if (materials.some((material) => material.courseId !== courseId)) {
     return materialInOtherCourseMessage;
   }
@@ -88,10 +88,9 @@ export async function loadAttachedMaterials(
   if (parts.length === 0) return new Map();
   const materials = new Map(
     (
-      await getMaterials(
-        [...new Set(parts.map((part) => part.data.materialId))],
-        supabase,
-      )
+      await findMaterials(supabase, [
+        ...new Set(parts.map((part) => part.data.materialId)),
+      ])
     ).map((material) => [material.id, material]),
   );
 
@@ -106,7 +105,10 @@ export async function loadAttachedMaterials(
   const results = await Promise.all(
     [...materials.values()].map(
       async (material) =>
-        [material, await readMaterialFile(material, supabase)] as const,
+        [
+          material,
+          await downloadStoredFile(supabase, material.storagePath),
+        ] as const,
     ),
   );
   for (const [material, bytes] of results) {

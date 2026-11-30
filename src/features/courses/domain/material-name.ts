@@ -9,6 +9,11 @@ export function materialNameFromFilename(filename: string): string {
   const trimmed = filename.trim();
   const dot = trimmed.lastIndexOf(".");
   const base = dot > 0 ? trimmed.slice(0, dot) : trimmed;
-  const name = base.trim().slice(0, MAX_MATERIAL_NAME_LENGTH).trim();
+  const name = base
+    .trim()
+    .slice(0, MAX_MATERIAL_NAME_LENGTH)
+    // A cut inside a character leaves half of it, which the database refuses.
+    .replace(/[\uD800-\uDBFF]$/, "")
+    .trim();
   return name || "Untitled";
 }
