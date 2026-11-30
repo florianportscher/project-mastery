@@ -33,7 +33,7 @@ vi.mock("@/lib/auth/user", () => ({
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db }));
 
-const { getCourse, getCourseList } = await import("./queries");
+const { getCourse, getCourseList, getMaterialList } = await import("./queries");
 const { findMaterials } = await import("./material-store");
 
 beforeEach(() => {
@@ -126,6 +126,16 @@ describe("getCourse", () => {
     signedIn = null;
 
     expect(await getCourse(id)).toBeNull();
+  });
+});
+
+describe("getMaterialList", () => {
+  test("is empty for a malformed id, which the database refuses", async () => {
+    vi.spyOn(db, "from").mockImplementation(() => {
+      throw new Error('invalid input syntax for type uuid: "not-a-uuid"');
+    });
+
+    expect(await getMaterialList("not-a-uuid")).toEqual([]);
   });
 });
 
