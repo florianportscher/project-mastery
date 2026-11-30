@@ -119,15 +119,6 @@ export async function removeCourseFiles(
   return removeFolder(supabase, courseFolder(owner, courseId));
 }
 
-export type NewMaterial = {
-  id: string;
-  courseId: string;
-  name: string;
-  mediaType: string;
-  sizeBytes: number;
-  storagePath: string;
-};
-
 /**
  * Stores a Material owned by the signed-in Student. Returns "duplicate" when
  * a Material with this id already exists, and "denied" when the Course is not
@@ -135,7 +126,7 @@ export type NewMaterial = {
  */
 export async function insertMaterial(
   supabase: Supabase,
-  material: NewMaterial,
+  material: StoredMaterial,
 ): Promise<"ok" | "duplicate" | "denied"> {
   const { error } = await supabase.from("materials").insert({
     id: material.id,
