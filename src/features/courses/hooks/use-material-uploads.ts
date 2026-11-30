@@ -63,10 +63,7 @@ export function useMaterialUploads({
   useEffect(() => {
     registeredCallback.current = onRegistered;
   });
-  const waitForListing = useRef(false);
-  useEffect(() => {
-    waitForListing.current = listedIds !== undefined;
-  });
+  const waitForListing = listedIds !== undefined;
   const files = useRef(new Map<string, File>());
   const controllers = useRef(new Map<string, AbortController>());
 
@@ -177,14 +174,14 @@ export function useMaterialUploads({
           name,
           mediaType: file.type as MaterialReference["mediaType"],
         });
-        if (waitForListing.current) update(key, { materialId });
+        if (waitForListing) update(key, { materialId });
         else forget(key);
         return;
       }
       const fieldError = Object.values(result.fieldErrors ?? {})[0]?.[0];
       update(key, { status: "failed", message: fieldError ?? result.message });
     },
-    [courseId, ownerId, refresh, router, update, forget],
+    [courseId, ownerId, refresh, router, update, forget, waitForListing],
   );
 
   const add = useCallback(
