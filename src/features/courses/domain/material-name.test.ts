@@ -19,6 +19,12 @@ describe("materialNameFromFilename", () => {
     expect(name).toBe("x".repeat(200));
   });
 
+  test("never cuts a character in half, which the database refuses", () => {
+    const name = materialNameFromFilename(`${"x".repeat(199)}😀 notes.pdf`);
+
+    expect(name).toBe("x".repeat(199));
+  });
+
   test("falls back to a placeholder when nothing is left", () => {
     expect(materialNameFromFilename("   ")).toBe("Untitled");
   });
