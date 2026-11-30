@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { randomUUID } from "node:crypto";
 import { describe, expect, test, vi } from "vitest";
 import { silenceLogs } from "@/lib/log-testing";
 import { fakeSupabase } from "@/lib/supabase/testing";
@@ -6,12 +7,13 @@ import type { Supabase } from "@/lib/supabase/types";
 
 vi.mock("server-only", () => ({}));
 
-const { removeCourseFiles, removeMaterialFiles } =
+const { findMaterials, removeCourseFiles, removeMaterialFiles } =
   await import("./material-store");
 
 /**
- * The files the delete actions remove with a Material or Course: its upload
- * and everything its parse stored under it (page images, figure crops).
+ * The files the delete actions remove with a Material or Course (its upload
+ * and everything its parse stored under it: page images, figure crops), and
+ * the Materials a Student's client reads.
  */
 
 const STUDENT = "11111111-1111-1111-1111-111111111111";
@@ -104,5 +106,51 @@ describe("removeCourseFiles", () => {
 
     expect(removed).toBe(true);
     expect(db.files.paths(BUCKET)).toEqual([]);
+  });
+});
+
+describe("findMaterials", () => {
+  const CLASSMATE = "22222222-2222-2222-2222-222222222222";
+  const COURSE_ID = "aaaaaaaa-0000-0000-0000-000000000001";
+
+  const row = (id: string, owner: string) => ({
+    id,
+    owner,
+    course_id: COURSE_ID,
+    name: "Lecture 1",
+    media_type: "application/pdf",
+    size_bytes: 8,
+    storage_path: `${owner}/${COURSE_ID}/${id}`,
+  });
+
+  function studentWith(rows: ReturnType<typeof row>[]) {
+    return fakeSupabase({
+      tables: { materials: rows },
+      userId: STUDENT,
+      canAccess: (_table, material) => material.owner === STUDENT,
+    }) as unknown as Supabase;
+  }
+
+  test("gives the Student's Materials among the ids, leaving out missing and others'", async () => {
+    const mine = randomUUID();
+    const theirs = randomUUID();
+    const supabase = studentWith([row(mine, STUDENT), row(theirs, CLASSMATE)]);
+
+    expect(await findMaterials(supabase, [mine, theirs, randomUUID()])).toEqual(
+      [
+        {
+          id: mine,
+          courseId: COURSE_ID,
+          name: "Lecture 1",
+          mediaType: "application/pdf",
+          sizeBytes: 8,
+          storagePath: `${STUDENT}/${COURSE_ID}/${mine}`,
+        },
+      ],
+    );
+  });
+
+  test("is empty for no ids", async () => {
+    expect(await findMaterials(studentWith([]), [])).toEqual([]);
   });
 });

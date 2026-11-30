@@ -2,7 +2,6 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { fakeSupabase, type FakeRow } from "@/lib/supabase/testing";
-import type { Supabase } from "@/lib/supabase/types";
 
 const STUDENT = "11111111-1111-1111-1111-111111111111";
 const CLASSMATE = "22222222-2222-2222-2222-222222222222";
@@ -34,7 +33,6 @@ vi.mock("@/lib/auth/user", () => ({
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db }));
 
 const { getCourse, getCourseList, getMaterialList } = await import("./queries");
-const { findMaterials } = await import("./material-store");
 
 beforeEach(() => {
   signedIn = STUDENT;
@@ -136,35 +134,5 @@ describe("getMaterialList", () => {
     });
 
     expect(await getMaterialList("not-a-uuid")).toEqual([]);
-  });
-});
-
-describe("findMaterials", () => {
-  const student = () => db as unknown as Supabase;
-
-  test("gives the Student's Materials among the ids, leaving out missing and others'", async () => {
-    const courseId = seedCourse(STUDENT, "Analysis", "2026-01-01T00:00:00Z");
-    const mine = seedMaterial(STUDENT, courseId);
-    const theirs = seedMaterial(
-      CLASSMATE,
-      seedCourse(CLASSMATE, "Thermodynamics", "2026-01-01T00:00:00Z"),
-    );
-
-    expect(
-      await findMaterials(student(), [mine, theirs, randomUUID()]),
-    ).toEqual([
-      {
-        id: mine,
-        courseId,
-        name: "Lecture 1",
-        mediaType: "application/pdf",
-        sizeBytes: 8,
-        storagePath: `${STUDENT}/${courseId}/${mine}`,
-      },
-    ]);
-  });
-
-  test("is empty for no ids", async () => {
-    expect(await findMaterials(student(), [])).toEqual([]);
   });
 });
