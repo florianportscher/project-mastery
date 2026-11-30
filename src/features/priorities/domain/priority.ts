@@ -43,8 +43,7 @@ export type PriorityInput = {
 type PriorityLevel = "high" | "medium" | "low" | "excluded";
 
 export type KcPriority = {
-  kcId: string;
-  priority: number;
+  value: number;
   level: PriorityLevel;
   reasons: string[];
 };
@@ -95,23 +94,20 @@ function scopeOf(
 }
 
 /**
- * The map page's level per KC: "excluded" at Priority 0, else "high",
- * "medium" or "low" by tertiles of the other KCs. Equal priorities get the
- * same level: a KC's level follows how many KCs rank strictly above it.
+ * The map page's level of a Priority: "excluded" at 0, else "high",
+ * "medium" or "low" by tertiles of the Course's other priorities above 0
+ * (`ranked`). Equal priorities get the same level: the level follows how
+ * many rank strictly above it.
  */
-function levelsOf(values: Array<{ kcId: string; priority: number }>) {
-  const ranked = values.filter((value) => value.priority > 0);
-  return new Map<string, PriorityLevel>(
-    values.map(({ kcId, priority }) => {
-      if (priority <= 0) return [kcId, "excluded"];
-      const above = ranked.filter((other) => other.priority > priority);
-      const share = above.length / ranked.length;
-      return [kcId, share < 1 / 3 ? "high" : share < 2 / 3 ? "medium" : "low"];
-    }),
-  );
+function levelOf(priority: number, ranked: number[]): PriorityLevel {
+  if (priority <= 0) return "excluded";
+  const share =
+    ranked.filter((other) => other > priority).length / ranked.length;
+  return share < 1 / 3 ? "high" : share < 2 / 3 ? "medium" : "low";
 }
 
-export function kcPriorities(input: PriorityInput): KcPriority[] {
+/** Each KC's Priority, by KC id. */
+export function kcPriorities(input: PriorityInput): Record<string, KcPriority> {
   const counts = exerciseCounts(input);
   const maxOldExam = Math.max(0, ...[...counts.values()].map((c) => c.oldExam));
   const maxExercises = Math.max(
@@ -182,13 +178,16 @@ export function kcPriorities(input: PriorityInput): KcPriority[] {
     done.set(kc.id, result);
     return result;
   };
-  const values = input.kcs.map((kc) => ({
-    kcId: kc.id,
-    ...resolve(kc, new Set()),
-  }));
-  const levels = levelsOf(values);
-  return values.map((value) => ({
-    ...value,
-    level: levels.get(value.kcId) ?? "low",
-  }));
+  const resolved = input.kcs.map(
+    (kc) => [kc.id, resolve(kc, new Set())] as const,
+  );
+  const ranked = resolved
+    .map(([, { priority }]) => priority)
+    .filter((priority) => priority > 0);
+  return Object.fromEntries(
+    resolved.map(([id, { priority, reasons }]) => [
+      id,
+      { value: priority, level: levelOf(priority, ranked), reasons },
+    ]),
+  );
 }
