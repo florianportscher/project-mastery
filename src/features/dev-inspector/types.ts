@@ -113,7 +113,7 @@ export type DevUnit = {
   batch: number;
   /** Where it is, as the check report names it: "Material p. 3–7". */
   title: string;
-  /** A teaching batch's chunks; an exercise batch's question chunks. */
+  /** A teaching batch's chunks; an exercise batch's Exercises, each by its first question chunk. */
   chunkIds: string[];
   extraction: SnapshotExtraction | null;
   /** Whether its extraction was answered with the current prompt. */
