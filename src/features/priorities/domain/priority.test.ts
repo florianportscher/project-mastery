@@ -11,12 +11,12 @@ const kc = (
   topics: topicId === null ? [] : [topicId, "top"],
   sources,
   name: `KC ${id}`,
-  prerequisites: [] as string[],
 });
 
 function input(overrides: Partial<PriorityInput> = {}): PriorityInput {
   return {
     kcs: [kc("a", "t1"), kc("b", "t1"), kc("c", "t2")],
+    prerequisites: [],
     exercises: [],
     chunkMaterials: {
       "c-a": "notes",
@@ -130,10 +130,10 @@ describe("kcPriorities", () => {
   it("lifts a KC to the Priority of what builds on it, through a chain", () => {
     const result = kcPriorities(
       input({
-        kcs: [
-          { ...kc("a"), prerequisites: [] },
-          { ...kc("b"), prerequisites: ["a"] },
-          { ...kc("c"), prerequisites: ["b"] },
+        kcs: [kc("a"), kc("b"), kc("c")],
+        prerequisites: [
+          { from: "a", to: "b" },
+          { from: "b", to: "c" },
         ],
         exercises: [{ kcs: ["c"], oldExam: true }],
       }),
@@ -146,7 +146,8 @@ describe("kcPriorities", () => {
   it("keeps an excluded KC at 0 when something builds on it", () => {
     const result = kcPriorities(
       input({
-        kcs: [kc("a"), { ...kc("b"), prerequisites: ["a"] }],
+        kcs: [kc("a"), kc("b")],
+        prerequisites: [{ from: "a", to: "b" }],
         excludedMaterialIds: ["notes"],
         chunkMaterials: { "c-a": "notes", "c-b": "slides" },
       }),

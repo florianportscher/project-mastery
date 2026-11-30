@@ -13,7 +13,6 @@
 type PriorityKc = {
   id: string;
   name: string;
-  prerequisites: string[];
   /**
    * The Topic that holds it, then that Topic's ancestors up to the top;
    * empty when no Topic holds it.
@@ -31,6 +30,8 @@ type ExamScope = {
 
 export type PriorityInput = {
   kcs: PriorityKc[];
+  /** `from` is a Prerequisite of `to`. */
+  prerequisites: Array<{ from: string; to: string }>;
   /** `oldExam`: in an exam the Student confirmed as an old exam. */
   exercises: Array<{ kcs: string[]; oldExam?: boolean }>;
   chunkMaterials: Record<string, string>;
@@ -147,11 +148,11 @@ export function kcPriorities(input: PriorityInput): KcPriority[] {
       ];
     }),
   );
+  const kcById = new Map(input.kcs.map((kc) => [kc.id, kc]));
   const dependents = new Map<string, PriorityKc[]>();
-  for (const kc of input.kcs) {
-    for (const id of kc.prerequisites) {
-      dependents.set(id, [...(dependents.get(id) ?? []), kc]);
-    }
+  for (const { from, to } of input.prerequisites) {
+    const kc = kcById.get(to);
+    if (kc) dependents.set(from, [...(dependents.get(from) ?? []), kc]);
   }
   const done = new Map<string, { priority: number; reasons: string[] }>();
   const resolve = (
