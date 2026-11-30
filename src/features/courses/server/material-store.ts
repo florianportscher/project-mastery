@@ -151,32 +151,6 @@ export async function insertMaterial(
   failed("Registering the Material", error);
 }
 
-/** The Student's Material with this id, or null when it is missing or not theirs. */
-export async function findMaterial(
-  supabase: Supabase,
-  materialId: string,
-): Promise<{
-  courseId: string;
-  name: string;
-  mediaType: string;
-  storagePath: string;
-} | null> {
-  const { data, error } = await supabase
-    .from("materials")
-    .select("course_id, name, media_type, storage_path")
-    .eq("id", materialId)
-    .maybeSingle();
-  if (error) failed("Loading the Material", error);
-  return (
-    data && {
-      courseId: data.course_id,
-      name: data.name,
-      mediaType: data.media_type,
-      storagePath: data.storage_path,
-    }
-  );
-}
-
 /**
  * The Student's Materials among `materialIds`. Ids of missing Materials, or
  * of another Student's, are left out.

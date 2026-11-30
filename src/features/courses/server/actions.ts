@@ -21,7 +21,7 @@ import {
   updateCourseName,
 } from "@/features/courses/server/course-store";
 import {
-  findMaterial,
+  findMaterials,
   findStoredFile,
   insertMaterial,
   moveMaterialPosition,
@@ -214,7 +214,7 @@ export async function deleteMaterial(input: {
   if (!(await getUser())) return signedOut;
   const supabase = await createClient();
 
-  const material = await findMaterial(supabase, parsed.data.materialId);
+  const [material] = await findMaterials(supabase, [parsed.data.materialId]);
   if (!material) return materialNotFound;
   if (!(await removeMaterialFiles(supabase, material.storagePath))) {
     return {
@@ -247,7 +247,7 @@ export async function openMaterial(input: {
   if (!(await getUser())) return signedOut;
   const supabase = await createClient();
 
-  const material = await findMaterial(supabase, parsed.data.materialId);
+  const [material] = await findMaterials(supabase, [parsed.data.materialId]);
   if (!material) return materialNotFound;
   const url = await signFileUrl(
     supabase,
