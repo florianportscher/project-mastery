@@ -25,7 +25,7 @@ import { PageHeader } from "@/components/page-header";
 import { RowActionsMenu } from "@/components/row-actions-menu";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { CourseNameDialog } from "@/features/courses/components/course-name-dialog";
+import { NameDialog } from "@/components/name-dialog";
 import {
   DeleteMaterialDialog,
   type CountMaterialChats,
@@ -463,12 +463,12 @@ function MaterialEntry({
           </>
         }
       />
-      <CourseNameDialog
+      <NameDialog
         open={dialog === "rename"}
         onOpenChange={(open) => setDialog(open ? "rename" : null)}
         title="Rename material"
         submitLabel="Save"
-        initialName={material.name}
+        initialValue={material.name}
         maxLength={MAX_MATERIAL_NAME_LENGTH}
         placeholder="Lecture 3"
         onSave={(name) => renameMaterial({ materialId: material.id, name })}

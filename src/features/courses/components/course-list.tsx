@@ -7,12 +7,15 @@ import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { RowActionsMenu } from "@/components/row-actions-menu";
 import { Button } from "@/components/ui/button";
-import { CourseNameDialog } from "@/features/courses/components/course-name-dialog";
+import { NameDialog } from "@/components/name-dialog";
 import { DeleteCourseDialog } from "@/features/courses/components/delete-course-dialog";
 import { createCourse, renameCourse } from "@/features/courses/server/actions";
 import { coursePath } from "@/features/courses/domain/course-paths";
 import { examCountdown } from "@/features/courses/domain/exam-countdown";
+import { MAX_COURSE_NAME_LENGTH } from "@/features/courses/schemas";
 import type { CourseWithCounts } from "@/features/courses/types";
+
+const COURSE_NAME_PLACEHOLDER = "Linear Algebra";
 
 /**
  * The Student's Courses, most recently updated first, with creating,
@@ -55,11 +58,13 @@ export function CourseList({ courses }: { courses: CourseWithCounts[] }) {
         </ul>
       )}
 
-      <CourseNameDialog
+      <NameDialog
         open={creating}
         onOpenChange={setCreating}
         title="New course"
         submitLabel="Create"
+        maxLength={MAX_COURSE_NAME_LENGTH}
+        placeholder={COURSE_NAME_PLACEHOLDER}
         onSave={(name) => createCourse({ name })}
       />
     </div>
@@ -100,12 +105,14 @@ function CourseListEntry({ course }: { course: CourseWithCounts }) {
           onDelete={() => setDialog("delete")}
         />
       </div>
-      <CourseNameDialog
+      <NameDialog
         open={dialog === "rename"}
         onOpenChange={(open) => setDialog(open ? "rename" : null)}
         title="Rename course"
         submitLabel="Save"
-        initialName={course.name}
+        initialValue={course.name}
+        maxLength={MAX_COURSE_NAME_LENGTH}
+        placeholder={COURSE_NAME_PLACEHOLDER}
         onSave={(name) => renameCourse({ courseId: course.id, name })}
       />
       <DeleteCourseDialog
