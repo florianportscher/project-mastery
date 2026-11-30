@@ -51,6 +51,7 @@ export default async function CourseMapPage({
       courseName={course.name}
       materialsHref={materialsPath(courseId)}
       map={map}
+      // A client component: only the fields it shows go to the browser.
       topics={topics.map(({ id, parentId, name, centralQuestion, kcs }) => ({
         id,
         parentId,
