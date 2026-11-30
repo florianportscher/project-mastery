@@ -385,6 +385,42 @@ const cases = {
       expected: ["no-restricted-syntax"],
     },
     {
+      name: "page ranges are labelled by pagesLabel",
+      file: "src/features/auth/domain/example.ts",
+      code: "export const label = (a: number, b: number) => `pp. ${a}–${b}`;",
+      expected: ["no-restricted-syntax"],
+    },
+    {
+      name: "pagesLabel's file writes the page range",
+      file: "src/features/courses/domain/course-paths.ts",
+      code: "export const label = (a: number, b: number) => `pp. ${a}–${b}`;",
+      expected: [],
+    },
+    {
+      name: "a Material's type icon comes from MaterialTypeIcon",
+      file: "src/features/courses/components/example.tsx",
+      code: 'import { FileTextIcon } from "lucide-react";\nexport const Icon = FileTextIcon;',
+      expected: ["no-restricted-imports"],
+    },
+    {
+      name: "MaterialTypeIcon imports the type icons",
+      file: "src/features/courses/components/material-type-icon.tsx",
+      code: 'import { FileTextIcon } from "lucide-react";\nexport const Icon = FileTextIcon;',
+      expected: [],
+    },
+    {
+      name: "other features may use those icons",
+      file: "src/features/auth/components/example.tsx",
+      code: 'import { FileTextIcon } from "lucide-react";\nexport const Icon = FileTextIcon;',
+      expected: [],
+    },
+    {
+      name: "courses components use the @/ alias too",
+      file: "src/features/courses/components/example.tsx",
+      code: 'import { courseNameSchema } from "../schemas";\nexport const schema = courseNameSchema;',
+      expected: ["no-restricted-imports"],
+    },
+    {
       name: "process.env only in env modules",
       file: "src/features/auth/domain/example.ts",
       code: "export const key = process.env.SECRET;",
