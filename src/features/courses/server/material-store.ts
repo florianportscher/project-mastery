@@ -1,14 +1,12 @@
 import "server-only";
-import {
-  courseFolder,
-  MATERIALS_BUCKET,
-} from "@/features/courses/domain/material-storage";
+import { courseFolder } from "@/features/courses/domain/material-storage";
 import type {
   MaterialListItem,
   StoredMaterial,
 } from "@/features/courses/types";
 import type { ParseStatus } from "@/features/ingestion";
 import { withLease } from "@/features/ingestion/server";
+import { MATERIALS_BUCKET } from "@/lib/supabase/buckets";
 import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
 

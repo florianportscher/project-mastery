@@ -3,15 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { materialNameFromFilename } from "@/features/courses/domain/material-name";
-import {
-  MATERIALS_BUCKET,
-  materialStoragePath,
-} from "@/features/courses/domain/material-storage";
+import { materialStoragePath } from "@/features/courses/domain/material-storage";
 import {
   materialFileSchema,
   type MaterialReference,
 } from "@/features/courses/schemas";
 import { registerMaterial } from "@/features/courses/server/actions";
+import { MATERIALS_BUCKET } from "@/lib/supabase/buckets";
 import { removeUploadedFile, uploadFile } from "@/lib/supabase/upload";
 
 export type MaterialUpload = {
