@@ -160,9 +160,9 @@ export function useMaterialUploads({
           sizeBytes: file.size,
         });
       } catch (error) {
-        // The action was never reached, so the file is removed here.
+        // The Material may be stored and only the answer lost, so the file
+        // stays. Deleting the Course removes a file left without a Material.
         console.error("Registering a Material failed", error);
-        await removeUploadedFile(MATERIALS_BUCKET, path);
         result = { ok: false, message: uploadFailed };
       }
       controllers.current.delete(key);
