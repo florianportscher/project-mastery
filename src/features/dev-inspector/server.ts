@@ -4,5 +4,5 @@ import "server-only";
 
 export { isDeveloper, requireDeveloper } from "./server/access";
 export { getCourseInspection } from "./server/snapshot";
-export { isBuildFlagged, isChatFlagged } from "./server/flags";
+export { isBuildFlagged, isChatFlagged } from "./server/developer-flags";
 export { getCourseCalls } from "./server/calls";
