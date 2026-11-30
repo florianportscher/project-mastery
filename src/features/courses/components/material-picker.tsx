@@ -17,7 +17,7 @@ import type { MaterialListItem } from "@/features/courses/types";
 type MaterialPickerProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The Course's Materials, newest first. */
+  /** The Course's Materials, in Course order. */
   materials: MaterialListItem[];
   pickedIds: string[];
   max: number;
