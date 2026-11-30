@@ -26,6 +26,11 @@ updates:
         patterns: ["@langfuse/*"]
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # These refuse to click, by ref, a link whose own ::after covers its
+      # card, so agents cannot open a Course. No check catches that.
+      - dependency-name: agent-browser
+        versions: ["0.44.x", "0.45.x"]
 
   - package-ecosystem: github-actions
     directory: /

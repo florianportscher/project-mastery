@@ -50,6 +50,10 @@ export async function openPdf(bytes: Uint8Array) {
       const canvas = createCanvas(width, height);
       return { canvas, context: canvas.getContext("2d") };
     }
+    // The context pdf.js draws a page itself into.
+    getNoAlphaContext(canvas: ReturnType<typeof createCanvas>) {
+      return canvas.getContext("2d", { alpha: false });
+    }
     reset(
       target: { canvas: { width: number; height: number } },
       width: number,
@@ -104,13 +108,14 @@ export async function openPdf(bytes: Uint8Array) {
         Math.round(viewport.width),
         Math.round(viewport.height),
       );
-      const context = canvas.getContext("2d");
       await page.render({
         canvas: canvas as unknown as HTMLCanvasElement,
-        canvasContext: context as unknown as CanvasRenderingContext2D,
         viewport,
       }).promise;
-      const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+      // A canvas has one context, so this is the one pdf.js drew into.
+      const pixels = canvas
+        .getContext("2d")
+        .getImageData(0, 0, canvas.width, canvas.height);
       const jpeg = await canvas.encode("jpeg", JPEG_QUALITY);
       page.cleanup();
       return { jpeg: new Uint8Array(jpeg), blank: isBlankRender(pixels.data) };
