@@ -84,6 +84,14 @@ const RESTRICTED_PACKAGES = [
   },
 ];
 
+// Imports across folders use the `@/` alias, so moving a file never breaks
+// another one and every import shows which layer it targets.
+const ALIAS_IMPORTS = {
+  regex: "^\\.\\./",
+  message:
+    "Import from another folder with the @/ alias (e.g. @/features/auth/schemas), not a ../ path.",
+};
+
 /** A path pattern matching files outside all the given patterns. */
 const notIn = (patterns) =>
   patterns.length === 1 ? `!${patterns[0]}` : `!{${patterns.join(",")}}`;
@@ -297,20 +305,7 @@ export const architecture = [
           "src/!(app)/**/": "KEBAB_CASE",
         },
       ],
-      // Imports across folders use the `@/` alias, so moving a file never
-      // breaks another one and every import shows which layer it targets.
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              regex: "^\\.\\./",
-              message:
-                "Import from another folder with the @/ alias (e.g. @/features/auth/schemas), not a ../ path.",
-            },
-          ],
-        },
-      ],
+      "no-restricted-imports": ["error", { patterns: [ALIAS_IMPORTS] }],
       "no-restricted-syntax": [
         "error",
         // Public entry files list their exports, so the API stays deliberate.
@@ -329,6 +324,28 @@ export const architecture = [
         },
       ],
       "import-x/no-cycle": ["error", { ignoreExternal: true }],
+    },
+  },
+  {
+    // A Material's type shows as one icon everywhere, chosen in one place.
+    name: "project/material-type-icon",
+    files: ["src/features/**/*.tsx"],
+    ignores: ["src/features/courses/components/material-type-icon.tsx"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [ALIAS_IMPORTS],
+          paths: [
+            {
+              name: "lucide-react",
+              importNames: ["FileTextIcon", "ImageIcon"],
+              message:
+                "Show a Material's type with MaterialTypeIcon (@/features/courses/components/material-type-icon).",
+            },
+          ],
+        },
+      ],
     },
   },
   {

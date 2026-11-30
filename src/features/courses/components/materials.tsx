@@ -3,9 +3,6 @@
 import {
   ArrowDownIcon,
   ArrowUpIcon,
-  FileIcon,
-  FileTextIcon,
-  ImageIcon,
   RotateCwIcon,
   UploadIcon,
   XIcon,
@@ -30,6 +27,7 @@ import {
   DeleteMaterialDialog,
   type CountMaterialChats,
 } from "@/features/courses/components/delete-material-dialog";
+import { MaterialTypeIcon } from "@/features/courses/components/material-type-icon";
 import { MaterialViewer } from "@/features/courses/components/material-viewer";
 import { materialChunksPath } from "@/features/courses/domain/course-paths";
 import { materialTypeLabel } from "@/features/courses/domain/material-format";
@@ -253,18 +251,12 @@ function UploadEntry({
 const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
 
 function MaterialIcon({ mediaType }: { mediaType: string }) {
-  const Icon =
-    mediaType === "application/pdf"
-      ? FileTextIcon
-      : mediaType.startsWith("image/")
-        ? ImageIcon
-        : FileIcon;
   return (
     <div
       aria-hidden
       className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-background text-muted-foreground"
     >
-      <Icon className="size-4" />
+      <MaterialTypeIcon mediaType={mediaType} className="size-4" />
     </div>
   );
 }
