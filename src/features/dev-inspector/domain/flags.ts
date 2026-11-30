@@ -1,6 +1,6 @@
 import type { DevUnit, Flags, Snapshot } from "@/features/dev-inspector/types";
 
-/** The key of one page of a Material, as anchors and flags name it. */
+/** The key of one page of a Material, as `unreadPages` names it. */
 export const pageKey = (materialId: string, pageNumber: number) =>
   `${materialId}-${pageNumber}`;
 
