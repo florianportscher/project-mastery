@@ -1,3 +1,5 @@
+import { readFileSync, realpathSync } from "node:fs";
+import { createRequire } from "node:module";
 import { render } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { Markdown } from "./markdown";
@@ -24,6 +26,26 @@ describe("Markdown", () => {
     expect(container.querySelector(".katex-display .katex")).not.toBeNull();
     expect(container.querySelector("annotation")?.textContent).toBe(
       "e^{i\\pi} + 1 = 0",
+    );
+  });
+
+  test("renders math with the KaTeX version whose stylesheet the app loads", () => {
+    // KaTeX renames its CSS classes between versions: with two copies,
+    // formulas lose their sizes, overlines and accents. The root layout loads
+    // the app's `katex/dist/katex.min.css`; @streamdown/math renders through
+    // rehype-katex.
+    const katexVersionFrom = (from: string) => {
+      const pkg = createRequire(from).resolve("katex/package.json");
+      return (JSON.parse(readFileSync(pkg, "utf8")) as { version: string })
+        .version;
+    };
+    const streamdownMath = realpathSync("node_modules/@streamdown/math");
+    const rehypeKatex = createRequire(`${streamdownMath}/package.json`).resolve(
+      "rehype-katex",
+    );
+
+    expect(katexVersionFrom(rehypeKatex)).toBe(
+      katexVersionFrom(`${process.cwd()}/package.json`),
     );
   });
 

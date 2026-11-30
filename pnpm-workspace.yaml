@@ -13,7 +13,14 @@ publicHoistPattern:
 
 # pdfjs-dist ships its own @napi-rs/canvas, and two copies do not accept each
 # other's Path2D. Keep one, the app's, for rendering PDF pages.
+# KaTeX renames its CSS classes between versions, so the renderer that
+# @streamdown/math pulls in must be the version whose stylesheet the root
+# layout loads (src/components/markdown.test.tsx checks it).
 catalog:
   "@napi-rs/canvas": 1.1.1
+  katex: ^0.19.1
 overrides:
   "@napi-rs/canvas": "catalog:"
+  katex: "catalog:"
+  # @vercel/cli-auth (via @workflow/cli) pins zod 4.1.11 (GHSA-mrhx-c7xc-m3w5).
+  "@vercel/cli-auth>zod": ^4.6.6
