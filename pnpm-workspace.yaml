@@ -17,7 +17,7 @@ publicHoistPattern:
 # @streamdown/math pulls in must be the version whose stylesheet the root
 # layout loads (src/components/markdown.test.tsx checks it).
 catalog:
-  "@napi-rs/canvas": 1.1.1
+  "@napi-rs/canvas": 1.2.1
   katex: ^0.19.1
 overrides:
   "@napi-rs/canvas": "catalog:"
