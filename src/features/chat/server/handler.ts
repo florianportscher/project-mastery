@@ -48,7 +48,7 @@ import { retryRateLimited } from "@/features/chat/server/retry-rate-limit";
 import type { ChatUIMessage } from "@/features/chat/types";
 import {
   courseNotFoundMessage,
-  getCourseWith,
+  findCourse,
   materialReferenceSchema,
 } from "@/features/courses/server";
 import {
@@ -144,7 +144,7 @@ export async function respondInChat({
   // A stored Chat stays in its Course; a new one is created in the request's.
   const chatCourseId = existing?.courseId ?? courseId;
   if (!chatCourseId) return refuse(404, chatNotFoundMessage);
-  if (!existing && !(await getCourseWith(supabase, chatCourseId))) {
+  if (!existing && !(await findCourse(supabase, chatCourseId))) {
     return refuse(404, courseNotFoundMessage);
   }
   // An ended session's Chat is read-only; one gone idle ends now.
