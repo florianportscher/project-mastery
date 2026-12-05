@@ -244,8 +244,14 @@ const partsOf = (m: GenAiMessage): GenAiPart[] =>
   m.parts ?? [{ type: "text", content: m.content }];
 const short = (id: string) => id.slice(0, 8);
 const time = (c: ArchivedCall) => c.startTime.slice(11, 19);
+/** US dollars as US cents, with three significant digits (2.44¢, 0.132¢). */
+const cents = (dollars: number) => {
+  const c = dollars * 100;
+  const digits = c >= 10 ? 1 : c >= 1 ? 2 : 3;
+  return `${c.toFixed(digits)}¢`;
+};
 const usageText = (u: Usage) =>
-  `${u.input}${u.cached ? ` (+${u.cached} cached)` : ""} in, ${u.output} out, $${u.cost.toFixed(4)}`;
+  `${u.input}${u.cached ? ` (+${u.cached} cached)` : ""} in, ${u.output} out, ${cents(u.cost)}`;
 
 function partText(part: GenAiPart): string {
   if (part.type === "text") return String(part.content ?? "");
@@ -288,16 +294,16 @@ export function trace(caseId: string, calls: ArchivedCall[]): string[] {
         s.system.text,
       );
     lines.push(
-      `(cost: in $${s.cost.input.toFixed(4)} ≈ ${s.cost.segments
+      `(cost: in ${cents(s.cost.input)} ≈ ${s.cost.segments
         .filter(
           (x) =>
             x.category !== "reasoning" &&
             x.category !== "answer text and tool calls",
         )
-        .map((x) => `${x.category} $${x.cost.toFixed(4)}`)
+        .map((x) => `${x.category} ${cents(x.cost)}`)
         .join(
           ", ",
-        )}; out $${s.cost.output.toFixed(4)}, ${s.cost.reasoningRecorded ? "" : "≈"}${Math.round(s.cost.reasoningTokens)} reasoning tokens)`,
+        )}; out ${cents(s.cost.output)}, ${s.cost.reasoningRecorded ? "" : "≈"}${Math.round(s.cost.reasoningTokens)} reasoning tokens)`,
     );
     for (const m of s.added)
       lines.push(`--- new ${m.role}`, ...partsOf(m).map(partText));
@@ -449,8 +455,6 @@ const COLOURS: Record<Category, string> = {
   reasoning: "#0f766e",
 };
 
-const usd = (n: number) =>
-  n >= 0.01 ? `$${n.toFixed(3)}` : `$${n.toFixed(4)}`;
 const thousands = (n: number) => Math.round(n).toLocaleString("en");
 const pct = (part: number, whole: number) =>
   whole > 0 ? `${Math.round((100 * part) / whole)}%` : "–";
@@ -461,7 +465,7 @@ function bar(segments: Segment[], scale: number): string {
     .filter((s) => s.cost > 0)
     .map(
       (s) =>
-        `<span style="width:${((100 * s.cost) / scale).toFixed(2)}%;background:${COLOURS[s.category]}" title="${esc(`${s.category}: ${usd(s.cost)} · ≈${thousands(s.tokens)} tokens${s.cachedTokens ? ` (${thousands(s.cachedTokens)} cached)` : ""}`)}"></span>`,
+        `<span style="width:${((100 * s.cost) / scale).toFixed(2)}%;background:${COLOURS[s.category]}" title="${esc(`${s.category}: ${cents(s.cost)} · ≈${thousands(s.tokens)} tokens${s.cachedTokens ? ` (${thousands(s.cachedTokens)} cached)` : ""}`)}"></span>`,
     )
     .join("");
   return `<div class="bar">${spans}</div>`;
@@ -473,7 +477,7 @@ function costTable(segments: Segment[], estimatedNote: string): string {
   const rows = segments
     .map(
       (s) =>
-        `<tr><td><span class="swatch" style="background:${COLOURS[s.category]}"></span>${esc(s.category)}</td><td>${s.category === "reasoning" || s.category === "answer text and tool calls" ? "output" : "input"}</td><td class="r">≈${thousands(s.tokens)}</td><td class="r">${s.cachedTokens ? `≈${thousands(s.cachedTokens)}` : ""}</td><td class="r">${usd(s.cost)}</td><td class="r">${pct(s.cost, total)}</td></tr>`,
+        `<tr><td><span class="swatch" style="background:${COLOURS[s.category]}"></span>${esc(s.category)}</td><td>${s.category === "reasoning" || s.category === "answer text and tool calls" ? "output" : "input"}</td><td class="r">≈${thousands(s.tokens)}</td><td class="r">${s.cachedTokens ? `≈${thousands(s.cachedTokens)}` : ""}</td><td class="r">${cents(s.cost)}</td><td class="r">${pct(s.cost, total)}</td></tr>`,
     )
     .join("");
   return `<table class="cost"><tr><th>part</th><th></th><th class="r">tokens</th><th class="r">cached</th><th class="r">cost</th><th class="r">share</th></tr>${rows}</table><div class="note">${estimatedNote}</div>`;
@@ -511,20 +515,20 @@ function summaryHtml(steps: TraceStep[]): string {
       return `<tr><td><a href="#reply-${reply}">${reply}</a></td><td>${time(own[0]!.call).slice(0, 5)}</td><td>${own.length}</td><td class="dim">${esc(tools)}</td><td class="r">${thousands(c.reduce((s, x) => s + x.inputTokens, 0))}</td><td class="r">${pct(
         c.reduce((s, x) => s + x.cachedTokens, 0),
         c.reduce((s, x) => s + x.inputTokens, 0),
-      )}</td><td class="r">${thousands(c.reduce((s, x) => s + x.outputTokens, 0))}</td><td class="r">≈${thousands(c.reduce((s, x) => s + x.reasoningTokens, 0))}</td><td class="r"><b>${usd(total)}</b></td><td class="wide">${bar(sumSegments(c), top)}</td></tr>`;
+      )}</td><td class="r">${thousands(c.reduce((s, x) => s + x.outputTokens, 0))}</td><td class="r">≈${thousands(c.reduce((s, x) => s + x.reasoningTokens, 0))}</td><td class="r"><b>${cents(total)}</b></td><td class="wide">${bar(sumSegments(c), top)}</td></tr>`;
     })
     .join("");
   const legend = all
     .map(
       (s) =>
-        `<span class="legend"><span class="swatch" style="background:${COLOURS[s.category]}"></span>${esc(s.category)} <b>${usd(s.cost)}</b> <span class="dim">${pct(s.cost, input + output)}</span></span>`,
+        `<span class="legend"><span class="swatch" style="background:${COLOURS[s.category]}"></span>${esc(s.category)} <b>${cents(s.cost)}</b> <span class="dim">${pct(s.cost, input + output)}</span></span>`,
     )
     .join("");
   return `<section class="summary">
 <div class="tiles">
-<div class="tile"><div class="big">${usd(input + output + sideCost)}</div>total · ${chat.length} tutor calls${side.length ? ` + ${side.length} side ${usd(sideCost)}` : ""}</div>
-<div class="tile"><div class="big">${usd(input)}</div>input · ${pct(input, input + output)} of tutor cost</div>
-<div class="tile"><div class="big">${usd(output)}</div>output · ≈${pct(reasoning, outTokens)} reasoning</div>
+<div class="tile"><div class="big">${cents(input + output + sideCost)}</div>total · ${chat.length} tutor calls${side.length ? ` + ${side.length} side ${cents(sideCost)}` : ""}</div>
+<div class="tile"><div class="big">${cents(input)}</div>input · ${pct(input, input + output)} of tutor cost</div>
+<div class="tile"><div class="big">${cents(output)}</div>output · ≈${pct(reasoning, outTokens)} reasoning</div>
 <div class="tile"><div class="big">${pct(cached, inTokens)}</div>of ${thousands(inTokens)} input tokens read from cache</div>
 </div>
 <h3>Where the cost goes</h3>
@@ -550,7 +554,7 @@ export function traceHtml(title: string, calls: ArchivedCall[]): string {
     const c = s.call;
     if (s.kind === "side") {
       body.push(
-        `<div class="side">${time(c)} · <b>${esc(c.traceName)}</b> · a side call, outside the tutor's history <span class="badge">${short(c.id)}</span><span class="badge">${thousands(s.usage.input)} in</span><span class="badge">${thousands(s.usage.output)} out</span><span class="badge">${usd(s.usage.cost)}</span></div>`,
+        `<div class="side">${time(c)} · <b>${esc(c.traceName)}</b> · a side call, outside the tutor's history <span class="badge">${short(c.id)}</span><span class="badge">${thousands(s.usage.input)} in</span><span class="badge">${thousands(s.usage.output)} out</span><span class="badge">${cents(s.usage.cost)}</span></div>`,
       );
       continue;
     }
@@ -570,10 +574,10 @@ export function traceHtml(title: string, calls: ArchivedCall[]): string {
         .filter((x) => x.kind === "step" && x.reply === s.reply)
         .reduce((sum, x) => sum + (x.kind === "step" ? x.cost.total : 0), 0);
       nav.push(
-        `<a href="#reply-${s.reply}"><b>${s.reply}</b> ${time(c).slice(0, 5)} <span class="dim">${usd(replyCost)} · ${esc(label)}</span></a>`,
+        `<a href="#reply-${s.reply}"><b>${s.reply}</b> ${time(c).slice(0, 5)} <span class="dim">${cents(replyCost)} · ${esc(label)}</span></a>`,
       );
       body.push(
-        `<h2 id="reply-${s.reply}">Reply ${s.reply} <span class="dim">· ${time(c)} · ${usd(replyCost)}</span></h2>`,
+        `<h2 id="reply-${s.reply}">Reply ${s.reply} <span class="dim">· ${time(c)} · ${cents(replyCost)}</span></h2>`,
       );
     }
     const badges = [
@@ -581,7 +585,7 @@ export function traceHtml(title: string, calls: ArchivedCall[]): string {
       c.model ?? "?",
       `${thousands(k.inputTokens)} in${k.cachedTokens ? ` (${pct(k.cachedTokens, k.inputTokens)} cached)` : ""}`,
       `${thousands(k.outputTokens)} out (${k.reasoningRecorded ? "" : "≈"}${thousands(k.reasoningTokens)} reasoning)`,
-      `in ${usd(k.input)} + out ${usd(k.output)} = ${usd(k.total)}`,
+      `in ${cents(k.input)} + out ${cents(k.output)} = ${cents(k.total)}`,
       ...(k.seconds
         ? [
             `${k.seconds.toFixed(1)} s${k.firstTokenSeconds ? `, first token ${k.firstTokenSeconds.toFixed(1)} s` : ""}`,
@@ -658,7 +662,7 @@ export function traceHtml(title: string, calls: ArchivedCall[]): string {
       `<div class="msg answer"><div class="role">model answer</div>${
         reasoningText
           ? ""
-          : `<div class="note">reasoning: ${k.reasoningRecorded ? "" : "≈"}${thousands(k.reasoningTokens)} tokens (${usd(k.segments.find((x) => x.category === "reasoning")?.cost ?? 0)}), its text not returned by the model</div>`
+          : `<div class="note">reasoning: ${k.reasoningRecorded ? "" : "≈"}${thousands(k.reasoningTokens)} tokens (${cents(k.segments.find((x) => x.category === "reasoning")?.cost ?? 0)}), its text not returned by the model</div>`
       }${s.answer
         .flatMap(partsOf)
         .map((p) => partHtml(p, names))
