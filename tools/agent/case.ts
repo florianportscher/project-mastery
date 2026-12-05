@@ -16,6 +16,14 @@ import { allRows } from "./archive";
 import { type Chunk, cards } from "./case-cards";
 import { AgentError } from "./config";
 import {
+  asJson,
+  type GenAiMessage,
+  type GenAiPart,
+  requestOf,
+  trace,
+  traceHtml,
+} from "./case-trace";
+import {
   type Call,
   flagLines,
   formatSection,
@@ -202,24 +210,6 @@ function asCall(c: ArchivedCall): Call {
   };
 }
 
-type GenAiPart = {
-  type: string;
-  content?: unknown;
-  name?: string;
-  arguments?: unknown;
-  response?: unknown;
-};
-type GenAiMessage = { role: string; content?: unknown; parts?: GenAiPart[] };
-
-const asJson = (value: unknown): unknown => {
-  if (typeof value !== "string") return value;
-  try {
-    return JSON.parse(value);
-  } catch {
-    return value;
-  }
-};
-
 function partText(part: GenAiPart): string {
   if (part.type === "text" || part.type === "reasoning")
     return part.type === "reasoning"
@@ -230,25 +220,6 @@ function partText(part: GenAiPart): string {
   if (part.type === "tool_call_response")
     return `[result] ${clip(JSON.stringify(part.response), 2000)}`;
   return `[${part.type}] ${JSON.stringify(part)}`;
-}
-
-/**
- * A chat-reply call's request as `pnpm replay --request` reads it: the
- * system prompt, the messages and the tools, as archived.
- */
-export function requestOf(c: ArchivedCall): {
-  messages: GenAiMessage[];
-  tools: unknown[];
-} {
-  if (c.traceName !== "chat-reply")
-    throw new AgentError(
-      `--request covers chat-reply calls, not ${c.traceName}.`,
-    );
-  const input = asJson(c.input) as
-    GenAiMessage[] | { messages?: GenAiMessage[]; tools?: unknown[] };
-  return Array.isArray(input)
-    ? { messages: input, tools: [] }
-    : { messages: input?.messages ?? [], tools: input?.tools ?? [] };
 }
 
 /** One archived call: its labels, prompt (system prompt by length only) and answer. */
@@ -273,119 +244,6 @@ function callDetail(c: ArchivedCall): string[] {
     "=== answer",
     ...(Array.isArray(output) ? output.map(render) : [String(output)]),
   ];
-}
-
-/** `value` as JSON with sorted keys, so a re-serialized message compares equal. */
-const canonical = (value: unknown): string =>
-  JSON.stringify(value, (_key, v: unknown) =>
-    v && typeof v === "object" && !Array.isArray(v)
-      ? Object.fromEntries(
-          Object.entries(v).toSorted(([a], [b]) => a.localeCompare(b)),
-        )
-      : v,
-  );
-
-/** Why an earlier message is sent differently (`modelHistory`, tutor context). */
-const CHANGE: Record<string, string> = {
-  user: "(Student; its tutor context dropped)",
-  tool: "(tool result; now its step summary)",
-};
-
-/**
- * A Chat's model calls as one readable trace. Each chat-reply call resends the
- * system prompt and the whole history, so a call shows only the messages added
- * since the previous call (the Student's new message with its tutor context,
- * or the last step's tool calls and results) and its answer. The system prompt
- * is printed once, and again only when it changes.
- */
-export function trace(caseId: string, calls: ArchivedCall[]): string[] {
-  const lines = [
-    `case ${caseId} · trace · each call shows only what is new since the call before it`,
-  ];
-  let previous: GenAiMessage[] = [];
-  let system: string | undefined;
-  let reply = 0;
-  let step = 0;
-  const time = (c: ArchivedCall) => c.startTime.slice(11, 19);
-  const usage = (c: ArchivedCall) => {
-    const u = c.usage as {
-      input?: number;
-      input_cached_tokens?: number;
-      output?: number;
-    };
-    const cached = u.input_cached_tokens
-      ? ` (+${u.input_cached_tokens} cached)`
-      : "";
-    return `${u.input ?? 0}${cached} in, ${u.output ?? 0} out, $${(c.cost ?? 0).toFixed(4)}`;
-  };
-  for (const c of calls.toSorted((a, b) =>
-    a.startTime.localeCompare(b.startTime),
-  )) {
-    if (c.traceName !== "chat-reply") {
-      lines.push(
-        "",
-        `##### ${time(c)} ${c.traceName} ${short(c.id)} · ${usage(c)} · a side call, outside the tutor's history`,
-      );
-      continue;
-    }
-    const { messages } = requestOf(c);
-    const [first, ...history] = messages;
-    const prompt =
-      first?.role === "system" && typeof first.content === "string"
-        ? first.content
-        : undefined;
-    const rest = prompt === undefined ? messages : history;
-    const added = rest.slice(previous.length);
-    const changed = previous.flatMap((m, i) => {
-      const before = canonical(m);
-      const now = canonical(rest[i]);
-      return before === now
-        ? []
-        : [
-            `message ${i + 1} ${CHANGE[m.role] ?? `(${m.role})`} ${before.length} → ${now.length} chars`,
-          ];
-    });
-    if (added.some((m) => m.role === "user") || reply === 0) {
-      reply += 1;
-      step = 0;
-    }
-    step += 1;
-    lines.push(
-      "",
-      `${step === 1 ? "=".repeat(70) + "\n" : ""}##### ${time(c)} reply ${reply}, step ${step} · call ${short(c.id)} · ${c.model ?? "?"} · ${usage(c)}${c.level === "DEFAULT" ? "" : ` · ${c.level} ${c.statusMessage ?? ""}`}`,
-      `(input: system prompt + ${rest.length} messages; ${rest.length - added.length} repeated from the call before)`,
-      ...(changed.length
-        ? [
-            `(sent differently than in the call before: ${changed.join(", ")}; \`case call\` prints the full input)`,
-          ]
-        : []),
-    );
-    if (prompt !== undefined && prompt !== system) {
-      lines.push(
-        `--- system prompt${system === undefined ? "" : " (changed)"} (${prompt.length} chars)`,
-        prompt,
-      );
-      system = prompt;
-    }
-    for (const m of added)
-      if (m.role === "assistant")
-        lines.push("--- assistant: the previous call's answer, shown there");
-      else
-        lines.push(
-          `--- new ${m.role}`,
-          ...(m.parts ?? [{ type: "text", content: m.content }]).map((p) =>
-            p.type === "tool_call_response"
-              ? `[result] ${JSON.stringify(p.response)}`
-              : partText(p),
-          ),
-        );
-    const output = (asJson(c.output) ?? []) as GenAiMessage[];
-    lines.push("=== answer");
-    for (const m of Array.isArray(output) ? output : [])
-      lines.push(...(m.parts ?? []).map(partText));
-    previous = [...rest];
-  }
-  return lines;
 }
 
 function list(env: Env): string {
@@ -544,7 +402,7 @@ async function cardsOf(caseId: string, env: Env): Promise<string> {
 }
 
 const USAGE =
-  "Usage: pnpm case list | show <caseId> [section|calls] | scan <caseId>… | cards <caseId> | trace <caseId> | call <caseId> <callId> [--request] | cite <caseId> <issue>… | analyzed <caseId>";
+  "Usage: pnpm case list | show <caseId> [section|calls] | scan <caseId>… | cards <caseId> | trace <caseId> [--html] | call <caseId> <callId> [--request] | cite <caseId> <issue>… | analyzed <caseId>";
 
 export function caseCommand(
   args: string[],
@@ -554,8 +412,12 @@ export function caseCommand(
   if (what === "list") return list(env);
   if (what === "scan" && caseId) return scan(args.slice(1), env);
   if (what === "cards" && caseId) return cardsOf(caseId, env);
-  if (what === "trace" && caseId)
-    return trace(caseId, loadCase(caseId, env).calls).join("\n");
+  if (what === "trace" && caseId) {
+    const { manifest, calls } = loadCase(caseId, env);
+    return args.includes("--html")
+      ? traceHtml(`${caseId} · ${manifest.course.name}`, calls)
+      : trace(caseId, calls).join("\n");
+  }
   if (what === "show" && caseId) return show(caseId, more, env);
   if (what === "cite" && caseId && more)
     return cite(caseId, args.slice(2), env);

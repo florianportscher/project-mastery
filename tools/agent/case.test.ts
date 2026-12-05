@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { citedObservations, requestOf, trace, transcript } from "./case";
+import { citedObservations, transcript } from "./case";
+import { requestOf, trace, traceHtml } from "./case-trace";
 
 describe("requestOf", () => {
   const call = (traceName: string, input: unknown) =>
@@ -184,7 +185,7 @@ describe("trace", () => {
       input: JSON.stringify({ messages }),
       output: JSON.stringify(output),
     }) as unknown as Parameters<typeof trace>[1][number];
-  const text = trace("case-1", [
+  const calls = [
     call(
       "cccc",
       "2026-11-30T13:11:59Z",
@@ -214,7 +215,8 @@ describe("trace", () => {
       ],
       [answer("ask")],
     ),
-  ]).join("\n");
+  ];
+  const text = trace("case-1", calls).join("\n");
 
   it("orders calls into replies and steps, the system prompt once", () => {
     expect(text).toMatch(
@@ -229,5 +231,14 @@ describe("trace", () => {
     expect(text).toContain("message 1 (Student; its tutor context dropped)");
     expect(text).toContain("message 3 (tool result; now its step summary)");
     expect(text).toContain("<tutor-context>B</tutor-context> my answer");
+  });
+
+  it("renders a page with the tutor context folded and text escaped", () => {
+    const html = traceHtml("case-1 · Finance", calls);
+    expect(html).toContain('<a href="#reply-2">');
+    expect(html).toContain("tutor context <span");
+    expect(html).toContain('<div class="said">my answer</div>');
+    expect(html).not.toContain("<tutor-context>");
+    expect(html.match(/You tutor\./g)).toHaveLength(1);
   });
 });
