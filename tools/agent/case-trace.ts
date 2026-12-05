@@ -1,5 +1,13 @@
 import type { ArchivedCall } from "./archive-bundle";
 import { AgentError } from "./config";
+import {
+  type CallCost,
+  type Category,
+  callCost,
+  inputRates,
+  type Segment,
+  sumSegments,
+} from "./case-trace-cost";
 
 /**
  * `pnpm case trace <caseId> [--html]`: a Chat's model calls for a human
@@ -84,6 +92,9 @@ export type TraceStep =
       changed: string[];
       /** The system prompt, when it is new or changed. */
       system?: { text: string; changed: boolean };
+      /** The tool definitions, when they are new or changed. */
+      tools?: { list: unknown[]; changed: boolean };
+      cost: CallCost;
       /** Messages added since the call before, without the previous answer. */
       added: GenAiMessage[];
       answer: GenAiMessage[];
@@ -107,6 +118,8 @@ function usageOf(c: ArchivedCall): Usage {
 export function traceSteps(calls: ArchivedCall[]): TraceStep[] {
   let previous: GenAiMessage[] = [];
   let system: string | undefined;
+  let tools: string | undefined;
+  const rates = inputRates(calls.filter((c) => c.traceName === "chat-reply"));
   let reply = 0;
   let step = 0;
   return calls
@@ -114,7 +127,8 @@ export function traceSteps(calls: ArchivedCall[]): TraceStep[] {
     .map((call): TraceStep => {
       const usage = usageOf(call);
       if (call.traceName !== "chat-reply") return { kind: "side", call, usage };
-      const { messages } = requestOf(call);
+      const request = requestOf(call);
+      const { messages } = request;
       const [first, ...history] = messages;
       const prompt =
         first?.role === "system" && typeof first.content === "string"
@@ -141,8 +155,21 @@ export function traceSteps(calls: ArchivedCall[]): TraceStep[] {
           ? { text: prompt, changed: system !== undefined }
           : undefined;
       if (prompt !== undefined) system = prompt;
-      previous = [...rest];
+      const toolsJson = JSON.stringify(request.tools);
+      const newTools =
+        request.tools.length && toolsJson !== tools
+          ? { list: request.tools, changed: tools !== undefined }
+          : undefined;
+      tools = toolsJson;
       const output = asJson(call.output);
+      const answer = Array.isArray(output) ? (output as GenAiMessage[]) : [];
+      const cost = callCost(
+        call,
+        inputParts(prompt, toolsJson, rest.slice(0, previous.length), added),
+        visibleChars(answer),
+        rates.get(call.model ?? "?"),
+      );
+      previous = [...rest];
       return {
         kind: "step",
         call,
@@ -153,10 +180,64 @@ export function traceSteps(calls: ArchivedCall[]): TraceStep[] {
         repeated: rest.length - added.length,
         changed,
         system: newSystem,
+        tools: newTools,
+        cost,
         added: added.filter((m) => m.role !== "assistant"),
-        answer: Array.isArray(output) ? (output as GenAiMessage[]) : [],
+        answer,
       };
     });
+}
+
+const TUTOR_CONTEXT = /<tutor-context>[\s\S]*?<\/tutor-context>/g;
+
+/** The characters of each part of a call's input, in prompt order. */
+function inputParts(
+  prompt: string | undefined,
+  toolsJson: string,
+  repeated: GenAiMessage[],
+  added: GenAiMessage[],
+): Array<{ category: Category; chars: number }> {
+  const size = (ms: GenAiMessage[]) =>
+    ms.length ? JSON.stringify(ms).length : 0;
+  let context = 0;
+  let student = 0;
+  for (const m of added.filter((x) => x.role === "user"))
+    for (const p of partsOf(m)) {
+      const text = String(p.content ?? "");
+      const inBlocks = (text.match(TUTOR_CONTEXT) ?? []).reduce(
+        (sum, b) => sum + b.length,
+        0,
+      );
+      context += inBlocks;
+      student += text.length - inBlocks;
+    }
+  const parts: Array<{ category: Category; chars: number }> = [
+    { category: "system prompt", chars: prompt?.length ?? 0 },
+    { category: "tool definitions", chars: toolsJson.length },
+    { category: "history (repeated)", chars: size(repeated) },
+    {
+      category: "tool results",
+      chars: size(added.filter((m) => m.role !== "user")),
+    },
+    { category: "tutor context", chars: context },
+    { category: "Student message", chars: student },
+  ];
+  return parts.filter((p) => p.chars > 0);
+}
+
+/** The characters of an answer's text and tool calls, reasoning left out. */
+function visibleChars(answer: GenAiMessage[]): number {
+  return answer
+    .flatMap(partsOf)
+    .filter((p) => p.type !== "reasoning")
+    .reduce(
+      (sum, p) =>
+        sum +
+        (p.type === "tool_call"
+          ? JSON.stringify(p.arguments ?? {}).length + (p.name?.length ?? 0)
+          : String(p.content ?? "").length),
+      0,
+    );
 }
 
 const partsOf = (m: GenAiMessage): GenAiPart[] =>
@@ -206,6 +287,18 @@ export function trace(caseId: string, calls: ArchivedCall[]): string[] {
         `--- system prompt${s.system.changed ? " (changed)" : ""} (${s.system.text.length} chars)`,
         s.system.text,
       );
+    lines.push(
+      `(cost: in $${s.cost.input.toFixed(4)} ≈ ${s.cost.segments
+        .filter(
+          (x) =>
+            x.category !== "reasoning" &&
+            x.category !== "answer text and tool calls",
+        )
+        .map((x) => `${x.category} $${x.cost.toFixed(4)}`)
+        .join(
+          ", ",
+        )}; out $${s.cost.output.toFixed(4)}, ${s.cost.reasoningRecorded ? "" : "≈"}${Math.round(s.cost.reasoningTokens)} reasoning tokens)`,
+    );
     for (const m of s.added)
       lines.push(`--- new ${m.role}`, ...partsOf(m).map(partText));
     lines.push("=== answer");
@@ -327,7 +420,121 @@ dd{margin:0;min-width:0}
 dd>dl{border-left:1px solid var(--line);padding-left:8px}
 .num,.null{font-family:ui-monospace,monospace;font-size:12.5px}
 .null{color:var(--dim)}
+.bar{display:flex;height:14px;border-radius:3px;overflow:hidden;background:var(--line);margin:6px 0}
+.bar>span{display:block;height:100%}
+.swatch{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.legends{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;margin:4px 0 8px}
+table.cost{border-collapse:collapse;font-size:12.5px;margin:6px 0;width:auto}
+table.cost td,table.cost th{padding:3px 10px 3px 0;text-align:left;border-bottom:1px solid var(--line);font-weight:normal}
+table.cost th{color:var(--dim)}
+table.cost .r{text-align:right;font-variant-numeric:tabular-nums}
+table.replies{width:100%}
+table.replies td.wide{width:35%}
+table.replies a{color:inherit}
+.tiles{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px;font-size:12.5px;color:var(--dim);min-width:170px}
+.tile .big{font-size:22px;color:var(--fg);font-weight:600}
+.summary{margin-bottom:24px}
 `;
+
+/** The colour of each cost category in the bars. */
+const COLOURS: Record<Category, string> = {
+  "system prompt": "#8b5cf6",
+  "tool definitions": "#c084fc",
+  "history (repeated)": "#a8a29e",
+  "tutor context": "#60a5fa",
+  "Student message": "#2563eb",
+  "tool results": "#f59e0b",
+  "answer text and tool calls": "#22c55e",
+  reasoning: "#0f766e",
+};
+
+const usd = (n: number) =>
+  n >= 0.01 ? `$${n.toFixed(3)}` : `$${n.toFixed(4)}`;
+const thousands = (n: number) => Math.round(n).toLocaleString("en");
+const pct = (part: number, whole: number) =>
+  whole > 0 ? `${Math.round((100 * part) / whole)}%` : "–";
+
+/** A stacked bar of segment costs, `scale` the cost a full bar stands for. */
+function bar(segments: Segment[], scale: number): string {
+  const spans = segments
+    .filter((s) => s.cost > 0)
+    .map(
+      (s) =>
+        `<span style="width:${((100 * s.cost) / scale).toFixed(2)}%;background:${COLOURS[s.category]}" title="${esc(`${s.category}: ${usd(s.cost)} · ≈${thousands(s.tokens)} tokens${s.cachedTokens ? ` (${thousands(s.cachedTokens)} cached)` : ""}`)}"></span>`,
+    )
+    .join("");
+  return `<div class="bar">${spans}</div>`;
+}
+
+/** The segments as a table: tokens, cached tokens, cost and share. */
+function costTable(segments: Segment[], estimatedNote: string): string {
+  const total = segments.reduce((sum, s) => sum + s.cost, 0);
+  const rows = segments
+    .map(
+      (s) =>
+        `<tr><td><span class="swatch" style="background:${COLOURS[s.category]}"></span>${esc(s.category)}</td><td>${s.category === "reasoning" || s.category === "answer text and tool calls" ? "output" : "input"}</td><td class="r">≈${thousands(s.tokens)}</td><td class="r">${s.cachedTokens ? `≈${thousands(s.cachedTokens)}` : ""}</td><td class="r">${usd(s.cost)}</td><td class="r">${pct(s.cost, total)}</td></tr>`,
+    )
+    .join("");
+  return `<table class="cost"><tr><th>part</th><th></th><th class="r">tokens</th><th class="r">cached</th><th class="r">cost</th><th class="r">share</th></tr>${rows}</table><div class="note">${estimatedNote}</div>`;
+}
+
+const ESTIMATE_NOTE =
+  "Input and output cost per call are billed by AI Gateway. Their split into parts is an estimate: input by each part's share of the characters, cached tokens counted from the front of the prompt; reasoning as the output tokens the visible answer does not account for (≈3.5 characters a token), unless the call recorded its reasoning tokens.";
+
+/** The cost summary at the top: totals, the parts over the whole Chat, and one row per reply. */
+function summaryHtml(steps: TraceStep[]): string {
+  const chat = steps.filter((s) => s.kind === "step");
+  const side = steps.filter((s) => s.kind === "side");
+  const costs = chat.map((s) => s.cost);
+  const input = costs.reduce((sum, c) => sum + c.input, 0);
+  const output = costs.reduce((sum, c) => sum + c.output, 0);
+  const sideCost = side.reduce((sum, s) => sum + s.usage.cost, 0);
+  const inTokens = costs.reduce((sum, c) => sum + c.inputTokens, 0);
+  const cached = costs.reduce((sum, c) => sum + c.cachedTokens, 0);
+  const reasoning = costs.reduce((sum, c) => sum + c.reasoningTokens, 0);
+  const outTokens = costs.reduce((sum, c) => sum + c.outputTokens, 0);
+  const all = sumSegments(costs);
+  const replies = [...new Set(chat.map((s) => s.reply))].map((reply) => {
+    const own = chat.filter((s) => s.reply === reply);
+    return { reply, own, total: own.reduce((sum, s) => sum + s.cost.total, 0) };
+  });
+  const top = Math.max(...replies.map((r) => r.total), 0);
+  const rows = replies
+    .map(({ reply, own, total }) => {
+      const c = own.map((s) => s.cost);
+      const tools = own
+        .flatMap((s) => s.answer.flatMap(partsOf))
+        .filter((p) => p.type === "tool_call")
+        .map((p) => p.name)
+        .join(", ");
+      return `<tr><td><a href="#reply-${reply}">${reply}</a></td><td>${time(own[0]!.call).slice(0, 5)}</td><td>${own.length}</td><td class="dim">${esc(tools)}</td><td class="r">${thousands(c.reduce((s, x) => s + x.inputTokens, 0))}</td><td class="r">${pct(
+        c.reduce((s, x) => s + x.cachedTokens, 0),
+        c.reduce((s, x) => s + x.inputTokens, 0),
+      )}</td><td class="r">${thousands(c.reduce((s, x) => s + x.outputTokens, 0))}</td><td class="r">≈${thousands(c.reduce((s, x) => s + x.reasoningTokens, 0))}</td><td class="r"><b>${usd(total)}</b></td><td class="wide">${bar(sumSegments(c), top)}</td></tr>`;
+    })
+    .join("");
+  const legend = all
+    .map(
+      (s) =>
+        `<span class="legend"><span class="swatch" style="background:${COLOURS[s.category]}"></span>${esc(s.category)} <b>${usd(s.cost)}</b> <span class="dim">${pct(s.cost, input + output)}</span></span>`,
+    )
+    .join("");
+  return `<section class="summary">
+<div class="tiles">
+<div class="tile"><div class="big">${usd(input + output + sideCost)}</div>total · ${chat.length} tutor calls${side.length ? ` + ${side.length} side ${usd(sideCost)}` : ""}</div>
+<div class="tile"><div class="big">${usd(input)}</div>input · ${pct(input, input + output)} of tutor cost</div>
+<div class="tile"><div class="big">${usd(output)}</div>output · ≈${pct(reasoning, outTokens)} reasoning</div>
+<div class="tile"><div class="big">${pct(cached, inTokens)}</div>of ${thousands(inTokens)} input tokens read from cache</div>
+</div>
+<h3>Where the cost goes</h3>
+${bar(all, input + output)}
+<div class="legends">${legend}</div>
+${details("table", costTable(all, ESTIMATE_NOTE))}
+<h3>Per reply</h3>
+<table class="cost replies"><tr><th>reply</th><th>time</th><th>steps</th><th>tools called</th><th class="r">input tok</th><th class="r">cached</th><th class="r">output tok</th><th class="r">reasoning</th><th class="r">cost</th><th></th></tr>${rows}</table>
+</section>`;
+}
 
 /** The trace as one self-contained HTML page. */
 export function traceHtml(title: string, calls: ArchivedCall[]): string {
@@ -335,23 +542,19 @@ export function traceHtml(title: string, calls: ArchivedCall[]): string {
   const steps = traceSteps(calls);
   const nav: string[] = [];
   const body: string[] = [];
+  const topStep = Math.max(
+    ...steps.map((s) => (s.kind === "step" ? s.cost.total : 0)),
+    0,
+  );
   for (const s of steps) {
     const c = s.call;
-    const badges = [
-      short(c.id),
-      c.model ?? "?",
-      `${s.usage.input.toLocaleString("en")}${s.usage.cached ? ` +${s.usage.cached.toLocaleString("en")} cached` : ""} in`,
-      `${s.usage.output.toLocaleString("en")} out`,
-      `$${s.usage.cost.toFixed(4)}`,
-    ]
-      .map((b) => `<span class="badge">${esc(b)}</span>`)
-      .join("");
     if (s.kind === "side") {
       body.push(
-        `<div class="side">${time(c)} · <b>${esc(c.traceName)}</b> · a side call, outside the tutor's history ${badges}</div>`,
+        `<div class="side">${time(c)} · <b>${esc(c.traceName)}</b> · a side call, outside the tutor's history <span class="badge">${short(c.id)}</span><span class="badge">${thousands(s.usage.input)} in</span><span class="badge">${thousands(s.usage.output)} out</span><span class="badge">${usd(s.usage.cost)}</span></div>`,
       );
       continue;
     }
+    const k = s.cost;
     if (s.step === 1) {
       const said = s.added
         .filter((m) => m.role === "user")
@@ -363,16 +566,39 @@ export function traceHtml(title: string, calls: ArchivedCall[]): string {
         )
         .join(" ");
       const label = said.length > 60 ? `${said.slice(0, 60)}…` : said;
+      const replyCost = steps
+        .filter((x) => x.kind === "step" && x.reply === s.reply)
+        .reduce((sum, x) => sum + (x.kind === "step" ? x.cost.total : 0), 0);
       nav.push(
-        `<a href="#reply-${s.reply}"><b>${s.reply}</b> ${time(c).slice(0, 5)} <span class="dim">${esc(label)}</span></a>`,
+        `<a href="#reply-${s.reply}"><b>${s.reply}</b> ${time(c).slice(0, 5)} <span class="dim">${usd(replyCost)} · ${esc(label)}</span></a>`,
       );
       body.push(
-        `<h2 id="reply-${s.reply}">Reply ${s.reply} <span class="dim">· ${time(c)}</span></h2>`,
+        `<h2 id="reply-${s.reply}">Reply ${s.reply} <span class="dim">· ${time(c)} · ${usd(replyCost)}</span></h2>`,
       );
     }
+    const badges = [
+      short(c.id),
+      c.model ?? "?",
+      `${thousands(k.inputTokens)} in${k.cachedTokens ? ` (${pct(k.cachedTokens, k.inputTokens)} cached)` : ""}`,
+      `${thousands(k.outputTokens)} out (${k.reasoningRecorded ? "" : "≈"}${thousands(k.reasoningTokens)} reasoning)`,
+      `in ${usd(k.input)} + out ${usd(k.output)} = ${usd(k.total)}`,
+      ...(k.seconds
+        ? [
+            `${k.seconds.toFixed(1)} s${k.firstTokenSeconds ? `, first token ${k.firstTokenSeconds.toFixed(1)} s` : ""}`,
+          ]
+        : []),
+      ...(k.finish ? [`finish: ${k.finish}`] : []),
+    ]
+      .map((b) => `<span class="badge">${esc(b)}</span>`)
+      .join("");
     body.push(
       `<h3>Step ${s.step} ${badges}${c.level === "DEFAULT" ? "" : `<span class="badge" style="background:var(--errb);color:#fff">${esc(c.level)}</span>`}</h3>`,
-      `<div class="note">input: system prompt + ${s.inputMessages} messages, ${s.repeated} of them repeated from the call before (not shown)</div>`,
+      bar(k.segments, topStep),
+      details(
+        `<span class="dim">cost of this call by part</span>`,
+        costTable(k.segments, ESTIMATE_NOTE),
+      ),
+      `<div class="note">input: system prompt + tool definitions + ${s.inputMessages} messages, ${s.repeated} of them repeated from the call before (not shown)</div>`,
       ...(s.changed.length
         ? [
             `<div class="note">sent differently than in the call before: ${esc(s.changed.join("; "))}</div>`,
@@ -388,6 +614,21 @@ export function traceHtml(title: string, calls: ArchivedCall[]): string {
         `<div class="msg system">${details(
           `<b>system prompt${s.system.changed ? " (changed)" : ""}</b> <span class="dim">(${chars(s.system.text.length)})</span>`,
           `<pre>${esc(s.system.text)}</pre>`,
+        )}</div>`,
+      );
+    if (s.tools)
+      body.push(
+        `<div class="msg system">${details(
+          `<b>tool definitions${s.tools.changed ? " (changed)" : ""}</b> <span class="dim">(${s.tools.list.length} tools, ${chars(JSON.stringify(s.tools.list).length)})</span>`,
+          s.tools.list
+            .map((t) => {
+              const tool = t as { name?: string; description?: string };
+              return details(
+                `<b>${esc(tool.name ?? "?")}</b> <span class="dim">(${chars(JSON.stringify(t).length)})</span>`,
+                jsonHtml(t),
+              );
+            })
+            .join(""),
         )}</div>`,
       );
     for (const m of s.added) {
@@ -410,19 +651,26 @@ export function traceHtml(title: string, calls: ArchivedCall[]): string {
             .join("")}</div>`,
         );
     }
+    const reasoningText = s.answer
+      .flatMap(partsOf)
+      .some((p) => p.type === "reasoning" && String(p.content ?? "").trim());
     body.push(
-      `<div class="msg answer"><div class="role">model answer</div>${s.answer
+      `<div class="msg answer"><div class="role">model answer</div>${
+        reasoningText
+          ? ""
+          : `<div class="note">reasoning: ${k.reasoningRecorded ? "" : "≈"}${thousands(k.reasoningTokens)} tokens (${usd(k.segments.find((x) => x.category === "reasoning")?.cost ?? 0)}), its text not returned by the model</div>`
+      }${s.answer
         .flatMap(partsOf)
         .map((p) => partHtml(p, names))
         .join("")}</div>`,
     );
   }
-  const total = steps.reduce((sum, s) => sum + s.usage.cost, 0);
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}</style></head>
-<body><nav><b>Replies</b>${nav.join("")}</nav><main>
+<body><nav><a href="#top"><b>Summary</b></a><b>Replies</b>${nav.join("")}</nav><main id="top">
 <h1>${esc(title)}</h1>
-<div class="note">${steps.length} calls · $${total.toFixed(4)} · each step shows only what is new since the call before it; earlier messages are repeated in every call and left out here. Click a grey line to unfold it.</div>
+<div class="note">Each step shows only what is new since the call before it; earlier messages are repeated in every call and left out here. Click a grey line to unfold it; hover a bar for its numbers.</div>
+${summaryHtml(steps)}
 ${body.join("\n")}
 </main></body></html>
 `;
