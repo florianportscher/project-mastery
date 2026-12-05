@@ -28,7 +28,8 @@ type CallEnd = Parameters<
  *   `gen_ai.usage.cache_read.input_tokens` under metadata, so a call that read
  *   its prompt from the cache was priced as all fresh input (47 times too high
  *   for a MiMo call that read 99.8% of its input). The span gets
- *   `langfuse.observation.usage_details` with the cache reads apart, and
+ *   `langfuse.observation.usage_details` with the cache reads apart and the
+ *   reasoning tokens as `output_reasoning_tokens` (a part of `output`), and
  *   `langfuse.observation.cost_details` from the cost AI Gateway reports with
  *   the answer, which Langfuse prefers over the price it infers. Calls
  *   without a reported cost keep the inferred one. Both are set when the
@@ -164,11 +165,19 @@ function callAttributes({ usage, providerMetadata }: CallEnd): Attributes {
   const attributes: Attributes = {};
   if (usage.inputTokens !== undefined) {
     const cacheRead = usage.inputTokenDetails?.cacheReadTokens ?? 0;
+    const output = usage.outputTokens ?? 0;
+    const reasoning = usage.outputTokenDetails?.reasoningTokens ?? 0;
     attributes[LangfuseOtelSpanAttributes.OBSERVATION_USAGE_DETAILS] =
       JSON.stringify({
         input: usage.inputTokens - cacheRead,
         ...(cacheRead > 0 && { input_cached_tokens: cacheRead }),
-        output: usage.outputTokens ?? 0,
+        output,
+        // A part of `output`, not added to it: the total says so, as
+        // Langfuse otherwise sums every key.
+        ...(reasoning > 0 && {
+          output_reasoning_tokens: reasoning,
+          total: usage.inputTokens + output,
+        }),
       });
   }
   const gateway = providerMetadata?.gateway;
