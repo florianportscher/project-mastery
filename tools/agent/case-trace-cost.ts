@@ -11,9 +11,9 @@ import type { ArchivedCall } from "./archive-bundle";
  */
 
 /** Average characters per token used to estimate the visible answer's tokens. */
-export const CHARS_PER_TOKEN = 3.5;
+const CHARS_PER_TOKEN = 3.5;
 
-export const CATEGORIES = [
+const CATEGORIES = [
   "system prompt",
   "tool definitions",
   "history (repeated)",

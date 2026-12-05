@@ -79,7 +79,7 @@ const CHANGE: Record<string, string> = {
 
 type Usage = { input: number; cached: number; output: number; cost: number };
 
-export type TraceStep =
+type TraceStep =
   | { kind: "side"; call: ArchivedCall; usage: Usage }
   | {
       kind: "step";
@@ -115,7 +115,7 @@ function usageOf(c: ArchivedCall): Usage {
 }
 
 /** The calls in time order, each chat-reply call as a step of its reply. */
-export function traceSteps(calls: ArchivedCall[]): TraceStep[] {
+function traceSteps(calls: ArchivedCall[]): TraceStep[] {
   let previous: GenAiMessage[] = [];
   let system: string | undefined;
   let tools: string | undefined;
