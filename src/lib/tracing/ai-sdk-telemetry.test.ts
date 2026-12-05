@@ -76,6 +76,41 @@ function cachedModel(
 const USAGE_DETAILS = "langfuse.observation.usage_details";
 const COST_DETAILS = "langfuse.observation.cost_details";
 
+test("a model call's span has its reasoning tokens as a part of its output", async () => {
+  const { exporter, integrations } = tracing();
+
+  await generateText({
+    model: new MockLanguageModelV4({
+      doGenerate: async () => ({
+        content: [{ type: "text", text: "100" }],
+        finishReason: { unified: "stop", raw: undefined },
+        usage: {
+          inputTokens: {
+            total: 51,
+            noCache: 51,
+            cacheRead: 0,
+            cacheWrite: undefined,
+          },
+          outputTokens: { total: 218, text: 10, reasoning: 208 },
+        },
+        warnings: [],
+      }),
+    }),
+    prompt: "Hello",
+    telemetry: { integrations },
+  });
+
+  const call = exporter
+    .getFinishedSpans()
+    .find((span) => span.attributes["gen_ai.operation.name"] === "chat");
+  expect(JSON.parse(String(call?.attributes[USAGE_DETAILS]))).toEqual({
+    input: 51,
+    output: 218,
+    output_reasoning_tokens: 208,
+    total: 269,
+  });
+});
+
 test("a model call's span has its cache reads as usage and the gateway's cost", async () => {
   const { exporter, integrations } = tracing();
 
