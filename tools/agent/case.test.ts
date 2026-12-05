@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { citedObservations, requestOf, transcript } from "./case";
+import { citedObservations, transcript } from "./case";
+import { requestOf, trace, traceHtml } from "./case-trace";
 
 describe("requestOf", () => {
   const call = (traceName: string, input: unknown) =>
@@ -150,5 +151,94 @@ describe("transcript", () => {
 
   it("leaves out reasoning", () => {
     expect(text).not.toContain("thinking");
+  });
+});
+
+describe("trace", () => {
+  const system = { role: "system", content: "You tutor." };
+  const student = (text: string) => ({
+    role: "user",
+    parts: [{ type: "text", content: text }],
+  });
+  const answer = (name: string) => ({
+    role: "assistant",
+    parts: [{ type: "tool_call", name, arguments: {} }],
+  });
+  const result = (response: unknown) => ({
+    role: "tool",
+    parts: [{ type: "tool_call_response", response }],
+  });
+  const call = (
+    id: string,
+    startTime: string,
+    messages: unknown[],
+    output: unknown[],
+  ) =>
+    ({
+      id,
+      traceName: "chat-reply",
+      model: "m",
+      startTime,
+      level: "DEFAULT",
+      usage: { input: 10, output: 2 },
+      cost: 0.001,
+      input: JSON.stringify({ messages }),
+      output: JSON.stringify(output),
+    }) as unknown as Parameters<typeof trace>[1][number];
+  const calls = [
+    call(
+      "cccc",
+      "2026-11-30T13:11:59Z",
+      [
+        system,
+        student("Let's start."),
+        answer("getTopic"),
+        result("Read the Topic"),
+        student("<tutor-context>B</tutor-context> my answer"),
+      ],
+      [answer("grade")],
+    ),
+    call(
+      "aaaa",
+      "2026-11-30T13:02:53Z",
+      [system, student("<tutor-context>A</tutor-context> Let's start.")],
+      [answer("getTopic")],
+    ),
+    call(
+      "bbbb",
+      "2026-11-30T13:02:57Z",
+      [
+        system,
+        student("<tutor-context>A</tutor-context> Let's start."),
+        answer("getTopic"),
+        result({ kcs: ["slides"] }),
+      ],
+      [answer("ask")],
+    ),
+  ];
+  const text = trace("case-1", calls).join("\n");
+
+  it("orders calls into replies and steps, the system prompt once", () => {
+    expect(text).toMatch(
+      /reply 1, step 1 · call aaaa[\s\S]*reply 1, step 2 · call bbbb[\s\S]*reply 2, step 1 · call cccc/,
+    );
+    expect(text.match(/You tutor\./g)).toHaveLength(1);
+  });
+
+  it("shows only what is new, and names what is sent differently", () => {
+    expect(text.match(/Let's start\./g)).toHaveLength(1);
+    expect(text).toContain('[result] {"kcs":["slides"]}');
+    expect(text).toContain("message 1 (Student; its tutor context dropped)");
+    expect(text).toContain("message 3 (tool result; now its step summary)");
+    expect(text).toContain("<tutor-context>B</tutor-context> my answer");
+  });
+
+  it("renders a page with the tutor context folded and text escaped", () => {
+    const html = traceHtml("case-1 · Finance", calls);
+    expect(html).toContain('<a href="#reply-2">');
+    expect(html).toContain("tutor context <span");
+    expect(html).toContain('<div class="said">my answer</div>');
+    expect(html).not.toContain("<tutor-context>");
+    expect(html.match(/You tutor\./g)).toHaveLength(1);
   });
 });

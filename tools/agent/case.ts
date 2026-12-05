@@ -16,6 +16,14 @@ import { allRows } from "./archive";
 import { type Chunk, cards } from "./case-cards";
 import { AgentError } from "./config";
 import {
+  asJson,
+  type GenAiMessage,
+  type GenAiPart,
+  requestOf,
+  trace,
+  traceHtml,
+} from "./case-trace";
+import {
   type Call,
   flagLines,
   formatSection,
@@ -202,24 +210,6 @@ function asCall(c: ArchivedCall): Call {
   };
 }
 
-type GenAiPart = {
-  type: string;
-  content?: unknown;
-  name?: string;
-  arguments?: unknown;
-  response?: unknown;
-};
-type GenAiMessage = { role: string; content?: unknown; parts?: GenAiPart[] };
-
-const asJson = (value: unknown): unknown => {
-  if (typeof value !== "string") return value;
-  try {
-    return JSON.parse(value);
-  } catch {
-    return value;
-  }
-};
-
 function partText(part: GenAiPart): string {
   if (part.type === "text" || part.type === "reasoning")
     return part.type === "reasoning"
@@ -230,25 +220,6 @@ function partText(part: GenAiPart): string {
   if (part.type === "tool_call_response")
     return `[result] ${clip(JSON.stringify(part.response), 2000)}`;
   return `[${part.type}] ${JSON.stringify(part)}`;
-}
-
-/**
- * A chat-reply call's request as `pnpm replay --request` reads it: the
- * system prompt, the messages and the tools, as archived.
- */
-export function requestOf(c: ArchivedCall): {
-  messages: GenAiMessage[];
-  tools: unknown[];
-} {
-  if (c.traceName !== "chat-reply")
-    throw new AgentError(
-      `--request covers chat-reply calls, not ${c.traceName}.`,
-    );
-  const input = asJson(c.input) as
-    GenAiMessage[] | { messages?: GenAiMessage[]; tools?: unknown[] };
-  return Array.isArray(input)
-    ? { messages: input, tools: [] }
-    : { messages: input?.messages ?? [], tools: input?.tools ?? [] };
 }
 
 /** One archived call: its labels, prompt (system prompt by length only) and answer. */
@@ -431,7 +402,7 @@ async function cardsOf(caseId: string, env: Env): Promise<string> {
 }
 
 const USAGE =
-  "Usage: pnpm case list | show <caseId> [section|calls] | scan <caseId>… | cards <caseId> | call <caseId> <callId> [--request] | cite <caseId> <issue>… | analyzed <caseId>";
+  "Usage: pnpm case list | show <caseId> [section|calls] | scan <caseId>… | cards <caseId> | trace <caseId> [--html] | call <caseId> <callId> [--request] | cite <caseId> <issue>… | analyzed <caseId>";
 
 export function caseCommand(
   args: string[],
@@ -441,6 +412,12 @@ export function caseCommand(
   if (what === "list") return list(env);
   if (what === "scan" && caseId) return scan(args.slice(1), env);
   if (what === "cards" && caseId) return cardsOf(caseId, env);
+  if (what === "trace" && caseId) {
+    const { manifest, calls } = loadCase(caseId, env);
+    return args.includes("--html")
+      ? traceHtml(`${caseId} · ${manifest.course.name}`, calls)
+      : trace(caseId, calls).join("\n");
+  }
   if (what === "show" && caseId) return show(caseId, more, env);
   if (what === "cite" && caseId && more)
     return cite(caseId, args.slice(2), env);
