@@ -35,14 +35,12 @@ const schema = z.object({
       z.object({
         topicId: z.string(),
         text: z.string().trim().min(1),
-        openWrongIdeas: z
-          .array(
-            z.object({
-              kcId: z.string(),
-              text: z.string().trim().min(1).max(MAX_OPEN_WRONG_IDEA_LENGTH),
-            }),
-          )
-          .max(MAX_OPEN_WRONG_IDEAS),
+        openWrongIdeas: z.array(
+          z.object({
+            kcId: z.string(),
+            text: z.string().trim().min(1),
+          }),
+        ),
       }),
     )
     .max(30),
