@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { buildCloseInput, touchedTopicNotes, type CloseSource } from "./close";
+import {
+  buildCloseInput,
+  openWrongIdeasOf,
+  touchedTopicNotes,
+  type CloseSource,
+} from "./close";
 
 describe("buildCloseInput", () => {
   const source: CloseSource = {
@@ -19,10 +24,12 @@ describe("buildCloseInput", () => {
       {
         prompt: "Why?",
         answer: "Mass flow.",
-        attempts: [{ kcName: "Thrust", result: "partial", help: "hint" }],
+        attempts: [
+          { kcId: "k1", kcName: "Thrust", result: "partial", help: "hint" },
+        ],
       },
     ],
-    topics: [{ id: "t1", name: "Thrust", note: null }],
+    topics: [{ id: "t1", name: "Thrust", note: null, openWrongIdeas: [] }],
     memory: "x".repeat(3_001),
   };
 
@@ -53,22 +60,54 @@ describe("buildCloseInput", () => {
 });
 
 describe("touchedTopicNotes", () => {
+  const input = buildCloseInput({
+    messages: [{ role: "user", parts: [{ type: "text", text: "Hi" }] }],
+    questions: [
+      {
+        prompt: "Why?",
+        answer: "Exit area.",
+        attempts: [
+          { kcId: "k1", kcName: "Thrust", result: "wrong", help: "some" },
+        ],
+      },
+    ],
+    topics: [
+      {
+        id: "t1",
+        name: "Thrust",
+        note: "Old.",
+        openWrongIdeas: [{ kcId: "k2", text: "Thinks mass flow is speed." }],
+      },
+      { id: "t2", name: "Nozzles", note: null, openWrongIdeas: [] },
+    ],
+    memory: "",
+  })!;
+  const note = (topicId: string, text: string, kcIds: string[] = []) => ({
+    topicId,
+    text,
+    openWrongIdeas: kcIds.map((kcId) => ({ kcId, text: `Wrong on ${kcId}.` })),
+  });
+
   test("keeps the first note of each touched Topic and drops any other", () => {
-    const input = buildCloseInput({
-      messages: [{ role: "user", parts: [{ type: "text", text: "Hi" }] }],
-      questions: [],
-      topics: [
-        { id: "t1", name: "Thrust", note: "Old." },
-        { id: "t2", name: "Nozzles", note: null },
-      ],
-      memory: "",
-    })!;
     expect(
       touchedTopicNotes(input, [
-        { topicId: "t1", text: "New." },
-        { topicId: "t9", text: "Not touched." },
-        { topicId: "t1", text: "Again." },
+        note("t1", "New."),
+        note("t9", "Not touched."),
+        note("t1", "Again."),
       ]),
-    ).toEqual([{ topicId: "t1", text: "New." }]);
+    ).toEqual([note("t1", "New.")]);
   });
+
+  test("keeps open wrong ideas on an Attempt's or a carried-over KC and drops one on any other", () => {
+    expect(
+      touchedTopicNotes(input, [note("t1", "New.", ["k1", "k2", "k9"])]),
+    ).toEqual([note("t1", "New.", ["k1", "k2"])]);
+  });
+});
+
+test("openWrongIdeasOf skips a stored entry of another shape", () => {
+  expect(
+    openWrongIdeasOf([{ kcId: "k1", text: "Wrong." }, { kcId: 1 }, "x"]),
+  ).toEqual([{ kcId: "k1", text: "Wrong." }]);
+  expect(openWrongIdeasOf(null)).toEqual([]);
 });

@@ -1,12 +1,12 @@
 -- The close call's store (#187, #251): `store_session_close` marks the
--- session closed, replaces the Topic notes it gets (only of the session's
--- Course), writes the condensed Memory (only while the Memory is unchanged
+-- session closed, replaces the Topic notes it gets with their open wrong
+-- ideas (only of the session's Course, #536), writes the condensed Memory (only while the Memory is unchanged
 -- since it was read) and the dated Memory lines (skipping one past 4,000
 -- characters) once per session. Run with `pnpm db:test`.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(13);
+select plan(15);
 
 insert into auth.users (id, email)
 values ('11111111-1111-1111-1111-111111111111', 'alice@example.com');
@@ -57,7 +57,8 @@ select is(
   public.store_session_close(
     (select id from ids where chat_id = 'cccccccc-0000-0000-0000-000000000001'),
     array['Prefers worked examples.'],
-    '[{"topic_id": "dddddddd-0000-0000-0000-000000000001", "text": "Mixes up mass flow and exit speed."},
+    '[{"topic_id": "dddddddd-0000-0000-0000-000000000001", "text": "Mixes up mass flow and exit speed.",
+        "open_wrong_ideas": [{"kcId": "k1", "text": "Thinks thrust is exit speed."}]},
       {"topic_id": "dddddddd-0000-0000-0000-000000000002", "text": "The area rule clicked."},
       {"topic_id": "dddddddd-0000-0000-0000-000000000003", "text": "Another Course."}]',
     'Exam is open book.',
@@ -72,6 +73,11 @@ select is((select text from public.memories where course_id = 'aaaaaaaa-0000-000
   'it replaces the Memory with the condensed text and appends the dated line');
 select is((select text from public.topic_notes where topic_id = 'dddddddd-0000-0000-0000-000000000001'),
   'Mixes up mass flow and exit speed.', 'it replaces a Topic''s old note');
+select is((select open_wrong_ideas from public.topic_notes where topic_id = 'dddddddd-0000-0000-0000-000000000001'),
+  '[{"kcId": "k1", "text": "Thinks thrust is exit speed."}]'::jsonb,
+  'it stores the note''s open wrong ideas with it');
+select is((select open_wrong_ideas from public.topic_notes where topic_id = 'dddddddd-0000-0000-0000-000000000002'),
+  '[]'::jsonb, 'a note without open wrong ideas stores none');
 select is(
   (select owner::text || ' ' || text from public.topic_notes
     where topic_id = 'dddddddd-0000-0000-0000-000000000002'),
