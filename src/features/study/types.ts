@@ -3,6 +3,7 @@ import type {
   AttemptResult,
   Goal,
 } from "@/features/study/domain/replay";
+import type { OpenWrongIdea } from "@/features/study/domain/close";
 import type { MockStatus } from "@/features/study/domain/mock-exam";
 import type { Progress, TopicScope } from "@/features/study/domain/plan";
 import type { ProblemSource } from "@/features/study/domain/exercises";
@@ -42,7 +43,7 @@ export type TutorContext = {
   /** Every Topic with KCs of its own, in Course order. */
   topics: ContextTopic[];
   /** Wrong ideas from earlier closes that no answer without help has corrected. */
-  openWrongIdeas: Array<{ kcId: string; kcName: string; text: string }>;
+  openWrongIdeas: Array<OpenWrongIdea & { kcName: string }>;
   notes: ContextNotes;
   /** The graded mock's tasks, most points lost first; null otherwise. */
   mock: ContextMockTask[] | null;

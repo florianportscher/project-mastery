@@ -2,6 +2,7 @@
  * The tutor context (#251): the facts the AI gets on every reply, derived
  * from what the Chat's reply reads. Pure.
  */
+import type { OpenWrongIdea } from "@/features/study/domain/close";
 import type { TopicScope } from "@/features/study/domain/plan";
 import {
   inFinalStretch,
@@ -89,7 +90,7 @@ export type TutorContextInput = {
   unseenProblems: Array<{ kcs: string[] }>;
   topicFacts: Map<string, TopicFacts>;
   /** The Topics' open wrong ideas (#536), items of a deleted KC left out. */
-  openWrongIdeas: Array<{ kcId: string; text: string }>;
+  openWrongIdeas: OpenWrongIdea[];
   notes: {
     /** By Topic id. */
     topics: Map<string, string>;

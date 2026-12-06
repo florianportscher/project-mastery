@@ -9,8 +9,8 @@ const CONDENSE_MEMORY_FROM = 3_000;
 
 /** What the close instructions ask of a Topic note. */
 export const ASKED_TOPIC_NOTE_LENGTH = 1_500;
-/** The stored limit; the model's schema has no maximum (#533). */
-export const MAX_TOPIC_NOTE_LENGTH = 3_000;
+// The database stores at most 3,000 characters per note; the model's schema has
+// no maximum (#533), so a longer note fails the close at storing.
 
 /** The most open wrong ideas a Topic note keeps. */
 export const MAX_OPEN_WRONG_IDEAS = 5;
@@ -72,6 +72,12 @@ export type CloseInput = {
   condensesMemory: boolean;
 };
 
+export type TopicNote = {
+  topicId: string;
+  text: string;
+  openWrongIdeas: OpenWrongIdea[];
+};
+
 /** The close call's notes, trimmed to what the session gets. */
 export type CloseNotes = {
   /**
@@ -110,12 +116,6 @@ export function buildCloseInput(source: CloseSource): CloseInput | null {
     condensesMemory: source.memory.length > CONDENSE_MEMORY_FROM,
   };
 }
-
-export type TopicNote = {
-  topicId: string;
-  text: string;
-  openWrongIdeas: OpenWrongIdea[];
-};
 
 /**
  * The Topic notes to store: one per Topic of the input, the first for a
