@@ -12,6 +12,7 @@ import {
 
 type Pressed = { hints: number; solutionShown: boolean };
 const none: Pressed = { hints: 0, solutionShown: false };
+const unwritten = { expected: null };
 
 const saved: Array<Parameters<TutorToolActions["saveGrade"]>[0]> = [];
 
@@ -28,8 +29,8 @@ async function gradeWith(
     kcIds: ["kc-a", "kc-b"],
     retiredKcIds: [],
     parts: [
-      { position: 1, kcId: "kc-a", ...first },
-      { position: 2, kcId: sameKc ? "kc-a" : "kc-b", ...second },
+      { position: 1, kcId: "kc-a", ...first, ...unwritten },
+      { position: 2, kcId: sameKc ? "kc-a" : "kc-b", ...second, ...unwritten },
     ],
     answered: true,
     graded: false,

@@ -205,14 +205,25 @@ const MOCK_QUESTION = "Mock question: two plus two.";
 
 /** The mock Question's parts: a short one, then a long one. */
 const MOCK_PARTS = [
-  { prompt: "What is $2 + 2$?", form: "short", options: null },
-  { prompt: "Explain how you got it.", form: "long", options: null },
+  {
+    expected: ["Four"],
+    prompt: "What is $2 + 2$?",
+    form: "short",
+    options: null,
+  },
+  {
+    expected: ["Adds the two numbers", "Gets four"],
+    prompt: "Explain how you got it.",
+    form: "long",
+    options: null,
+  },
 ] as const;
 
 /** A message starting with this makes the tutor mock ask a choice part. */
 const MOCK_CHOICE_REQUEST = "Quiz me with a choice";
 
 const MOCK_CHOICE_PART = {
+  expected: ["Four"],
   prompt: "Which is the sum of $2 + 2$?",
   form: "choice",
   options: ["Three", "Four", "Five"],
@@ -397,17 +408,17 @@ function mockTutorQuestions(
   if (text.startsWith(MOCK_CHOICE_REQUEST)) {
     return call("mock-ask", "ask", {
       leadIn: MOCK_LEAD_IN,
-      prompt: MOCK_QUESTION,
       parts: [{ ...MOCK_CHOICE_PART, kcId: kcIds[0] }],
+      prompt: MOCK_QUESTION,
     });
   }
   return call("mock-ask", "ask", {
     leadIn: MOCK_LEAD_IN,
-    prompt: MOCK_QUESTION,
     parts: MOCK_PARTS.map((part, index) => ({
       ...part,
       kcId: kcIds[index] ?? kcIds[0],
     })),
+    prompt: MOCK_QUESTION,
   });
 }
 
