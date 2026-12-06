@@ -139,7 +139,7 @@ function toLoaded(material: StoredMaterial, bytes: Uint8Array): LoadedMaterial {
  * The history with each `ask` call's arguments in schema order again: the
  * stored jsonb orders keys shortest first, which put `expected` late.
  */
-export function askArgumentsInOrder(history: ChatUIMessage[]): ChatUIMessage[] {
+function askArgumentsInOrder(history: ChatUIMessage[]): ChatUIMessage[] {
   return history.map((message) => ({
     ...message,
     parts: message.parts.map((part) =>
