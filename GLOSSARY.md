@@ -149,7 +149,7 @@ What the AI noted about a Student in one Course to tutor them better, such as pr
 _Avoid_: Profile, notes (the Brief's notes are something else)
 
 **Topic note**:
-What the AI noted about a Student's study of one Topic: what clicked, recurring errors and the explanation that worked, never mastery. The close call writes one for each Topic a session's Attempts touched, replacing the old one. The tutor reads it as a hint.
+What the AI noted about a Student's study of one Topic: what clicked, recurring errors and the explanation that worked, never mastery. The close call writes one for each Topic a session's Attempts touched, replacing the old one. The tutor reads it as a hint. It carries the Topic's **open wrong ideas**: wrong ideas shown and corrected only with help or not at all, each tied to a KC. The next session asks them first; one answered right without help drops off at the next close.
 _Avoid_: Topic summary, Topic memory
 
 **Daily limit**:

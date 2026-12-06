@@ -7,7 +7,10 @@ import { textPieces } from "@/lib/ai/reply";
 /** A Memory longer than this is condensed by the close call. */
 const CONDENSE_MEMORY_FROM = 3_000;
 
-export const MAX_TOPIC_NOTE_LENGTH = 1_500;
+/** What the close instructions ask of a Topic note. */
+export const ASKED_TOPIC_NOTE_LENGTH = 1_500;
+/** The stored limit; the model's schema has no maximum (#533). */
+export const MAX_TOPIC_NOTE_LENGTH = 3_000;
 
 /** The most open wrong ideas a Topic note keeps. */
 export const MAX_OPEN_WRONG_IDEAS = 5;

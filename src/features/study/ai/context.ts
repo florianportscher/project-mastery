@@ -37,6 +37,19 @@ export function renderTutorContext(context: TutorContext): string {
   const sections = [
     dates(context),
     ["## This session", session(context)].join("\n"),
+    ...(context.openWrongIdeas.length > 0
+      ? [
+          [
+            "## Open wrong ideas (earlier sessions)",
+            list(
+              context.openWrongIdeas.map(
+                ({ kcName, kcId, text }) =>
+                  `${kcName} (KC id ${kcId}): ${text}`,
+              ),
+            ),
+          ].join("\n"),
+        ]
+      : []),
     ["## Proposal", proposal(context)].join("\n"),
     ...(context.practice.length > 0
       ? [

@@ -88,6 +88,8 @@ export type TutorContextInput = {
   readings: Map<string, ReadingSectionView[]>;
   unseenProblems: Array<{ kcs: string[] }>;
   topicFacts: Map<string, TopicFacts>;
+  /** The Topics' open wrong ideas (#536), items of a deleted KC left out. */
+  openWrongIdeas: Array<{ kcId: string; text: string }>;
   notes: {
     /** By Topic id. */
     topics: Map<string, string>;
@@ -181,6 +183,11 @@ export function tutorContext(input: TutorContextInput): TutorContext {
       materialNotes: input.notes.materialNotes,
       lastSession: lastSession(input, topicOf),
     },
+    openWrongIdeas: input.openWrongIdeas.map(({ kcId, text }) => ({
+      kcId,
+      kcName: nameOf(kcId),
+      text,
+    })),
     mock: input.mock,
   };
 }
