@@ -449,13 +449,39 @@ export const tutorSmoke: SmokeCheck = {
     // of a Question that was submitted keeps its answer row.
     const { data: parts, error } = await supabase
       .from("question_parts")
-      .select("result, questions!inner(graded_at)")
+      .select("result, expected, questions!inner(graded_at)")
       .eq("owner", studentId);
     if (error) throw new Error(error.message);
     const ungraded = parts.filter(
       (part) => part.questions.graded_at !== null && part.result === null,
     );
+    // Each part the AI asked stores one to three expected points, and a
+    // graded part comes back from `grade` with them (#534).
+    const pointsOk = (value: unknown) =>
+      Array.isArray(value) && value.length >= 1 && value.length <= 3;
+    const noPoints = parts.filter((part) => !pointsOk(part.expected));
+    const gradedParts = replies
+      .flatMap((reply) => reply.calls)
+      .filter((call) => call.toolName === "grade")
+      .flatMap((call) => {
+        const output = call.output as
+          { parts?: Array<{ expected?: unknown }> } | undefined;
+        return output?.parts ?? [];
+      });
+    const returnedNoPoints = gradedParts.filter(
+      (part) => !pointsOk(part.expected),
+    );
     return [
+      result(
+        "each asked part stores one to three expected points",
+        parts.length > 0 && noPoints.length === 0,
+        `${parts.length} parts stored, ${noPoints.length} without 1 to 3 points`,
+      ),
+      result(
+        "a graded part returns its expected points",
+        gradedParts.length > 0 && returnedNoPoints.length === 0,
+        `${gradedParts.length} graded parts returned, ${returnedNoPoints.length} without 1 to 3 points`,
+      ),
       result(
         "the Hint press is stored, answered, and the Question stays open",
         // No Question open when the press was due: nothing to press.

@@ -73,13 +73,13 @@ const gradeInputSchema = z.object({
         result: z
           .enum(["full", "partial", "wrong", "unanswered"])
           .describe(
-            "full: right; partial: the right idea with a gap or slip; wrong: wrong; unanswered: the Student left it empty.",
+            "full: every expected point of the part is there and right, in any words; partial: one is missing or has an error; wrong: anything else; unanswered: the Student left it empty.",
           ),
         note: z
           .string()
           .max(300)
           .describe(
-            "One line the Student reads beside the part: what was right, or what to look at again.",
+            "One line the Student reads beside the part, under its expected points: what was missing or wrong, or what was right.",
           ),
       }),
     )
@@ -294,7 +294,7 @@ export function tutorTools(actions: TutorToolActions) {
     }),
     ask: tool({
       description:
-        "Ask the Student a graded question in parts: the Chat shows a card with the case and then each part with its own field, and it ends your reply. The Student fills in what they can and submits all parts at once; that Submit, or a photo they send, is their answer, which you grade with grade. Messages they type meanwhile are side questions, and the Question stays open. With a problemId, the card shows the Problem's own statement and page as the case in place of your prompt. The Chat shows leadIn above the card: put everything you have to say there instead of writing it before the call, and don't repeat the question in it. Refused while the open Question is answered but not graded: grade it first. A refused call shows the Student nothing, leadIn included: call ask again.",
+        "Ask the Student a graded question in parts: the Chat shows a card with the case and then each part with its own field, and it ends your reply. The Student fills in what they can and submits all parts at once; that Submit, or a photo they send, is their answer, which you grade with grade. Messages they type meanwhile are side questions, and the Question stays open. Write each part's expected points first; the card shows them beside the part once it is graded. With a problemId, the card shows the Problem's own statement and page as the case in place of your prompt. The Chat shows leadIn above the card: put everything you have to say there instead of writing it before the call, and don't repeat the question in it. Refused while the open Question is answered but not graded: grade it first. A refused call shows the Student nothing, leadIn included: call ask again.",
       inputSchema: askInputSchema,
       // The Chat reads leadIn from the call's input; the Question stores none.
       execute: async ({ problemId, parts, prompt }) => {

@@ -23,12 +23,12 @@ export const askInputSchema = z.object({
           .min(1)
           .max(3)
           .describe(
-            "What a full answer to this part holds, as one to three points, each short. Shown to the Student after grading.",
+            "Written first: the one to three points a full answer to this part contains, each in a few words. Only what this part's question asks, not everything the KC says, and none of it written in the case. The Student sees them beside the part once it is graded.",
           ),
         form: z
           .enum(["short", "long", "choice"])
           .describe(
-            "The field it is answered in: short for a term, a number or a formula; long for a few sentences; choice for a pick among easily confused cases, with a Why? field beside the options.",
+            "Chosen from the expected answer: short when it is a term, a name or a number; choice when it is one of two to four easily confused cases, with a Why? field beside the options; long only when it is an explanation or an argument.",
           ),
         options: z
           .array(z.string().min(1).max(300))
@@ -43,7 +43,7 @@ export const askInputSchema = z.object({
           .min(1)
           .max(2000)
           .describe(
-            "What this part asks, as the Student reads it above its field, in Markdown with LaTeX.",
+            "What this part asks, as the Student reads it above its field, in Markdown with LaTeX: one question, with one question mark, that says how much it wants when that is not plain (how many items, one sentence).",
           ),
         kcId: z.string().describe("The id of the KC of this Course it tests."),
       }),
@@ -58,7 +58,7 @@ export const askInputSchema = z.object({
     .min(1)
     .max(20_000)
     .describe(
-      "The case all parts work on, as the Student reads it above the parts, in Markdown with LaTeX. Complete on its own: give all data the Student needs.",
+      "Written after the parts, shown above them: the case, the facts the parts work on, in Markdown with LaTeX. It states none of the parts' expected points; a part that only recalls a fact or a definition needs no facts, so the case can be one line.",
     ),
   problemId: z
     .string()
