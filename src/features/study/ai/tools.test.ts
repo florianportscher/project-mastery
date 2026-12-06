@@ -119,13 +119,21 @@ describe("searchMaterials", () => {
   });
 });
 
+const itPart = {
+  expected: ["It."],
+  prompt: "Name it.",
+  kcId: "k1",
+  options: null,
+};
+const unpressed = { hints: 0, solutionShown: false, expected: null };
+
 const openQuestion: QuestionToGrade = {
   id: "q-1",
   kcIds: ["kc-a", "kc-b"],
   retiredKcIds: [],
   parts: [
-    { position: 1, kcId: "kc-a", hints: 0, solutionShown: false },
-    { position: 2, kcId: "kc-b", hints: 0, solutionShown: false },
+    { position: 1, kcId: "kc-a", ...unpressed },
+    { position: 2, kcId: "kc-b", ...unpressed },
   ],
   answered: true,
   graded: false,
@@ -451,16 +459,14 @@ describe("ask", () => {
       {
         leadIn: "",
         prompt: "Go.",
-        parts: [
-          { prompt: "Name it.", kcId: "k1", form: "short", options: null },
-        ],
+        parts: [{ ...itPart, form: "short" }],
         problemId: "p-1",
       },
       { toolCallId: "1", messages: [] } as never,
     );
 
   test("takes 1 to 6 parts, each short or long", () => {
-    const part = { prompt: "Name it.", kcId: "k1", options: null };
+    const part = itPart;
     const parts = (n: number, form = "short") =>
       accepts("ask", {
         leadIn: "",
@@ -475,7 +481,7 @@ describe("ask", () => {
   });
 
   test("a choice part takes 2 to 4 options, and no other part takes any", async () => {
-    const part = { prompt: "Which?", kcId: "k1" };
+    const part = { expected: ["B"], prompt: "Which?", kcId: "k1" };
     const choice = (options: string[] | null) =>
       accepts("ask", {
         leadIn: "",

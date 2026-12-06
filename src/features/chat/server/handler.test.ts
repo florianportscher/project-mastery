@@ -423,6 +423,7 @@ describe("a question", () => {
                 prompt: "State the thrust equation.",
                 parts: [
                   {
+                    expected: ["F = mdot v."],
                     prompt: "F?",
                     kcId: MAP.thrust,
                     form: "short",

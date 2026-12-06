@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
+import { hideExpected } from "@/features/chat/domain/hide-expected";
 import { chatLabel } from "@/features/chat/domain/chat-label";
 import { chatPath } from "@/features/chat/domain/chat-paths";
 import {
@@ -37,7 +38,7 @@ export async function getChat(
     id: chat.id,
     courseId: chat.courseId,
     title: chat.title,
-    messages,
+    messages: hideExpected(messages),
     ended: end !== null,
     problemFlags,
   };

@@ -7,6 +7,7 @@ import {
   type AnswerCheck,
   type AnswerKey,
 } from "@/features/knowledge-map/server";
+import { askInputSchema, MAX_PARTS } from "@/features/study/ai/ask-schema";
 import { computeTool } from "@/features/study/ai/compute-tool";
 import type { ProgramRun } from "@/features/study/server/math-runner";
 import type {
@@ -51,65 +52,6 @@ const getTopicInputSchema = z.object({
     .nullish()
     .describe(
       "The ids of KCs to read the source chunks of: of the Topic, or every KC of it when omitted; without a Topic, of the Course, and then required.",
-    ),
-});
-
-/** The most parts one Question has. */
-const MAX_PARTS = 6;
-
-const askInputSchema = z.object({
-  // First, so the model writes it before the question it leads into. Part of
-  // the call, because text written ahead of it often ended the reply without
-  // the call.
-  leadIn: z
-    .string()
-    .max(20_000)
-    .describe(
-      "Everything the Student reads in this reply above the card, in Markdown with LaTeX: your opening, feedback or explanation, and the line that leads into the task. Empty when you have nothing to say before the card.",
-    ),
-  prompt: z
-    .string()
-    .min(1)
-    .max(20_000)
-    .describe(
-      "The case all parts work on, as the Student reads it above the parts, in Markdown with LaTeX. Complete on its own: give all data the Student needs.",
-    ),
-  parts: z
-    .array(
-      z.object({
-        prompt: z
-          .string()
-          .min(1)
-          .max(2000)
-          .describe(
-            "What this part asks, as the Student reads it above its field, in Markdown with LaTeX.",
-          ),
-        kcId: z.string().describe("The id of the KC of this Course it tests."),
-        form: z
-          .enum(["short", "long", "choice"])
-          .describe(
-            "The field it is answered in: short for a term, a number or a formula; long for a few sentences; choice for a pick among easily confused cases, with a Why? field beside the options.",
-          ),
-        options: z
-          .array(z.string().min(1).max(300))
-          .min(2)
-          .max(4)
-          .nullable()
-          .describe(
-            "For form choice only: the 2 to 4 options, the confusable cases, each a short statement; null for any other form. The Student picks one and says why.",
-          ),
-      }),
-    )
-    .min(1)
-    .max(MAX_PARTS)
-    .describe(
-      "The 1 to 6 parts the Student answers, each in its own field, in order: position 1 is the first.",
-    ),
-  problemId: z
-    .string()
-    .nullish()
-    .describe(
-      "The id of the Problem from findProblems when the question poses the whole of it, since grading then needs a value for each of its final results; omit it for your own question, also one that asks only some parts of a Problem.",
     ),
 });
 
@@ -193,6 +135,8 @@ export type QuestionToGrade = {
     hints: number;
     /** Whether they pressed Show the solution for it. */
     solutionShown: boolean;
+    /** Its expected points; null for a part asked before they were stored. */
+    expected: string[] | null;
   }>;
   answered: boolean;
   graded: boolean;
@@ -266,6 +210,7 @@ export type TutorToolActions = {
       kcId: string;
       form: PartForm;
       options: string[] | null;
+      expected: string[];
     }>;
     problemId: string | null;
   }) => Promise<{ questionId: string; problem: AskedProblem | null }>;
@@ -478,6 +423,7 @@ async function grade(
         kcId,
         hints: 0,
         solutionShown: false,
+        expected: null,
       }))
     : question.parts;
   const positions = input.results.map(({ position }) => position);
@@ -509,6 +455,9 @@ async function grade(
   const shown = new Set(
     gradedParts.flatMap((part) => (part.solutionShown ? [part.position] : [])),
   );
+  const expectedOf = new Map(
+    gradedParts.map(({ position, expected }) => [position, expected]),
+  );
   const parts = input.results
     .map(({ position, result, note }) => ({
       position,
@@ -519,6 +468,7 @@ async function grade(
           ? ("partial" as const)
           : result,
       note,
+      expected: expectedOf.get(position) ?? undefined,
     }))
     .toSorted((a, b) => a.position - b.position);
   const helpOf = new Map(

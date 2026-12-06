@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(12);
+select plan(14);
 
 insert into auth.users (id, email)
 values
@@ -50,6 +50,15 @@ select throws_ok(
   $$insert into public.question_parts (question_id, position, prompt, kc_id, form)
     values ('dddddddd-0000-0000-0000-000000000001', 7, 'Seventh?', 'bbbbbbbb-0000-0000-0000-000000000001', 'short')$$,
   '23514', null, 'a seventh part is refused');
+
+select lives_ok(
+  $$insert into public.question_parts (question_id, position, prompt, kc_id, form, expected)
+    values ('dddddddd-0000-0000-0000-000000000001', 4, 'Name it.', 'bbbbbbbb-0000-0000-0000-000000000001', 'short', array['Thrust'])$$,
+  'the owner stores the expected points');
+select throws_ok(
+  $$insert into public.question_parts (question_id, position, prompt, kc_id, form, expected)
+    values ('dddddddd-0000-0000-0000-000000000001', 5, 'Name it.', 'bbbbbbbb-0000-0000-0000-000000000001', 'short', array['a','b','c','d'])$$,
+  '23514', null, 'four expected points are refused');
 
 select lives_ok(
   $$update public.question_parts set answer_text = 'Thrust', result = 'full', note = 'Right.'$$,

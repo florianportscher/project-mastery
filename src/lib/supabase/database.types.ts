@@ -1730,6 +1730,7 @@ export type Database = {
         Row: {
           answer_text: string | null;
           choice: number | null;
+          expected: string[] | null;
           form: string;
           hints: number;
           kc_id: string | null;
@@ -1746,6 +1747,7 @@ export type Database = {
         Insert: {
           answer_text?: string | null;
           choice?: number | null;
+          expected?: string[] | null;
           form: string;
           hints?: number;
           kc_id?: string | null;
@@ -1761,6 +1763,7 @@ export type Database = {
         Update: {
           answer_text?: string | null;
           choice?: number | null;
+          expected?: string[] | null;
           form?: string;
           hints?: number;
           kc_id?: string | null;

@@ -103,6 +103,7 @@ export async function insertQuestion(
       kcId: string;
       form: PartForm;
       options: string[] | null;
+      expected: string[];
     }>;
     exerciseId: string | null;
     /** The generated Problem it poses, or null; never with an Exercise. */
@@ -135,6 +136,7 @@ export async function insertQuestion(
       kc_id: part.kcId,
       form: part.form,
       options: part.options,
+      expected: part.expected,
     })),
   );
   if (partsError) failed("Saving the question's parts", partsError);
@@ -153,7 +155,7 @@ export async function findNewestQuestion(
   const { data, error } = await supabase
     .from("questions")
     .select(
-      "id, answered_at, graded_at, question_kcs(kc_id), question_parts(position, kc_id, hints, solution_shown_at), exercises(final_answers), problems(final_answers)",
+      "id, answered_at, graded_at, question_kcs(kc_id), question_parts(position, kc_id, hints, solution_shown_at, expected), exercises(final_answers), problems(final_answers)",
     )
     .eq("session_id", sessionId)
     .order("asked_at", { ascending: false })
@@ -173,11 +175,12 @@ export async function findNewestQuestion(
     id: data.id,
     kcIds: data.question_kcs.map(({ kc_id }) => kc_id),
     parts: data.question_parts
-      .map(({ position, kc_id, hints, solution_shown_at }) => ({
+      .map(({ position, kc_id, hints, solution_shown_at, expected }) => ({
         position,
         kcId: kc_id,
         hints,
         solutionShown: solution_shown_at !== null,
+        expected,
       }))
       .toSorted((a, b) => a.position - b.position),
     answered: data.answered_at !== null,
