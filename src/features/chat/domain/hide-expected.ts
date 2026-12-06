@@ -1,13 +1,6 @@
 import { getToolName, isToolUIPart, type UIMessageChunk } from "ai";
 import type { ChatUIMessage } from "@/features/chat/types";
 
-/**
- * A part's expected answer is shown once the part is graded, and `grade`'s
- * result carries it then (#534). Until then the Student's client must not
- * hold it, so the `ask` input it sits in is cut down on its way there. The
- * stored messages, and the model's history, keep it.
- */
-
 /** `input` of an `ask` call without the `expected` of its parts. */
 function withoutExpected(input: unknown): unknown {
   if (typeof input !== "object" || input === null) return input;

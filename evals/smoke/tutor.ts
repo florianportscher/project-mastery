@@ -455,8 +455,6 @@ export const tutorSmoke: SmokeCheck = {
     const ungraded = parts.filter(
       (part) => part.questions.graded_at !== null && part.result === null,
     );
-    // Each part the AI asked stores one to three expected points, and a
-    // graded part comes back from `grade` with them (#534).
     const pointsOk = (value: unknown) =>
       Array.isArray(value) && value.length >= 1 && value.length <= 3;
     const noPoints = parts.filter((part) => !pointsOk(part.expected));
