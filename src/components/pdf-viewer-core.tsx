@@ -42,16 +42,12 @@ export type PdfViewerProps = {
    * render reloads the document.
    */
   file: DocumentProps["file"];
-  /** 1-based page the viewer is scrolled to. Set it to jump, e.g. to a cited page. */
-  page?: number;
-  /** Initial page when `page` is not controlled. */
+  /** 1-based page the viewer opens at, e.g. a cited page. */
   defaultPage?: number;
   onPageChange?: (page: number) => void;
   /** Pages to mark as cited, both ends included. */
   marked?: { from: number; to: number };
-  /** Zoom as a multiple of the fit-to-width size, from 0.5 to 3. */
-  zoom?: number;
-  /** Initial zoom when `zoom` is not controlled. */
+  /** Zoom it opens at, as a multiple of the fit-to-width size, from 0.5 to 3. */
   defaultZoom?: number;
   onZoomChange?: (zoom: number) => void;
   className?: string;
@@ -65,22 +61,19 @@ export type PdfViewerProps = {
  */
 export function PdfViewerCore({
   file,
-  page: pageProp,
   defaultPage = 1,
   onPageChange,
   marked,
-  zoom: zoomProp,
   defaultZoom = 1,
   onZoomChange,
   className,
 }: PdfViewerProps) {
+  // Like `useState`, and it reports each change.
   const [page, setPage] = useControllableState({
-    prop: pageProp,
     defaultProp: defaultPage,
     onChange: onPageChange,
   });
   const [zoom, setZoom] = useControllableState({
-    prop: zoomProp,
     defaultProp: defaultZoom,
     onChange: onZoomChange,
   });

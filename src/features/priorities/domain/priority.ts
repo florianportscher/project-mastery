@@ -42,8 +42,7 @@ export type PriorityInput = {
 type PriorityLevel = "high" | "medium" | "low" | "excluded";
 
 export type KcPriority = {
-  kcId: string;
-  priority: number;
+  value: number;
   level: PriorityLevel;
   reasons: string[];
 };
@@ -76,7 +75,7 @@ function scopeOf(
   kc: PriorityKc,
   input: PriorityInput,
   excluded: ReadonlySet<string>,
-): { factor: number; reason: string | null } {
+): { factor: 0; reason: string } | { factor: 1 | 2; reason: string | null } {
   const materials = kc.sources.map((id) => input.chunkMaterials[id] ?? "");
   if (materials.length > 0 && materials.every((id) => excluded.has(id))) {
     const names = [...new Set(materials)]
@@ -94,23 +93,20 @@ function scopeOf(
 }
 
 /**
- * The map page's level per KC: "excluded" at Priority 0, else "high",
- * "medium" or "low" by tertiles of the other KCs. Equal priorities get the
- * same level: a KC's level follows how many KCs rank strictly above it.
+ * The map page's level of a KC: "excluded" at Priority 0, else "high",
+ * "medium" or "low" by tertiles of the `ranked` Priorities above 0. Equal
+ * priorities get the same level: a KC's level follows how many KCs rank
+ * strictly above it.
  */
-function levelsOf(values: Array<{ kcId: string; priority: number }>) {
-  const ranked = values.filter((value) => value.priority > 0);
-  return new Map<string, PriorityLevel>(
-    values.map(({ kcId, priority }) => {
-      if (priority <= 0) return [kcId, "excluded"];
-      const above = ranked.filter((other) => other.priority > priority);
-      const share = above.length / ranked.length;
-      return [kcId, share < 1 / 3 ? "high" : share < 2 / 3 ? "medium" : "low"];
-    }),
-  );
+function levelOf(priority: number, ranked: number[]): PriorityLevel {
+  if (priority <= 0) return "excluded";
+  const share =
+    ranked.filter((other) => other > priority).length / ranked.length;
+  return share < 1 / 3 ? "high" : share < 2 / 3 ? "medium" : "low";
 }
 
-export function kcPriorities(input: PriorityInput): KcPriority[] {
+/** Each KC's Priority by KC id. */
+export function kcPriorities(input: PriorityInput): Record<string, KcPriority> {
   const counts = exerciseCounts(input);
   const maxOldExam = Math.max(0, ...[...counts.values()].map((c) => c.oldExam));
   const maxExercises = Math.max(
@@ -128,7 +124,7 @@ export function kcPriorities(input: PriorityInput): KcPriority[] {
         maxExercises > 0 ? count.exercises / maxExercises : 0;
       const reasons =
         scope.factor === 0
-          ? [scope.reason as string]
+          ? [scope.reason]
           : [
               count.oldExam > 0 &&
                 `Tested in ${plural(count.oldExam, "old-exam Exercise", "old-exam Exercises")}`,
@@ -153,41 +149,55 @@ export function kcPriorities(input: PriorityInput): KcPriority[] {
       dependents.set(id, [...(dependents.get(id) ?? []), kc]);
     }
   }
-  const done = new Map<string, { priority: number; reasons: string[] }>();
-  const resolve = (
-    kc: PriorityKc,
-    visiting: Set<string>,
-  ): { priority: number; reasons: string[] } => {
+  /**
+   * `lift`: the Priority its prerequisites are lifted to, and the KC that
+   * needs them. An excluded KC passes on the lift of what builds on it.
+   */
+  type Resolved = {
+    priority: number;
+    reasons: string[];
+    lift: { priority: number; name: string } | null;
+  };
+  const done = new Map<string, Resolved>();
+  const resolve = (kc: PriorityKc, visiting: Set<string>): Resolved => {
     const known = done.get(kc.id);
     if (known) return known;
     const mine = own.get(kc.id) as Own;
-    let best = { priority: 0, from: null as PriorityKc | null };
+    let best: Resolved["lift"] = null;
     visiting.add(kc.id);
     for (const dependent of dependents.get(kc.id) ?? []) {
       if (visiting.has(dependent.id)) continue;
-      const { priority } = resolve(dependent, visiting);
-      if (priority > best.priority) best = { priority, from: dependent };
+      const { lift } = resolve(dependent, visiting);
+      if (lift && lift.priority > (best?.priority ?? 0)) best = lift;
     }
     visiting.delete(kc.id);
-    let result = { priority: mine.priority, reasons: mine.reasons };
-    if (mine.excluded) {
-      // The Student confirmed it: stays at 0.
-    } else if (best.from && best.priority > mine.priority) {
-      result = {
-        priority: best.priority,
-        reasons: [...mine.reasons, `Needed for ${best.from.name}`],
-      };
-    }
+    // An excluded KC stays at 0: the Student confirmed it.
+    const result: Resolved = mine.excluded
+      ? { priority: 0, reasons: mine.reasons, lift: best }
+      : best && best.priority > mine.priority
+        ? {
+            priority: best.priority,
+            reasons: [...mine.reasons, `Needed for ${best.name}`],
+            lift: { priority: best.priority, name: kc.name },
+          }
+        : {
+            priority: mine.priority,
+            reasons: mine.reasons,
+            lift: { priority: mine.priority, name: kc.name },
+          };
     done.set(kc.id, result);
     return result;
   };
-  const values = input.kcs.map((kc) => ({
-    kcId: kc.id,
-    ...resolve(kc, new Set()),
-  }));
-  const levels = levelsOf(values);
-  return values.map((value) => ({
-    ...value,
-    level: levels.get(value.kcId) ?? "low",
-  }));
+  const resolved = input.kcs.map(
+    (kc) => [kc.id, resolve(kc, new Set())] as const,
+  );
+  const ranked = resolved
+    .map(([, { priority }]) => priority)
+    .filter((priority) => priority > 0);
+  return Object.fromEntries(
+    resolved.map(([id, { priority, reasons }]) => [
+      id,
+      { value: priority, level: levelOf(priority, ranked), reasons },
+    ]),
+  );
 }

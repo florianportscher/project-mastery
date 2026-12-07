@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/breadcrumb";
 
 /** A crumb that always leads somewhere, such as the open Course. */
-export type Crumb = { href: string; label: ReactNode };
+type Crumb = { href: string; label: ReactNode };
 
 /** A part of the app the current path may be in. */
 export type BreadcrumbSection = {
@@ -29,41 +29,32 @@ export type BreadcrumbSection = {
   detail?: ReactNode;
 };
 
-/** The section the path is in: an exact match first, then the longest. */
+/** The section the path is in: the longest match, the first of equals. */
 function sectionOf(pathname: string, sections: BreadcrumbSection[]) {
-  const matches = sections.filter(
-    ({ path, exact }) =>
-      pathname === path || (!exact && pathname.startsWith(`${path}/`)),
-  );
-  return (
-    matches.find(({ path }) => path === pathname) ??
-    [...matches].sort((a, b) => b.path.length - a.path.length)[0]
-  );
+  return sections
+    .filter(
+      ({ path, exact }) =>
+        pathname === path || (!exact && pathname.startsWith(`${path}/`)),
+    )
+    .sort((a, b) => b.path.length - a.path.length)[0];
 }
 
 /**
- * The top bar's breadcrumb: the `trail` of links, then the section the
- * current path is in. Without a matching section the last crumb of the trail
- * is the current page.
+ * The top bar's breadcrumb: the section the current path is in, after its
+ * parents. Without a matching section it is empty.
  */
 export function PathBreadcrumb({
-  trail,
-  sections = [],
+  sections,
 }: {
-  trail: Crumb[];
-  sections?: BreadcrumbSection[];
+  sections: BreadcrumbSection[];
 }) {
   const pathname = usePathname();
   const section = sectionOf(pathname, sections);
-  const links = section
-    ? [...trail, ...(section.parents ?? [])]
-    : trail.slice(0, -1);
-  const last = section ?? trail.at(-1);
 
   return (
     <Breadcrumb className="min-w-0">
       <BreadcrumbList className="flex-nowrap">
-        {links.map((crumb) => (
+        {section?.parents?.map((crumb) => (
           <Fragment key={crumb.href}>
             <BreadcrumbItem className="hidden min-w-0 md:inline-flex">
               <BreadcrumbLink asChild className="truncate">
@@ -73,14 +64,16 @@ export function PathBreadcrumb({
             <BreadcrumbSeparator className="hidden md:block" />
           </Fragment>
         ))}
-        {last && (
+        {section && (
           <BreadcrumbItem className="min-w-0">
-            {section?.href && section.href !== pathname ? (
+            {section.href && section.href !== pathname ? (
               <BreadcrumbLink asChild className="truncate">
                 <Link href={section.href}>{section.label}</Link>
               </BreadcrumbLink>
             ) : (
-              <BreadcrumbPage className="truncate">{last.label}</BreadcrumbPage>
+              <BreadcrumbPage className="truncate">
+                {section.label}
+              </BreadcrumbPage>
             )}
           </BreadcrumbItem>
         )}

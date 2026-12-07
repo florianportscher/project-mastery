@@ -1,6 +1,12 @@
 "use client";
 
-import { type FormEvent, useId, useState, useTransition } from "react";
+import {
+  type FormEvent,
+  type TransitionStartFunction,
+  useId,
+  useState,
+  useTransition,
+} from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -38,11 +44,20 @@ type NameDialogProps = {
 };
 
 export function NameDialog({ open, onOpenChange, ...form }: NameDialogProps) {
+  const [isPending, startTransition] = useTransition();
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => !isPending && onOpenChange(next)}
+    >
       <DialogContent aria-describedby={undefined}>
         {/* Mounted per opening, so it starts from the initial value. */}
-        <NameForm {...form} onDone={() => onOpenChange(false)} />
+        <NameForm
+          {...form}
+          isPending={isPending}
+          startTransition={startTransition}
+          onDone={() => onOpenChange(false)}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -56,11 +71,16 @@ function NameForm({
   maxLength,
   placeholder,
   onSave,
+  isPending,
+  startTransition,
   onDone,
-}: Omit<NameDialogProps, "open" | "onOpenChange"> & { onDone: () => void }) {
+}: Omit<NameDialogProps, "open" | "onOpenChange"> & {
+  isPending: boolean;
+  startTransition: TransitionStartFunction;
+  onDone: () => void;
+}) {
   const [value, setValue] = useState(initialValue);
   const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
   const inputId = useId();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -101,7 +121,7 @@ function NameForm({
       </FieldGroup>
       <DialogFooter>
         <DialogClose asChild>
-          <Button type="button" variant="outline">
+          <Button type="button" variant="outline" disabled={isPending}>
             Cancel
           </Button>
         </DialogClose>

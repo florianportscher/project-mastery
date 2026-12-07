@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /**
- * PDF viewer that jumps to a given page, e.g. for citations. PDF.js needs
+ * PDF viewer that opens at a given page, e.g. for citations. PDF.js needs
  * browser APIs, so it is loaded on the client only and kept out of the
  * initial bundle.
  */

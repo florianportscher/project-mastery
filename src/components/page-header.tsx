@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { cn } from "@/lib/utils";
 
 type PageHeaderProps = {
   title: ReactNode;
@@ -9,7 +8,6 @@ type PageHeaderProps = {
   actions?: ReactNode;
   /** Shown above the title, such as a back link. */
   eyebrow?: ReactNode;
-  className?: string;
 };
 
 export function PageHeader({
@@ -17,10 +15,9 @@ export function PageHeader({
   description,
   actions,
   eyebrow,
-  className,
 }: PageHeaderProps) {
   return (
-    <header className={cn("flex flex-col gap-3", className)}>
+    <header className="flex flex-col gap-3">
       {eyebrow}
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-col gap-1">

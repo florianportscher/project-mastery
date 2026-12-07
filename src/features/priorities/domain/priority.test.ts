@@ -38,34 +38,28 @@ function input(overrides: Partial<PriorityInput> = {}): PriorityInput {
   };
 }
 
-const byId = (values: KcPriority[]) =>
-  Object.fromEntries(values.map((value) => [value.kcId, value])) as Record<
-    "a" | "b" | "c",
-    KcPriority
-  >;
+const run = (overrides: Partial<PriorityInput> = {}) =>
+  kcPriorities(input(overrides)) as Record<"a" | "b" | "c", KcPriority>;
+
+const values = (result: Record<string, KcPriority>) =>
+  Object.values(result).map((priority) => priority.value);
 
 describe("kcPriorities", () => {
   it("gives every KC 0.25 without old exams, Exercises or exam scopes", () => {
-    expect(kcPriorities(input()).map((value) => value.priority)).toEqual([
-      0.25, 0.25, 0.25,
-    ]);
+    expect(values(run())).toEqual([0.25, 0.25, 0.25]);
   });
 
   it("weighs old-exam and all Exercises as shares of the Course's most", () => {
-    const result = byId(
-      kcPriorities(
-        input({
-          exercises: [
-            { kcs: ["a", "a"], oldExam: true },
-            { kcs: ["a", "b"] },
-            { kcs: ["b"] },
-          ],
-        }),
-      ),
-    );
-    expect(result.a.priority).toBe(0.25 + 0.5 + 0.25);
-    expect(result.b.priority).toBe(0.25 + 0.25);
-    expect(result.c.priority).toBe(0.25);
+    const result = run({
+      exercises: [
+        { kcs: ["a", "a"], oldExam: true },
+        { kcs: ["a", "b"] },
+        { kcs: ["b"] },
+      ],
+    });
+    expect(result.a.value).toBe(0.25 + 0.5 + 0.25);
+    expect(result.b.value).toBe(0.25 + 0.25);
+    expect(result.c.value).toBe(0.25);
     expect(result.a.reasons).toEqual([
       "Tested in 1 old-exam Exercise",
       "Tested in 2 Exercises",
@@ -78,90 +72,84 @@ describe("kcPriorities", () => {
   });
 
   it("lets a Topic take its own exam scope, else the nearest one up its ancestors", () => {
-    const result = byId(
-      kcPriorities(
-        input({
-          examScopes: [
-            {
-              topicId: "top",
-              scope: "excluded",
-              words: "No chapter 1",
-            },
-            {
-              topicId: "t1",
-              scope: "emphasized",
-              words: "Bases come up a lot",
-            },
-          ],
-        }),
-      ),
-    );
-    expect(result.a.priority).toBe(0.5);
+    const result = run({
+      examScopes: [
+        { topicId: "top", scope: "excluded", words: "No chapter 1" },
+        { topicId: "t1", scope: "emphasized", words: "Bases come up a lot" },
+      ],
+    });
+    expect(result.a.value).toBe(0.5);
     expect(result.a.reasons).toEqual([
       "Emphasized in the Brief: Bases come up a lot",
     ]);
     expect(result.c).toMatchObject({
-      priority: 0,
+      value: 0,
       level: "excluded",
       reasons: ["Excluded in the Brief: No chapter 1"],
     });
   });
 
   it("excludes a KC whose every source is in an excluded Material", () => {
-    const result = byId(
-      kcPriorities(
-        input({
-          kcs: [kc("a", null, ["c-a", "c-c"]), kc("c")],
-          excludedMaterialIds: ["notes", "slides"],
-          examScopes: [
-            { topicId: "top", scope: "emphasized", words: "All of it" },
-          ],
-        }),
-      ),
-    );
+    const result = run({
+      kcs: [kc("a", null, ["c-a", "c-c"]), kc("c")],
+      excludedMaterialIds: ["notes", "slides"],
+      examScopes: [{ topicId: "top", scope: "emphasized", words: "All of it" }],
+    });
     expect(result.a).toMatchObject({
-      priority: 0,
+      value: 0,
       level: "excluded",
       reasons: ["Excluded: you skip Notes, Slides"],
     });
-    expect(result.c.priority).toBe(0);
+    expect(result.c.value).toBe(0);
   });
 
   it("lifts a KC to the Priority of what builds on it, through a chain", () => {
-    const result = kcPriorities(
-      input({
-        kcs: [
-          { ...kc("a"), prerequisites: [] },
-          { ...kc("b"), prerequisites: ["a"] },
-          { ...kc("c"), prerequisites: ["b"] },
-        ],
-        exercises: [{ kcs: ["c"], oldExam: true }],
-      }),
-    );
-    expect(result.map((value) => value.priority)).toEqual([1, 1, 1]);
-    expect(result[0]?.reasons).toEqual(["Needed for KC b"]);
-    expect(result[1]?.reasons).toEqual(["Needed for KC c"]);
+    const result = run({
+      kcs: [
+        { ...kc("a"), prerequisites: [] },
+        { ...kc("b"), prerequisites: ["a"] },
+        { ...kc("c"), prerequisites: ["b"] },
+      ],
+      exercises: [{ kcs: ["c"], oldExam: true }],
+    });
+    expect(values(result)).toEqual([1, 1, 1]);
+    expect(result.a.reasons).toEqual(["Needed for KC b"]);
+    expect(result.b.reasons).toEqual(["Needed for KC c"]);
   });
 
   it("keeps an excluded KC at 0 when something builds on it", () => {
-    const result = kcPriorities(
-      input({
-        kcs: [kc("a"), { ...kc("b"), prerequisites: ["a"] }],
-        excludedMaterialIds: ["notes"],
-        chunkMaterials: { "c-a": "notes", "c-b": "slides" },
-      }),
-    );
-    expect(result[0]).toMatchObject({ priority: 0, level: "excluded" });
-    expect(result[1]?.priority).toBe(0.25);
+    const result = run({
+      kcs: [kc("a"), { ...kc("b"), prerequisites: ["a"] }],
+      excludedMaterialIds: ["notes"],
+      chunkMaterials: { "c-a": "notes", "c-b": "slides" },
+    });
+    expect(result.a).toMatchObject({ value: 0, level: "excluded" });
+    expect(result.b.value).toBe(0.25);
+  });
+
+  it("lifts a KC through an excluded KC to what builds on that", () => {
+    const result = run({
+      kcs: [
+        kc("a"),
+        { ...kc("b"), prerequisites: ["a"] },
+        { ...kc("c"), prerequisites: ["b"] },
+      ],
+      exercises: [{ kcs: ["c"], oldExam: true }],
+      excludedMaterialIds: ["notes"],
+      chunkMaterials: { "c-a": "slides", "c-b": "notes", "c-c": "slides" },
+    });
+    expect(result.b.value).toBe(0);
+    expect(result.a).toMatchObject({
+      value: 1,
+      reasons: ["Needed for KC c"],
+    });
   });
 
   it("keeps a KC with one source outside the excluded Materials", () => {
-    const result = kcPriorities(
-      input({
-        kcs: [kc("a", null, ["c-a", "c-c"])],
-        excludedMaterialIds: ["notes"],
-      }),
-    );
-    expect(result[0]).toMatchObject({ priority: 0.25, level: "high" });
+    const result = run({
+      kcs: [kc("a", null, ["c-a", "c-c"])],
+      excludedMaterialIds: ["notes"],
+    });
+    expect(result.a).toMatchObject({ value: 0.25, level: "high" });
   });
 });

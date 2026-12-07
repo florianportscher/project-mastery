@@ -27,7 +27,7 @@ import type { Supabase } from "@/lib/supabase/types";
 async function computePriorities(
   supabase: Supabase,
   courseId: string,
-): Promise<KcPriority[]> {
+): Promise<Record<string, KcPriority>> {
   const [map, topics, chunks, excludedMaterialIds, examScopes] =
     await Promise.all([
       loadStoredMap(supabase, courseId),
@@ -55,7 +55,7 @@ async function computePriorities(
         sources: kc.sources,
       };
     }),
-    exercises: map.exercises.map(({ kcs, oldExam }) => ({ kcs, oldExam })),
+    exercises: map.exercises,
     ...chunks,
     excludedMaterialIds,
     examScopes,
@@ -66,8 +66,10 @@ export async function loadKcPriorities(
   supabase: Supabase,
   courseId: string,
 ): Promise<Record<string, number>> {
-  const values = await computePriorities(supabase, courseId);
-  return Object.fromEntries(values.map((v) => [v.kcId, v.priority]));
+  const priorities = await computePriorities(supabase, courseId);
+  return Object.fromEntries(
+    Object.entries(priorities).map(([id, { value }]) => [id, value]),
+  );
 }
 
 /**
@@ -79,13 +81,5 @@ export async function getPriorities(courseId: string): Promise<MapPriorities> {
   if (!z.uuid().safeParse(courseId).success || !(await getUser())) {
     return { kcs: {} };
   }
-  const values = await computePriorities(await createClient(), courseId);
-  return {
-    kcs: Object.fromEntries(
-      values.map(({ kcId, priority, level, reasons }) => [
-        kcId,
-        { level, value: priority, reasons },
-      ]),
-    ),
-  };
+  return { kcs: await computePriorities(await createClient(), courseId) };
 }
