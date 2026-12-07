@@ -182,7 +182,10 @@ function traceSteps(calls: ArchivedCall[]): TraceStep[] {
     });
 }
 
-const TUTOR_CONTEXT = /<tutor-context>[\s\S]*?<\/tutor-context>/g;
+/** The tutor context code puts in a Student message; its text in group 1. */
+const TUTOR_CONTEXT = /<tutor-context>([\s\S]*?)<\/tutor-context>/;
+/** A Student message's own text, its tutor context left out. */
+const ownText = (text: string) => text.replace(TUTOR_CONTEXT, "").trim();
 
 /** The characters of each part of a call's input, in prompt order. */
 function inputParts(
@@ -198,10 +201,9 @@ function inputParts(
   for (const m of added.filter((x) => x.role === "user"))
     for (const p of partsOf(m)) {
       const text = String(p.content ?? "");
-      const inBlocks = (text.match(TUTOR_CONTEXT) ?? []).reduce(
-        (sum, b) => sum + b.length,
-        0,
-      );
+      const inBlocks = (
+        text.match(new RegExp(TUTOR_CONTEXT, "g")) ?? []
+      ).reduce((sum, b) => sum + b.length, 0);
       context += inBlocks;
       student += text.length - inBlocks;
     }
@@ -357,14 +359,13 @@ const chars = (n: number) => `${n.toLocaleString("en")} chars`;
 
 /** A Student message: the tutor context folded, the Student's own text shown. */
 function userHtml(text: string): string {
-  const match = /<tutor-context>([\s\S]*?)<\/tutor-context>/.exec(text);
+  const match = TUTOR_CONTEXT.exec(text);
   if (!match) return `<div class="said">${esc(text)}</div>`;
-  const own = text.replace(match[0], "").trim();
   return (
     details(
       `tutor context <span class="dim">(${chars(match[1]!.length)}, written by code)</span>`,
       `<pre>${esc(match[1]!.trim())}</pre>`,
-    ) + `<div class="said">${esc(own)}</div>`
+    ) + `<div class="said">${esc(ownText(text))}</div>`
   );
 }
 
@@ -576,11 +577,7 @@ export function traceHtml(title: string, calls: ArchivedCall[]): string {
       const said = s.added
         .filter((m) => m.role === "user")
         .flatMap(partsOf)
-        .map((p) =>
-          String(p.content ?? "")
-            .replace(/<tutor-context>[\s\S]*?<\/tutor-context>/, "")
-            .trim(),
-        )
+        .map((p) => ownText(String(p.content ?? "")))
         .join(" ");
       const label = said.length > 60 ? `${said.slice(0, 60)}…` : said;
       const replyCost = steps
