@@ -1,4 +1,5 @@
 import "server-only";
+import { z } from "zod";
 import { buildFlags } from "@/features/dev-inspector/domain/flags";
 import type { DevUnit, Flags, Snapshot } from "@/features/dev-inspector/types";
 import {
@@ -22,11 +23,13 @@ export type CourseInspection = {
 /**
  * What the parse and build stored for a Course, its units and suspect
  * spots, read as the signed-in developer, so only their own Courses: null
- * for any other. Callers check access with `requireDeveloper` first.
+ * for any other, and for a malformed id. Callers check access with
+ * `requireDeveloper` first.
  */
 export async function getCourseInspection(
   courseId: string,
 ): Promise<CourseInspection | null> {
+  if (!z.uuid().safeParse(courseId).success) return null;
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("course_build_snapshot", {
     p_course_id: courseId,

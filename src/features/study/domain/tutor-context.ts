@@ -36,6 +36,21 @@ const MAX_BRIEF_NOTES = 4000;
 
 const MINUTE_MS = 60_000;
 
+/** A Question of the session, as the context reads it. */
+export type SessionQuestion = {
+  prompt: string;
+  kcIds: string[];
+  /** Its parts in order; empty for a Question without parts. */
+  parts: Array<{
+    position: number;
+    prompt: string;
+    hints: number;
+    solutionShown: boolean;
+  }>;
+  answered: boolean;
+  gradedAt: string | null;
+};
+
 export type TutorContextInput = {
   now: Date;
   exam: { examDate: string | null; goal: Goal };
@@ -71,19 +86,7 @@ export type TutorContextInput = {
     /** The length the Student chose; null for Open. */
     plannedMinutes: number | null;
     /** Its Questions, oldest first. */
-    questions: Array<{
-      prompt: string;
-      kcIds: string[];
-      /** Its parts in order; empty for a Question without parts. */
-      parts: Array<{
-        position: number;
-        prompt: string;
-        hints: number;
-        solutionShown: boolean;
-      }>;
-      answered: boolean;
-      gradedAt: string | null;
-    }>;
+    questions: SessionQuestion[];
     readings: ReadingSectionView[];
   };
   readings: Map<string, ReadingSectionView[]>;

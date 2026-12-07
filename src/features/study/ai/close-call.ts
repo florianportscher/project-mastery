@@ -8,6 +8,7 @@ import {
   type CloseInput,
   type CloseNotes,
 } from "@/features/study/domain/close";
+import { MAX_MEMORY_LENGTH } from "@/features/study/schemas";
 import { aiTask } from "@/lib/ai/models";
 
 /**
@@ -65,17 +66,21 @@ export function closeCall(input: CloseInput) {
     },
     /**
      * The model's output as the session's notes: Topic notes only for the
-     * touched Topics, a condensed Memory only when it was asked for. Throws
-     * when it is no valid output.
+     * touched Topics, a condensed Memory only when it was asked for and fits
+     * the Memory, which refuses a longer text and with it the whole store.
+     * Throws when it is no valid output.
      */
     notes(output: unknown): CloseNotes {
       const parsed = schema.parse(output);
+      const condensed = parsed.condensedLines?.join("\n") ?? null;
       return {
         topicNotes: touchedTopicNotes(input, parsed.topicNotes),
         memoryLines: parsed.memoryLines,
         condensedMemory:
-          input.condensesMemory && parsed.condensedLines
-            ? parsed.condensedLines.join("\n")
+          input.condensesMemory &&
+          condensed !== null &&
+          condensed.length <= MAX_MEMORY_LENGTH
+            ? condensed
             : null,
       };
     },

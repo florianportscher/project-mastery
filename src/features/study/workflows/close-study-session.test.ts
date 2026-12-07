@@ -256,3 +256,16 @@ test.each([
     expect(stored).toEqual([]);
   },
 );
+
+test("a condensed Memory longer than the Memory holds is left out, so the close still stores", async () => {
+  // Each line within the schema's 300 characters, 15 of them past 4,000,
+  // which the store's Memory refuses.
+  useCloseModel({ ...ANSWER, condensedLines: Array(15).fill("y".repeat(290)) });
+  seedSession();
+
+  await closeStudySession("s1");
+
+  expect(stored).toHaveLength(1);
+  expect(stored[0]).not.toHaveProperty("p_condensed_memory");
+  expect(stored[0]).toMatchObject({ p_memory_lines: ANSWER.memoryLines });
+});

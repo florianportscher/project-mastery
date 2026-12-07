@@ -167,17 +167,7 @@ export function KcsSection({
               <ChunkRefs ids={kc.sources} lookup={lookup} />
             </Row>
             <Row label="Unit">
-              {(
-                lookup.unitsOfKc.get(kc.id) ??
-                  // Without a stored extraction naming it: its sources' units.
-                  [
-                    ...new Set(
-                      kc.sources.flatMap(
-                        (id) => lookup.unitsOfChunk.get(id) ?? [],
-                      ),
-                    ),
-                  ]
-              ).map((unit) => (
+              {(lookup.unitsOfKc.get(kc.id) ?? []).map((unit) => (
                 <Ref key={unit.key} to={anchor.unit(unit.key)}>
                   {unitName(unit)}
                 </Ref>

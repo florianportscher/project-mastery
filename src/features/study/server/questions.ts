@@ -1,15 +1,14 @@
 import "server-only";
 import { z } from "zod";
 import { answerKeySchema } from "@/features/knowledge-map/server";
-import type {
-  FinalValueCheck,
-  QuestionToGrade,
-} from "@/features/study/ai/tools";
-import type {
-  AttemptHelp,
-  AttemptResult,
-} from "@/features/study/domain/replay";
-import type { GradedPart, PartAnswer, PartForm } from "@/features/study/types";
+import type { PartToAsk, QuestionToGrade } from "@/features/study/ai/tools";
+import {
+  eachPositionOnce,
+  type FinalValueCheck,
+  type KcAttempt,
+} from "@/features/study/domain/grading";
+import type { SessionQuestion } from "@/features/study/domain/tutor-context";
+import type { GradedPart, PartAnswer } from "@/features/study/types";
 import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
 
@@ -18,52 +17,10 @@ import type { Supabase } from "@/lib/supabase/types";
  * the Chat, and the attempts their grading stores (ADR 0018).
  */
 
-export type TutorSession = {
-  id: string;
-  startedAt: string;
-  /** The graded Mock exam it goes through; null for none. */
-  mockId: string | null;
-  /** The length the Student chose; null for Open. */
-  plannedMinutes: number | null;
-};
-
-export async function loadTutorSession(
-  supabase: Supabase,
-  chatId: string,
-): Promise<TutorSession | null> {
-  const { data, error } = await supabase
-    .from("study_sessions")
-    .select("id, started_at, mock_id, planned_minutes")
-    .eq("chat_id", chatId)
-    .maybeSingle();
-  if (error) failed("Loading the Study session", error);
-  return (
-    data && {
-      id: data.id,
-      startedAt: data.started_at,
-      mockId: data.mock_id,
-      plannedMinutes: data.planned_minutes,
-    }
-  );
-}
-
 export async function loadSessionQuestions(
   supabase: Supabase,
   sessionId: string,
-): Promise<
-  Array<{
-    prompt: string;
-    kcIds: string[];
-    parts: Array<{
-      position: number;
-      prompt: string;
-      hints: number;
-      solutionShown: boolean;
-    }>;
-    answered: boolean;
-    gradedAt: string | null;
-  }>
-> {
+): Promise<SessionQuestion[]> {
   const { data, error } = await supabase
     .from("questions")
     .select(
@@ -98,13 +55,7 @@ export async function insertQuestion(
   question: {
     sessionId: string;
     prompt: string;
-    parts: Array<{
-      prompt: string;
-      kcId: string;
-      form: PartForm;
-      options: string[] | null;
-      expected: string[];
-    }>;
+    parts: PartToAsk[];
     exerciseId: string | null;
     /** The generated Problem it poses, or null; never with an Exercise. */
     problemId: string | null;
@@ -200,7 +151,7 @@ export async function saveAttempts(
     questionId: string;
     sessionId: string;
     parts: GradedPart[];
-    results: Array<{ kcId: string; result: AttemptResult; help: AttemptHelp }>;
+    results: KcAttempt[];
     /** The worst answer check, stored on every attempt; null without keys. */
     check: FinalValueCheck;
   },
@@ -354,12 +305,7 @@ export async function submitRefusal(
   }
   const expected = newest.question_parts.map(({ position }) => position);
   const given = answer.parts.map(({ position }) => position);
-  if (
-    expected.length === 0 ||
-    new Set(given).size !== given.length ||
-    given.length !== expected.length ||
-    given.some((position) => !expected.includes(position))
-  ) {
+  if (expected.length === 0 || !eachPositionOnce(given, expected)) {
     return "This answer doesn't match the question's parts.";
   }
   // A choice must be one of the part's options; no other part has one.

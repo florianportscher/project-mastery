@@ -83,7 +83,7 @@ export function ChunkRefs({ ids, lookup }: { ids: string[]; lookup: Lookup }) {
   );
 }
 
-/** A chunk as "label p. 3–4 (1,200 ch.)". */
+/** A chunk as "label p. 3–4". */
 export function chunkName(id: string, lookup: Lookup): string {
   const chunk = lookup.chunk.get(id);
   if (!chunk) return id;

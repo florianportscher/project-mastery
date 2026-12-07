@@ -49,17 +49,46 @@ export async function loadChatSession(
   };
 }
 
+export type TutorSession = {
+  id: string;
+  startedAt: string;
+  /** The graded Mock exam it goes through; null for none. */
+  mockId: string | null;
+  /** The length the Student chose; null for Open. */
+  plannedMinutes: number | null;
+};
+
+/** The Chat's Study session as a reply tutors in it; null without one. */
+export async function loadTutorSession(
+  supabase: Supabase,
+  chatId: string,
+): Promise<TutorSession | null> {
+  const { data, error } = await supabase
+    .from("study_sessions")
+    .select("id, started_at, mock_id, planned_minutes")
+    .eq("chat_id", chatId)
+    .maybeSingle();
+  if (error) failed("Loading the Study session", error);
+  return (
+    data && {
+      id: data.id,
+      startedAt: data.started_at,
+      mockId: data.mock_id,
+      plannedMinutes: data.planned_minutes,
+    }
+  );
+}
+
 /**
- * When the Chat's Study session ended at `now`, as an ISO timestamp; null
+ * When the Chat's Study session ended, as an ISO timestamp; null
  * while it runs, or when the Chat has none.
  */
 export async function getSessionEnd(
   supabase: Supabase,
   chatId: string,
-  now: Date = new Date(),
 ): Promise<string | null> {
   const session = await loadChatSession(supabase, chatId);
-  return session && sessionEnd(session, now);
+  return session && sessionEnd(session, new Date());
 }
 
 /**
@@ -81,16 +110,16 @@ export async function closeIdleSession(
 }
 
 /**
- * Ends the Course's other running Study sessions that are idle at `now`,
- * each at its newest message (#187), for the first reply of the session in
+ * Ends the Course's other running Study sessions that are idle now, each at
+ * its newest message (#187), for the first reply of the session in
  * `chatId`. It never throws, so it cannot fail the reply: errors are logged.
  */
 export async function endIdleSessions(
   supabase: Supabase,
   courseId: string,
   chatId: string,
-  now: Date = new Date(),
 ): Promise<void> {
+  const now = new Date();
   try {
     const { data, error } = await supabase
       .from("study_sessions")

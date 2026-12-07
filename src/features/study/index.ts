@@ -1,7 +1,7 @@
-// Public API of the study feature for any code: the AI's instructions in a
-// Chat and its tutor context as text, and the views of what study owns (the
-// Memory card and the study plan), which pages pass into the Brief's panel
-// and the map as slots. Server-only exports live in `server.ts`.
+// Public API of the study feature for any code: the AI's tutor context in a
+// Chat as text, and the views of what study owns (the Memory card and the
+// study plan), which pages pass into the Brief's panel and the map as slots.
+// Server-only exports, the AI's instructions among them, live in `server.ts`.
 export { renderTutorContext } from "./ai/context";
 export { CloseCard } from "./components/close-card";
 export { EndSessionButton } from "./components/end-session-button";

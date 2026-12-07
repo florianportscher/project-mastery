@@ -19,6 +19,15 @@ const db = fakeSupabase({
   // As the policies: own developer row, own chunks.
   canAccess: (table, row) =>
     (table === "developers" ? row.user_id : row.owner) === signedIn,
+  functions: {
+    // As Postgres: a malformed id is an error, an unknown Course null.
+    course_build_snapshot: ({ p_course_id }) => {
+      if (!/^[0-9a-f-]{36}$/.test(String(p_course_id))) {
+        throw new Error("invalid input syntax for type uuid");
+      }
+      return null;
+    },
+  },
 });
 
 vi.mock("server-only", () => ({}));
@@ -54,6 +63,7 @@ vi.mock("@/lib/tracing/observations", () => ({
 
 const { requireDeveloper } = await import("./access");
 const { loadCallDetail, loadChunkMarkdown } = await import("./actions");
+const { getCourseInspection } = await import("./snapshot");
 
 beforeEach(() => {
   signedIn = DEV;
@@ -94,6 +104,13 @@ describe("the developer view's access", () => {
     await expect(loadCallDetail({ callId: "course-student" })).resolves.toEqual(
       { ok: false, message: "Not found." },
     );
+  });
+
+  test("a malformed or unknown Course id is not found", async () => {
+    await expect(getCourseInspection("not-a-uuid")).resolves.toBeNull();
+    await expect(
+      getCourseInspection("aaaaaaaa-0000-4000-8000-000000000009"),
+    ).resolves.toBeNull();
   });
 
   test("production gets 404, developer or not", async () => {

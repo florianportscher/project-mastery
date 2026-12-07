@@ -57,6 +57,9 @@ export async function addFlag(input: {
 }): Promise<boolean> {
   const supabase = await createClient();
   const { owner, courseId, chatId, note } = input;
+  let target:
+    | { chat_id: string }
+    | { app_commit: string | null; finished_at: string | null };
   if (chatId) {
     const { data, error } = await supabase
       .from("chats")
@@ -66,26 +69,20 @@ export async function addFlag(input: {
       .maybeSingle();
     if (error) failed("Reading the Chat", error);
     if (!data) return false;
-    const insert = await supabase
-      .from("developer_flags")
-      .insert({ owner, course_id: courseId, chat_id: chatId, note });
-    if (insert.error) failed("Storing the flag", insert.error);
-    return true;
+    target = { chat_id: chatId };
+  } else {
+    const { data, error } = await supabase
+      .from("knowledge_map_builds")
+      .select("app_commit, finished_at")
+      .eq("course_id", courseId)
+      .maybeSingle();
+    if (error) failed("Reading the build", error);
+    if (!data) return false;
+    target = data;
   }
-  const { data, error } = await supabase
-    .from("knowledge_map_builds")
-    .select("app_commit, finished_at")
-    .eq("course_id", courseId)
-    .maybeSingle();
-  if (error) failed("Reading the build", error);
-  if (!data) return false;
-  const insert = await supabase.from("developer_flags").insert({
-    owner,
-    course_id: courseId,
-    note,
-    app_commit: data.app_commit,
-    finished_at: data.finished_at,
-  });
-  if (insert.error) failed("Storing the flag", insert.error);
+  const { error } = await supabase
+    .from("developer_flags")
+    .insert({ owner, course_id: courseId, note, ...target });
+  if (error) failed("Storing the flag", error);
   return true;
 }

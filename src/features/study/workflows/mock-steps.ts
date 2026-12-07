@@ -374,6 +374,12 @@ export async function finishMockExam(
     points: item.points,
     predicted_success: item.predictedSuccess,
   }));
+  // A retried step's items may be stored already.
+  const cleared = await supabase
+    .from("mock_items")
+    .delete()
+    .eq("mock_id", mockId);
+  if (cleared.error) failed("Clearing the mock exam's items", cleared.error);
   const inserted = await supabase.from("mock_items").insert(rows);
   if (inserted.error) failed("Storing the mock exam's items", inserted.error);
   const { durationMinutes, predictedScore } = mockTotals(items);
