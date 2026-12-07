@@ -6,6 +6,7 @@ import type {
   FinalValueCheck,
   KcAttempt,
 } from "@/features/study/domain/grading";
+import type { SessionQuestion } from "@/features/study/domain/tutor-context";
 import type { GradedPart, PartAnswer, PartForm } from "@/features/study/types";
 import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
@@ -18,20 +19,7 @@ import type { Supabase } from "@/lib/supabase/types";
 export async function loadSessionQuestions(
   supabase: Supabase,
   sessionId: string,
-): Promise<
-  Array<{
-    prompt: string;
-    kcIds: string[];
-    parts: Array<{
-      position: number;
-      prompt: string;
-      hints: number;
-      solutionShown: boolean;
-    }>;
-    answered: boolean;
-    gradedAt: string | null;
-  }>
-> {
+): Promise<SessionQuestion[]> {
   const { data, error } = await supabase
     .from("questions")
     .select(
