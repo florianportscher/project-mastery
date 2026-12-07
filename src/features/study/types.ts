@@ -43,7 +43,8 @@ export type TutorContext = {
   /** Every Topic with KCs of its own, in Course order. */
   topics: ContextTopic[];
   /** Wrong ideas from earlier closes that no answer without help has corrected. */
-  openWrongIdeas: Array<OpenWrongIdea & { kcName: string }>;
+  /** Absent on replies stored before #536. */
+  openWrongIdeas?: Array<OpenWrongIdea & { kcName: string }>;
   notes: ContextNotes;
   /** The graded mock's tasks, most points lost first; null otherwise. */
   mock: ContextMockTask[] | null;

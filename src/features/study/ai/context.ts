@@ -34,15 +34,16 @@ const kcLine = (kc: ContextKc) =>
 const list = (lines: string[]) => lines.map((line) => `- ${line}`).join("\n");
 
 export function renderTutorContext(context: TutorContext): string {
+  const openWrongIdeas = context.openWrongIdeas ?? [];
   const sections = [
     dates(context),
     ["## This session", session(context)].join("\n"),
-    ...(context.openWrongIdeas.length > 0
+    ...(openWrongIdeas.length > 0
       ? [
           [
             "## Open wrong ideas (earlier sessions)",
             list(
-              context.openWrongIdeas.map(
+              openWrongIdeas.map(
                 ({ kcName, kcId, text }) =>
                   `${kcName} (KC id ${kcId}): ${text}`,
               ),
