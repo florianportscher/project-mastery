@@ -285,6 +285,24 @@ describe("signUp", () => {
     expect(auth.signUp).not.toHaveBeenCalled();
   });
 
+  test("tells a Student whose email has an account to sign in", async () => {
+    // Local Supabase answers so for a confirmed account, despite confirmations.
+    auth.signUp.mockResolvedValue({
+      data: {},
+      error: { code: "user_already_exists" },
+    });
+
+    const state = await signUp(
+      null,
+      form({ email: "alice@example.com", password: "long enough" }),
+    );
+
+    expect(state).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("Sign in"),
+    });
+  });
+
   test("returns the message for a Supabase error", async () => {
     auth.signUp.mockResolvedValue({
       data: {},
