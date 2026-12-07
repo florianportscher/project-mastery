@@ -96,6 +96,7 @@ const startWorkflow = vi.fn(async () => ({}));
 vi.mock("workflow/api", () => ({ start: startWorkflow }));
 
 const { assembleMock } = await import("./assemble-mock");
+const { finishMockExam, planMockExam } = await import("./mock-steps");
 const { queueMockAssembly } =
   await import("@/features/study/server/mock-assembly");
 
@@ -274,6 +275,21 @@ test("fills slots from unseen Exercises, generates up to 6 gaps, and lasts its i
   );
   // Nothing is recalled yet, so nothing is predicted.
   expect(mock().predicted_score).toBe(0);
+});
+
+test("a retried finish step whose items were stored already stores each item once", async () => {
+  seedCourse();
+  const plan = (await planMockExam(MOCK))!;
+
+  await finishMockExam(MOCK, plan, []);
+  const first = items().map((i) => i.position);
+  // The items landed but the step failed before the mock was ready.
+  mock().status = "assembling";
+  await finishMockExam(MOCK, plan, []);
+
+  expect(mock().status).toBe("ready");
+  // The database refuses a second item at a position (unique).
+  expect(items().map((i) => i.position)).toEqual(first);
 });
 
 test("a reached Daily limit drops the slots not yet generated", async () => {
