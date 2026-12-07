@@ -42,11 +42,17 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 function setup(onBusyChange = vi.fn(), onError = vi.fn()) {
+  const ref = createRef<HTMLTextAreaElement>();
   render(
     <TooltipProvider>
       <PromptInputProvider>
-        <PromptInputTextarea aria-label="Message" />
-        <DictationButton onBusyChange={onBusyChange} onError={onError} />
+        <PromptInputTextarea aria-label="Message" ref={ref} />
+        <DictationButton
+          disabled={false}
+          onBusyChange={onBusyChange}
+          onError={onError}
+          textareaRef={ref}
+        />
       </PromptInputProvider>
     </TooltipProvider>,
   );
@@ -82,15 +88,7 @@ test("inserts the transcript at the cursor, replacing a selection", async () => 
     "fetch",
     vi.fn().mockResolvedValue(Response.json({ text: "Yes." })),
   );
-  const ref = createRef<HTMLTextAreaElement>();
-  render(
-    <TooltipProvider>
-      <PromptInputProvider>
-        <PromptInputTextarea aria-label="Message" ref={ref} />
-        <DictationButton textareaRef={ref} />
-      </PromptInputProvider>
-    </TooltipProvider>,
-  );
+  setup();
   const box = screen.getByRole("textbox") as HTMLTextAreaElement;
   fireEvent.change(box, { target: { value: "Question: done" } });
   box.setSelectionRange(10, 14);

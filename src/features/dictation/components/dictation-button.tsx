@@ -22,13 +22,13 @@ const ACCESS_NEEDED =
 
 type DictationButtonProps = {
   /** True at the Daily limit, like the message box. */
-  disabled?: boolean;
+  disabled: boolean;
   /** Called with true while recording or transcribing, so Send can wait. */
-  onBusyChange?: (busy: boolean) => void;
+  onBusyChange: (busy: boolean) => void;
   /** Called with a one-line message, or null when a new attempt starts. */
-  onError?: (message: string | null) => void;
-  /** The message box, so the text lands at its cursor. Without it, at the end. */
-  textareaRef?: RefObject<HTMLTextAreaElement | null>;
+  onError: (message: string | null) => void;
+  /** The message box, so the text lands at its cursor. */
+  textareaRef: RefObject<HTMLTextAreaElement | null>;
 };
 
 const noSubscription = () => () => {};
@@ -80,12 +80,12 @@ export function DictationButton({
     if (caret !== null) {
       caretAfter.current = null;
       // No focus(): a phone's keyboard stays closed.
-      textareaRef?.current?.setSelectionRange(caret, caret);
+      textareaRef.current?.setSelectionRange(caret, caret);
     }
   }, [textInput.value, textareaRef]);
 
   useEffect(() => {
-    onBusyChange?.(phase !== "idle");
+    onBusyChange(phase !== "idle");
   }, [phase, onBusyChange]);
 
   useEffect(() => {
@@ -125,32 +125,32 @@ export function DictationButton({
       const { text } = (await response.json()) as { text: string };
       if (text) {
         const before = current.current;
-        const box = textareaRef?.current;
+        const box = textareaRef.current;
         const result = insertAt(
           before,
-          box ? box.selectionStart : before.length,
-          box ? box.selectionEnd : before.length,
+          box?.selectionStart ?? before.length,
+          box?.selectionEnd ?? before.length,
           text,
         );
-        if (box) caretAfter.current = result.caret;
+        caretAfter.current = result.caret;
         textInput.setInput(result.text);
       }
     } catch {
-      onError?.(TRANSCRIBE_FAILED);
+      onError(TRANSCRIBE_FAILED);
     } finally {
       setPhase("idle");
     }
   }
 
   async function start() {
-    onError?.(null);
+    onError(null);
     setPhase("starting");
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
       if (!mounted.current) return;
-      onError?.(ACCESS_NEEDED);
+      onError(ACCESS_NEEDED);
       setPhase("idle");
       return;
     }
