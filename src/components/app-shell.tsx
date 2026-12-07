@@ -16,12 +16,12 @@ type AppShellProps = {
   defaultOpen: boolean;
   homeHref: string;
   /** Shown under the logo, such as navigation links. */
-  header?: ReactNode;
-  content?: ReactNode;
+  header: ReactNode;
+  content: ReactNode;
   /** The sidebar's footer, such as the account menu. */
-  footer?: ReactNode;
+  footer: ReactNode;
   /** Where the page is, in the top bar beside the sidebar toggle. */
-  breadcrumb?: ReactNode;
+  breadcrumb: ReactNode;
   children: ReactNode;
 };
 
@@ -46,18 +46,14 @@ export function AppShell({
           {header}
         </SidebarHeader>
         <SidebarContent>{content}</SidebarContent>
-        {footer && <SidebarFooter>{footer}</SidebarFooter>}
+        <SidebarFooter>{footer}</SidebarFooter>
         <SidebarRail />
       </Sidebar>
       <SidebarInset className="h-svh min-w-0">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
           <SidebarTrigger className="-ml-1" />
-          {breadcrumb && (
-            <>
-              <div aria-hidden className="mr-1 h-4 w-px shrink-0 bg-border" />
-              {breadcrumb}
-            </>
-          )}
+          <div aria-hidden className="mr-1 h-4 w-px shrink-0 bg-border" />
+          {breadcrumb}
         </header>
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           {children}
