@@ -4,9 +4,9 @@ import { briefPath } from "@/features/brief/domain/brief-paths";
 import { isIntakeDone } from "@/features/brief/domain/intake";
 import type { BriefFields } from "@/features/brief/types";
 import {
+  loadBrief,
   loadOldExams,
   loadTopics,
-  loadFields,
   openBrief,
 } from "@/features/brief/server/brief-store";
 import { loadExamScopes } from "@/features/brief/server/exam-scopes";
@@ -39,13 +39,7 @@ export async function getBrief(
 
 async function loadPanelData(supabase: Supabase, courseId: string) {
   const [brief, excluded, exams, topics, scopes, reserved] = await Promise.all([
-    supabase
-      .from("briefs")
-      .select(
-        "exam_date, goal, open_book, formula_sheet, calculator, scope_confirmed, notes, notes_updated_at, reserved_exam_answered",
-      )
-      .eq("course_id", courseId)
-      .single(),
+    loadBrief(supabase, courseId),
     supabase
       .from("brief_excluded_materials")
       .select("material_id, materials(id, name, created_at)")
@@ -55,17 +49,8 @@ async function loadPanelData(supabase: Supabase, courseId: string) {
     loadExamScopes(supabase, courseId),
     loadReservedExams(supabase, courseId),
   ]);
-  if (brief.error) failed("Loading the Brief", brief.error);
+  if (!brief) throw new Error("Loading the Brief failed: it does not exist");
   if (excluded.error) failed("Loading the excluded Materials", excluded.error);
-  const { data } = brief;
-  const fields: BriefFields = {
-    examDate: data.exam_date,
-    goal: data.goal as BriefFields["goal"],
-    openBook: data.open_book,
-    formulaSheet: data.formula_sheet,
-    calculator: data.calculator,
-    scopeConfirmed: data.scope_confirmed,
-  };
   const excludedMaterials = excluded.data
     .flatMap((row) => row.materials ?? [])
     .toSorted((a, b) => a.created_at.localeCompare(b.created_at))
@@ -75,20 +60,16 @@ async function loadPanelData(supabase: Supabase, courseId: string) {
       href: materialChunksPath(courseId, id),
     }));
   return {
-    fields,
-    notes: data.notes,
-    notesUpdatedAt: data.notes_updated_at,
+    fields: brief.fields,
+    notes: brief.notes,
+    notesUpdatedAt: brief.notesUpdatedAt,
     excludedMaterials,
     oldExams: exams,
     examScopes: scopes.flatMap(({ topicId, scope, words }) => {
       const topic = topics.find(({ id }) => id === topicId);
       return topic ? [{ name: topic.name, scope, words }] : [];
     }),
-    reservedExams: reservedExamList(
-      exams,
-      data.reserved_exam_answered,
-      reserved,
-    ),
+    reservedExams: reservedExamList(exams, brief.reservedAnswered, reserved),
   };
 }
 
@@ -219,5 +200,6 @@ export async function getReservedExams(
 export async function getIntakeDone(courseId: string): Promise<boolean> {
   if (!z.uuid().safeParse(courseId).success) return false;
   if (!(await getUser())) return false;
-  return isIntakeDone(await loadFields(await createClient(), courseId));
+  const brief = await loadBrief(await createClient(), courseId);
+  return isIntakeDone(brief?.fields ?? null);
 }

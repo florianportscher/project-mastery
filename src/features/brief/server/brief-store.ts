@@ -167,18 +167,12 @@ export async function saveMessage(
 
 type BriefUpdate = Database["public"]["Tables"]["briefs"]["Update"];
 
-export async function loadFields(
-  supabase: Supabase,
-  courseId: string,
-): Promise<BriefFields | null> {
-  return (await loadBrief(supabase, courseId))?.fields ?? null;
-}
-
-async function loadBrief(supabase: Supabase, courseId: string) {
+/** The Course's Brief without its messages; null when it has none. */
+export async function loadBrief(supabase: Supabase, courseId: string) {
   const { data, error } = await supabase
     .from("briefs")
     .select(
-      "exam_date, goal, open_book, formula_sheet, calculator, scope_confirmed, notes, reserved_exam_answered",
+      "exam_date, goal, open_book, formula_sheet, calculator, scope_confirmed, notes, notes_updated_at, reserved_exam_answered",
     )
     .eq("course_id", courseId)
     .maybeSingle();
@@ -195,6 +189,7 @@ async function loadBrief(supabase: Supabase, courseId: string) {
   return {
     fields,
     notes: data.notes,
+    notesUpdatedAt: data.notes_updated_at,
     reservedAnswered: data.reserved_exam_answered === true,
   };
 }
@@ -282,11 +277,11 @@ export async function loadContext(
     name,
     excluded: excluded.includes(id),
   }));
-  const { reservedAnswered, ...rest } = brief;
   return {
-    ...rest,
+    fields: brief.fields,
+    notes: brief.notes,
     reservedExam: {
-      answered: reservedAnswered,
+      answered: brief.reservedAnswered,
       examIds: foundExams.filter((exam) => exam.reserved).map(({ id }) => id),
     },
     materials: briefMaterials,
