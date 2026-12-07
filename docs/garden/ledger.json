@@ -164,6 +164,36 @@
         "tests": 20,
         "coverage": 78
       }
+    },
+    "auth": {
+      "commit": "1d2755a5e0d65abaab6341d8edbfea65cc5ffc90",
+      "date": "2026-12-07",
+      "measure": {
+        "files": 19,
+        "loc": 907,
+        "exports": 9,
+        "usedOutside": 9,
+        "knip": 0,
+        "clones": 0,
+        "complex": 0,
+        "tests": 61,
+        "coverage": 92
+      }
+    },
+    "tools": {
+      "commit": "1d2755a5e0d65abaab6341d8edbfea65cc5ffc90",
+      "date": "2026-12-07",
+      "measure": {
+        "files": 54,
+        "loc": 8444,
+        "exports": 250,
+        "usedOutside": 0,
+        "knip": 0,
+        "clones": 0,
+        "complex": 32,
+        "tests": 321,
+        "coverage": 49
+      }
     }
   },
   "rejected": [
