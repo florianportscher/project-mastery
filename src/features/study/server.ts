@@ -3,8 +3,7 @@
 // knowledge-map feature, Priorities through priorities, the exam facts
 // through brief and chunks through ingestion. It owns the attempts log, the
 // FSRS cards replayed from it, the ranking and plan scope derived on read,
-// and the Memory the AI keeps per Course. The instructions, which are pure,
-// live in `index.ts`.
+// and the Memory the AI keeps per Course.
 import "server-only";
 
 // Also here for the Chat's reply settings: `index.ts` loads the Memory card,
