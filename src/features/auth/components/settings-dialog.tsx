@@ -52,8 +52,17 @@ export function SettingsDialog({
     });
   }
 
+  // The save status belongs to one visit; the section is kept across visits.
+  function changeOpen(next: boolean) {
+    if (!next) {
+      setError(undefined);
+      setSaved(false);
+    }
+    onOpenChange(next);
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className="h-[min(36rem,calc(100dvh-2rem))] gap-0 overflow-hidden p-0 sm:max-w-3xl">
         <DialogDescription className="sr-only">
           Your account, how the app looks and your usage.
