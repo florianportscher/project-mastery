@@ -194,6 +194,36 @@
         "tests": 321,
         "coverage": 49
       }
+    },
+    "dictation": {
+      "commit": "8650361206c05ebd0dad6643408fedfafffdb549",
+      "date": "2026-12-07",
+      "measure": {
+        "files": 6,
+        "loc": 284,
+        "exports": 3,
+        "usedOutside": 2,
+        "knip": 0,
+        "clones": 0,
+        "complex": 1,
+        "tests": 18,
+        "coverage": 91
+      }
+    },
+    "brief": {
+      "commit": "8650361206c05ebd0dad6643408fedfafffdb549",
+      "date": "2026-12-07",
+      "measure": {
+        "files": 22,
+        "loc": 1814,
+        "exports": 17,
+        "usedOutside": 17,
+        "knip": 0,
+        "clones": 0,
+        "complex": 1,
+        "tests": 76,
+        "coverage": 94
+      }
     }
   },
   "rejected": [
