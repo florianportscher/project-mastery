@@ -14,8 +14,8 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { Spinner } from "@/components/ui/spinner";
 import { insertAt } from "@/features/dictation/domain/insert-at";
+import { MAX_DICTATION_SECONDS } from "@/features/dictation/domain/limits";
 
-const MAX_SECONDS = 120;
 const TRANSCRIBE_FAILED = "Couldn't transcribe that. Try again.";
 const ACCESS_NEEDED =
   "Microphone access is needed to dictate. Allow it for this site and try again.";
@@ -94,7 +94,7 @@ export function DictationButton({
     const timer = setInterval(() => {
       const elapsed = Math.floor((Date.now() - started) / 1000);
       setSeconds(elapsed);
-      if (elapsed >= MAX_SECONDS) recorder.current?.stop();
+      if (elapsed >= MAX_DICTATION_SECONDS) recorder.current?.stop();
     }, 500);
     return () => clearInterval(timer);
   }, [phase]);
