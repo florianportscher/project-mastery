@@ -3,7 +3,6 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { AnswerField } from "@/components/answer-field";
 import { Markdown } from "@/components/markdown";
 import {
   AlertDialog,
@@ -16,6 +15,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { AnswerField } from "@/features/study/components/answer-field";
 import {
   countdownText,
   useCountdown,
