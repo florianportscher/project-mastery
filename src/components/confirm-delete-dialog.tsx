@@ -58,6 +58,8 @@ export function ConfirmDeleteDialog({
     <AlertDialog
       open={open}
       onOpenChange={(next) => {
+        // Escape, like Cancel, waits for the deletion.
+        if (isPending) return;
         setError(null);
         onOpenChange(next);
       }}
