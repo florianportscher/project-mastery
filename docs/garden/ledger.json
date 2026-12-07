@@ -31,11 +31,11 @@
       }
     },
     "supabase": {
-      "commit": "04c1d4bd6fbe434e63fc934d90fcb52396093c93",
-      "date": "2026-11-23",
+      "commit": "4537abb758fc0c00a98cf26c064323bdb1f38fa1",
+      "date": "2026-12-07",
       "measure": {
-        "files": 92,
-        "loc": 8601,
+        "files": 100,
+        "loc": 8919,
         "exports": 0,
         "usedOutside": 0,
         "knip": 0,
@@ -61,17 +61,17 @@
       }
     },
     "ingestion": {
-      "commit": "8cbe83b692e5de4fe2bc6cb854da679085eda979",
-      "date": "2026-11-23",
+      "commit": "4537abb758fc0c00a98cf26c064323bdb1f38fa1",
+      "date": "2026-12-07",
       "measure": {
-        "files": 24,
-        "loc": 1723,
-        "exports": 17,
-        "usedOutside": 16,
+        "files": 25,
+        "loc": 1754,
+        "exports": 18,
+        "usedOutside": 17,
         "knip": 0,
         "clones": 0,
-        "complex": 1,
-        "tests": 93,
+        "complex": 2,
+        "tests": 102,
         "coverage": 92
       }
     },
