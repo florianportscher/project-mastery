@@ -48,6 +48,15 @@ describe("quotedDiffLines", () => {
     const diff = `diff --git a/n.md b/n.md\n--- a/n.md\n+++ b/n.md\n@@ -0,0 +1,2 @@\n+fine\n++ ${material}\n`;
     expect(quotedDiffLines(diff, known)).toEqual(["n.md:2"]);
   });
+
+  it("finds a quote that added lines break over lines, as check-text does", () => {
+    const [first, second] = [
+      "Die Eigenwerte einer Matrix sind",
+      "die Nullstellen des charakteristischen Polynoms",
+    ];
+    const diff = `diff --git a/n.md b/n.md\n--- a/n.md\n+++ b/n.md\n@@ -3,0 +4,2 @@\n+${first}\n+${second}\n`;
+    expect(quotedDiffLines(diff, known)).toEqual(["n.md:4"]);
+  });
 });
 
 describe("loadFingerprints", () => {
