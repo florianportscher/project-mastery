@@ -32,6 +32,14 @@ describe("materialLanguageAndNotes", () => {
       ]).notes,
     ).toHaveLength(MAX_NOTES_CHARS);
   });
+
+  test("cuts long notes between characters, never inside one", () => {
+    // 𝔽 is two UTF-16 code units; half of it is no text Postgres stores.
+    const notes = `${"n".repeat(MAX_NOTES_CHARS - 1)}𝔽 is a field.`;
+    expect(
+      materialLanguageAndNotes([{ language: "English", notes }]).notes,
+    ).toBe(`${"n".repeat(MAX_NOTES_CHARS - 1)}𝔽`);
+  });
 });
 
 describe("courseLanguageWithSource", () => {
