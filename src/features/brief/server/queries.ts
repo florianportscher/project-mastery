@@ -1,8 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { briefPath } from "@/features/brief/domain/brief-paths";
-import { isIntakeDone } from "@/features/brief/domain/intake";
-import type { BriefFields } from "@/features/brief/types";
+import { isIntakeDone, type OldExam } from "@/features/brief/domain/intake";
 import {
   loadBrief,
   loadOldExams,
@@ -10,7 +9,11 @@ import {
   openBrief,
 } from "@/features/brief/server/brief-store";
 import { loadExamScopes } from "@/features/brief/server/exam-scopes";
-import type { BriefWithMessages, ExamFacts } from "@/features/brief/types";
+import type {
+  BriefFields,
+  BriefWithMessages,
+  ExamFacts,
+} from "@/features/brief/types";
 import { materialChunksPath } from "@/features/courses/server";
 import { getUser, requireUser } from "@/lib/auth/user";
 import { failed } from "@/lib/supabase/failed";
@@ -78,7 +81,7 @@ async function loadPanelData(supabase: Supabase, courseId: string) {
  * when they keep none.
  */
 function reservedExamList(
-  exams: Awaited<ReturnType<typeof loadOldExams>>,
+  exams: OldExam[],
   answered: boolean,
   reserved: Awaited<ReturnType<typeof loadReservedExams>>,
 ): BriefWithMessages["reservedExams"] {

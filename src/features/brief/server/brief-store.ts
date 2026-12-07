@@ -208,7 +208,7 @@ async function loadFoundExams(
   supabase: Supabase,
   courseId: string,
 ): Promise<BriefExam[]> {
-  const rows = await allRows("Loading the exams", (from, to) =>
+  return allRows("Loading the exams", (from, to) =>
     supabase
       .from("exams")
       .select("id, name, confirmed, asked, reserved")
@@ -217,7 +217,6 @@ async function loadFoundExams(
       .order("id")
       .range(from, to),
   );
-  return rows;
 }
 
 /** The Course's Topic tree in tree order, each Topic with its depth. */
