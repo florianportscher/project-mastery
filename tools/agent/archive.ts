@@ -454,13 +454,13 @@ const manifestFile = (caseId: string, env: Env) =>
 
 /** A case's manifest, read from the cases repo. */
 export function readManifest(caseId: string, env: Env): Manifest {
+  let text: string;
   try {
-    return JSON.parse(
-      readFileSync(manifestFile(caseId, env), "utf8"),
-    ) as Manifest;
+    text = readFileSync(manifestFile(caseId, env), "utf8");
   } catch {
     throw new AgentError(`No case ${caseId}.`);
   }
+  return JSON.parse(text) as Manifest;
 }
 
 /** Writes a case's manifest, commits it as `message` and pushes the cases repo's `main`. */

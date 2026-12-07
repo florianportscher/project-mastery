@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useState } from "react";
 import type { ReactNode } from "react";
 import { SettingsDialog } from "@/features/auth/components/settings-dialog";
 
@@ -34,10 +34,7 @@ export function SettingsProvider({
   children,
 }: Account & { children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const settings = useMemo(
-    () => ({ email, displayName, openSettings: () => setOpen(true) }),
-    [email, displayName],
-  );
+  const settings = { email, displayName, openSettings: () => setOpen(true) };
 
   return (
     <SettingsContext.Provider value={settings}>

@@ -65,7 +65,6 @@ function toMessageCode(error: AuthError): LoginMessageCode {
     case "weak_password":
       return "weak-password";
     case "user_already_exists":
-    case "email_exists":
       return "account-exists";
     case "over_request_rate_limit":
     case "over_email_send_rate_limit":
@@ -125,8 +124,6 @@ export async function signUp(
     ...input.data,
     options: { emailRedirectTo: confirmUrl(origin, next) },
   });
-  // Supabase refuses an address whose account is confirmed
-  // (`user_already_exists`), which the form names: its API tells anyone so.
   if (error) return authFailure(error, email);
 
   return { ok: true, data: undefined, email: input.data.email };
