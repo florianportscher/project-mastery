@@ -1,7 +1,7 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport } from "ai";
+import { DefaultChatTransport, isToolUIPart } from "ai";
 import { CircleAlertIcon, RotateCcwIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -23,7 +23,7 @@ import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Markdown } from "@/components/markdown";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { messageText } from "@/lib/ai/reply";
+import { emptyReplyMessage, messageText } from "@/lib/ai/reply";
 import { DictationButton } from "@/features/dictation";
 import { withNewStaticMessages } from "@/features/brief/domain/static-messages";
 import {
@@ -92,6 +92,13 @@ export function Brief({ brief, dailyLimit: initialDailyLimit }: BriefProps) {
   // A reply that only saved answers has no text: it shows while it streams.
   const isShown = (message: BriefUIMessage) =>
     messageText(message.parts) !== "" || (message === lastMessage && isBusy);
+  // A reply with neither text nor saved answers fails like one that errored;
+  // the server does not store it.
+  const emptyReply =
+    status === "ready" &&
+    lastMessage?.role === "assistant" &&
+    messageText(lastMessage.parts) === "" &&
+    !lastMessage.parts.some(isToolUIPart);
 
   async function handleSubmit({ text }: { text: string }) {
     if (text.trim() === "" || isBusy || limitReached) {
@@ -134,10 +141,12 @@ export function Brief({ brief, dailyLimit: initialDailyLimit }: BriefProps) {
             <Shimmer className="text-sm">Thinking…</Shimmer>
           )}
           {/* At the limit, the notice below explains the refusal. */}
-          {error && !limitReached && (
+          {(error || emptyReply) && !limitReached && (
             <Alert variant="destructive">
               <CircleAlertIcon />
-              <AlertDescription>{error.message}</AlertDescription>
+              <AlertDescription>
+                {error?.message ?? emptyReplyMessage}
+              </AlertDescription>
               <AlertAction>
                 <Button
                   size="sm"

@@ -83,6 +83,9 @@ function isRateLimited(error: unknown): boolean {
 /** A tool call the model got wrong, as the AI SDK names it in a string. */
 const TOOL_CALL_ERROR = /^AI_(InvalidToolInputError|NoSuchToolError): /;
 
+/** What the Student sees when a reply ends with nothing to show. */
+export const emptyReplyMessage = "The AI sent no answer. Try again.";
+
 /**
  * The error the Student sees when a reply fails mid-stream. A tool call the
  * model got wrong keeps its own message: it is stored as the tool's error and

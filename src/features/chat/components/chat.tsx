@@ -73,6 +73,7 @@ import {
   refreshDailyLimitStatus,
   type DailyLimitStatus,
 } from "@/features/usage";
+import { emptyReplyMessage } from "@/lib/ai/reply";
 
 type ChatProps = {
   /**
@@ -115,8 +116,6 @@ type ChatProps = {
   /** A developer's own row of controls above the messages. */
   developerAction?: ReactNode;
 };
-
-const emptyReplyMessage = "The AI sent no answer. Try again.";
 
 /**
  * A Chat with the AI: the messages, streamed replies and the message input.
