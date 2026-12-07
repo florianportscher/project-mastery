@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   type DragEvent,
+  type ReactNode,
   useEffect,
   useMemo,
   useRef,
@@ -64,6 +65,8 @@ type MaterialsProps = {
   materials: MaterialListItem[];
   /** In how many Chats a Material is attached, for its delete warning. */
   countMaterialChats: CountMaterialChats;
+  /** Shown under the header, such as the state of the map build. */
+  status?: ReactNode;
 };
 
 /**
@@ -77,6 +80,7 @@ export function Materials({
   developer,
   materials,
   countMaterialChats,
+  status,
 }: MaterialsProps) {
   const listedIds = useMemo(
     () => new Set(materials.map((material) => material.id)),
@@ -101,7 +105,7 @@ export function Materials({
   return (
     <div
       className={cn(
-        "mx-auto flex w-full max-w-4xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6",
+        "mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6",
         dragging && "rounded-xl bg-muted/50 ring-2 ring-primary ring-inset",
       )}
       onDragOver={(event) => {
@@ -117,6 +121,7 @@ export function Materials({
       onDrop={handleDrop}
     >
       <PageHeader
+        level={2}
         title="Materials"
         description="Slides, scripts, exercise sheets and old exams the AI teaches you from."
         actions={
@@ -140,6 +145,8 @@ export function Materials({
           </>
         }
       />
+
+      {status}
 
       {uploads.length > 0 && (
         <ul aria-label="Uploads" className="flex flex-col gap-2">

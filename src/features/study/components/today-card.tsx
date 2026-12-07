@@ -152,7 +152,7 @@ export function TodayCard({
       <CardContent className="flex flex-col gap-2 px-4 text-sm">
         {body}
         {ready && (buttons.length > 0 || showMock) && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {buttons.length > 0 && (
               <StartButtons
                 messages={buttons}

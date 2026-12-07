@@ -148,7 +148,7 @@ test("the sidebar's Setup leads to the Materials tab", async ({
 
   await expect(page).toHaveURL(`/courses/${course.id}/materials`);
   await expect(
-    page.getByRole("heading", { name: "Materials", level: 1 }),
+    page.getByRole("heading", { name: "Materials", level: 2, exact: true }),
   ).toBeVisible();
 });
 

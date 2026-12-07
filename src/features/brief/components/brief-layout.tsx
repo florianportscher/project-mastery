@@ -29,7 +29,7 @@ export function BriefLayout({
   const isWide = useIsWide();
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+    <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col sm:px-2 lg:flex-row">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col pt-4">
         {/* Hidden up to hydration on wide screens, so it never flashes. */}
         <div className="flex px-4 pb-2 lg:hidden">
@@ -58,7 +58,7 @@ export function BriefLayout({
       {isWide && (
         <aside
           aria-label="Brief data"
-          className="h-full w-96 shrink-0 overflow-y-auto border-l"
+          className="h-full w-80 shrink-0 overflow-y-auto border-l"
         >
           {panel}
         </aside>

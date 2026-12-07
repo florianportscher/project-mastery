@@ -12,7 +12,7 @@ import {
   type ReactFlowProps,
 } from "@xyflow/react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ZoomControls } from "./zoom-controls";
+import { FIT_VIEW, ZoomControls } from "./zoom-controls";
 
 export function Handles({ source = true }: { source?: boolean }) {
   return (
@@ -85,6 +85,7 @@ export function FlowCanvas({
       nodesConnectable={false}
       elementsSelectable={false}
       fitView
+      fitViewOptions={FIT_VIEW}
       minZoom={0.1}
       proOptions={{ hideAttribution: true }}
       className="rounded-xl border"

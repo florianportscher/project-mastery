@@ -5,6 +5,9 @@ import { MaximizeIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 
+/** Fitting never zooms past 100%, so a map of one or two Topics keeps its normal size. */
+export const FIT_VIEW = { maxZoom: 1 };
+
 export function ZoomControls() {
   const { zoomIn, zoomOut, fitView } = useReactFlow();
   return (
@@ -30,7 +33,7 @@ export function ZoomControls() {
           variant="outline"
           size="icon"
           aria-label="Fit the map to the view"
-          onClick={() => void fitView()}
+          onClick={() => void fitView(FIT_VIEW)}
         >
           <MaximizeIcon />
         </Button>

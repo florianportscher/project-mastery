@@ -76,7 +76,7 @@ export function BriefPanel({
 }) {
   return (
     <div className="flex flex-col divide-y px-5">
-      <h1 className="sr-only">Brief data</h1>
+      <h2 className="sr-only">Brief data</h2>
       <Section title="Exam">
         <ExamFacts fields={brief.fields} reservedExams={brief.reservedExams} />
       </Section>
