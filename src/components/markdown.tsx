@@ -13,6 +13,20 @@ const markdownPlugins = {
   math: createMathPlugin({ singleDollarTextMath: true }),
 };
 
+/**
+ * How streamed words appear: each fades in softly, one after another, so a
+ * large chunk from the network reads as a smooth flow instead of a block that
+ * drops in. The backlog cap lets that cascade trail the stream by up to a
+ * second before it catches up.
+ */
+const streamAnimation = {
+  animation: "fadeIn",
+  duration: 600,
+  easing: "ease-out",
+  stagger: 30,
+  maxBacklogMs: 1000,
+} as const;
+
 type MarkdownProps = {
   /** Markdown source, possibly incomplete while it streams in. */
   children: string;
@@ -42,7 +56,7 @@ export function Markdown({
       )}
       plugins={markdownPlugins}
       components={components}
-      animated
+      animated={streamAnimation}
       isAnimating={streaming}
     >
       {children}
