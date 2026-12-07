@@ -134,6 +134,36 @@
         "tests": 12,
         "coverage": null
       }
+    },
+    "priorities": {
+      "commit": "4af92d2c13a143ffd04f0415bcffcb6fd021c4a3",
+      "date": "2026-12-07",
+      "measure": {
+        "files": 3,
+        "loc": 233,
+        "exports": 2,
+        "usedOutside": 2,
+        "knip": 0,
+        "clones": 0,
+        "complex": 1,
+        "tests": 12,
+        "coverage": 99
+      }
+    },
+    "components": {
+      "commit": "4af92d2c13a143ffd04f0415bcffcb6fd021c4a3",
+      "date": "2026-12-07",
+      "measure": {
+        "files": 15,
+        "loc": 988,
+        "exports": 18,
+        "usedOutside": 13,
+        "knip": 0,
+        "clones": 0,
+        "complex": 1,
+        "tests": 20,
+        "coverage": 78
+      }
     }
   },
   "rejected": [
