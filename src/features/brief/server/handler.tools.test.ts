@@ -95,6 +95,33 @@ describe("a tool result", () => {
     expect(db.tables.briefs[0]?.reserved_exam_answered).toBe(true);
   });
 
+  test("saveBrief with only unknown ids keeps the old exams and excluded Materials", async () => {
+    seedBrief();
+    foundExam(KLAUSUR_2023).confirmed = true;
+    foundExam(KLAUSUR_2023).reserved = true;
+    db.tables.brief_excluded_materials.push({
+      course_id: COURSE,
+      material_id: OLD_EXAM,
+      owner: STUDENT,
+    });
+    useMockModels({
+      brief: toolModel("saveBrief", {
+        examIds: ["not-an-exam"],
+        excludedMaterialIds: ["not-a-material"],
+      }),
+    });
+
+    await send({ courseId: COURSE, message: userMessage("…") });
+
+    expect(foundExam(KLAUSUR_2023)).toMatchObject({
+      confirmed: true,
+      reserved: true,
+    });
+    expect(db.tables.brief_excluded_materials).toEqual([
+      expect.objectContaining({ material_id: OLD_EXAM }),
+    ]);
+  });
+
   test("saveBrief stores the Course language the Student asked for", async () => {
     seedBrief();
     useMockModels({
