@@ -332,7 +332,7 @@ async function streamReply({
         streamText({
           ...settings,
           messages: withTutorContext(
-            await toModelMessages(messages, materials),
+            await toModelMessages(messages, materials, tutoring.tools),
             tutoring.context,
           ),
           tools: tutoring.tools,

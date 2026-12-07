@@ -26,7 +26,7 @@ const STATUS = {
   skipped: "skipped",
 } as const;
 
-const percent = (value: number) => `${Math.round(value * 100)}%`;
+export const percent = (value: number) => `${Math.round(value * 100)}%`;
 
 const kcLine = (kc: ContextKc) =>
   `${kc.name} (KC id ${kc.id}; ${kc.band}${kc.recallToday === null ? "" : `, recall ${percent(kc.recallToday)}`})`;
