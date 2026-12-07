@@ -243,6 +243,16 @@ export function QuestionCard({
                       )}
                     </p>
                   )}
+                  {verdict?.expected && verdict.expected.length > 0 && (
+                    <div className="text-sm">
+                      <p className="text-xs text-muted-foreground">Expected</p>
+                      <ul className="list-disc pl-5">
+                        {verdict.expected.map((point) => (
+                          <li key={point}>{point}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </li>
               );
             })}

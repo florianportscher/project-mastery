@@ -133,7 +133,7 @@ One graded ask the AI puts to a Student in a Study session, such as a recall que
 _Avoid_: Quiz, prompt, task
 
 **Part**:
-One piece of a Question with its own answer field (short, long, or a choice with a "Why?" field), its own KC and its own verdict: Right, Partly right, Not right or Not answered, with a one-line note. A Part not right or not answered comes back alone as a new Question with the same case.
+One piece of a Question with its own answer field (short, long, or a choice with a "Why?" field), its own KC and its own verdict: Right, Partly right, Not right or Not answered, with a one-line note. Each Part has an expected answer of one to three points, which the AI writes before it asks and the Student sees once the Part is graded. A Part not right or not answered comes back later, after another task, on a new case.
 _Avoid_: Sub-question, item
 
 **Mock exam**:

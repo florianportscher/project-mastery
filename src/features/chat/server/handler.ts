@@ -21,6 +21,7 @@ import {
   chatNotFoundMessage,
   chatRequestSchema,
 } from "@/features/chat/schemas";
+import { hideExpectedInStream } from "@/features/chat/domain/hide-expected";
 import {
   cancelReply,
   createChat,
@@ -372,92 +373,100 @@ async function streamReply({
   };
 
   return createUIMessageStreamResponse({
-    stream: withBusyNotice(
-      toUIMessageStream<ToolSet, ChatUIMessage>({
-        // A call the Gateway's per-minute limit refused before the reply had
-        // content is tried once more.
-        stream: retryRateLimited(
-          async () => (await startReply()).stream,
-          () => announceBusy(),
-        ),
-        originalMessages: messages,
-        generateMessageId: () => replyId,
-        messageMetadata: ({ part }) =>
-          // The context goes on `start`, before any tool call, so a streaming
-          // reply can show it at once.
-          part.type === "start"
-            ? { modelId, tutorContext: tutoring.context }
-            : part.type === "finish-step"
-              ? { modelId }
-              : part.type === "finish"
-                ? { usage: replyUsage(modelId, tokenUsage(part.totalUsage)) }
-                : undefined,
-        onError: chatReplyErrorMessage,
-        // Runs before the response ends, so the client sees the recorded usage
-        // once the reply has finished.
-        onEnd: async ({ responseMessage, isAborted, isCancelled, outcome }) => {
-          const stopped = isAborted || isCancelled === true;
-          await recordReplyUsage(supabase, {
-            task: "chat",
-            modelId,
-            reported: reportedUsage,
-            input: [
-              settings.instructions,
-              contextText,
-              ...messages.map(({ parts }) => messageText(parts)),
-            ].join("\n"),
-            output: messageText(responseMessage.parts),
-            files: sentMaterials(messages, materials),
-            chatId: chat.id,
-            replyId,
-          });
-
-          if (outcome.status === "failed") return;
-          // A stopped reply with nothing to show is dropped; one with a
-          // finished tool call is kept, as the call's rows (a question, its
-          // grading) are stored and its card reads them from the reply.
-          if (
-            stopped &&
-            messageText(responseMessage.parts) === "" &&
-            !responseMessage.parts.some(
-              (part) => isToolUIPart(part) && part.state === "output-available",
-            )
-          ) {
-            return;
-          }
-          try {
-            const kept = await saveReply(
-              supabase,
-              chat.id,
-              history.at(-1)!.id,
-              {
-                ...responseMessage,
-                id: replyId,
-                metadata: {
-                  modelId,
-                  tutorContext: tutoring.context,
-                  ...(stopped && { stopped }),
-                },
-              },
-            );
-            if (!kept) return;
-          } catch (error) {
-            console.error("Saving the Chat reply failed:", error);
-            return;
-          }
-
-          // After the first reply, before the response ends, so the client
-          // can show the title once the reply has finished.
-          if (chat.title === null) {
-            await titleChat(supabase, {
+    stream: hideExpectedInStream(
+      withBusyNotice(
+        toUIMessageStream<ToolSet, ChatUIMessage>({
+          // A call the Gateway's per-minute limit refused before the reply had
+          // content is tried once more.
+          stream: retryRateLimited(
+            async () => (await startReply()).stream,
+            () => announceBusy(),
+          ),
+          originalMessages: messages,
+          generateMessageId: () => replyId,
+          messageMetadata: ({ part }) =>
+            // The context goes on `start`, before any tool call, so a streaming
+            // reply can show it at once.
+            part.type === "start"
+              ? { modelId, tutorContext: tutoring.context }
+              : part.type === "finish-step"
+                ? { modelId }
+                : part.type === "finish"
+                  ? { usage: replyUsage(modelId, tokenUsage(part.totalUsage)) }
+                  : undefined,
+          onError: chatReplyErrorMessage,
+          // Runs before the response ends, so the client sees the recorded usage
+          // once the reply has finished.
+          onEnd: async ({
+            responseMessage,
+            isAborted,
+            isCancelled,
+            outcome,
+          }) => {
+            const stopped = isAborted || isCancelled === true;
+            await recordReplyUsage(supabase, {
+              task: "chat",
+              modelId,
+              reported: reportedUsage,
+              input: [
+                settings.instructions,
+                contextText,
+                ...messages.map(({ parts }) => messageText(parts)),
+              ].join("\n"),
+              output: messageText(responseMessage.parts),
+              files: sentMaterials(messages, materials),
               chatId: chat.id,
-              userId,
-              firstMessage: messageGist(messages[0]?.parts ?? []),
-              courseLanguage: tutoring.context.language?.name,
+              replyId,
             });
-          }
-        },
-      }),
+
+            if (outcome.status === "failed") return;
+            // A stopped reply with nothing to show is dropped; one with a
+            // finished tool call is kept, as the call's rows (a question, its
+            // grading) are stored and its card reads them from the reply.
+            if (
+              stopped &&
+              messageText(responseMessage.parts) === "" &&
+              !responseMessage.parts.some(
+                (part) =>
+                  isToolUIPart(part) && part.state === "output-available",
+              )
+            ) {
+              return;
+            }
+            try {
+              const kept = await saveReply(
+                supabase,
+                chat.id,
+                history.at(-1)!.id,
+                {
+                  ...responseMessage,
+                  id: replyId,
+                  metadata: {
+                    modelId,
+                    tutorContext: tutoring.context,
+                    ...(stopped && { stopped }),
+                  },
+                },
+              );
+              if (!kept) return;
+            } catch (error) {
+              console.error("Saving the Chat reply failed:", error);
+              return;
+            }
+
+            // After the first reply, before the response ends, so the client
+            // can show the title once the reply has finished.
+            if (chat.title === null) {
+              await titleChat(supabase, {
+                chatId: chat.id,
+                userId,
+                firstMessage: messageGist(messages[0]?.parts ?? []),
+                courseLanguage: tutoring.context.language?.name,
+              });
+            }
+          },
+        }),
+      ),
     ),
     // Lets `onEnd` run when the client disconnects mid-reply.
     consumeSseStream: consumeStream,

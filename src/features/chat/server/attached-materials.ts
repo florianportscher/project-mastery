@@ -1,7 +1,13 @@
 import "server-only";
-import { convertToModelMessages, type ModelMessage } from "ai";
+import {
+  convertToModelMessages,
+  getToolName,
+  isToolUIPart,
+  type ModelMessage,
+} from "ai";
 import { modelHistory } from "@/features/chat/domain/model-history";
 import type { ChatUIMessage } from "@/features/chat/types";
+import { askInSchemaOrder } from "@/features/study/server";
 import type { Supabase } from "@/lib/supabase/types";
 import {
   findMaterials,
@@ -130,6 +136,21 @@ function toLoaded(material: StoredMaterial, bytes: Uint8Array): LoadedMaterial {
 }
 
 /**
+ * The history with each `ask` call's arguments in schema order again: the
+ * stored jsonb orders keys shortest first, which put `expected` late.
+ */
+function askArgumentsInOrder(history: ChatUIMessage[]): ChatUIMessage[] {
+  return history.map((message) => ({
+    ...message,
+    parts: message.parts.map((part) =>
+      isToolUIPart(part) && getToolName(part) === "ask"
+        ? { ...part, input: askInSchemaOrder(part.input) }
+        : part,
+    ) as ChatUIMessage["parts"],
+  }));
+}
+
+/**
  * The model messages for a history, cut down as `modelHistory` says: a
  * Material of the newest Student message becomes a file with its current
  * name, and a deleted one a note that it was deleted.
@@ -138,23 +159,26 @@ export function toModelMessages(
   history: ChatUIMessage[],
   materials: Map<string, LoadedMaterial>,
 ): Promise<ModelMessage[]> {
-  return convertToModelMessages<ChatUIMessage>(modelHistory(history), {
-    convertDataPart: (part) => {
-      if (part.type !== "data-material") return undefined;
-      const material = materials.get(part.data.materialId);
-      return material
-        ? {
-            type: "file",
-            data: material.bytes,
-            mediaType: material.mediaType,
-            filename: material.name,
-          }
-        : {
-            type: "text",
-            text: `[The attached file "${part.data.name}" was deleted.]`,
-          };
+  return convertToModelMessages<ChatUIMessage>(
+    askArgumentsInOrder(modelHistory(history)),
+    {
+      convertDataPart: (part) => {
+        if (part.type !== "data-material") return undefined;
+        const material = materials.get(part.data.materialId);
+        return material
+          ? {
+              type: "file",
+              data: material.bytes,
+              mediaType: material.mediaType,
+              filename: material.name,
+            }
+          : {
+              type: "text",
+              text: `[The attached file "${part.data.name}" was deleted.]`,
+            };
+      },
     },
-  });
+  );
 }
 
 /** The Materials sent with a history, once per reference. */

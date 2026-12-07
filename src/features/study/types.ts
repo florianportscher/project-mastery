@@ -299,6 +299,8 @@ export type GradedPart = {
   result: PartResult;
   /** One line on this part, at most 300 characters. */
   note: string;
+  /** What a full answer holds, one to three points; absent for older parts. */
+  expected?: string[];
 };
 
 /** The Student's answer to a part, as a Submit sends it. */

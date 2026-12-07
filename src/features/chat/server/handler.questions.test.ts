@@ -34,6 +34,7 @@ const asking = (kcIds: string[] = [MAP.thrust, MAP.efficiency]) =>
             leadIn: "",
             prompt: "A jet engine.",
             parts: kcIds.map((kcId, index) => ({
+              expected: [`Point ${index + 1}.`],
               prompt: `Part ${index + 1}?`,
               kcId,
               form: "short",
@@ -175,7 +176,13 @@ test("ask stores the parts, a Submit their answers, and grade a result per part 
 test("a rejected ask is called again in the same reply", async () => {
   seedMap();
   const parts = [
-    { prompt: "Why?", kcId: MAP.thrust, form: "short", options: null },
+    {
+      expected: ["Mass flow."],
+      prompt: "Why?",
+      kcId: MAP.thrust,
+      form: "short",
+      options: null,
+    },
   ];
   const ask = (sent: unknown) => [
     {
@@ -296,6 +303,7 @@ test("a choice part stores its options, the picked option and the why; a pick ou
               prompt: "Two cases.",
               parts: [
                 {
+                  expected: ["Median"],
                   prompt: "Which one?",
                   kcId: MAP.thrust,
                   form: "choice",

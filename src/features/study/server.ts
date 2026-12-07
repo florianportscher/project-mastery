@@ -12,6 +12,7 @@ import "server-only";
 export { renderTutorContext } from "./ai/context";
 export { TUTOR_INSTRUCTIONS } from "./ai/instructions";
 export { endsReply, TutorToolError } from "./ai/tools";
+export { askInSchemaOrder } from "./domain/ask-order";
 export { getKcLearning } from "./server/learning";
 export { getExamToReport } from "./server/exam-to-report";
 export { mathRunner } from "./server/math-runner";

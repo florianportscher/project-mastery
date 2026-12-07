@@ -66,6 +66,7 @@ test("a message with a photo answers the whole open Question; a typed one doesn'
   seedMap();
   const chatId = randomUUID();
   const part = {
+    expected: ["Mass flow."],
     prompt: "Why?",
     kcId: MAP.thrust,
     form: "short",
