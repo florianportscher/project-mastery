@@ -70,6 +70,24 @@ export async function storedPageNumbers(
 }
 
 /**
+ * Whether the Material has chunks. They are written in one transaction
+ * after every page is read, so existing ones are complete: a parse started
+ * again after a failed embed keeps them and their vectors.
+ */
+export async function hasChunks(
+  supabase: AdminSupabase,
+  materialId: string,
+): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("chunks")
+    .select("id")
+    .eq("material_id", materialId)
+    .limit(1);
+  if (error) failed("Loading the chunks", error);
+  return data.length > 0;
+}
+
+/**
  * One stored page: read, with the units that start on it and what its read
  * answered about language and notation, or skipped.
  */
@@ -123,13 +141,7 @@ export async function preparePages(
   if (started.error) failed("Starting the parse", started.error);
   // A Retry reads the unreadable pages again, until chunks are stored: they
   // are fixed once stored, and a parse restarted after a failed embed keeps them.
-  const chunks = await supabase
-    .from("chunks")
-    .select("id")
-    .eq("material_id", materialId)
-    .limit(1);
-  if (chunks.error) failed("Loading the chunks", chunks.error);
-  if (chunks.data.length === 0) {
+  if (!(await hasChunks(supabase, materialId))) {
     const cleared = await supabase
       .from("material_pages")
       .delete()
