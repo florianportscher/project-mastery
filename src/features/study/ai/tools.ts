@@ -244,7 +244,7 @@ export function tutorTools(actions: TutorToolActions) {
   return {
     getTopic: tool({
       description:
-        "Read a Topic of this Course before teaching it: its central question, its KCs in order with their description, recall band (new, strong, fading or weak), recall today (0 to 1), what each assumes from outside the Materials and the KCs of the Topic it builds on, its anchors with their band, its Reading sections, up to 5 later Topics that build on it and how many old-exam Exercises test its KCs. The KCs you give in kcIds (all of the Topic's when omitted) come with up to 3 source chunks from the Course's Materials in reading order, each with its Markdown, Material, pages and a link to cite. Without a topicId, it reads the KCs in kcIds alone, with the same facts and source chunks.",
+        "Read a Topic of this Course before teaching it: its central question, its KCs in order with their description, recall band (new, strong, fading or weak), recall today as a percentage, what each assumes from outside the Materials and the KCs of the Topic it builds on, its anchors with their band, its Reading sections, up to 5 later Topics that build on it and how many old-exam Exercises test its KCs. The KCs you give in kcIds (all of the Topic's when omitted) come with up to 3 source chunks from the Course's Materials in reading order, each with its Markdown, Material, pages and a link to cite. Without a topicId, it reads the KCs in kcIds alone, with the same facts and source chunks.",
       inputSchema: getTopicInputSchema,
       toModelOutput: ({ output }) => leanTopic(output),
       execute: async ({ topicId, kcIds }) => {

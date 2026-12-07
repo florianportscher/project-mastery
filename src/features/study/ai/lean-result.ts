@@ -1,11 +1,15 @@
-const percent = (value: number) => `${Math.round(value * 100)}%`;
+import { percent } from "@/features/study/ai/context";
 
 const isEmpty = (value: unknown) =>
   value === null ||
   value === undefined ||
   value === "" ||
-  (Array.isArray(value) && value.length === 0) ||
-  (typeof value === "object" && Object.keys(value).length === 0);
+  (Array.isArray(value) && value.length === 0);
+
+const keyCount = (value: unknown) =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? Object.keys(value).length
+    : -1;
 
 /** `top`: a field of the result itself keeps an empty list or text, which says "none". */
 function lean(value: unknown, top = false): unknown {
@@ -16,7 +20,12 @@ function lean(value: unknown, top = false): unknown {
   return Object.fromEntries(
     Object.entries(value).flatMap(([key, item]) => {
       const kept = lean(item);
-      return kept === null || kept === undefined || (!top && isEmpty(kept))
+      // An object left empty only because its fields were dropped goes too.
+      const emptied = keyCount(kept) === 0 && keyCount(item) > 0;
+      return kept === null ||
+        kept === undefined ||
+        emptied ||
+        (!top && isEmpty(kept))
         ? []
         : [[key, kept]];
     }),

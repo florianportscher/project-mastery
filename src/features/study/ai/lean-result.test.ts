@@ -7,9 +7,9 @@ test("drops null, empty lists and empty texts at any depth, keeps 0 and false", 
       a: null,
       d: 0,
       e: false,
-      f: { g: null, h: [{ i: "", j: 1 }, null], k: { l: [] } },
+      f: { g: null, h: [{ i: "", j: 1 }, null], k: { l: [] }, m: {} },
     }).value,
-  ).toEqual({ d: 0, e: false, f: { h: [{ j: 1 }] } });
+  ).toEqual({ d: 0, e: false, f: { h: [{ j: 1 }], m: {} } });
 });
 
 test("keeps an empty list or text among the result's own fields", () => {
