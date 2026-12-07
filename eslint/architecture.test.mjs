@@ -347,6 +347,12 @@ const cases = {
       expected: ["project/server-action-auth"],
     },
     {
+      name: "a Server Action exported in an export list",
+      file: "src/features/chat/server/actions.ts",
+      code: '"use server";\nasync function act() {\n  return load();\n}\nexport { act };',
+      expected: ["project/server-action-auth"],
+    },
+    {
       name: "awaits inside nested functions do not count as the first await",
       file: "src/features/chat/server/actions.ts",
       code: '"use server";\nexport async function act() {\n  const later = async () => {\n    await load();\n  };\n  await requireUser();\n  return later;\n}',
