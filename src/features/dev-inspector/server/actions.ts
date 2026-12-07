@@ -7,7 +7,7 @@ import {
   sendFlagSchema,
 } from "@/features/dev-inspector/schemas";
 import { isDeveloper } from "@/features/dev-inspector/server/access";
-import { addFlag } from "@/features/dev-inspector/server/flags";
+import { addFlag } from "@/features/dev-inspector/server/developer-flags";
 import { getCallDetail } from "@/features/dev-inspector/server/calls";
 import type { DevCallDetail } from "@/features/dev-inspector/types";
 import { getChunkMarkdown } from "@/features/dev-inspector/server/snapshot";
