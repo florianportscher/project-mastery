@@ -1,6 +1,7 @@
 "use client";
 
 import { createMathPlugin } from "@streamdown/math";
+import { useEffect, useState } from "react";
 import { type Components, Streamdown } from "streamdown";
 import { cn } from "@/lib/utils";
 
@@ -16,16 +17,40 @@ const markdownPlugins = {
 /**
  * How streamed words appear: each fades in softly, one after another, so a
  * large chunk from the network reads as a smooth flow instead of a block that
- * drops in. The backlog cap lets that cascade trail the stream by up to a
- * second before it catches up.
+ * drops in.
  */
 const streamAnimation = {
   animation: "fadeIn",
   duration: 600,
   easing: "ease-out",
   stagger: 30,
-  maxBacklogMs: 1000,
 } as const;
+
+/**
+ * Keeps each word's fade running when the next chunk arrives. Streamdown
+ * re-renders the words it showed before with a 0 ms duration, which ends
+ * their fade at once whenever chunks come faster than it lasts. Important,
+ * because Streamdown's own rule sits outside Tailwind's layers.
+ */
+const keepFading = "[&_[data-sd-animate]]:[animation-duration:600ms]!";
+
+/** How long the last words, with their stagger, take to fade in fully. */
+const FADE_TAIL_MS = 1000;
+
+/**
+ * True while the text streams and for a moment after, so the last words
+ * finish fading instead of appearing at once when the stream ends.
+ */
+function useFading(streaming: boolean) {
+  const [fading, setFading] = useState(streaming);
+  if (streaming && !fading) setFading(true);
+  useEffect(() => {
+    if (streaming || !fading) return;
+    const timer = setTimeout(() => setFading(false), FADE_TAIL_MS);
+    return () => clearTimeout(timer);
+  }, [streaming, fading]);
+  return fading;
+}
 
 type MarkdownProps = {
   /** Markdown source, possibly incomplete while it streams in. */
@@ -48,16 +73,18 @@ export function Markdown({
   className,
   components,
 }: MarkdownProps) {
+  const fading = useFading(streaming);
   return (
     <Streamdown
       className={cn(
         "size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
+        fading && keepFading,
         className,
       )}
       plugins={markdownPlugins}
       components={components}
       animated={streamAnimation}
-      isAnimating={streaming}
+      isAnimating={fading}
     >
       {children}
     </Streamdown>
