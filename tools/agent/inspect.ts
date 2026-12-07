@@ -329,7 +329,8 @@ export const noKeys =
 const asText = (value: unknown) =>
   typeof value === "string" ? value : JSON.stringify(value, null, 2);
 
-const short = (id: string) => id.slice(0, 8);
+/** An id's first 8 characters, as calls are listed and cited. */
+export const short = (id: string) => id.slice(0, 8);
 
 function describeCall(call: Call): string {
   const seconds = call.endTime

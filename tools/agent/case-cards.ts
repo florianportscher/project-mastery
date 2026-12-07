@@ -1,5 +1,5 @@
 import type { UiMessage, UiPart } from "./case-chat";
-import type { Snapshot } from "./inspect";
+import { short, type Snapshot } from "./inspect";
 
 /**
  * What `case cards` prints of an archived Chat: each Question as the Student
@@ -92,7 +92,7 @@ export function cards(
       for (const id of ids) {
         const c = chunkOf.get(id)!;
         lines.push(
-          `--- ${material.get(c.materialId) ?? "Material"}, pages ${c.pageFrom}-${c.pageTo}, chunk ${id.slice(0, 8)}`,
+          `--- ${material.get(c.materialId) ?? "Material"}, pages ${c.pageFrom}-${c.pageTo}, chunk ${short(id)}`,
           markdown.get(id) ?? "(Markdown not available)",
           "",
         );

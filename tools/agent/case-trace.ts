@@ -8,6 +8,7 @@ import {
   type Segment,
   sumSegments,
 } from "./case-trace-cost";
+import { short } from "./inspect";
 
 /**
  * `pnpm case trace <caseId> [--html]`: a Chat's model calls for a human
@@ -233,7 +234,6 @@ function visibleChars(answer: GenAiMessage[]): number {
 
 const partsOf = (m: GenAiMessage): GenAiPart[] =>
   m.parts ?? [{ type: "text", content: m.content }];
-const short = (id: string) => id.slice(0, 8);
 const time = (c: ArchivedCall) => c.startTime.slice(11, 19);
 /** US dollars as US cents, with three significant digits (2.44¢, 0.132¢). */
 const cents = (dollars: number) => {

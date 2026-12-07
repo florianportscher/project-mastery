@@ -6,7 +6,6 @@ import {
   chatFacts,
   replyCallIds,
   scanTable,
-  short,
   type UiMessage,
   type UiPart,
 } from "./case-chat";
@@ -26,6 +25,7 @@ import {
   formatSection,
   SECTIONS,
   type Section,
+  short,
   type Snapshot,
 } from "./inspect";
 
