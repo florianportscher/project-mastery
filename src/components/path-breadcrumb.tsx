@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/breadcrumb";
 
 /** A crumb that always leads somewhere, such as the open Course. */
-export type Crumb = { href: string; label: ReactNode };
+type Crumb = { href: string; label: ReactNode };
 
 /** A part of the app the current path may be in. */
 export type BreadcrumbSection = {
