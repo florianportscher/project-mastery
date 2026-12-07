@@ -149,30 +149,42 @@ export function kcPriorities(input: PriorityInput): Record<string, KcPriority> {
       dependents.set(id, [...(dependents.get(id) ?? []), kc]);
     }
   }
-  const done = new Map<string, { priority: number; reasons: string[] }>();
-  const resolve = (
-    kc: PriorityKc,
-    visiting: Set<string>,
-  ): { priority: number; reasons: string[] } => {
+  /**
+   * `lift`: the Priority its prerequisites are lifted to, and the KC that
+   * needs them. An excluded KC passes on the lift of what builds on it.
+   */
+  type Resolved = {
+    priority: number;
+    reasons: string[];
+    lift: { priority: number; name: string } | null;
+  };
+  const done = new Map<string, Resolved>();
+  const resolve = (kc: PriorityKc, visiting: Set<string>): Resolved => {
     const known = done.get(kc.id);
     if (known) return known;
     const mine = own.get(kc.id) as Own;
-    let best = { priority: 0, from: null as PriorityKc | null };
+    let best: Resolved["lift"] = null;
     visiting.add(kc.id);
     for (const dependent of dependents.get(kc.id) ?? []) {
       if (visiting.has(dependent.id)) continue;
-      const { priority } = resolve(dependent, visiting);
-      if (priority > best.priority) best = { priority, from: dependent };
+      const { lift } = resolve(dependent, visiting);
+      if (lift && lift.priority > (best?.priority ?? 0)) best = lift;
     }
     visiting.delete(kc.id);
     // An excluded KC stays at 0: the Student confirmed it.
-    const result =
-      !mine.excluded && best.from && best.priority > mine.priority
+    const result: Resolved = mine.excluded
+      ? { priority: 0, reasons: mine.reasons, lift: best }
+      : best && best.priority > mine.priority
         ? {
             priority: best.priority,
-            reasons: [...mine.reasons, `Needed for ${best.from.name}`],
+            reasons: [...mine.reasons, `Needed for ${best.name}`],
+            lift: { priority: best.priority, name: kc.name },
           }
-        : { priority: mine.priority, reasons: mine.reasons };
+        : {
+            priority: mine.priority,
+            reasons: mine.reasons,
+            lift: { priority: mine.priority, name: kc.name },
+          };
     done.set(kc.id, result);
     return result;
   };
