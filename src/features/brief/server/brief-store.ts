@@ -332,15 +332,15 @@ export async function saveBrief(
   {
     excludedMaterialIds,
     examIds,
-    askedExamIds = [],
-    language = null,
-    reservedExamIds = null,
+    askedExamIds,
+    language,
+    reservedExamIds,
   }: {
     excludedMaterialIds: string[] | null;
     examIds: string[] | null;
-    askedExamIds?: string[];
-    language?: string | null;
-    reservedExamIds?: string[] | null;
+    askedExamIds: string[];
+    language: string | null;
+    reservedExamIds: string[] | null;
   },
 ): Promise<void> {
   const { data, error } = await supabase.rpc("save_brief", {
