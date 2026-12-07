@@ -1,4 +1,5 @@
 import type { BriefFields } from "@/features/brief/types";
+import type { CourseLanguage } from "@/features/ingestion";
 
 /** The longest a Brief's notes may grow, in characters (the column's check). */
 export const MAX_BRIEF_NOTES_LENGTH = 20_000;
@@ -27,14 +28,6 @@ type ReservedExam = {
   answered: boolean;
   /** The old exams the Student keeps aside, in Course order. */
   examIds: string[];
-};
-
-/** The Course language that the build writes the Knowledge map in. */
-type CourseLanguage = {
-  /** An English name, such as German. */
-  name: string;
-  /** The Student's choice, the Materials' own, or English before any Material is parsed. */
-  source: "chosen" | "materials" | "fallback";
 };
 
 /**
