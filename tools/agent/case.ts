@@ -143,7 +143,7 @@ function toolLine(part: UiPart, names: Map<string, string>): string {
     const kcs = Array.isArray(input.kcIds) ? input.kcIds.length : 0;
     const leadIn = typeof input.leadIn === "string" ? input.leadIn : "";
     const shown = [leadIn, input.prompt].filter(Boolean).join("\n\n");
-    return `  [ask, ${kcs} KCs]${failed}\n${shown.replace(/^/gm, "    ")}`;
+    return `  [ask, ${kcs} KCs]${failed}\n${indent(shown)}`;
   }
   return `  [${name}]${failed} ${clip(JSON.stringify(input), 400)}`;
 }
