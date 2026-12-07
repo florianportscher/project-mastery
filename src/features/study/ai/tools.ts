@@ -174,6 +174,15 @@ const showReadingInputSchema = z.object({
   ),
 });
 
+/** A part of a Question as `ask` stores it. */
+export type PartToAsk = {
+  prompt: string;
+  kcId: string;
+  form: PartForm;
+  options: string[] | null;
+  expected: string[];
+};
+
 /**
  * What the tools do. A refusal, such as an id that is no KC of the Course,
  * throws a `TutorToolError`, whose message the model sees.
@@ -208,13 +217,7 @@ export type TutorToolActions = {
    */
   ask: (question: {
     prompt: string;
-    parts: Array<{
-      prompt: string;
-      kcId: string;
-      form: PartForm;
-      options: string[] | null;
-      expected: string[];
-    }>;
+    parts: PartToAsk[];
     problemId: string | null;
   }) => Promise<{ questionId: string; problem: AskedProblem | null }>;
   /** The newest Question of the Chat's Study session; null without one. */

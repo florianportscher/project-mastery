@@ -1,13 +1,13 @@
 import "server-only";
 import { z } from "zod";
 import { answerKeySchema } from "@/features/knowledge-map/server";
-import type { QuestionToGrade } from "@/features/study/ai/tools";
+import type { PartToAsk, QuestionToGrade } from "@/features/study/ai/tools";
 import type {
   FinalValueCheck,
   KcAttempt,
 } from "@/features/study/domain/grading";
 import type { SessionQuestion } from "@/features/study/domain/tutor-context";
-import type { GradedPart, PartAnswer, PartForm } from "@/features/study/types";
+import type { GradedPart, PartAnswer } from "@/features/study/types";
 import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
 
@@ -54,13 +54,7 @@ export async function insertQuestion(
   question: {
     sessionId: string;
     prompt: string;
-    parts: Array<{
-      prompt: string;
-      kcId: string;
-      form: PartForm;
-      options: string[] | null;
-      expected: string[];
-    }>;
+    parts: PartToAsk[];
     exerciseId: string | null;
     /** The generated Problem it poses, or null; never with an Exercise. */
     problemId: string | null;
