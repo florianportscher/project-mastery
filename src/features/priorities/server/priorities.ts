@@ -55,7 +55,7 @@ async function computePriorities(
         sources: kc.sources,
       };
     }),
-    exercises: map.exercises.map(({ kcs, oldExam }) => ({ kcs, oldExam })),
+    exercises: map.exercises,
     ...chunks,
     excludedMaterialIds,
     examScopes,
