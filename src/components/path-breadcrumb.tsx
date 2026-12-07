@@ -29,16 +29,14 @@ export type BreadcrumbSection = {
   detail?: ReactNode;
 };
 
-/** The section the path is in: an exact match first, then the longest. */
+/** The section the path is in: the longest match, the first of equals. */
 function sectionOf(pathname: string, sections: BreadcrumbSection[]) {
-  const matches = sections.filter(
-    ({ path, exact }) =>
-      pathname === path || (!exact && pathname.startsWith(`${path}/`)),
-  );
-  return (
-    matches.find(({ path }) => path === pathname) ??
-    [...matches].sort((a, b) => b.path.length - a.path.length)[0]
-  );
+  return sections
+    .filter(
+      ({ path, exact }) =>
+        pathname === path || (!exact && pathname.startsWith(`${path}/`)),
+    )
+    .sort((a, b) => b.path.length - a.path.length)[0];
 }
 
 /**
