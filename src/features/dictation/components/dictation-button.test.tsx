@@ -111,6 +111,26 @@ test("a failed transcription shows the error line and leaves the box", async () 
   expect(screen.getByRole("textbox")).toHaveProperty("value", "");
 });
 
+test.each([413, 429])(
+  "a refusal (%i) shows the server's reason",
+  async (status) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response("You've reached today's daily limit.", {
+          status,
+          headers: { "content-type": "text/plain; charset=utf-8" },
+        }),
+      ),
+    );
+    const { onError } = setup();
+    await dictate();
+    expect(onError).toHaveBeenLastCalledWith(
+      "You've reached today's daily limit.",
+    );
+  },
+);
+
 test("a second press while the browser asks for access is ignored", async () => {
   vi.mocked(navigator.mediaDevices.getUserMedia).mockReturnValue(
     new Promise(() => {}),
