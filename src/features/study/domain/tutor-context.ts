@@ -271,6 +271,7 @@ function propose(
           ).length,
           facts: input.topicFacts.get(topic.id) ?? {
             buildingTopics: [],
+            exercises: 0,
             oldExamExercises: 0,
             kcBuildsOn: {},
           },

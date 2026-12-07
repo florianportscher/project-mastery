@@ -30,6 +30,7 @@ test("a Topic's facts: later Topics (at most 5), old-exam Exercises and what eac
   });
   expect(facts.get("t1")).toEqual({
     buildingTopics: ["Topic 2", "Topic 3", "Topic 4", "Topic 5", "Topic 6"],
+    exercises: 2,
     oldExamExercises: 1,
     kcBuildsOn: { b: ["Add"] },
   });

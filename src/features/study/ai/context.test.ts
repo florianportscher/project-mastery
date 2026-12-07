@@ -66,6 +66,7 @@ function build(overrides: Partial<TutorContextInput> = {}) {
         "t1",
         {
           buildingTopics: ["Topic t2", "Topic t3"],
+          exercises: 6,
           oldExamExercises: 4,
           kcBuildsOn: { k2: ["KC k1"] },
         },
@@ -106,11 +107,32 @@ test("a first session proposes the next Topic with its sections, stock and notes
   expect(text).toContain("Reading sections: Lecture 1, p. 2 (section id r1)");
   expect(text).toContain("Unseen Problems: 1");
   expect(text).toContain("Later Topics that build on it: Topic t2, Topic t3");
-  expect(text).toContain("Old-exam Exercises that test its KCs: 4");
+  expect(text).toContain(
+    "Exercises that test its KCs: 6, of them from old exams: 4",
+  );
   expect(text).toContain("KC k2 builds on: KC k1");
   expect(text).toContain("## Topic notes: Topic t1\nMixes up k1 and k2.");
   expect(text).not.toContain("Never shown.");
   expect(text).not.toContain("## Last session");
+});
+
+test("the Exercises line counts all Exercises of the Topic's KCs, also when none test it", () => {
+  const text = render({
+    topicFacts: new Map([
+      [
+        "t1",
+        {
+          buildingTopics: [],
+          exercises: 0,
+          oldExamExercises: 0,
+          kcBuildsOn: {},
+        },
+      ],
+    ]),
+  });
+  expect(text).toContain(
+    "Exercises that test its KCs: 0, of them from old exams: 0",
+  );
 });
 
 test("the dates section names the Course language and where it comes from", () => {
