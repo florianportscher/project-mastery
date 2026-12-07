@@ -44,12 +44,18 @@ export function briefToolActions(
     messages,
     isIntakeDone(context.fields) ? [] : context.foundExams.map(({ id }) => id),
   );
+  // A list of only unknown ids changes nothing (`kept` null): it must not
+  // clear what the Student already has.
   const known = (ids: Iterable<string>) => {
     const set = new Set(ids);
-    return (given: string[] | undefined) => ({
-      kept: given?.filter((id) => set.has(id)) ?? null,
-      unknown: given?.filter((id) => !set.has(id)) ?? [],
-    });
+    return (given: string[] | undefined) => {
+      const kept = given?.filter((id) => set.has(id)) ?? null;
+      const unknown = given?.filter((id) => !set.has(id)) ?? [];
+      return {
+        kept: kept?.length === 0 && unknown.length > 0 ? null : kept,
+        unknown,
+      };
+    };
   };
   const ofMaterials = known(context.materials.map(({ id }) => id));
   const ofExams = known(context.foundExams.map(({ id }) => id));
@@ -77,20 +83,14 @@ export function briefToolActions(
         exams.kept ?? context.exams.map(({ id }) => id),
       );
       const reserved = known(oldExamIds)(given(input.reservedExamIds));
-      // A list of only unknown ids changes nothing: it must not clear the
-      // reservations the Student already has.
-      const reservedKept =
-        reserved.kept?.length === 0 && reserved.unknown.length > 0
-          ? null
-          : reserved.kept;
-      if (reservedKept) fields.reserved_exam_answered = true;
+      if (reserved.kept) fields.reserved_exam_answered = true;
 
       await saveBrief(supabase, courseId, fields, {
         excludedMaterialIds: excluded.kept,
         examIds: exams.kept,
         askedExamIds: asked,
         language: given(input.courseLanguage)?.trim() || null,
-        reservedExamIds: reservedKept,
+        reservedExamIds: reserved.kept,
       });
       const ignored = [
         excluded.unknown.length > 0 &&
