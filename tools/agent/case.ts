@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
-import type { ArchivedCall, Manifest } from "./archive-bundle";
+import { type ArchivedCall, asJson, type Manifest } from "./archive-bundle";
 import {
   chatFacts,
   replyCallIds,
@@ -14,7 +14,6 @@ import { allRows, casesDir, readManifest, writeManifest } from "./archive";
 import { type Chunk, cards } from "./case-cards";
 import { AgentError } from "./config";
 import {
-  asJson,
   type GenAiMessage,
   type GenAiPart,
   requestOf,

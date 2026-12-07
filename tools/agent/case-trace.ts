@@ -1,4 +1,4 @@
-import type { ArchivedCall } from "./archive-bundle";
+import { type ArchivedCall, asJson } from "./archive-bundle";
 import { AgentError } from "./config";
 import {
   type CallCost,
@@ -31,15 +31,6 @@ export type GenAiMessage = {
   role: string;
   content?: unknown;
   parts?: GenAiPart[];
-};
-
-export const asJson = (value: unknown): unknown => {
-  if (typeof value !== "string") return value;
-  try {
-    return JSON.parse(value);
-  } catch {
-    return value;
-  }
 };
 
 /**

@@ -62,6 +62,16 @@ export type ArchivedCall = {
   output: unknown;
 };
 
+/** An archived call's field parsed as JSON when it is a JSON string, else as it is. */
+export const asJson = (value: unknown): unknown => {
+  if (typeof value !== "string") return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+};
+
 export type MapBundleInput = {
   caseId: string;
   note: string | null;

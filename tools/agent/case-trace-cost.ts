@@ -1,4 +1,4 @@
-import type { ArchivedCall } from "./archive-bundle";
+import { type ArchivedCall, asJson } from "./archive-bundle";
 
 /**
  * Where a call's cost comes from, for `case trace`. AI Gateway bills a call's
@@ -56,21 +56,12 @@ type Usage = {
   output_reasoning_tokens?: number;
 };
 
-const parse = (value: unknown): unknown => {
-  if (typeof value !== "string") return value;
-  try {
-    return JSON.parse(value);
-  } catch {
-    return value;
-  }
-};
-
 const numberOr = (value: unknown, fallback: number) =>
   typeof value === "number" && Number.isFinite(value) ? value : fallback;
 
 /** The billed input and output cost of a call, as AI Gateway reported it. */
 function billed(c: ArchivedCall): { input: number; output: number } {
-  const details = parse(
+  const details = asJson(
     c.metadata?.["attributes.langfuse.observation.cost_details"],
   ) as { input?: unknown; output?: unknown } | undefined;
   const total = c.cost ?? 0;
@@ -183,7 +174,7 @@ export function callCost(
       cost: share(reasoningTokens),
     },
   );
-  const meta = (key: string) => parse(c.metadata?.[`attributes.${key}`]);
+  const meta = (key: string) => asJson(c.metadata?.[`attributes.${key}`]);
   const finish = meta("gen_ai.response.finish_reasons");
   return {
     input: cost.input,
