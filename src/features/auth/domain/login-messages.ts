@@ -9,6 +9,7 @@ export const loginMessages = {
   "email-not-confirmed":
     "Confirm your email address first. The link is in your inbox.",
   "weak-password": "Choose a password with at least 8 characters.",
+  "account-exists": "This email already has an account. Sign in instead.",
   "rate-limited": "Too many attempts. Wait a moment and try again.",
   unexpected: "Something went wrong. Please try again.",
 } as const;
