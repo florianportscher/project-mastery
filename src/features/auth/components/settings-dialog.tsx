@@ -23,13 +23,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { saveDisplayName } from "@/features/auth/server/actions";
 import { DailyLimitRow } from "@/features/usage";
 
-export type SettingsSection = "account" | "appearance" | "usage";
-
 type SettingsDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  section: SettingsSection;
-  onSectionChange: (section: SettingsSection) => void;
   displayName: string | null;
   email: string | undefined;
 };
@@ -37,11 +33,11 @@ type SettingsDialogProps = {
 export function SettingsDialog({
   open,
   onOpenChange,
-  section,
-  onSectionChange,
   displayName,
   email,
 }: SettingsDialogProps) {
+  // Kept while the dialog is closed, so it reopens in the same section.
+  const [section, setSection] = useState("account");
   const { theme, setTheme } = useTheme();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string>();
@@ -64,7 +60,7 @@ export function SettingsDialog({
         </DialogDescription>
         <Tabs
           value={section}
-          onValueChange={(value) => onSectionChange(value as SettingsSection)}
+          onValueChange={setSection}
           orientation="vertical"
           className="h-full min-h-0 flex-col gap-0 sm:flex-row"
         >
