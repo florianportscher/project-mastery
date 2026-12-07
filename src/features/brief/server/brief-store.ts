@@ -167,6 +167,47 @@ export async function saveMessage(
 
 type BriefUpdate = Database["public"]["Tables"]["briefs"]["Update"];
 
+type FieldsRow = Pick<
+  Database["public"]["Tables"]["briefs"]["Row"],
+  | "exam_date"
+  | "goal"
+  | "open_book"
+  | "formula_sheet"
+  | "calculator"
+  | "scope_confirmed"
+>;
+
+function toFields(row: FieldsRow): BriefFields {
+  return {
+    examDate: row.exam_date,
+    goal: row.goal as BriefFields["goal"],
+    openBook: row.open_book,
+    formulaSheet: row.formula_sheet,
+    calculator: row.calculator,
+    scopeConfirmed: row.scope_confirmed,
+  };
+}
+
+/**
+ * Only the exam fields, for the page layout's intake dot. Its select must
+ * differ from `loadBrief`'s: Next shares one response between identical reads
+ * of a render, and the layout reads before the page has created the Brief.
+ */
+export async function loadFields(
+  supabase: Supabase,
+  courseId: string,
+): Promise<BriefFields | null> {
+  const { data, error } = await supabase
+    .from("briefs")
+    .select(
+      "exam_date, goal, open_book, formula_sheet, calculator, scope_confirmed",
+    )
+    .eq("course_id", courseId)
+    .maybeSingle();
+  if (error) failed("Loading the Brief", error);
+  return data && toFields(data);
+}
+
 /** The Course's Brief without its messages; null when it has none. */
 export async function loadBrief(supabase: Supabase, courseId: string) {
   const { data, error } = await supabase
@@ -178,16 +219,8 @@ export async function loadBrief(supabase: Supabase, courseId: string) {
     .maybeSingle();
   if (error) failed("Loading the Brief", error);
   if (!data) return null;
-  const fields: BriefFields = {
-    examDate: data.exam_date,
-    goal: data.goal as BriefFields["goal"],
-    openBook: data.open_book,
-    formulaSheet: data.formula_sheet,
-    calculator: data.calculator,
-    scopeConfirmed: data.scope_confirmed,
-  };
   return {
-    fields,
+    fields: toFields(data),
     notes: data.notes,
     notesUpdatedAt: data.notes_updated_at,
     reservedAnswered: data.reserved_exam_answered === true,

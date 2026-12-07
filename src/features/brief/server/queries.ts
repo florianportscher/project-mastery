@@ -4,6 +4,7 @@ import { briefPath } from "@/features/brief/domain/brief-paths";
 import { isIntakeDone, type OldExam } from "@/features/brief/domain/intake";
 import {
   loadBrief,
+  loadFields,
   loadOldExams,
   loadTopics,
   openBrief,
@@ -203,6 +204,5 @@ export async function getReservedExams(
 export async function getIntakeDone(courseId: string): Promise<boolean> {
   if (!z.uuid().safeParse(courseId).success) return false;
   if (!(await getUser())) return false;
-  const brief = await loadBrief(await createClient(), courseId);
-  return isIntakeDone(brief?.fields ?? null);
+  return isIntakeDone(await loadFields(await createClient(), courseId));
 }
