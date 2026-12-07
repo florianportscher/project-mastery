@@ -80,6 +80,7 @@ function build(overrides: Partial<TutorContextInput> = {}) {
       briefNotes: null,
       materialNotes: [],
     },
+    openWrongIdeas: [],
     mock: null,
     ...overrides,
   };
@@ -111,6 +112,27 @@ test("a first session proposes the next Topic with its sections, stock and notes
   expect(text).toContain("## Topic notes: Topic t1\nMixes up k1 and k2.");
   expect(text).not.toContain("Never shown.");
   expect(text).not.toContain("## Last session");
+});
+
+test("open wrong ideas get a section after this session, and none without items", () => {
+  expect(render()).not.toContain("Open wrong ideas");
+  const text = render({
+    openWrongIdeas: [
+      {
+        kcId: "k1",
+        text: "thinks thrust grows with exit area alone",
+      },
+    ],
+  });
+  expect(text).toContain(
+    "## Open wrong ideas (earlier sessions)\n- KC k1 (KC id k1): thinks thrust grows with exit area alone",
+  );
+  expect(text.indexOf("## This session")).toBeLessThan(
+    text.indexOf("## Open wrong ideas"),
+  );
+  expect(text.indexOf("## Open wrong ideas")).toBeLessThan(
+    text.indexOf("## Proposal"),
+  );
 });
 
 test("the dates section names the Course language and where it comes from", () => {
