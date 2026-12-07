@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import {
   CheckEmail,
+  EmailField,
   FieldErrors,
   fieldErrors,
   FormAlert,
@@ -28,7 +29,6 @@ export function SignInForm({ next, onReset }: SignInFormProps) {
   const [state, formAction] = useActionState(signIn, null);
   if (state?.ok) return <CheckEmail email={state.email} onBack={onReset} />;
 
-  const emailErrors = fieldErrors(state, "email");
   const passwordErrors = fieldErrors(state, "password");
 
   return (
@@ -36,20 +36,7 @@ export function SignInForm({ next, onReset }: SignInFormProps) {
       <input type="hidden" name="next" value={next} />
       <FieldGroup>
         <FormAlert state={state} />
-        <Field data-invalid={Boolean(emailErrors)}>
-          <FieldLabel htmlFor="sign-in-email">Email</FieldLabel>
-          <Input
-            id="sign-in-email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            defaultValue={state?.email}
-            aria-invalid={Boolean(emailErrors)}
-            aria-describedby="sign-in-email-error"
-          />
-          <FieldErrors id="sign-in-email-error" errors={emailErrors} />
-        </Field>
+        <EmailField id="sign-in-email" state={state} />
         <Field data-invalid={Boolean(passwordErrors)}>
           <FieldLabel htmlFor="sign-in-password">Password</FieldLabel>
           <Input
