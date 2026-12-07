@@ -2040,7 +2040,7 @@ export type Database = {
       };
       topic_notes: {
         Row: {
-          open_wrong_ideas: Json;
+          open_wrong_ideas: NonNullable<Json>;
           owner: string;
           text: string;
           topic_id: string;
@@ -2048,14 +2048,14 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
-          open_wrong_ideas?: Json;
+          open_wrong_ideas?: NonNullable<Json>;
           owner: string;
           text: string;
           topic_id: string;
           updated_at?: string;
         };
         Update: {
-          open_wrong_ideas?: Json;
+          open_wrong_ideas?: NonNullable<Json>;
           owner?: string;
           text?: string;
           topic_id?: string;
