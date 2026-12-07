@@ -8,11 +8,7 @@ export { exerciseLabel } from "./domain/exercise-label";
 export { courseMapPath } from "./domain/map-paths";
 export { buildTopicGraph } from "./domain/topic-graph";
 export { topicAnchors } from "./domain/topic-reading";
-export {
-  worstCheck,
-  type AnswerCheck,
-  type AnswerKey,
-} from "./domain/answer-keys";
+export { worstCheck, type AnswerKey } from "./domain/answer-keys";
 // The answer check under a time limit: the only one server code may use.
 export {
   checkAnswer,
