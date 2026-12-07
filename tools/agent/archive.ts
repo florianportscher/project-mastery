@@ -47,7 +47,7 @@ type Env = Record<string, string | undefined>;
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
 
-const casesDir = (env: Env) =>
+export const casesDir = (env: Env) =>
   env.MASTERY_CASES_DIR ?? path.join(homedir(), "project-mastery-cases");
 const materialsDir = (env: Env) =>
   env.MASTERY_MATERIALS_DIR ?? path.join(homedir(), "mastery-materials");
@@ -434,9 +434,8 @@ function archivedRuns(env: Env): ArchivedRun[] {
   const root = path.join(real(casesDir(env)), "cases");
   if (!existsSync(root)) return [];
   return readdirSync(root).flatMap((id) => {
-    const file = path.join(root, id, "manifest.json");
-    if (!existsSync(file)) return [];
-    const m = JSON.parse(readFileSync(file, "utf8")) as Manifest;
+    if (!existsSync(path.join(root, id, "manifest.json"))) return [];
+    const m = readManifest(id, env);
     return [
       {
         caseId: id,
@@ -450,27 +449,48 @@ function archivedRuns(env: Env): ArchivedRun[] {
   });
 }
 
+const manifestFile = (caseId: string, env: Env) =>
+  path.join(real(casesDir(env)), "cases", caseId, "manifest.json");
+
+/** A case's manifest, read from the cases repo. */
+export function readManifest(caseId: string, env: Env): Manifest {
+  try {
+    return JSON.parse(
+      readFileSync(manifestFile(caseId, env), "utf8"),
+    ) as Manifest;
+  } catch {
+    throw new AgentError(`No case ${caseId}.`);
+  }
+}
+
+/** Writes a case's manifest, commits it as `message` and pushes the cases repo's `main`. */
+export function writeManifest(
+  caseId: string,
+  manifest: Manifest,
+  message: string,
+  env: Env,
+): void {
+  const dir = real(casesDir(env));
+  const relative = path.join("cases", caseId, "manifest.json");
+  writeFileSync(
+    path.join(dir, relative),
+    `${JSON.stringify(manifest, null, 2)}\n`,
+  );
+  git(dir, ["add", "--", relative]);
+  git(dir, ["commit", "--quiet", "-m", message, "--", relative]);
+  git(dir, ["push", "--quiet", "origin", "HEAD:main"]);
+}
+
 /** Adds a flag's note to the case's manifest, commits and pushes. */
 function appendCaseNote(caseId: string, flagNote: string, env: Env): void {
   if (!CASE_ID.test(caseId)) throw new AgentError(`Not a case id: ${caseId}`);
-  const dir = real(casesDir(env));
-  const relative = path.join("cases", caseId, "manifest.json");
-  const file = path.join(dir, relative);
-  const manifest = JSON.parse(readFileSync(file, "utf8")) as Manifest;
-  writeFileSync(
-    file,
-    `${JSON.stringify({ ...manifest, note: appendNote(manifest.note, flagNote) }, null, 2)}\n`,
-  );
-  git(dir, ["add", "--", relative]);
-  git(dir, [
-    "commit",
-    "--quiet",
-    "-m",
+  const manifest = readManifest(caseId, env);
+  writeManifest(
+    caseId,
+    { ...manifest, note: appendNote(manifest.note, flagNote) },
     `case ${caseId}: note from Send to developer`,
-    "--",
-    relative,
-  ]);
-  git(dir, ["push", "--quiet", "origin", "HEAD:main"]);
+    env,
+  );
 }
 
 /** Adds each unmarked flag's note to its case and marks the flag. One line per flag. */

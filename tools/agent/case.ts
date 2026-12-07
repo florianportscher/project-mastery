@@ -1,6 +1,4 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import type { ArchivedCall, Manifest } from "./archive-bundle";
@@ -12,7 +10,7 @@ import {
   type UiMessage,
   type UiPart,
 } from "./case-chat";
-import { allRows } from "./archive";
+import { allRows, casesDir, readManifest, writeManifest } from "./archive";
 import { type Chunk, cards } from "./case-cards";
 import { AgentError } from "./config";
 import {
@@ -42,11 +40,7 @@ import {
 
 type Env = Record<string, string | undefined>;
 
-const casesRoot = (env: Env) =>
-  path.join(
-    env.MASTERY_CASES_DIR ?? path.join(homedir(), "project-mastery-cases"),
-    "cases",
-  );
+const casesRoot = (env: Env) => path.join(casesDir(env), "cases");
 
 type Case = {
   manifest: Manifest;
@@ -61,7 +55,7 @@ function loadCase(caseId: string, env: Env): Case {
   const gz = (name: string) =>
     gunzipSync(readFileSync(path.join(dir, name))).toString("utf8");
   return {
-    manifest: JSON.parse(readFileSync(path.join(dir, "manifest.json"), "utf8")),
+    manifest: readManifest(caseId, env),
     run: JSON.parse(gz("run.json.gz")),
     calls: gz("calls.jsonl.gz")
       .split("\n")
@@ -252,9 +246,7 @@ function list(env: Env): string {
   return readdirSync(root)
     .toSorted()
     .map((id) => {
-      const m = JSON.parse(
-        readFileSync(path.join(root, id, "manifest.json"), "utf8"),
-      ) as Manifest;
+      const m = readManifest(id, env);
       const obs = m.observations.map((o) => `#${o}`).join(" ");
       const note = (m.note ?? "").split("\n")[0]!;
       const rating = `${m.rating ? `  ${m.rating}/5` : ""}${m.analyzedAt ? "  analyzed" : ""}`;
@@ -323,7 +315,7 @@ function cite(caseId: string, issues: string[], env: Env): string {
   const list = observations.map((o) => `#${o}`).join(" ");
   if (observations.length === manifest.observations.length)
     return `${caseId} already cites ${list}.`;
-  pushManifest(
+  writeManifest(
     caseId,
     { ...manifest, observations },
     `case ${caseId}: observations ${list}`,
@@ -336,39 +328,13 @@ function cite(caseId: string, issues: string[], env: Env): string {
 function markAnalyzed(caseId: string, env: Env): string {
   const manifest = readManifest(caseId, env);
   if (manifest.analyzedAt) return `${caseId} was already analyzed.`;
-  pushManifest(
+  writeManifest(
     caseId,
     { ...manifest, analyzedAt: new Date().toISOString() },
     `case ${caseId}: analyzed`,
     env,
   );
   return `${caseId} marked analyzed; pushed.`;
-}
-
-function readManifest(caseId: string, env: Env): Manifest {
-  try {
-    return JSON.parse(
-      readFileSync(path.join(casesRoot(env), caseId, "manifest.json"), "utf8"),
-    ) as Manifest;
-  } catch {
-    throw new AgentError(`No case ${caseId}.`);
-  }
-}
-
-function pushManifest(
-  caseId: string,
-  manifest: Manifest,
-  message: string,
-  env: Env,
-): void {
-  const file = path.join(casesRoot(env), caseId, "manifest.json");
-  writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
-  const repo = path.dirname(casesRoot(env));
-  const git = (args: string[]) =>
-    execFileSync("git", args, { cwd: repo, stdio: "ignore" });
-  git(["add", path.relative(repo, file)]);
-  git(["commit", "-q", "-m", message]);
-  git(["push", "-q"]);
 }
 
 /** The numbers of Chat cases side by side (see `scanTable`). */
