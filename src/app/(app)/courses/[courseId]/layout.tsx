@@ -87,7 +87,6 @@ export default async function CourseLayout({
           content={<ChatList />}
           breadcrumb={
             <PathBreadcrumb
-              trail={[]}
               sections={[
                 {
                   path: newChatPath(course.id),
