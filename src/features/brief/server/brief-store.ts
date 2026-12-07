@@ -25,12 +25,12 @@ import {
   type BriefTopic,
   type BriefContext,
   type BriefExam,
-  type BriefFields,
   type BriefMaterial,
   type OldExam,
 } from "@/features/brief/domain/intake";
 import { loadExamScopes } from "@/features/brief/server/exam-scopes";
-import type { BriefUIMessage } from "@/features/brief/types";
+import { loadExcludedMaterialIds } from "@/features/brief/server/excluded-materials";
+import type { BriefFields, BriefUIMessage } from "@/features/brief/types";
 
 /**
  * Reads and writes Briefs and their messages as the signed-in Student, so Row
@@ -167,34 +167,62 @@ export async function saveMessage(
 
 type BriefUpdate = Database["public"]["Tables"]["briefs"]["Update"];
 
+type FieldsRow = Pick<
+  Database["public"]["Tables"]["briefs"]["Row"],
+  | "exam_date"
+  | "goal"
+  | "open_book"
+  | "formula_sheet"
+  | "calculator"
+  | "scope_confirmed"
+>;
+
+function toFields(row: FieldsRow): BriefFields {
+  return {
+    examDate: row.exam_date,
+    goal: row.goal as BriefFields["goal"],
+    openBook: row.open_book,
+    formulaSheet: row.formula_sheet,
+    calculator: row.calculator,
+    scopeConfirmed: row.scope_confirmed,
+  };
+}
+
+/**
+ * Only the exam fields, for the page layout's intake dot. Its select must
+ * differ from `loadBrief`'s: Next shares one response between identical reads
+ * of a render, and the layout reads before the page has created the Brief.
+ */
 export async function loadFields(
   supabase: Supabase,
   courseId: string,
 ): Promise<BriefFields | null> {
-  return (await loadBrief(supabase, courseId))?.fields ?? null;
-}
-
-async function loadBrief(supabase: Supabase, courseId: string) {
   const { data, error } = await supabase
     .from("briefs")
     .select(
-      "exam_date, goal, open_book, formula_sheet, calculator, scope_confirmed, notes, reserved_exam_answered",
+      "exam_date, goal, open_book, formula_sheet, calculator, scope_confirmed",
+    )
+    .eq("course_id", courseId)
+    .maybeSingle();
+  if (error) failed("Loading the Brief", error);
+  return data && toFields(data);
+}
+
+/** The Course's Brief without its messages; null when it has none. */
+export async function loadBrief(supabase: Supabase, courseId: string) {
+  const { data, error } = await supabase
+    .from("briefs")
+    .select(
+      "exam_date, goal, open_book, formula_sheet, calculator, scope_confirmed, notes, notes_updated_at, reserved_exam_answered",
     )
     .eq("course_id", courseId)
     .maybeSingle();
   if (error) failed("Loading the Brief", error);
   if (!data) return null;
-  const fields: BriefFields = {
-    examDate: data.exam_date,
-    goal: data.goal as BriefFields["goal"],
-    openBook: data.open_book,
-    formulaSheet: data.formula_sheet,
-    calculator: data.calculator,
-    scopeConfirmed: data.scope_confirmed,
-  };
   return {
-    fields,
+    fields: toFields(data),
     notes: data.notes,
+    notesUpdatedAt: data.notes_updated_at,
     reservedAnswered: data.reserved_exam_answered === true,
   };
 }
@@ -213,7 +241,7 @@ async function loadFoundExams(
   supabase: Supabase,
   courseId: string,
 ): Promise<BriefExam[]> {
-  const rows = await allRows("Loading the exams", (from, to) =>
+  return allRows("Loading the exams", (from, to) =>
     supabase
       .from("exams")
       .select("id, name, confirmed, asked, reserved")
@@ -222,7 +250,6 @@ async function loadFoundExams(
       .order("id")
       .range(from, to),
   );
-  return rows;
 }
 
 /** The Course's Topic tree in tree order, each Topic with its depth. */
@@ -270,7 +297,7 @@ export async function loadContext(
     loadBrief(supabase, courseId),
     loadMaterials(supabase, courseId),
     loadFoundExams(supabase, courseId),
-    loadExcludedIds(supabase, courseId),
+    loadExcludedMaterialIds(supabase, courseId),
     loadTopics(supabase, courseId),
     loadExamScopes(supabase, courseId),
     loadAdminChunks(supabase, courseId),
@@ -280,13 +307,13 @@ export async function loadContext(
   const briefMaterials: BriefMaterial[] = materials.map(({ id, name }) => ({
     id,
     name,
-    excluded: excluded.has(id),
+    excluded: excluded.includes(id),
   }));
-  const { reservedAnswered, ...rest } = brief;
   return {
-    ...rest,
+    fields: brief.fields,
+    notes: brief.notes,
     reservedExam: {
-      answered: reservedAnswered,
+      answered: brief.reservedAnswered,
       examIds: foundExams.filter((exam) => exam.reserved).map(({ id }) => id),
     },
     materials: briefMaterials,
@@ -308,15 +335,6 @@ export async function loadOldExams(
   courseId: string,
 ): Promise<OldExam[]> {
   return confirmedExams(await loadFoundExams(supabase, courseId));
-}
-
-async function loadExcludedIds(supabase: Supabase, courseId: string) {
-  const { data, error } = await supabase
-    .from("brief_excluded_materials")
-    .select("material_id")
-    .eq("course_id", courseId);
-  if (error) failed("Loading the excluded Materials", error);
-  return new Set(data.map((row) => row.material_id));
 }
 
 export type BriefFieldsUpdate = Pick<
@@ -346,15 +364,15 @@ export async function saveBrief(
   {
     excludedMaterialIds,
     examIds,
-    askedExamIds = [],
-    language = null,
-    reservedExamIds = null,
+    askedExamIds,
+    language,
+    reservedExamIds,
   }: {
     excludedMaterialIds: string[] | null;
     examIds: string[] | null;
-    askedExamIds?: string[];
-    language?: string | null;
-    reservedExamIds?: string[] | null;
+    askedExamIds: string[];
+    language: string | null;
+    reservedExamIds: string[] | null;
   },
 ): Promise<void> {
   const { data, error } = await supabase.rpc("save_brief", {

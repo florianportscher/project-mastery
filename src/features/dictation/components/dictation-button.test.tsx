@@ -42,11 +42,17 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 function setup(onBusyChange = vi.fn(), onError = vi.fn()) {
+  const ref = createRef<HTMLTextAreaElement>();
   render(
     <TooltipProvider>
       <PromptInputProvider>
-        <PromptInputTextarea aria-label="Message" />
-        <DictationButton onBusyChange={onBusyChange} onError={onError} />
+        <PromptInputTextarea aria-label="Message" ref={ref} />
+        <DictationButton
+          disabled={false}
+          onBusyChange={onBusyChange}
+          onError={onError}
+          textareaRef={ref}
+        />
       </PromptInputProvider>
     </TooltipProvider>,
   );
@@ -82,15 +88,7 @@ test("inserts the transcript at the cursor, replacing a selection", async () => 
     "fetch",
     vi.fn().mockResolvedValue(Response.json({ text: "Yes." })),
   );
-  const ref = createRef<HTMLTextAreaElement>();
-  render(
-    <TooltipProvider>
-      <PromptInputProvider>
-        <PromptInputTextarea aria-label="Message" ref={ref} />
-        <DictationButton textareaRef={ref} />
-      </PromptInputProvider>
-    </TooltipProvider>,
-  );
+  setup();
   const box = screen.getByRole("textbox") as HTMLTextAreaElement;
   fireEvent.change(box, { target: { value: "Question: done" } });
   box.setSelectionRange(10, 14);
@@ -112,6 +110,26 @@ test("a failed transcription shows the error line and leaves the box", async () 
   );
   expect(screen.getByRole("textbox")).toHaveProperty("value", "");
 });
+
+test.each([413, 429])(
+  "a refusal (%i) shows the server's reason",
+  async (status) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response("You've reached today's daily limit.", {
+          status,
+          headers: { "content-type": "text/plain; charset=utf-8" },
+        }),
+      ),
+    );
+    const { onError } = setup();
+    await dictate();
+    expect(onError).toHaveBeenLastCalledWith(
+      "You've reached today's daily limit.",
+    );
+  },
+);
 
 test("a second press while the browser asks for access is ignored", async () => {
   vi.mocked(navigator.mediaDevices.getUserMedia).mockReturnValue(

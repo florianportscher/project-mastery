@@ -14,21 +14,21 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { Spinner } from "@/components/ui/spinner";
 import { insertAt } from "@/features/dictation/domain/insert-at";
+import { MAX_DICTATION_SECONDS } from "@/features/dictation/domain/limits";
 
-const MAX_SECONDS = 120;
 const TRANSCRIBE_FAILED = "Couldn't transcribe that. Try again.";
 const ACCESS_NEEDED =
   "Microphone access is needed to dictate. Allow it for this site and try again.";
 
 type DictationButtonProps = {
   /** True at the Daily limit, like the message box. */
-  disabled?: boolean;
+  disabled: boolean;
   /** Called with true while recording or transcribing, so Send can wait. */
-  onBusyChange?: (busy: boolean) => void;
+  onBusyChange: (busy: boolean) => void;
   /** Called with a one-line message, or null when a new attempt starts. */
-  onError?: (message: string | null) => void;
-  /** The message box, so the text lands at its cursor. Without it, at the end. */
-  textareaRef?: RefObject<HTMLTextAreaElement | null>;
+  onError: (message: string | null) => void;
+  /** The message box, so the text lands at its cursor. */
+  textareaRef: RefObject<HTMLTextAreaElement | null>;
 };
 
 const noSubscription = () => () => {};
@@ -80,12 +80,12 @@ export function DictationButton({
     if (caret !== null) {
       caretAfter.current = null;
       // No focus(): a phone's keyboard stays closed.
-      textareaRef?.current?.setSelectionRange(caret, caret);
+      textareaRef.current?.setSelectionRange(caret, caret);
     }
   }, [textInput.value, textareaRef]);
 
   useEffect(() => {
-    onBusyChange?.(phase !== "idle");
+    onBusyChange(phase !== "idle");
   }, [phase, onBusyChange]);
 
   useEffect(() => {
@@ -94,7 +94,7 @@ export function DictationButton({
     const timer = setInterval(() => {
       const elapsed = Math.floor((Date.now() - started) / 1000);
       setSeconds(elapsed);
-      if (elapsed >= MAX_SECONDS) recorder.current?.stop();
+      if (elapsed >= MAX_DICTATION_SECONDS) recorder.current?.stop();
     }, 500);
     return () => clearInterval(timer);
   }, [phase]);
@@ -120,37 +120,43 @@ export function DictationButton({
         headers: { "Content-Type": audio.type || "audio/webm" },
         body: audio,
       });
+      // A refusal, such as a too long recording or the Daily limit, says
+      // why in plain text; a retry would not help.
+      if (response.status >= 400 && response.status < 500) {
+        onError((await response.text()) || TRANSCRIBE_FAILED);
+        return;
+      }
       if (!response.ok)
         throw new Error(`Dictation answered ${response.status}`);
       const { text } = (await response.json()) as { text: string };
       if (text) {
         const before = current.current;
-        const box = textareaRef?.current;
+        const box = textareaRef.current;
         const result = insertAt(
           before,
-          box ? box.selectionStart : before.length,
-          box ? box.selectionEnd : before.length,
+          box?.selectionStart ?? before.length,
+          box?.selectionEnd ?? before.length,
           text,
         );
-        if (box) caretAfter.current = result.caret;
+        caretAfter.current = result.caret;
         textInput.setInput(result.text);
       }
     } catch {
-      onError?.(TRANSCRIBE_FAILED);
+      onError(TRANSCRIBE_FAILED);
     } finally {
       setPhase("idle");
     }
   }
 
   async function start() {
-    onError?.(null);
+    onError(null);
     setPhase("starting");
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
       if (!mounted.current) return;
-      onError?.(ACCESS_NEEDED);
+      onError(ACCESS_NEEDED);
       setPhase("idle");
       return;
     }

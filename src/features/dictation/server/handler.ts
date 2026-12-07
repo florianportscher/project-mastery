@@ -7,6 +7,7 @@ import {
   recordAiUsage,
 } from "@/features/usage/server";
 import { audioCostUsd } from "@/lib/ai/cost";
+import { MAX_DICTATION_SECONDS } from "@/features/dictation/domain/limits";
 import { aiTask } from "@/lib/ai/models";
 import { getUser } from "@/lib/auth/user";
 import { createClient } from "@/lib/supabase/server";
@@ -18,9 +19,6 @@ import { flushTraces } from "@/lib/tracing";
  * Vercel refuses bodies over 4.5 MB.
  */
 const MAX_DICTATION_BYTES = 4 * 1024 * 1024;
-
-/** The longest recording, priced when the model reports no duration. */
-const MAX_DICTATION_SECONDS = 120;
 
 const transcriptionFailedMessage = "Couldn't transcribe that. Try again.";
 

@@ -1,5 +1,19 @@
 import type { UIMessage } from "ai";
-import type { BriefFields } from "@/features/brief/domain/intake";
+
+/** The fixed fields of a Brief, each null until the Student has answered it. */
+export type BriefFields = {
+  /** The exam's date, as `YYYY-MM-DD`. */
+  examDate: string | null;
+  goal: "pass" | "good_grade" | "master_everything" | null;
+  openBook: boolean | null;
+  formulaSheet: boolean | null;
+  calculator: boolean | null;
+  /**
+   * Whether the Student answered the scope step: the excluded Materials, the
+   * old exams and the exam scope.
+   */
+  scopeConfirmed: boolean;
+};
 
 type BriefMessageMetadata = {
   modelId?: string;

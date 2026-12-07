@@ -4,13 +4,19 @@ import type {
   SaveBriefInput,
   SetExamScopeInput,
 } from "@/features/brief/ai/tools";
-import type { BriefContext } from "@/features/brief/domain/intake";
+import {
+  isIntakeDone,
+  type BriefContext,
+} from "@/features/brief/domain/intake";
+import { askedExamIds } from "@/features/brief/domain/old-exams";
 import {
   addBriefNote,
   saveBrief,
   type BriefFieldsUpdate,
 } from "@/features/brief/server/brief-store";
 import { storeExamScope } from "@/features/brief/server/exam-scopes";
+import type { BriefUIMessage } from "@/features/brief/types";
+import { messageText } from "@/lib/ai/reply";
 import type { Supabase } from "@/lib/supabase/types";
 
 /** Null, as the models send for a field they leave out, means "not given". */
@@ -22,23 +28,34 @@ const plain = (text: string) => text.toLowerCase().replace(/\s+/g, " ").trim();
 /**
  * What the Brief's tools do, as the signed-in Student, to the Course's
  * Brief. `context` holds the Course's Materials, found exams and Topics
- * when the reply started, `studentTexts` the Student's messages so far and
- * `askedExamIds` the found exams the Student was asked about. Each tool
- * writes in one transaction, so a failed call changes nothing.
+ * when the reply started, `messages` the conversation the reply answers.
+ * Each tool writes in one transaction, so a failed call changes nothing.
  */
 export function briefToolActions(
   supabase: Supabase,
   courseId: string,
   context: BriefContext,
-  studentTexts: string[],
-  askedExamIds: string[],
+  messages: BriefUIMessage[],
 ): BriefToolActions {
+  const studentTexts = messages
+    .filter(({ role }) => role === "user")
+    .map(({ parts }) => messageText(parts));
+  const asked = askedExamIds(
+    messages,
+    isIntakeDone(context.fields) ? [] : context.foundExams.map(({ id }) => id),
+  );
+  // A list of only unknown ids changes nothing (`kept` null): it must not
+  // clear what the Student already has.
   const known = (ids: Iterable<string>) => {
     const set = new Set(ids);
-    return (given: string[] | undefined) => ({
-      kept: given?.filter((id) => set.has(id)) ?? null,
-      unknown: given?.filter((id) => !set.has(id)) ?? [],
-    });
+    return (given: string[] | undefined) => {
+      const kept = given?.filter((id) => set.has(id)) ?? null;
+      const unknown = given?.filter((id) => !set.has(id)) ?? [];
+      return {
+        kept: kept?.length === 0 && unknown.length > 0 ? null : kept,
+        unknown,
+      };
+    };
   };
   const ofMaterials = known(context.materials.map(({ id }) => id));
   const ofExams = known(context.foundExams.map(({ id }) => id));
@@ -66,20 +83,14 @@ export function briefToolActions(
         exams.kept ?? context.exams.map(({ id }) => id),
       );
       const reserved = known(oldExamIds)(given(input.reservedExamIds));
-      // A list of only unknown ids changes nothing: it must not clear the
-      // reservations the Student already has.
-      const reservedKept =
-        reserved.kept?.length === 0 && reserved.unknown.length > 0
-          ? null
-          : reserved.kept;
-      if (reservedKept) fields.reserved_exam_answered = true;
+      if (reserved.kept) fields.reserved_exam_answered = true;
 
       await saveBrief(supabase, courseId, fields, {
         excludedMaterialIds: excluded.kept,
         examIds: exams.kept,
-        askedExamIds,
+        askedExamIds: asked,
         language: given(input.courseLanguage)?.trim() || null,
-        reservedExamIds: reservedKept,
+        reservedExamIds: reserved.kept,
       });
       const ignored = [
         excluded.unknown.length > 0 &&
