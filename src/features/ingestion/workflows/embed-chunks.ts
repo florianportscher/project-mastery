@@ -1,11 +1,11 @@
 import "server-only";
 import { APICallError, RetryError } from "ai";
 import { FatalError, RetryableError } from "workflow";
-import { retryDelayMs } from "@/features/ingestion/ai/retry-delay";
 import {
   loadMaterial,
   type ParseOutcome,
 } from "@/features/ingestion/workflows/parse-steps";
+import { retryDelayMs } from "@/features/ingestion/workflows/retry-delay";
 import {
   dailyLimitReason,
   meteredEmbed,
