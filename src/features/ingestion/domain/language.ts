@@ -43,9 +43,12 @@ export function materialLanguageAndNotes(answers: readonly PageAnswer[]): {
   const notes = [
     ...new Set(answers.map((answer) => answer.notes?.trim() ?? "")),
   ].filter(Boolean);
+  // Cut by characters, as `char_length` counts: a cut inside a surrogate
+  // pair leaves text that PostgREST refuses.
+  const cut = [...notes.join("\n")].slice(0, MAX_NOTES_CHARS).join("");
   return {
     language: mostCommon(languages),
-    notes: notes.length > 0 ? notes.join("\n").slice(0, MAX_NOTES_CHARS) : null,
+    notes: notes.length > 0 ? cut : null,
   };
 }
 
