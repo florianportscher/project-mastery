@@ -15,12 +15,18 @@ export const signInSchema = z.object({
 
 export const signUpSchema = z.object({
   email: emailSchema,
-  // 8 matches `minimum_password_length` in supabase/config.toml; bcrypt reads
-  // at most 72 bytes.
+  // 8 matches `minimum_password_length` in supabase/config.toml; Supabase
+  // refuses more than 72 bytes (bcrypt's limit), which letters outside ASCII
+  // reach in fewer characters.
   password: z
     .string({ error: "Choose a password." })
     .min(8, { error: "Use at least 8 characters." })
-    .max(72, { error: "Use at most 72 characters." }),
+    .max(72, { error: "Use at most 72 characters." })
+    .refine(
+      (password) =>
+        password.length > 72 || new TextEncoder().encode(password).length <= 72,
+      { error: "This password is too long: letters like ü or é count twice." },
+    ),
 });
 
 /**

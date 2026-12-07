@@ -4,7 +4,8 @@ import { CircleAlertIcon, MailCheckIcon } from "lucide-react";
 import { useFormStatus } from "react-dom";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import type { AuthFormState } from "@/features/auth/types";
 
@@ -23,6 +24,33 @@ export function FieldErrors({
 }) {
   return (
     <FieldError id={id} errors={errors?.map((message) => ({ message }))} />
+  );
+}
+
+/** The email field of both forms, refilled with the submitted address. */
+export function EmailField({
+  id,
+  state,
+}: {
+  id: string;
+  state: AuthFormState | null;
+}) {
+  const errors = fieldErrors(state, "email");
+  return (
+    <Field data-invalid={Boolean(errors)}>
+      <FieldLabel htmlFor={id}>Email</FieldLabel>
+      <Input
+        id={id}
+        name="email"
+        type="email"
+        autoComplete="email"
+        required
+        defaultValue={state?.email}
+        aria-invalid={Boolean(errors)}
+        aria-describedby={`${id}-error`}
+      />
+      <FieldErrors id={`${id}-error`} errors={errors} />
+    </Field>
   );
 }
 

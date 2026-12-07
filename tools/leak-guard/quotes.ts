@@ -41,21 +41,34 @@ export function quotedDiffLines(diff: string, known: Set<string>) {
   let file = "";
   let line = 0;
   let header = false; // only between `diff --git` and the first `@@` are `+++ ` lines headers
+  // The run of added lines that are adjacent in the new file, checked as one
+  // text, so a quote broken over lines is found as in `check-text`.
+  let added: string[] = [];
+  const checkAdded = () => {
+    const first = line - added.length;
+    for (const hit of matchingLines(added.join("\n"), known)) {
+      hits.push(`${file}:${first + hit}`);
+    }
+    added = [];
+  };
   for (const text of diff.split("\n")) {
+    if (!header && text.startsWith("+")) {
+      line++;
+      added.push(text.slice(1));
+      continue;
+    }
+    // A removed line leaves the added lines around it adjacent.
+    if (!header && text.startsWith("-")) continue;
+    checkAdded();
     if (text.startsWith("diff --git ")) header = true;
     else if (header && text.startsWith("+++ ")) {
       file = text.slice(4).replace(/^b\//, "");
-    } else if (header && text.startsWith("--- ")) continue;
-    else if (text.startsWith("@@")) {
+    } else if (text.startsWith("@@")) {
       header = false;
       line = Number(/\+(\d+)/.exec(text)?.[1] ?? 1) - 1;
-    } else if (!header && text.startsWith("+")) {
-      line++;
-      if (matchingLines(text.slice(1), known).length > 0) {
-        hits.push(`${file}:${line}`);
-      }
-    }
+    } else if (!header && text.startsWith(" ")) line++;
   }
+  checkAdded();
   return hits;
 }
 

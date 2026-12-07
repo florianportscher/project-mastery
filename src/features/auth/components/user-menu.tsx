@@ -18,12 +18,10 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { useOpenSettings } from "@/features/auth/components/settings-provider";
+import { useSettings } from "@/features/auth/components/settings-provider";
 import { signOut } from "@/features/auth/server/actions";
 
 type UserMenuProps = {
-  email: string | undefined;
-  displayName: string | null;
   /** Where it sits: the sidebar's footer (default) or a top bar's right end. */
   placement?: "sidebar" | "top-bar";
 };
@@ -31,15 +29,12 @@ type UserMenuProps = {
 /**
  * The account menu, at the bottom of the app sidebar or in a top bar: the
  * signed-in Student's avatar and name (their email while no name is set),
- * opening a menu with settings and sign-out. It needs a `SidebarProvider`.
+ * opening a menu with settings and sign-out. It needs a `SidebarProvider` and
+ * a `SettingsProvider`, which holds the account.
  */
-export function UserMenu({
-  email,
-  displayName,
-  placement = "sidebar",
-}: UserMenuProps) {
+export function UserMenu({ placement = "sidebar" }: UserMenuProps) {
   const { isMobile } = useSidebar();
-  const openSettings = useOpenSettings();
+  const { email, displayName, openSettings } = useSettings();
   const topBar = placement === "top-bar";
   const label = displayName || email;
   const initial = label?.charAt(0).toUpperCase() || "?";

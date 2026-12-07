@@ -5,13 +5,12 @@ vi.mock("@/features/auth/server/actions", () => ({
   saveDisplayName: vi.fn(),
   signOut: vi.fn(),
 }));
-vi.mock("@/features/usage", () => ({}));
+vi.mock("@/features/usage", () => ({ DailyLimitRow: () => null }));
 vi.mock("next-themes", () => ({
   useTheme: () => ({ theme: "system", setTheme: vi.fn() }),
 }));
 
-const { SettingsProvider, useOpenSettings } =
-  await import("./settings-provider");
+const { SettingsProvider, useSettings } = await import("./settings-provider");
 const { Sidebar, SidebarContent, SidebarProvider } =
   await import("@/components/ui/sidebar");
 
@@ -45,8 +44,8 @@ afterEach(() => {
 });
 
 function OpenSettingsButton() {
-  const open = useOpenSettings();
-  return <button onClick={open}>Open settings</button>;
+  const { openSettings } = useSettings();
+  return <button onClick={openSettings}>Open settings</button>;
 }
 
 function renderShell() {
@@ -87,4 +86,20 @@ test("Settings stays open in its section when the window crosses the breakpoint"
     "data-state",
     "active",
   );
+});
+
+test("Settings reopens without the status of the last save", async () => {
+  stubViewport(1200);
+  const { saveDisplayName } = await import("@/features/auth/server/actions");
+  vi.mocked(saveDisplayName).mockResolvedValue({ ok: true, data: undefined });
+  renderShell();
+
+  fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(await screen.findByText("Saved.")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
+  expect(screen.getByRole("dialog", { name: "Settings" })).toBeInTheDocument();
+  expect(screen.queryByText("Saved.")).not.toBeInTheDocument();
 });

@@ -29,11 +29,7 @@ export default async function CourseListLayout({
           </Link>
           {user && (
             <div className="w-56 max-w-[60vw]">
-              <UserMenu
-                email={user.email}
-                displayName={displayName}
-                placement="top-bar"
-              />
+              <UserMenu placement="top-bar" />
             </div>
           )}
         </header>

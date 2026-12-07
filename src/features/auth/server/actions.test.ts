@@ -271,6 +271,38 @@ describe("signUp", () => {
     expect(auth.signUp).not.toHaveBeenCalled();
   });
 
+  test("refuses a password over the 72 bytes Supabase accepts", async () => {
+    // 40 characters, 80 bytes in UTF-8: Supabase answers validation_failed.
+    const state = await signUp(
+      null,
+      form({ email: "alice@example.com", password: "ü".repeat(40) }),
+    );
+
+    expect(state).toMatchObject({
+      ok: false,
+      fieldErrors: { password: [expect.any(String)] },
+    });
+    expect(auth.signUp).not.toHaveBeenCalled();
+  });
+
+  test("tells a Student whose email has an account to sign in", async () => {
+    // Local Supabase answers so for a confirmed account, despite confirmations.
+    auth.signUp.mockResolvedValue({
+      data: {},
+      error: { code: "user_already_exists" },
+    });
+
+    const state = await signUp(
+      null,
+      form({ email: "alice@example.com", password: "long enough" }),
+    );
+
+    expect(state).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("Sign in"),
+    });
+  });
+
   test("returns the message for a Supabase error", async () => {
     auth.signUp.mockResolvedValue({
       data: {},

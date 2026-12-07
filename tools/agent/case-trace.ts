@@ -1,4 +1,4 @@
-import type { ArchivedCall } from "./archive-bundle";
+import { type ArchivedCall, asJson } from "./archive-bundle";
 import { AgentError } from "./config";
 import {
   type CallCost,
@@ -8,6 +8,7 @@ import {
   type Segment,
   sumSegments,
 } from "./case-trace-cost";
+import { short } from "./inspect";
 
 /**
  * `pnpm case trace <caseId> [--html]`: a Chat's model calls for a human
@@ -33,32 +34,25 @@ export type GenAiMessage = {
   parts?: GenAiPart[];
 };
 
-export const asJson = (value: unknown): unknown => {
-  if (typeof value !== "string") return value;
-  try {
-    return JSON.parse(value);
-  } catch {
-    return value;
-  }
-};
-
-/**
- * A chat-reply call's request as `pnpm replay --request` reads it: the
- * system prompt, the messages and the tools, as archived.
- */
-export function requestOf(c: ArchivedCall): {
+/** A call's input as archived: its messages, the system prompt first, and its tools. */
+export function inputOf(c: ArchivedCall): {
   messages: GenAiMessage[];
   tools: unknown[];
 } {
-  if (c.traceName !== "chat-reply")
-    throw new AgentError(
-      `--request covers chat-reply calls, not ${c.traceName}.`,
-    );
   const input = asJson(c.input) as
     GenAiMessage[] | { messages?: GenAiMessage[]; tools?: unknown[] };
   return Array.isArray(input)
     ? { messages: input, tools: [] }
     : { messages: input?.messages ?? [], tools: input?.tools ?? [] };
+}
+
+/** A chat-reply call's request as `pnpm replay --request` reads it. */
+export function requestOf(c: ArchivedCall): ReturnType<typeof inputOf> {
+  if (c.traceName !== "chat-reply")
+    throw new AgentError(
+      `--request covers chat-reply calls, not ${c.traceName}.`,
+    );
+  return inputOf(c);
 }
 
 /** `value` as JSON with sorted keys, so a re-serialized message compares equal. */
@@ -127,7 +121,7 @@ function traceSteps(calls: ArchivedCall[]): TraceStep[] {
     .map((call): TraceStep => {
       const usage = usageOf(call);
       if (call.traceName !== "chat-reply") return { kind: "side", call, usage };
-      const request = requestOf(call);
+      const request = inputOf(call);
       const { messages } = request;
       const [first, ...history] = messages;
       const prompt =
@@ -188,7 +182,10 @@ function traceSteps(calls: ArchivedCall[]): TraceStep[] {
     });
 }
 
-const TUTOR_CONTEXT = /<tutor-context>[\s\S]*?<\/tutor-context>/g;
+/** The tutor context code puts in a Student message; its text in group 1. */
+const TUTOR_CONTEXT = /<tutor-context>([\s\S]*?)<\/tutor-context>/;
+/** A Student message's own text, its tutor context left out. */
+const ownText = (text: string) => text.replace(TUTOR_CONTEXT, "").trim();
 
 /** The characters of each part of a call's input, in prompt order. */
 function inputParts(
@@ -204,10 +201,9 @@ function inputParts(
   for (const m of added.filter((x) => x.role === "user"))
     for (const p of partsOf(m)) {
       const text = String(p.content ?? "");
-      const inBlocks = (text.match(TUTOR_CONTEXT) ?? []).reduce(
-        (sum, b) => sum + b.length,
-        0,
-      );
+      const inBlocks = (
+        text.match(new RegExp(TUTOR_CONTEXT, "g")) ?? []
+      ).reduce((sum, b) => sum + b.length, 0);
       context += inBlocks;
       student += text.length - inBlocks;
     }
@@ -240,9 +236,8 @@ function visibleChars(answer: GenAiMessage[]): number {
     );
 }
 
-const partsOf = (m: GenAiMessage): GenAiPart[] =>
+export const partsOf = (m: GenAiMessage): GenAiPart[] =>
   m.parts ?? [{ type: "text", content: m.content }];
-const short = (id: string) => id.slice(0, 8);
 const time = (c: ArchivedCall) => c.startTime.slice(11, 19);
 /** US dollars as US cents, with three significant digits (2.44¢, 0.132¢). */
 const cents = (dollars: number) => {
@@ -364,14 +359,13 @@ const chars = (n: number) => `${n.toLocaleString("en")} chars`;
 
 /** A Student message: the tutor context folded, the Student's own text shown. */
 function userHtml(text: string): string {
-  const match = /<tutor-context>([\s\S]*?)<\/tutor-context>/.exec(text);
+  const match = TUTOR_CONTEXT.exec(text);
   if (!match) return `<div class="said">${esc(text)}</div>`;
-  const own = text.replace(match[0], "").trim();
   return (
     details(
       `tutor context <span class="dim">(${chars(match[1]!.length)}, written by code)</span>`,
       `<pre>${esc(match[1]!.trim())}</pre>`,
-    ) + `<div class="said">${esc(own)}</div>`
+    ) + `<div class="said">${esc(ownText(text))}</div>`
   );
 }
 
@@ -506,6 +500,15 @@ function costTable(segments: Segment[], estimatedNote: string): string {
 const ESTIMATE_NOTE =
   "Input and output cost per call are billed by AI Gateway. Their split into parts is an estimate: input by each part's share of the characters, cached tokens counted from the front of the prompt; reasoning as the output tokens the visible answer does not account for (≈3.5 characters a token), unless the call recorded its reasoning tokens.";
 
+type ChatStep = Extract<TraceStep, { kind: "step" }>;
+
+/** The steps of each reply, with the reply's cost. */
+const replies = (chat: ChatStep[]) =>
+  [...new Set(chat.map((s) => s.reply))].map((reply) => {
+    const own = chat.filter((s) => s.reply === reply);
+    return { reply, own, total: own.reduce((sum, s) => sum + s.cost.total, 0) };
+  });
+
 /** The cost summary at the top: totals, the parts over the whole Chat, and one row per reply. */
 function summaryHtml(steps: TraceStep[]): string {
   const chat = steps.filter((s) => s.kind === "step");
@@ -519,12 +522,9 @@ function summaryHtml(steps: TraceStep[]): string {
   const reasoning = costs.reduce((sum, c) => sum + c.reasoningTokens, 0);
   const outTokens = costs.reduce((sum, c) => sum + c.outputTokens, 0);
   const all = sumSegments(costs);
-  const replies = [...new Set(chat.map((s) => s.reply))].map((reply) => {
-    const own = chat.filter((s) => s.reply === reply);
-    return { reply, own, total: own.reduce((sum, s) => sum + s.cost.total, 0) };
-  });
-  const top = Math.max(...replies.map((r) => r.total), 0);
-  const rows = replies
+  const perReply = replies(chat);
+  const top = Math.max(...perReply.map((r) => r.total), 0);
+  const rows = perReply
     .map(({ reply, own, total }) => {
       const c = own.map((s) => s.cost);
       const tools = own
@@ -564,12 +564,11 @@ ${details("table", costTable(all, ESTIMATE_NOTE))}
 export function traceHtml(title: string, calls: ArchivedCall[]): string {
   const names = new Map<string, string>();
   const steps = traceSteps(calls);
+  const chat = steps.filter((s) => s.kind === "step");
+  const replyCost = new Map(replies(chat).map((r) => [r.reply, r.total]));
+  const topStep = Math.max(...chat.map((s) => s.cost.total), 0);
   const nav: string[] = [];
   const body: string[] = [];
-  const topStep = Math.max(
-    ...steps.map((s) => (s.kind === "step" ? s.cost.total : 0)),
-    0,
-  );
   for (const s of steps) {
     const c = s.call;
     if (s.kind === "side") {
@@ -578,116 +577,22 @@ export function traceHtml(title: string, calls: ArchivedCall[]): string {
       );
       continue;
     }
-    const k = s.cost;
     if (s.step === 1) {
       const said = s.added
         .filter((m) => m.role === "user")
         .flatMap(partsOf)
-        .map((p) =>
-          String(p.content ?? "")
-            .replace(/<tutor-context>[\s\S]*?<\/tutor-context>/, "")
-            .trim(),
-        )
+        .map((p) => ownText(String(p.content ?? "")))
         .join(" ");
       const label = said.length > 60 ? `${said.slice(0, 60)}…` : said;
-      const replyCost = steps
-        .filter((x) => x.kind === "step" && x.reply === s.reply)
-        .reduce((sum, x) => sum + (x.kind === "step" ? x.cost.total : 0), 0);
+      const cost = cents(replyCost.get(s.reply)!);
       nav.push(
-        `<a href="#reply-${s.reply}"><b>${s.reply}</b> ${time(c).slice(0, 5)} <span class="dim">${cents(replyCost)} · ${esc(label)}</span></a>`,
+        `<a href="#reply-${s.reply}"><b>${s.reply}</b> ${time(c).slice(0, 5)} <span class="dim">${cost} · ${esc(label)}</span></a>`,
       );
       body.push(
-        `<h2 id="reply-${s.reply}">Reply ${s.reply} <span class="dim">· ${time(c)} · ${cents(replyCost)}</span></h2>`,
+        `<h2 id="reply-${s.reply}">Reply ${s.reply} <span class="dim">· ${time(c)} · ${cost}</span></h2>`,
       );
     }
-    const badges = [
-      short(c.id),
-      c.model ?? "?",
-      `${thousands(k.inputTokens)} in${k.cachedTokens ? ` (${pct(k.cachedTokens, k.inputTokens)} cached)` : ""}`,
-      `${thousands(k.outputTokens)} out (${k.reasoningRecorded ? "" : "≈"}${thousands(k.reasoningTokens)} reasoning)`,
-      `in ${cents(k.input)} + out ${cents(k.output)} = ${cents(k.total)}`,
-      ...(k.seconds
-        ? [
-            `${k.seconds.toFixed(1)} s${k.firstTokenSeconds ? `, first token ${k.firstTokenSeconds.toFixed(1)} s` : ""}`,
-          ]
-        : []),
-      ...(k.finish ? [`finish: ${k.finish}`] : []),
-    ]
-      .map((b) => `<span class="badge">${esc(b)}</span>`)
-      .join("");
-    body.push(
-      `<h3>Step ${s.step} ${badges}${c.level === "DEFAULT" ? "" : `<span class="badge" style="background:var(--errb);color:#fff">${esc(c.level)}</span>`}</h3>`,
-      bar(k.segments, topStep),
-      details(
-        `<span class="dim">cost of this call by part</span>`,
-        costTable(k.segments, ESTIMATE_NOTE),
-      ),
-      `<div class="note">input: system prompt + tool definitions + ${s.inputMessages} messages, ${s.repeated} of them repeated from the call before (not shown)</div>`,
-      ...(s.changed.length
-        ? [
-            `<div class="note">sent differently than in the call before: ${esc(s.changed.join("; "))}</div>`,
-          ]
-        : []),
-    );
-    if (c.level !== "DEFAULT" && c.statusMessage)
-      body.push(
-        `<div class="msg error"><div class="role">error</div><pre>${esc(c.statusMessage)}</pre></div>`,
-      );
-    if (s.system)
-      body.push(
-        `<div class="msg system">${details(
-          `<b>system prompt${s.system.changed ? " (changed)" : ""}</b> <span class="dim">(${chars(s.system.text.length)})</span>`,
-          `<pre>${esc(s.system.text)}</pre>`,
-        )}</div>`,
-      );
-    if (s.tools)
-      body.push(
-        `<div class="msg system">${details(
-          `<b>tool definitions${s.tools.changed ? " (changed)" : ""}</b> <span class="dim">(${s.tools.list.length} tools, ${chars(JSON.stringify(s.tools.list).length)})</span>`,
-          s.tools.list
-            .map((t) => {
-              const tool = t as { name?: string; description?: string };
-              return details(
-                `<b>${esc(tool.name ?? "?")}</b> <span class="dim">(${chars(JSON.stringify(t).length)})</span>`,
-                jsonHtml(t),
-              );
-            })
-            .join(""),
-        )}</div>`,
-      );
-    for (const m of s.added) {
-      if (m.role === "user")
-        body.push(
-          `<div class="msg user"><div class="role">Student</div>${partsOf(m)
-            .map((p) =>
-              p.type === "text"
-                ? userHtml(String(p.content ?? ""))
-                : partHtml(p, names),
-            )
-            .join("")}</div>`,
-        );
-      else
-        body.push(
-          `<div class="msg tool-msg"><div class="role">${esc(m.role === "tool" ? "tool results" : m.role)}</div>${partsOf(
-            m,
-          )
-            .map((p) => partHtml(p, names))
-            .join("")}</div>`,
-        );
-    }
-    const reasoningText = s.answer
-      .flatMap(partsOf)
-      .some((p) => p.type === "reasoning" && String(p.content ?? "").trim());
-    body.push(
-      `<div class="msg answer"><div class="role">model answer</div>${
-        reasoningText
-          ? ""
-          : `<div class="note">reasoning: ${k.reasoningRecorded ? "" : "≈"}${thousands(k.reasoningTokens)} tokens (${cents(k.segments.find((x) => x.category === "reasoning")?.cost ?? 0)}), its text not returned by the model</div>`
-      }${s.answer
-        .flatMap(partsOf)
-        .map((p) => partHtml(p, names))
-        .join("")}</div>`,
-    );
+    body.push(...stepHtml(s, names, topStep));
   }
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}</style></head>
@@ -698,4 +603,101 @@ ${summaryHtml(steps)}
 ${body.join("\n")}
 </main></body></html>
 `;
+}
+
+/** One step of a reply: its badges and cost, what is new in its input, and the model's answer. */
+function stepHtml(
+  s: ChatStep,
+  names: Map<string, string>,
+  topStep: number,
+): string[] {
+  const c = s.call;
+  const k = s.cost;
+  const badges = [
+    short(c.id),
+    c.model ?? "?",
+    `${thousands(k.inputTokens)} in${k.cachedTokens ? ` (${pct(k.cachedTokens, k.inputTokens)} cached)` : ""}`,
+    `${thousands(k.outputTokens)} out (${k.reasoningRecorded ? "" : "≈"}${thousands(k.reasoningTokens)} reasoning)`,
+    `in ${cents(k.input)} + out ${cents(k.output)} = ${cents(k.total)}`,
+    ...(k.seconds
+      ? [
+          `${k.seconds.toFixed(1)} s${k.firstTokenSeconds ? `, first token ${k.firstTokenSeconds.toFixed(1)} s` : ""}`,
+        ]
+      : []),
+    ...(k.finish ? [`finish: ${k.finish}`] : []),
+  ]
+    .map((b) => `<span class="badge">${esc(b)}</span>`)
+    .join("");
+  const reasoningText = s.answer
+    .flatMap(partsOf)
+    .some((p) => p.type === "reasoning" && String(p.content ?? "").trim());
+  return [
+    `<h3>Step ${s.step} ${badges}${c.level === "DEFAULT" ? "" : `<span class="badge" style="background:var(--errb);color:#fff">${esc(c.level)}</span>`}</h3>`,
+    bar(k.segments, topStep),
+    details(
+      `<span class="dim">cost of this call by part</span>`,
+      costTable(k.segments, ESTIMATE_NOTE),
+    ),
+    `<div class="note">input: system prompt + tool definitions + ${s.inputMessages} messages, ${s.repeated} of them repeated from the call before (not shown)</div>`,
+    ...(s.changed.length
+      ? [
+          `<div class="note">sent differently than in the call before: ${esc(s.changed.join("; "))}</div>`,
+        ]
+      : []),
+    ...(c.level !== "DEFAULT" && c.statusMessage
+      ? [
+          `<div class="msg error"><div class="role">error</div><pre>${esc(c.statusMessage)}</pre></div>`,
+        ]
+      : []),
+    ...(s.system
+      ? [
+          `<div class="msg system">${details(
+            `<b>system prompt${s.system.changed ? " (changed)" : ""}</b> <span class="dim">(${chars(s.system.text.length)})</span>`,
+            `<pre>${esc(s.system.text)}</pre>`,
+          )}</div>`,
+        ]
+      : []),
+    ...(s.tools
+      ? [
+          `<div class="msg system">${details(
+            `<b>tool definitions${s.tools.changed ? " (changed)" : ""}</b> <span class="dim">(${s.tools.list.length} tools, ${chars(JSON.stringify(s.tools.list).length)})</span>`,
+            s.tools.list
+              .map((t) => {
+                const tool = t as { name?: string; description?: string };
+                return details(
+                  `<b>${esc(tool.name ?? "?")}</b> <span class="dim">(${chars(JSON.stringify(t).length)})</span>`,
+                  jsonHtml(t),
+                );
+              })
+              .join(""),
+          )}</div>`,
+        ]
+      : []),
+    ...s.added.map((m) => messageHtml(m, names)),
+    `<div class="msg answer"><div class="role">model answer</div>${
+      reasoningText
+        ? ""
+        : `<div class="note">reasoning: ${k.reasoningRecorded ? "" : "≈"}${thousands(k.reasoningTokens)} tokens (${cents(k.segments.find((x) => x.category === "reasoning")?.cost ?? 0)}), its text not returned by the model</div>`
+    }${s.answer
+      .flatMap(partsOf)
+      .map((p) => partHtml(p, names))
+      .join("")}</div>`,
+  ];
+}
+
+/** A message added since the call before: the Student's, or tool results. */
+function messageHtml(m: GenAiMessage, names: Map<string, string>): string {
+  if (m.role === "user")
+    return `<div class="msg user"><div class="role">Student</div>${partsOf(m)
+      .map((p) =>
+        p.type === "text"
+          ? userHtml(String(p.content ?? ""))
+          : partHtml(p, names),
+      )
+      .join("")}</div>`;
+  return `<div class="msg tool-msg"><div class="role">${esc(m.role === "tool" ? "tool results" : m.role)}</div>${partsOf(
+    m,
+  )
+    .map((p) => partHtml(p, names))
+    .join("")}</div>`;
 }

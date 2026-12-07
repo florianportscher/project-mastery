@@ -1,53 +1,50 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useState } from "react";
 import type { ReactNode } from "react";
-import {
-  SettingsDialog,
-  type SettingsSection,
-} from "@/features/auth/components/settings-dialog";
+import { SettingsDialog } from "@/features/auth/components/settings-dialog";
 
-const OpenSettingsContext = createContext<(() => void) | null>(null);
-
-/** Opens the Settings dialog. Only valid under `SettingsProvider`. */
-export function useOpenSettings() {
-  const open = useContext(OpenSettingsContext);
-  if (!open) throw new Error("useOpenSettings needs a SettingsProvider");
-  return open;
-}
-
-type SettingsProviderProps = {
+type Account = {
   email: string | undefined;
   displayName: string | null;
-  children: ReactNode;
 };
 
+type SettingsContextValue = Account & { openSettings: () => void };
+
+const SettingsContext = createContext<SettingsContextValue | null>(null);
+
 /**
- * Holds the Settings dialog and its section above the sidebar. The sidebar
- * swaps its children between the desktop layout and the phone slide-over
- * when the window crosses 768 px, which would reset the dialog if it lived
- * in the account menu.
+ * The signed-in Student's account and a function that opens the Settings
+ * dialog. Only valid under `SettingsProvider`.
+ */
+export function useSettings() {
+  const settings = useContext(SettingsContext);
+  if (!settings) throw new Error("useSettings needs a SettingsProvider");
+  return settings;
+}
+
+/**
+ * Holds the Settings dialog above the sidebar. The sidebar swaps its children
+ * between the desktop layout and the phone slide-over when the window crosses
+ * 768 px, which would reset the dialog if it lived in the account menu.
  */
 export function SettingsProvider({
   email,
   displayName,
   children,
-}: SettingsProviderProps) {
+}: Account & { children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const [section, setSection] = useState<SettingsSection>("account");
-  const openSettings = useMemo(() => () => setOpen(true), []);
+  const settings = { email, displayName, openSettings: () => setOpen(true) };
 
   return (
-    <OpenSettingsContext.Provider value={openSettings}>
+    <SettingsContext.Provider value={settings}>
       {children}
       <SettingsDialog
         open={open}
         onOpenChange={setOpen}
-        section={section}
-        onSectionChange={setSection}
         displayName={displayName}
         email={email}
       />
-    </OpenSettingsContext.Provider>
+    </SettingsContext.Provider>
   );
 }

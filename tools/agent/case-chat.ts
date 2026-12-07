@@ -1,4 +1,5 @@
 import type { ArchivedCall, Manifest } from "./archive-bundle";
+import { short } from "./inspect";
 
 /**
  * What `case show` and `case scan` read of an archived Chat: its messages as
@@ -41,8 +42,6 @@ const BUTTON_TEXTS = new Set([
   "Let's wrap up.",
   "Let's go through my mock exam.",
 ]);
-
-export const short = (id: string) => id.slice(0, 8);
 
 /**
  * Per message, the ids of the chat-reply calls that made it (empty for a
