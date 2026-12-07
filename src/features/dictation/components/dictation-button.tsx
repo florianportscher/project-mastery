@@ -120,6 +120,12 @@ export function DictationButton({
         headers: { "Content-Type": audio.type || "audio/webm" },
         body: audio,
       });
+      // A refusal, such as a too long recording or the Daily limit, says
+      // why in plain text; a retry would not help.
+      if (response.status >= 400 && response.status < 500) {
+        onError((await response.text()) || TRANSCRIBE_FAILED);
+        return;
+      }
       if (!response.ok)
         throw new Error(`Dictation answered ${response.status}`);
       const { text } = (await response.json()) as { text: string };
