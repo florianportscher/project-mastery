@@ -19,16 +19,14 @@ import { loadMemory } from "@/features/study/server/memory";
 import { taskGrade } from "@/features/study/domain/mock-grading";
 import { loadMaterialNotes } from "@/features/study/server/notes";
 import { loadReadyProblems } from "@/features/study/server/problems";
-import {
-  loadSessionQuestions,
-  type TutorSession,
-} from "@/features/study/server/questions";
+import { loadSessionQuestions } from "@/features/study/server/questions";
 import {
   loadReservedChunks,
   withoutReserved,
   withoutReservedSections,
 } from "@/features/study/server/reserved-exam";
 import { readingLabel } from "@/features/study/server/source-view";
+import type { TutorSession } from "@/features/study/server/sessions";
 import { loadStudy } from "@/features/study/server/study-state";
 import type { ContextMockTask, TutorContext } from "@/features/study/types";
 import { failed } from "@/lib/supabase/failed";

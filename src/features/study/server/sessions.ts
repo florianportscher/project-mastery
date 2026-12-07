@@ -49,6 +49,36 @@ export async function loadChatSession(
   };
 }
 
+export type TutorSession = {
+  id: string;
+  startedAt: string;
+  /** The graded Mock exam it goes through; null for none. */
+  mockId: string | null;
+  /** The length the Student chose; null for Open. */
+  plannedMinutes: number | null;
+};
+
+/** The Chat's Study session as a reply tutors in it; null without one. */
+export async function loadTutorSession(
+  supabase: Supabase,
+  chatId: string,
+): Promise<TutorSession | null> {
+  const { data, error } = await supabase
+    .from("study_sessions")
+    .select("id, started_at, mock_id, planned_minutes")
+    .eq("chat_id", chatId)
+    .maybeSingle();
+  if (error) failed("Loading the Study session", error);
+  return (
+    data && {
+      id: data.id,
+      startedAt: data.started_at,
+      mockId: data.mock_id,
+      plannedMinutes: data.planned_minutes,
+    }
+  );
+}
+
 /**
  * When the Chat's Study session ended at `now`, as an ISO timestamp; null
  * while it runs, or when the Chat has none.
