@@ -39,7 +39,7 @@ vi.mock("@/lib/ai/pacing", () => ({ paceCall: vi.fn(async () => 0) }));
 const { paceCall } = await import("@/lib/ai/pacing");
 
 const { parseMaterial } = await import("./parse-material");
-const { readPages } = await import("./parse-steps");
+const { readPages } = await import("./read-pages");
 
 beforeEach(() => {
   db = createDb();
