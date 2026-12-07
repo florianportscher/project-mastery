@@ -133,7 +133,7 @@ export default async function CourseLayout({
                 href={materialsPath(course.id)}
                 paths={[materialsPath(course.id), briefPath(course.id)]}
               />
-              <UserMenu email={user.email} displayName={displayName} />
+              <UserMenu />
             </>
           }
         >

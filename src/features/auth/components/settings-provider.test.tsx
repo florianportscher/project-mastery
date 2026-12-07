@@ -10,8 +10,7 @@ vi.mock("next-themes", () => ({
   useTheme: () => ({ theme: "system", setTheme: vi.fn() }),
 }));
 
-const { SettingsProvider, useOpenSettings } =
-  await import("./settings-provider");
+const { SettingsProvider, useSettings } = await import("./settings-provider");
 const { Sidebar, SidebarContent, SidebarProvider } =
   await import("@/components/ui/sidebar");
 
@@ -45,8 +44,8 @@ afterEach(() => {
 });
 
 function OpenSettingsButton() {
-  const open = useOpenSettings();
-  return <button onClick={open}>Open settings</button>;
+  const { openSettings } = useSettings();
+  return <button onClick={openSettings}>Open settings</button>;
 }
 
 function renderShell() {
