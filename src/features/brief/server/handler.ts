@@ -204,11 +204,9 @@ async function streamReply({
       originalMessages: messages,
       generateMessageId: () => replyId,
       messageMetadata: ({ part }) =>
-        part.type === "start"
+        part.type === "start" || part.type === "finish-step"
           ? { modelId }
-          : part.type === "finish-step"
-            ? { modelId }
-            : undefined,
+          : undefined,
       onError: replyErrorMessage,
       // Runs before the response ends, so the client sees the recorded usage
       // once the reply has finished.
