@@ -4,6 +4,7 @@ import type {
   Goal,
 } from "@/features/study/domain/replay";
 import type { OpenWrongIdea } from "@/features/study/domain/close";
+import type { FinalValueCheck } from "@/features/study/domain/grading";
 import type { MockStatus } from "@/features/study/domain/mock-exam";
 import type { Progress, TopicScope } from "@/features/study/domain/plan";
 import type { ProblemSource } from "@/features/study/domain/exercises";
@@ -457,6 +458,5 @@ export type MockTaskGrade =
       status: "graded";
       pointsAwarded: number;
       steps: Array<{ points: number; reason: string }>;
-      /** The worst check of the final values; null without keys. */
-      check: "match" | "mismatch" | "unchecked" | null;
+      check: FinalValueCheck;
     };

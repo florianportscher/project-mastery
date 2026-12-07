@@ -1,6 +1,5 @@
 import { z } from "zod";
-import type { AnswerCheck } from "@/features/knowledge-map";
-import type { AttemptResult } from "@/features/study/domain/replay";
+import type { FinalValueCheck } from "@/features/study/domain/grading";
 import type { MockTaskGrade } from "@/features/study/types";
 
 /**
@@ -38,12 +37,6 @@ export function taskGrade(item: {
   };
 }
 
-/**
- * The worst check of the item's final values against its keys; null when
- * the item has no keys.
- */
-export type MockCheck = AnswerCheck | null;
-
 const toHalf = (points: number) => Math.round(points * 2) / 2;
 
 /**
@@ -53,19 +46,12 @@ const toHalf = (points: number) => Math.round(points * 2) / 2;
 export function awardedPoints(
   steps: GradedStep[],
   points: number,
-  check: MockCheck,
+  check: FinalValueCheck,
 ): number {
   const max = check === "mismatch" ? Math.max(0, points - 1) : points;
   const sum = steps.reduce((total, step) => total + step.points, 0);
   return Math.min(max, Math.max(0, toHalf(sum)));
 }
-
-/** A KC's result after the check: a mismatch turns `full` into `partial`. */
-export const checkedResult = (
-  result: AttemptResult,
-  check: MockCheck,
-): AttemptResult =>
-  check === "mismatch" && result === "full" ? "partial" : result;
 
 /** An item as the score reads it; `awarded` is null when grading failed. */
 export type ScoredItem = {

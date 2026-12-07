@@ -4,17 +4,22 @@ import {
   checkAnswers,
   MAX_ANSWER_LENGTH,
   worstCheck,
-  type AnswerCheck,
   type AnswerKey,
 } from "@/features/knowledge-map/server";
 import { askInputSchema, MAX_PARTS } from "@/features/study/ai/ask-schema";
 import { computeTool } from "@/features/study/ai/compute-tool";
 import { leanResult, leanTopic } from "@/features/study/ai/lean-result";
+import {
+  attemptsFromParts,
+  checkedResult,
+  partHelp,
+  type FinalValueCheck,
+  type KcAttempt,
+} from "@/features/study/domain/grading";
 import type { ProgramRun } from "@/features/study/server/math-runner";
 import type {
   AskedProblem,
   AttemptHelp,
-  AttemptResult,
   ProblemView,
   GradedKc,
   GradedPart,
@@ -147,9 +152,6 @@ export type QuestionToGrade = {
   finalAnswers: AnswerKey[] | null;
 };
 
-/** The worst check of the final values: null when the question has no keys. */
-export type FinalValueCheck = AnswerCheck | null;
-
 const rememberInputSchema = z.object({
   text: z
     .string()
@@ -225,7 +227,7 @@ export type TutorToolActions = {
   saveGrade: (grade: {
     questionId: string;
     parts: GradedPart[];
-    results: Array<{ kcId: string; result: AttemptResult; help: AttemptHelp }>;
+    results: KcAttempt[];
     check: FinalValueCheck;
   }) => Promise<GradedKc[] | null>;
   /**
@@ -473,9 +475,7 @@ async function grade(
       // A part whose solution was shown is wrong, whatever the answer.
       result: shown.has(position)
         ? ("wrong" as const)
-        : check === "mismatch" && result === "full"
-          ? ("partial" as const)
-          : result,
+        : checkedResult(result, check),
       note,
       expected: expectedOf.get(position) ?? undefined,
     }))
@@ -492,65 +492,6 @@ async function grade(
   });
   if (!kcs) throw new TutorToolError(alreadyGraded);
   return { questionId: question.id, parts, kcs, help: input.help, check };
-}
-
-const HELP_LEVEL: Record<AttemptHelp, number> = {
-  none: 0,
-  some: 1,
-  solution_shown: 2,
-};
-
-/**
- * The help a part got, from the Student's presses: a shown solution is
- * `solution_shown`, a hint at least `some`, otherwise what `grade` says.
- */
-function partHelp(
-  part: { hints: number; solutionShown: boolean },
-  graded: AttemptHelp,
-): AttemptHelp {
-  if (part.solutionShown) return "solution_shown";
-  if (part.hints > 0 && HELP_LEVEL[graded] < HELP_LEVEL.some) return "some";
-  return graded;
-}
-
-const SEVERITY: Record<AttemptResult, number> = {
-  wrong: 0,
-  partial: 1,
-  full: 2,
-};
-
-/**
- * One Attempt per live KC of the question: the worst result of its answered
- * parts. A KC with only unanswered parts, a retired KC and a deleted one get
- * none.
- */
-function attemptsFromParts(
-  questionParts: Array<{ position: number; kcId: string | null }>,
-  graded: GradedPart[],
-  liveKcIds: string[],
-  helpOf: Map<number, AttemptHelp>,
-): Array<{ kcId: string; result: AttemptResult; help: AttemptHelp }> {
-  const worst = new Map<string, AttemptResult>();
-  const help = new Map<string, AttemptHelp>();
-  for (const { position, kcId } of questionParts) {
-    const result = graded.find((part) => part.position === position)?.result;
-    if (!kcId || !liveKcIds.includes(kcId)) continue;
-    if (result === undefined || result === "unanswered") continue;
-    const before = worst.get(kcId);
-    if (before === undefined || SEVERITY[result] < SEVERITY[before]) {
-      worst.set(kcId, result);
-    }
-    // The most help of its parts.
-    const given = helpOf.get(position) ?? "none";
-    if (HELP_LEVEL[given] > HELP_LEVEL[help.get(kcId) ?? "none"]) {
-      help.set(kcId, given);
-    }
-  }
-  return [...worst].map(([kcId, result]) => ({
-    kcId,
-    result,
-    help: help.get(kcId) ?? "none",
-  }));
 }
 
 export type TutorTools = ReturnType<typeof tutorTools>;

@@ -1,10 +1,5 @@
 import { describe, expect, test } from "vitest";
-import {
-  awardedPoints,
-  checkedResult,
-  mockResultShares,
-  mockScore,
-} from "./mock-grading";
+import { awardedPoints, mockResultShares, mockScore } from "./mock-grading";
 
 const step = (points: number) => ({ points, reason: "Step." });
 
@@ -21,12 +16,6 @@ describe("awardedPoints", () => {
     expect(awardedPoints([step(3)], 6, "mismatch")).toBe(3);
     expect(awardedPoints([step(1)], 1, "mismatch")).toBe(0);
   });
-});
-
-test("a mismatch turns full into partial and leaves the rest", () => {
-  expect(checkedResult("full", "mismatch")).toBe("partial");
-  expect(checkedResult("wrong", "mismatch")).toBe("wrong");
-  expect(checkedResult("full", "match")).toBe("full");
 });
 
 describe("mockScore", () => {

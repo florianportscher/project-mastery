@@ -16,11 +16,10 @@ import {
   type AnswerKey,
 } from "@/features/knowledge-map/server";
 import {
-  awardedPoints,
   checkedResult,
-  mockScore,
-  type MockCheck,
-} from "@/features/study/domain/mock-grading";
+  type FinalValueCheck,
+} from "@/features/study/domain/grading";
+import { awardedPoints, mockScore } from "@/features/study/domain/mock-grading";
 import { meteredGenerate } from "@/features/usage/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { failed } from "@/lib/supabase/failed";
@@ -82,7 +81,7 @@ export async function gradeMockItem(itemId: string): Promise<void> {
   const answer = question?.answer?.trim() ? question.answer : null;
 
   let grading: ExamGrading;
-  let check: MockCheck = null;
+  let check: FinalValueCheck = null;
   if (answer === null) {
     grading = {
       steps: [],
@@ -257,7 +256,7 @@ async function saveMockAttempts(
     questionId: string;
     sessionId: string;
     results: ExamGrading["results"];
-    check: MockCheck;
+    check: FinalValueCheck;
   },
 ): Promise<void> {
   const { data: claimed, error } = await supabase

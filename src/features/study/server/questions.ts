@@ -1,14 +1,11 @@
 import "server-only";
 import { z } from "zod";
 import { answerKeySchema } from "@/features/knowledge-map/server";
+import type { QuestionToGrade } from "@/features/study/ai/tools";
 import type {
   FinalValueCheck,
-  QuestionToGrade,
-} from "@/features/study/ai/tools";
-import type {
-  AttemptHelp,
-  AttemptResult,
-} from "@/features/study/domain/replay";
+  KcAttempt,
+} from "@/features/study/domain/grading";
 import type { GradedPart, PartAnswer, PartForm } from "@/features/study/types";
 import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
@@ -200,7 +197,7 @@ export async function saveAttempts(
     questionId: string;
     sessionId: string;
     parts: GradedPart[];
-    results: Array<{ kcId: string; result: AttemptResult; help: AttemptHelp }>;
+    results: KcAttempt[];
     /** The worst answer check, stored on every attempt; null without keys. */
     check: FinalValueCheck;
   },

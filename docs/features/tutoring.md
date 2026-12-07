@@ -310,19 +310,19 @@ The Student edits the whole Memory on the Brief page, whose own AI doesn't read 
 
 Paths are relative to `src/features/`.
 
-| To change                               | Look in                                                                                                              |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| What the AI is told                     | `study/ai/instructions.ts`                                                                                           |
-| What goes into the context              | `study/domain/tutor-context.ts`, `study/server/tutor-context.ts`, `study/types.ts`; as text in `study/ai/context.ts` |
-| A tool's input, description or rules    | `study/ai/tools.ts`; what it does in `tutorToolActions` in `study/server/tutoring.ts`                                |
-| The request itself and stored replies   | `chat/server/handler.ts`, `chat/server/chat-store.ts`, `chat/ai/reply.ts`, `chat/domain/model-history.ts`            |
-| Answers and Questions                   | `study/server/questions.ts`                                                                                          |
-| Scheduling                              | `study/domain/replay.ts`                                                                                             |
-| Plan scope, Ranking, bands, study state | `study/domain/plan.ts`, `study/domain/ranking.ts`, `study/domain/recall-band.ts`, `study/server/study-state.ts`      |
-| Priority                                | `priorities/domain/priority.ts`                                                                                      |
-| Session close                           | `study/workflows/close-*.ts`, `study/ai/close-call.ts`, `study/domain/close.ts`                                      |
-| Problems and Mock exams                 | `study/server/find-problems.ts`, `study/domain/exercises.ts`, `study/domain/problem-stock.ts`, `study/workflows/`    |
-| Questions and tool cards in the Chat    | `chat/components/`, `chat/domain/reply-steps.ts`, `checkedToday` in `study/domain/tutor-context.ts`                  |
+| To change                               | Look in                                                                                                                               |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| What the AI is told                     | `study/ai/instructions.ts`                                                                                                            |
+| What goes into the context              | `study/domain/tutor-context.ts`, `study/server/tutor-context.ts`, `study/types.ts`; as text in `study/ai/context.ts`                  |
+| A tool's input, description or rules    | `study/ai/tools.ts`, the grading rules in `study/domain/grading.ts`; what it does in `tutorToolActions` in `study/server/tutoring.ts` |
+| The request itself and stored replies   | `chat/server/handler.ts`, `chat/server/chat-store.ts`, `chat/ai/reply.ts`, `chat/domain/model-history.ts`                             |
+| Answers and Questions                   | `study/server/questions.ts`                                                                                                           |
+| Scheduling                              | `study/domain/replay.ts`                                                                                                              |
+| Plan scope, Ranking, bands, study state | `study/domain/plan.ts`, `study/domain/ranking.ts`, `study/domain/recall-band.ts`, `study/server/study-state.ts`                       |
+| Priority                                | `priorities/domain/priority.ts`                                                                                                       |
+| Session close                           | `study/workflows/close-*.ts`, `study/ai/close-call.ts`, `study/domain/close.ts`                                                       |
+| Problems and Mock exams                 | `study/server/find-problems.ts`, `study/domain/exercises.ts`, `study/domain/problem-stock.ts`, `study/workflows/`                     |
+| Questions and tool cards in the Chat    | `chat/components/`, `chat/domain/reply-steps.ts`, `checkedToday` in `study/domain/tutor-context.ts`                                   |
 
 To see it run: `pnpm smoke tutor`, `close`, `generate`, `mock` and `grade-mock` call real models, so read [docs/agents/live-ai.md](../agents/live-ai.md) first, and [docs/agents/notes/tutor-smoke.md](../agents/notes/tutor-smoke.md) for how one run reads. A change to the instructions means running `pnpm smoke tutor`.
 
