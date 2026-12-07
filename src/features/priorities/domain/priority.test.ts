@@ -127,6 +127,24 @@ describe("kcPriorities", () => {
     expect(result.b.value).toBe(0.25);
   });
 
+  it("lifts a KC through an excluded KC to what builds on that", () => {
+    const result = run({
+      kcs: [
+        kc("a"),
+        { ...kc("b"), prerequisites: ["a"] },
+        { ...kc("c"), prerequisites: ["b"] },
+      ],
+      exercises: [{ kcs: ["c"], oldExam: true }],
+      excludedMaterialIds: ["notes"],
+      chunkMaterials: { "c-a": "slides", "c-b": "notes", "c-c": "slides" },
+    });
+    expect(result.b.value).toBe(0);
+    expect(result.a).toMatchObject({
+      value: 1,
+      reasons: ["Needed for KC c"],
+    });
+  });
+
   it("keeps a KC with one source outside the excluded Materials", () => {
     const result = run({
       kcs: [kc("a", null, ["c-a", "c-c"])],
