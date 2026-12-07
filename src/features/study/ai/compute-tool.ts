@@ -1,5 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
+import { leanResult } from "@/features/study/ai/lean-result";
 import type {
   ProgramRun,
   ProgramValue,
@@ -22,6 +23,7 @@ export function computeTool(run: (program: string) => Promise<ProgramRun>) {
     description:
       "Run a mathjs program to do arithmetic exactly instead of in your head, such as redoing a Student's steps to check their numbers. Returns every assigned variable's value with its unit and as text, or the error that stopped the program: then fix the program and run it again.",
     inputSchema: computeInputSchema,
+    toModelOutput: ({ output }) => leanResult(output),
     execute: async ({ program }): Promise<ComputeOutput> => {
       const result = await run(program);
       return result.ok ? { values: result.values } : { error: result.error };

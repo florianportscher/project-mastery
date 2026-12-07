@@ -189,6 +189,8 @@ The model gets the stored history on every reply (`toModelMessages`, then `model
 - A Material the Student attached in the Chat is sent as its file only with the message it is attached to, up to 20 MB per request; later turns carry "[Attached: <name>]", and the AI finds it through `searchMaterials` once it is parsed.
 - A tool result older than the third-newest Student message is replaced by its one-line step summary. The stored messages are unchanged.
 
+Every tool's result reaches the model through `leanResult` (`study/ai/lean-result.ts`, each tool's `toModelOutput`, also for the history): null at any depth, and empty lists, texts and objects below the result's own fields, are left out; `0` and `false` stay. `getTopic` also shows each KC's `recall` as a percentage, as in the context, and its sources without a chunk id, since no tool takes one. The stored result, which the Chat shows, keeps every field.
+
 ### Tools
 
 `tutorTools` in `study/ai/tools.ts` defines the nine tools, and each tool's `description` is part of the prompt. A refused call throws a `TutorToolError` whose message tells the model what to fix, and the model can try again in the next step. A call whose input fails the tool's schema gets the AI SDK's validation message instead, which `replyErrorMessage` keeps. Neither message is shown to the Student: a failed step card shows only its summary, such as "Grading your answer failed".
