@@ -20,8 +20,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DailyLimitRow } from "@/features/auth/components/daily-limit-row";
 import { saveDisplayName } from "@/features/auth/server/actions";
+import { DailyLimitRow } from "@/features/usage";
 
 export type SettingsSection = "account" | "appearance" | "usage";
 

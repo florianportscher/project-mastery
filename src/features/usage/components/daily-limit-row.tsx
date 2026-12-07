@@ -2,12 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { Field, FieldLabel } from "@/components/ui/field";
-import {
-  dailyLimitPercentLeft,
-  loadDailyUsage,
-  useLocalResetTime,
-  type DailyUsage,
-} from "@/features/usage";
+import { useLocalResetTime } from "@/features/usage/components/daily-limit-notice";
+import { dailyLimitPercentLeft } from "@/features/usage/domain/daily-limit";
+import { loadDailyUsage } from "@/features/usage/server/actions";
+import type { DailyUsage } from "@/features/usage/types";
 import { costText } from "@/lib/ai/cost";
 
 /**

@@ -5,7 +5,7 @@ vi.mock("@/features/auth/server/actions", () => ({
   saveDisplayName: vi.fn(),
   signOut: vi.fn(),
 }));
-vi.mock("@/features/usage", () => ({}));
+vi.mock("@/features/usage", () => ({ DailyLimitRow: () => null }));
 vi.mock("next-themes", () => ({
   useTheme: () => ({ theme: "system", setTheme: vi.fn() }),
 }));
