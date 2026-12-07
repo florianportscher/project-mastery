@@ -1,4 +1,4 @@
-import type { BriefFields } from "@/features/brief/domain/intake";
+import type { BriefFields } from "@/features/brief/types";
 
 const GOALS = {
   pass: "Pass",

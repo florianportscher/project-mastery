@@ -25,12 +25,11 @@ import {
   type BriefTopic,
   type BriefContext,
   type BriefExam,
-  type BriefFields,
   type BriefMaterial,
   type OldExam,
 } from "@/features/brief/domain/intake";
 import { loadExamScopes } from "@/features/brief/server/exam-scopes";
-import type { BriefUIMessage } from "@/features/brief/types";
+import type { BriefFields, BriefUIMessage } from "@/features/brief/types";
 
 /**
  * Reads and writes Briefs and their messages as the signed-in Student, so Row

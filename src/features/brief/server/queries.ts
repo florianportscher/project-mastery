@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { briefPath } from "@/features/brief/domain/brief-paths";
 import { isIntakeDone } from "@/features/brief/domain/intake";
-import type { BriefFields } from "@/features/brief/domain/intake";
+import type { BriefFields } from "@/features/brief/types";
 import {
   loadOldExams,
   loadTopics,

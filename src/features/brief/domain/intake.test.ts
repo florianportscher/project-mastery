@@ -1,10 +1,6 @@
 import { describe, expect, test } from "vitest";
-import {
-  isIntakeDone,
-  suggestedReservation,
-  type BriefFields,
-  type OldExam,
-} from "./intake";
+import { isIntakeDone, suggestedReservation, type OldExam } from "./intake";
+import type { BriefFields } from "@/features/brief/types";
 
 const complete: BriefFields = {
   examDate: "2026-12-03",

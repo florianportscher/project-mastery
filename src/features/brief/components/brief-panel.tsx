@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Markdown } from "@/components/markdown";
 import { aidNames, aidsText } from "@/lib/exam-aids";
 import { goalLabel } from "@/features/brief/domain/goal-label";
-import type { BriefFields } from "@/features/brief/domain/intake";
+import type { BriefFields } from "@/features/brief/types";
 import type { BriefWithMessages } from "@/features/brief/types";
 
 const timeFormat = new Intl.DateTimeFormat("en", {
