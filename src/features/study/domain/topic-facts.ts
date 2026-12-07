@@ -7,6 +7,8 @@ const MAX_BUILDING_TOPICS = 5;
 export type TopicFacts = {
   /** Up to 5 later Topics that build on it, by the Course map's arrows. */
   buildingTopics: string[];
+  /** Exercises that test its KCs, of them `oldExamExercises` from old exams. */
+  exercises: number;
   oldExamExercises: number;
   /** For each KC, the KCs of the same Topic it builds on, by name. */
   kcBuildsOn: Record<string, string[]>;
@@ -44,6 +46,9 @@ export function topicFacts(input: {
               ),
             ),
           ].slice(0, MAX_BUILDING_TOPICS),
+          exercises: input.exercises.filter(({ kcs }) =>
+            kcs.some((id) => own.has(id)),
+          ).length,
           oldExamExercises: oldExam.filter(({ kcs }) =>
             kcs.some((id) => own.has(id)),
           ).length,

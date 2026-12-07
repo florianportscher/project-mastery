@@ -209,7 +209,7 @@ function topicBlock(topic: ProposedTopic): string {
             `Later Topics that build on it: ${topic.facts.buildingTopics.join(", ")}`,
           ]
         : []),
-      `Old-exam Exercises that test its KCs: ${topic.facts.oldExamExercises}`,
+      `Exercises that test its KCs: ${topic.facts.exercises}, of them from old exams: ${topic.facts.oldExamExercises}`,
       ...topic.kcs.flatMap((kc) => {
         const builds = topic.facts.kcBuildsOn[kc.id];
         return builds?.length

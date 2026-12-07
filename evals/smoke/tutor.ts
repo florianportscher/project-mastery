@@ -445,15 +445,23 @@ export const tutorSmoke: SmokeCheck = {
     const silent = replies.filter(
       (reply) => reply.text === "" && reply.calls.length === 0,
     );
-    // A graded Question with parts has a result on every part, and a part
-    // of a Question that was submitted keeps its answer row.
+    // A Question graded with Attempts has a result on every part. One closed
+    // with closeQuestion (the Student moved on) is graded without either.
+    const { data: attempts, error: attemptsError } = await supabase
+      .from("attempts")
+      .select("question_id");
+    if (attemptsError) throw new Error(attemptsError.message);
+    const attempted = new Set(attempts.map((a) => a.question_id));
     const { data: parts, error } = await supabase
       .from("question_parts")
-      .select("result, expected, questions!inner(graded_at)")
+      .select("result, expected, question_id, questions!inner(graded_at)")
       .eq("owner", studentId);
     if (error) throw new Error(error.message);
     const ungraded = parts.filter(
-      (part) => part.questions.graded_at !== null && part.result === null,
+      (part) =>
+        attempted.has(part.question_id) &&
+        part.questions.graded_at !== null &&
+        part.result === null,
     );
     const pointsOk = (value: unknown) =>
       Array.isArray(value) && value.length >= 1 && value.length <= 3;
