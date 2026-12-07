@@ -9,6 +9,7 @@ import {
 } from "@/features/knowledge-map/server";
 import { askInputSchema, MAX_PARTS } from "@/features/study/ai/ask-schema";
 import { computeTool } from "@/features/study/ai/compute-tool";
+import { leanResult, leanTopic } from "@/features/study/ai/lean-result";
 import type { ProgramRun } from "@/features/study/server/math-runner";
 import type {
   AskedProblem,
@@ -243,8 +244,9 @@ export function tutorTools(actions: TutorToolActions) {
   return {
     getTopic: tool({
       description:
-        "Read a Topic of this Course before teaching it: its central question, its KCs in order with their description, recall band (new, strong, fading or weak), recall today (0 to 1), what each assumes from outside the Materials and the KCs of the Topic it builds on, its anchors with their band, its Reading sections, up to 5 later Topics that build on it and how many old-exam Exercises test its KCs. The KCs you give in kcIds (all of the Topic's when omitted) come with up to 3 source chunks from the Course's Materials in reading order, each with its Markdown, Material, pages and a link to cite. Without a topicId, it reads the KCs in kcIds alone, with the same facts and source chunks.",
+        "Read a Topic of this Course before teaching it: its central question, its KCs in order with their description, recall band (new, strong, fading or weak), recall today as a percentage, what each assumes from outside the Materials and the KCs of the Topic it builds on, its anchors with their band, its Reading sections, up to 5 later Topics that build on it and how many old-exam Exercises test its KCs. The KCs you give in kcIds (all of the Topic's when omitted) come with up to 3 source chunks from the Course's Materials in reading order, each with its Markdown, Material, pages and a link to cite. Without a topicId, it reads the KCs in kcIds alone, with the same facts and source chunks.",
       inputSchema: getTopicInputSchema,
+      toModelOutput: ({ output }) => leanTopic(output),
       execute: async ({ topicId, kcIds }) => {
         if (!topicId && !kcIds) {
           throw new TutorToolError(
@@ -267,6 +269,7 @@ export function tutorTools(actions: TutorToolActions) {
       description:
         "Search all of this Course's Materials by meaning: up to 4 chunks nearest to your query, each with its chunk id, Markdown, Material, pages and a link to cite. Use it when getTopic's source chunks don't answer a question, or to check a KC's description against the Materials. Chunks of a Material still being parsed may be missing.",
       inputSchema: searchMaterialsInputSchema,
+      toModelOutput: ({ output }) => leanResult(output),
       execute: async ({ query }) => {
         const chunks = await actions.searchMaterials(query);
         return chunks.length > 0
@@ -281,12 +284,14 @@ export function tutorTools(actions: TutorToolActions) {
       description:
         "Find up to 3 Problems for the given KCs that test any of them: unseen ones first, then those not asked in the last 14 days; Exercises of this Course first, then Problems generated for it, ranked to vary and step up in difficulty. Each comes with its source (old_exam, exercise, or a generated variant of an Exercise or new Problem), its question, the KCs it tests, a link to cite (null for a generated Problem) and its solution, labelled with where it comes from. Pose the Problem you pick through ask with its problemId, never as text; never show the solution before the Student has tried. A generated solution without a program may be wrong: check it yourself before relying on it.",
       inputSchema: kcIdsInputSchema,
+      toModelOutput: ({ output }) => leanResult(output),
       execute: async ({ kcIds }) => actions.findProblems(kcIds),
     }),
     remember: tool({
       description:
         "Save one line to your Memory of this Student in this Course, which you read in every later Chat: something that will help you tutor them, such as a preference, how they like to learn or their context. The date is added for you.",
       inputSchema: rememberInputSchema,
+      toModelOutput: ({ output }) => leanResult(output),
       execute: async ({ text }) => {
         await actions.remember(text);
         return { ok: true };
@@ -296,6 +301,7 @@ export function tutorTools(actions: TutorToolActions) {
       description:
         "Ask the Student a graded question in parts: the Chat shows a card with the case and then each part with its own field, and it ends your reply. The Student fills in what they can and submits all parts at once; that Submit, or a photo they send, is their answer, which you grade with grade. Messages they type meanwhile are side questions, and the Question stays open. Write each part's expected points first; the card shows them beside the part once it is graded. With a problemId, the card shows the Problem's own statement and page as the case in place of your prompt. The Chat shows leadIn above the card: put everything you have to say there instead of writing it before the call, and don't repeat the question in it. Refused while the open Question is answered but not graded: grade it first. A refused call shows the Student nothing, leadIn included: call ask again.",
       inputSchema: askInputSchema,
+      toModelOutput: ({ output }) => leanResult(output),
       // The Chat reads leadIn from the call's input; the Question stores none.
       execute: async ({ problemId, parts, prompt }) => {
         parts.forEach(({ form, options }, index) => {
@@ -323,18 +329,21 @@ export function tutorTools(actions: TutorToolActions) {
       description:
         "Open a Reading section of the course's pages for the Student to read, with the question they read it for: it shows on a reading card, opens the pages beside the Chat and ends your reply. Write a short lead-in first, and don't repeat the question in your text. Returns the section's label and its chunks' Markdown in order, so you can ask about what they read.",
       inputSchema: showReadingInputSchema,
+      toModelOutput: ({ output }) => leanResult(output),
       execute: async ({ sectionId }) => showReading(actions, sectionId),
     }),
     grade: tool({
       description:
         "Grade the Student's answer to the open Question, the one you asked last with ask, before you give feedback: a result and a one-line note for each of its parts, how much you helped and, for a question with final results, the Student's final values. The card shows each part's result and note beside it, so your reply doesn't repeat them. When the Student moved on instead of answering, call closeQuestion instead. Code checks each value against its key: numbers and units at 1% tolerance, vectors and matrices element by element, expressions at sample points. On a mismatch every full part becomes partial. Each KC gets one Attempt, the worst of its answered parts; a KC whose parts are all unanswered gets none. Returns each part's stored result and note, each KC's id and stored result, the help and the check: match, mismatch, unchecked (a value code doesn't compare, or a result without a value) or null when the question has no final results.",
       inputSchema: gradeInputSchema,
+      toModelOutput: ({ output }) => leanResult(output),
       execute: async (input) => grade(actions, input),
     }),
     closeQuestion: tool({
       description:
         "Close the open Question without a grade when the Student moved on instead of answering it, when they found it unclear or misread it (then ask it again in clearer words), or when they say they have not seen a KC that is new to them and this session has not explained (then teach it). Records nothing about their knowledge.",
       inputSchema: z.object({}),
+      toModelOutput: ({ output }) => leanResult(output),
       execute: async () => {
         const question = await openQuestion(actions);
         if (!(await actions.closeQuestion(question.id))) {

@@ -26,7 +26,7 @@ const STATUS = {
   skipped: "skipped",
 } as const;
 
-const percent = (value: number) => `${Math.round(value * 100)}%`;
+export const percent = (value: number) => `${Math.round(value * 100)}%`;
 
 const kcLine = (kc: ContextKc) =>
   `${kc.name} (KC id ${kc.id}; ${kc.band}${kc.recallToday === null ? "" : `, recall ${percent(kc.recallToday)}`})`;
@@ -34,9 +34,23 @@ const kcLine = (kc: ContextKc) =>
 const list = (lines: string[]) => lines.map((line) => `- ${line}`).join("\n");
 
 export function renderTutorContext(context: TutorContext): string {
+  const openWrongIdeas = context.openWrongIdeas ?? [];
   const sections = [
     dates(context),
     ["## This session", session(context)].join("\n"),
+    ...(openWrongIdeas.length > 0
+      ? [
+          [
+            "## Open wrong ideas (earlier sessions)",
+            list(
+              openWrongIdeas.map(
+                ({ kcName, kcId, text }) =>
+                  `${kcName} (KC id ${kcId}): ${text}`,
+              ),
+            ),
+          ].join("\n"),
+        ]
+      : []),
     ["## Proposal", proposal(context)].join("\n"),
     ...(context.practice.length > 0
       ? [

@@ -118,7 +118,11 @@ function seedSession(overrides: FakeRow = {}) {
     { id: "t1", name: "Thrust", position: 0 },
     { id: "t2", name: "Nozzles", position: 1 },
   );
-  t.topic_notes.push({ topic_id: "t1", text: "Mixes up mass flow." });
+  t.topic_notes.push({
+    topic_id: "t1",
+    text: "Mixes up mass flow.",
+    open_wrong_ideas: [{ kcId: "k1", text: "Thinks thrust is exit speed." }],
+  });
   t.attempts.push({
     question_id: "q1",
     session_id: "s1",
@@ -137,8 +141,12 @@ const session = () => db.tables.study_sessions[0]!;
 
 const ANSWER = {
   topicNotes: [
-    { topicId: "t1", text: "Needed a hint on Δv." },
-    { topicId: "t2", text: "Not touched." },
+    {
+      topicId: "t1",
+      text: "Needed a hint on Δv.",
+      openWrongIdeas: [{ kcId: "k1", text: "Thinks thrust is exit speed." }],
+    },
+    { topicId: "t2", text: "Not touched.", openWrongIdeas: [] },
   ],
   memoryLines: ["Prefers worked examples."],
   condensedLines: ["Likes short answers."],
@@ -163,6 +171,7 @@ test("a claimed session closes once with one call, and a second start stops at t
     "Momentum thrust",
     "Velocity.",
     "Mixes up mass flow.",
+    "Thinks thrust is exit speed.",
   ]) {
     expect(input).toContain(part);
   }
@@ -172,7 +181,13 @@ test("a claimed session closes once with one call, and a second start stops at t
     {
       p_session_id: "s1",
       p_memory_lines: ANSWER.memoryLines,
-      p_topic_notes: [{ topic_id: "t1", text: "Needed a hint on Δv." }],
+      p_topic_notes: [
+        {
+          topic_id: "t1",
+          text: "Needed a hint on Δv.",
+          open_wrong_ideas: ANSWER.topicNotes[0]!.openWrongIdeas,
+        },
+      ],
       p_condensed_memory: "Likes short answers.",
       p_memory_read_at: "2026-10-25T08:00:00.123456+00:00",
     },

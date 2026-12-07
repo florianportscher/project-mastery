@@ -4,6 +4,7 @@ import {
   getToolName,
   isToolUIPart,
   type ModelMessage,
+  type ToolSet,
 } from "ai";
 import { modelHistory } from "@/features/chat/domain/model-history";
 import type { ChatUIMessage } from "@/features/chat/types";
@@ -158,10 +159,12 @@ function askArgumentsInOrder(history: ChatUIMessage[]): ChatUIMessage[] {
 export function toModelMessages(
   history: ChatUIMessage[],
   materials: Map<string, LoadedMaterial>,
+  tools?: ToolSet,
 ): Promise<ModelMessage[]> {
   return convertToModelMessages<ChatUIMessage>(
     askArgumentsInOrder(modelHistory(history)),
     {
+      tools,
       convertDataPart: (part) => {
         if (part.type !== "data-material") return undefined;
         const material = materials.get(part.data.materialId);

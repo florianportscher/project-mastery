@@ -81,6 +81,7 @@ function build(overrides: Partial<TutorContextInput> = {}) {
       briefNotes: null,
       materialNotes: [],
     },
+    openWrongIdeas: [],
     mock: null,
     ...overrides,
   };
@@ -132,6 +133,27 @@ test("the Exercises line counts all Exercises of the Topic's KCs, also when none
   });
   expect(text).toContain(
     "Exercises that test its KCs: 0, of them from old exams: 0",
+  );
+});
+
+test("open wrong ideas get a section after this session, and none without items", () => {
+  expect(render()).not.toContain("Open wrong ideas");
+  const text = render({
+    openWrongIdeas: [
+      {
+        kcId: "k1",
+        text: "thinks thrust grows with exit area alone",
+      },
+    ],
+  });
+  expect(text).toContain(
+    "## Open wrong ideas (earlier sessions)\n- KC k1 (KC id k1): thinks thrust grows with exit area alone",
+  );
+  expect(text.indexOf("## This session")).toBeLessThan(
+    text.indexOf("## Open wrong ideas"),
+  );
+  expect(text.indexOf("## Open wrong ideas")).toBeLessThan(
+    text.indexOf("## Proposal"),
   );
 });
 

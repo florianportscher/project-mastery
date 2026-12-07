@@ -2,6 +2,7 @@ import "server-only";
 import { closeCall } from "@/features/study/ai/close-call";
 import {
   buildCloseInput,
+  openWrongIdeasOf,
   type CloseNotes,
   type CloseSource,
   type TouchedTopic,
@@ -130,6 +131,7 @@ async function loadCloseSource(supabase: Supabase, sessionId: string) {
       attempts: attempts.data
         .filter(({ question_id }) => question_id === question.id)
         .map(({ kc_id, result, help }) => ({
+          kcId: kc_id,
           kcName: kcNames.get(kc_id) ?? "Unknown KC",
           result,
           help,
@@ -176,15 +178,19 @@ async function loadTouchedTopics(
       .select("id, name")
       .in("id", ids)
       .order("position", { ascending: true }),
-    supabase.from("topic_notes").select("topic_id, text").in("topic_id", ids),
+    supabase
+      .from("topic_notes")
+      .select("topic_id, text, open_wrong_ideas")
+      .in("topic_id", ids),
   ]);
   if (topics.error) failed("Loading the attempts' Topics", topics.error);
   if (notes.error) failed("Loading the Topic notes", notes.error);
-  const note = new Map(notes.data.map((row) => [row.topic_id, row.text]));
+  const note = new Map(notes.data.map((row) => [row.topic_id, row]));
   return topics.data.map(({ id, name }) => ({
     id,
     name,
-    note: note.get(id) ?? null,
+    note: note.get(id)?.text ?? null,
+    openWrongIdeas: openWrongIdeasOf(note.get(id)?.open_wrong_ideas),
   }));
 }
 
@@ -200,10 +206,13 @@ export async function storeSessionClose(
   const { error } = await createAdminClient().rpc("store_session_close", {
     p_session_id: sessionId,
     p_memory_lines: close.memoryLines,
-    p_topic_notes: close.topicNotes.map(({ topicId, text }) => ({
-      topic_id: topicId,
-      text,
-    })),
+    p_topic_notes: close.topicNotes.map(
+      ({ topicId, text, openWrongIdeas }) => ({
+        topic_id: topicId,
+        text,
+        open_wrong_ideas: openWrongIdeas,
+      }),
+    ),
     ...(close.condensedMemory !== null &&
       close.memoryReadAt !== null && {
         p_condensed_memory: close.condensedMemory,

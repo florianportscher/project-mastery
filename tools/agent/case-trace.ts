@@ -253,12 +253,32 @@ const cents = (dollars: number) => {
 const usageText = (u: Usage) =>
   `${u.input}${u.cached ? ` (+${u.cached} cached)` : ""} in, ${u.output} out, ${cents(u.cost)}`;
 
+/** A call's arguments as JSON, with a string `leadIn` and `prompt` as text below it, line breaks kept. */
+function callText(args: unknown): string {
+  const input = asJson(args);
+  if (!input || typeof input !== "object" || Array.isArray(input))
+    return JSON.stringify(args);
+  const { leadIn, prompt, ...rest } = input as Record<string, unknown>;
+  const prose = [
+    ["leadIn", leadIn],
+    ["prompt", prompt],
+  ].flatMap(([key, text]) =>
+    typeof text === "string" ? [`\n${key}:\n${text.replace(/^/gm, "  ")}`] : [],
+  );
+  const others = {
+    ...rest,
+    ...(typeof leadIn === "string" || leadIn === undefined ? {} : { leadIn }),
+    ...(typeof prompt === "string" || prompt === undefined ? {} : { prompt }),
+  };
+  return JSON.stringify(others) + prose.join("");
+}
+
 function partText(part: GenAiPart): string {
   if (part.type === "text") return String(part.content ?? "");
   if (part.type === "reasoning")
     return `(reasoning) ${String(part.content ?? "")}`;
   if (part.type === "tool_call")
-    return `[call ${part.name}] ${JSON.stringify(part.arguments)}`;
+    return `[call ${part.name}] ${callText(part.arguments)}`;
   if (part.type === "tool_call_response")
     return `[result] ${JSON.stringify(part.response)}`;
   return `[${part.type}] ${JSON.stringify(part)}`;

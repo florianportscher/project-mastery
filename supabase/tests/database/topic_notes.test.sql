@@ -1,6 +1,6 @@
 -- Topic notes and a session's close marks (#187): the service role writes
 -- them, the owner reads them and nobody else does, a Topic note is capped at
--- 1,500 characters and goes with its Topic. Run with `pnpm db:test`.
+-- 3,000 characters and goes with its Topic. Run with `pnpm db:test`.
 begin;
 create extension if not exists pgtap with schema extensions;
 
@@ -32,8 +32,8 @@ select lives_ok(
   $$update public.study_sessions set closed_at = now(), close_started_at = now()$$,
   'the service role writes the close and the claim');
 select throws_ok(
-  $$update public.topic_notes set text = repeat('x', 1501)$$,
-  '23514', null, 'a Topic note over 1,500 characters is refused');
+  $$update public.topic_notes set text = repeat('x', 3001)$$,
+  '23514', null, 'a Topic note over 3,000 characters is refused');
 reset role;
 
 -- The owner reads both and writes neither.

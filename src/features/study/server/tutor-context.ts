@@ -8,6 +8,10 @@ import {
   loadTopicTree,
   topicAnchors,
 } from "@/features/knowledge-map/server";
+import {
+  openWrongIdeasOf,
+  type OpenWrongIdea,
+} from "@/features/study/domain/close";
 import { topicFacts } from "@/features/study/domain/topic-facts";
 import { tutorContext } from "@/features/study/domain/tutor-context";
 import { loadAskedProblems } from "@/features/study/server/attempts";
@@ -82,7 +86,7 @@ export async function loadTutorContext(
   // The reserved exam stays unseen: the tutor never gets its chunks.
   const map = withoutReserved(study.map, reserved);
   const readings = withoutReservedSections(storedReadings, reserved);
-  const topicNotes = await loadTopicNotes(
+  const { notes: topicNotes, openWrongIdeas } = await loadTopicNotes(
     supabase,
     study.topics.map(({ id }) => id),
   );
@@ -141,6 +145,7 @@ export async function loadTutorContext(
       ...ready.filter(({ id }) => !asked.has(id)),
     ],
     topicFacts: facts,
+    openWrongIdeas: openWrongIdeas.filter(({ kcId }) => kcNames.has(kcId)),
     notes: { topics: topicNotes, memory, briefNotes, materialNotes },
     mock,
   });
@@ -158,14 +163,19 @@ export async function loadTutorContext(
 async function loadTopicNotes(
   supabase: Supabase,
   topicIds: string[],
-): Promise<Map<string, string>> {
-  if (topicIds.length === 0) return new Map();
+): Promise<{ notes: Map<string, string>; openWrongIdeas: OpenWrongIdea[] }> {
+  if (topicIds.length === 0) return { notes: new Map(), openWrongIdeas: [] };
   const { data, error } = await supabase
     .from("topic_notes")
-    .select("topic_id, text")
+    .select("topic_id, text, open_wrong_ideas")
     .in("topic_id", topicIds);
   if (error) failed("Loading the Topic notes", error);
-  return new Map(data.map((row) => [row.topic_id, row.text]));
+  return {
+    notes: new Map(data.map((row) => [row.topic_id, row.text])),
+    openWrongIdeas: data.flatMap((row) =>
+      openWrongIdeasOf(row.open_wrong_ideas),
+    ),
+  };
 }
 
 async function loadMockTasks(

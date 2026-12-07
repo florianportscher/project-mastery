@@ -191,8 +191,8 @@ describe("getTopic", () => {
     const result = JSON.stringify(prompt.at(-1));
     expect(result).toContain("Thrust equation, as the lecture states it.");
     expect(result).toContain("Lecture 7");
-    expect(result).toContain('"centralQuestion":null');
-    expect(result).toContain('"readingSections":null');
+    expect(result).not.toContain("centralQuestion");
+    expect(result).not.toContain("readingSections");
     // Only the KCs asked for, not the rest of a Topic.
     expect(result).not.toContain("Propulsive efficiency");
   });

@@ -19,8 +19,8 @@ function longMemory(): string {
   return lines.join("\n");
 }
 
-/** The longest Topic note the close call may write. */
-const MAX_TOPIC_NOTE_LENGTH = 1_500;
+/** The longest Topic note the database stores. */
+const MAX_TOPIC_NOTE_LENGTH = 3_000;
 
 const WRONG_ANSWER = "I'm not sure, I think it is just a name to memorise.";
 
@@ -150,7 +150,7 @@ export const closeSmoke: SmokeCheck = {
         .eq("task", "close"),
       supabase
         .from("topic_notes")
-        .select("topic_id, text")
+        .select("topic_id, text, open_wrong_ideas")
         .eq("owner", studentId),
     ]);
     if (topicNotes.error) throw new Error(topicNotes.error.message);
@@ -172,6 +172,25 @@ export const closeSmoke: SmokeCheck = {
             topic_id === topic.id && text.length <= MAX_TOPIC_NOTE_LENGTH,
         ),
         `${topicNotes.data.length} notes`,
+      ),
+      result(
+        "the stored open wrong ideas have the right shape",
+        topicNotes.data.every(
+          ({ open_wrong_ideas }) =>
+            Array.isArray(open_wrong_ideas) &&
+            open_wrong_ideas.length <= 5 &&
+            open_wrong_ideas.every(
+              (idea) =>
+                typeof idea === "object" &&
+                idea !== null &&
+                "kcId" in idea &&
+                typeof idea.kcId === "string" &&
+                "text" in idea &&
+                typeof idea.text === "string" &&
+                idea.text.length <= 200,
+            ),
+        ),
+        JSON.stringify(note?.open_wrong_ideas ?? []),
       ),
       result(
         "the session is closed",
