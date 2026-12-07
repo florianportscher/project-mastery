@@ -139,8 +139,10 @@ test("a Material past the row limit comes back whole, each exercise with its sol
   const material = await getMaterialChunks(MATERIAL);
 
   expect(material?.chunks).toHaveLength(1202);
-  expect(material?.chunks.map((chunk) => chunk.position)).toEqual(
-    Array.from({ length: 1202 }, (_, i) => i),
-  );
+  expect(material?.chunks.map((chunk) => chunk.id)).toEqual([
+    "c1",
+    "c2",
+    ...exercises.map((exercise) => exercise.id),
+  ]);
   expect(material?.chunks.at(-1)?.solution).toEqual({ status: "no_solution" });
 });
