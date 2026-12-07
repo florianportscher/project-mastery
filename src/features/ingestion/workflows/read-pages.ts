@@ -56,12 +56,11 @@ class PageCallFailed extends Error {}
  * fails for good is read again page by page, and a page that still fails is
  * stored `unreadable`, so the parse goes on. A page the answer skips as
  * titles or contents is stored `titles`. A page with neither units nor a
- * reason is
- * read again alone, and stored `uncovered` when still none does. No call
- * starts that could run past the step's limit (`callFits`), also after its
- * wait for a slot (`paceCall`); the pages of calls not started are left to
- * the next step. A reached Daily limit stops
- * the parse, and so does a Material with unreadable pages and no page read.
+ * reason is read again alone, and stored `uncovered` when still none does.
+ * No call starts that could run past the step's limit (`callFits`), also
+ * after its wait for a slot (`paceCall`); the pages of calls not started are
+ * left to the next step. A reached Daily limit stops the parse, and so does
+ * a Material with unreadable pages and no page read.
  */
 export async function readPages(
   materialId: string,
@@ -102,13 +101,15 @@ export async function readPages(
   let limitReached = false;
   let gone = false;
   const leftOver: number[] = [];
+  const call: PageCall = (pages, context) =>
+    callBatch(supabase, material, pages, context, startedAt);
   const read = async (batch: BatchPage[]) => {
-    const { pages, limit, left } = await readBatch(
+    const context = await lastUnitBefore(
       supabase,
-      material,
-      batch,
-      startedAt,
+      materialId,
+      batch[0]!.pageNumber,
     );
+    const { pages, limit, left } = await readBatch(call, batch, context);
     if (limit) limitReached = true;
     leftOver.push(...left);
     for (const page of pages) {
@@ -152,37 +153,23 @@ export async function readPages(
 readPages.maxRetries = RATE_LIMITED_STEP_RETRIES;
 
 /**
- * Reads one batch. A batch whose call fails is read again page by page
- * (`readEach`). A page of an answered batch that no unit covers is read
- * again alone once; a page still uncovered is stored so. It gives the
- * results of its pages read so far, whether the Student's Daily limit
- * stopped it, and the pages left for the next step because no call fits
- * the step any more.
+ * Reads one batch from `context`. A batch whose call fails is read again
+ * page by page (`readEach`). A page of an answered batch that no unit
+ * covers is read again alone once; a page still uncovered is stored so. It
+ * gives the results of its pages read so far, whether the Student's Daily
+ * limit stopped it, and the pages left for the next step because no call
+ * fits the step any more.
  */
 async function readBatch(
-  supabase: AdminSupabase,
-  material: ParseMaterialRow,
+  call: PageCall,
   batch: BatchPage[],
-  stepStartedAt: number,
+  context: PageUnit | null,
 ): Promise<{ pages: PageRow[]; limit: boolean; left: number[] }> {
-  let context = await lastUnitBefore(
-    supabase,
-    material.id,
-    batch[0]!.pageNumber,
-  );
   const pageNumbers = batch.map((page) => page.pageNumber);
-  const answer = await callBatch(
-    supabase,
-    material,
-    batch,
-    context,
-    stepStartedAt,
-  );
+  const answer = await call(batch, context);
   if (answer === "limit") return { pages: [], limit: true, left: [] };
   if (answer === "late") return { pages: [], limit: false, left: pageNumbers };
-  if (answer === "failed") {
-    return readEach(supabase, material, batch, context, stepStartedAt);
-  }
+  if (answer === "failed") return readEach(call, batch, context);
 
   const onPages = unitsOnPages(answer.units, pageNumbers);
   const uncovered = new Set(
@@ -203,13 +190,7 @@ async function readBatch(
       pages.push({ pageNumber, skipped: "titles" });
       continue;
     }
-    const single = await callBatch(
-      supabase,
-      material,
-      [page],
-      context,
-      stepStartedAt,
-    );
+    const single = await call([page], context);
     if (single === "limit") return { pages, limit: true, left: [] };
     if (single === "late") {
       left.push(pageNumber);
@@ -233,21 +214,13 @@ async function readBatch(
  * a page whose call fails too is unreadable.
  */
 async function readEach(
-  supabase: AdminSupabase,
-  material: ParseMaterialRow,
+  call: PageCall,
   batch: BatchPage[],
   context: PageUnit | null,
-  stepStartedAt: number,
 ): Promise<{ pages: PageRow[]; limit: boolean; left: number[] }> {
   const pages: PageRow[] = [];
   for (const [index, page] of batch.entries()) {
-    const single = await callBatch(
-      supabase,
-      material,
-      [page],
-      context,
-      stepStartedAt,
-    );
+    const single = await call([page], context);
     if (single === "limit") return { pages, limit: true, left: [] };
     if (single === "late") {
       const left = batch.slice(index).map((p) => p.pageNumber);
@@ -270,6 +243,12 @@ async function readEach(
  * pages' language and notation.
  */
 type BatchAnswer = PageAnswer & { units: PageUnit[]; skipped: number[] };
+
+/** One batch call of the step's Material (`callBatch`). */
+type PageCall = (
+  pages: BatchPage[],
+  context: PageUnit | null,
+) => Promise<BatchAnswer | "failed" | "limit" | "late">;
 
 /** A page's result from an answer of its call alone: every unit on it. */
 function readAlone(
@@ -296,7 +275,7 @@ async function callBatch(
   batch: BatchPage[],
   context: PageUnit | null,
   stepStartedAt: number,
-): Promise<BatchAnswer | "failed" | "limit" | "late"> {
+): ReturnType<PageCall> {
   const failedCall = (error: unknown) => {
     const pages = batch.map((page) => page.pageNumber).join(", ");
     console.error(`The batch call for pages ${pages} failed:`, error);
