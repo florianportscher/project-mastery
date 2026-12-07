@@ -51,11 +51,24 @@ if [[ "$cwd" == */.claude/worktrees/* ]]; then
   root=$(sed -E 's#(/\.claude/worktrees/[^/]+).*#\1#' <<<"$cwd")
   arg='[^;&|[:space:]]+\s+'
   write="cat\s+([^|;&]*\s)?>>?\s*[^&[:space:]]|tee\s|sed\s+($arg)*-[a-zA-Z]*i|perl\s+($arg)*-[a-zA-Z]*i"
+  # A token counts as a path only when its first segment exists (/home, /etc),
+  # so sed regexes (/^-/d), JSDoc (/**) and `..` in text or imports pass; a
+  # path is normalised before the check. (Every one of 47 refusals of the
+  # looser check in seven runs was a false positive: docs/retros/2026-12-07.md.)
   if runs "$write" && ! allowed ALLOW_SHELL_WRITE "$write"; then
-    outside=$(grep -oE '(^|[[:space:]=>"'"'"'])/[^[:space:];&|"'"'"']+' <<<"$cmd" | sed -E 's#^[[:space:]=>"'"'"']##' |
-      grep -vE "^(/tmp/|/dev/null$|${root}(/|$))" | head -1)
-    if [[ -n "$outside" ]] || grep -qF '..' <<<"$cmd"; then
-      echo "This shell write names a path outside the worktree ($root): ${outside:-a path with ..}. Write only inside it or under /tmp/. Prefix ALLOW_SHELL_WRITE=1 only if the user or your prompt allowed it." >&2
+    outside=""
+    while IFS= read -r token; do
+      first=${token#/}
+      first=${first%%/*}
+      [[ -n "$first" && -e "/$first" ]] || continue
+      path=$(realpath -m -- "$token")
+      if ! grep -qE "^(/tmp(/|$)|/dev/null$|${root}(/|$))" <<<"$path"; then
+        outside=$token
+        break
+      fi
+    done < <(grep -oE '(^|[[:space:]=>"'"'"'])/[^[:space:];&|"'"'"']+' <<<"$cmd" | sed -E 's#^[[:space:]=>"'"'"']##')
+    if [[ -n "$outside" ]]; then
+      echo "This shell write names a path outside the worktree ($root): $outside. Write only inside it or under /tmp/. Prefix ALLOW_SHELL_WRITE=1 only if the user or your prompt allowed it." >&2
       exit 2
     fi
   fi
