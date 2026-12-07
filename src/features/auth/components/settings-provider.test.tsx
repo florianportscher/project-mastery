@@ -87,3 +87,19 @@ test("Settings stays open in its section when the window crosses the breakpoint"
     "active",
   );
 });
+
+test("Settings reopens without the status of the last save", async () => {
+  stubViewport(1200);
+  const { saveDisplayName } = await import("@/features/auth/server/actions");
+  vi.mocked(saveDisplayName).mockResolvedValue({ ok: true, data: undefined });
+  renderShell();
+
+  fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(await screen.findByText("Saved.")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
+  expect(screen.getByRole("dialog", { name: "Settings" })).toBeInTheDocument();
+  expect(screen.queryByText("Saved.")).not.toBeInTheDocument();
+});
