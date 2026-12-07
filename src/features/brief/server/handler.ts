@@ -15,8 +15,6 @@ import {
 import { after } from "next/server";
 import { briefReplySettings } from "@/features/brief/ai/reply";
 import { briefTools } from "@/features/brief/ai/tools";
-import { isIntakeDone } from "@/features/brief/domain/intake";
-import { askedExamIds } from "@/features/brief/domain/old-exams";
 import { replyMessageId } from "@/features/brief/domain/opening";
 import { briefToolActions } from "@/features/brief/server/brief-tools";
 import {
@@ -169,9 +167,6 @@ async function streamReply({
   });
   const context = await loadContext(supabase, courseId);
   if (!context) return refuse(404, briefNotFoundMessage);
-  const studentTexts = messages
-    .filter(({ role }) => role === "user")
-    .map(({ parts }) => messageText(parts));
   const settings = briefReplySettings(context, courseMapPath(courseId));
   // What the provider reports when the call completes. A stopped or failed
   // call reports none.
@@ -185,18 +180,7 @@ async function streamReply({
         ...settings,
         messages: await convertToModelMessages(messages),
         tools: briefTools(
-          briefToolActions(
-            supabase,
-            courseId,
-            context,
-            studentTexts,
-            askedExamIds(
-              messages,
-              isIntakeDone(context.fields)
-                ? []
-                : context.foundExams.map(({ id }) => id),
-            ),
-          ),
+          briefToolActions(supabase, courseId, context, messages),
         ),
         stopWhen: isStepCount(MAX_STEPS),
         // The last step writes text, so every reply answers the Student,
