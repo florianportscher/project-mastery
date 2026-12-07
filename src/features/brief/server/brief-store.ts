@@ -29,6 +29,7 @@ import {
   type OldExam,
 } from "@/features/brief/domain/intake";
 import { loadExamScopes } from "@/features/brief/server/exam-scopes";
+import { loadExcludedMaterialIds } from "@/features/brief/server/excluded-materials";
 import type { BriefFields, BriefUIMessage } from "@/features/brief/types";
 
 /**
@@ -269,7 +270,7 @@ export async function loadContext(
     loadBrief(supabase, courseId),
     loadMaterials(supabase, courseId),
     loadFoundExams(supabase, courseId),
-    loadExcludedIds(supabase, courseId),
+    loadExcludedMaterialIds(supabase, courseId),
     loadTopics(supabase, courseId),
     loadExamScopes(supabase, courseId),
     loadAdminChunks(supabase, courseId),
@@ -279,7 +280,7 @@ export async function loadContext(
   const briefMaterials: BriefMaterial[] = materials.map(({ id, name }) => ({
     id,
     name,
-    excluded: excluded.has(id),
+    excluded: excluded.includes(id),
   }));
   const { reservedAnswered, ...rest } = brief;
   return {
@@ -307,15 +308,6 @@ export async function loadOldExams(
   courseId: string,
 ): Promise<OldExam[]> {
   return confirmedExams(await loadFoundExams(supabase, courseId));
-}
-
-async function loadExcludedIds(supabase: Supabase, courseId: string) {
-  const { data, error } = await supabase
-    .from("brief_excluded_materials")
-    .select("material_id")
-    .eq("course_id", courseId);
-  if (error) failed("Loading the excluded Materials", error);
-  return new Set(data.map((row) => row.material_id));
 }
 
 export type BriefFieldsUpdate = Pick<
