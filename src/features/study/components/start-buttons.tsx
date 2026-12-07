@@ -25,7 +25,7 @@ function LengthControl({
     <div
       role="radiogroup"
       aria-label="Session length"
-      className="inline-flex w-fit gap-0.5 rounded-lg border bg-muted p-0.5"
+      className="inline-flex h-8 w-fit items-stretch gap-0.5 rounded-lg border bg-muted p-0.5"
     >
       {[...SESSION_LENGTHS, null].map((length) => (
         <Button
@@ -34,6 +34,7 @@ function LengthControl({
           role="radio"
           aria-checked={minutes === length}
           size="sm"
+          className="h-auto"
           variant={minutes === length ? "default" : "ghost"}
           onClick={() => onChange(length)}
         >

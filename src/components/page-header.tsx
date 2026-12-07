@@ -8,6 +8,8 @@ type PageHeaderProps = {
   actions?: ReactNode;
   /** Shown above the title, such as a back link. */
   eyebrow?: ReactNode;
+  /** h2 for a section inside a page that has its own title. */
+  level?: 1 | 2;
 };
 
 export function PageHeader({
@@ -15,15 +17,23 @@ export function PageHeader({
   description,
   actions,
   eyebrow,
+  level = 1,
 }: PageHeaderProps) {
+  const Heading = level === 1 ? "h1" : "h2";
   return (
     <header className="flex flex-col gap-3">
       {eyebrow}
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight break-words">
+          <Heading
+            className={
+              level === 1
+                ? "text-2xl font-semibold tracking-tight break-words"
+                : "text-lg font-semibold tracking-tight break-words"
+            }
+          >
             {title}
-          </h1>
+          </Heading>
           {description && (
             <p className="text-sm text-muted-foreground">{description}</p>
           )}

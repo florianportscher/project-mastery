@@ -27,7 +27,7 @@ export default async function MockExamPage({
     return <MockTaskSheet mock={{ ...mock, deadline }} />;
   }
   return (
-    <div className="flex justify-center p-4">
+    <div className="flex justify-center px-4 py-8 sm:px-6 sm:py-12">
       <MockExamStatus
         mock={mock}
         tutorHref={`${newChatPath(courseId)}?mock=${mock.id}`}

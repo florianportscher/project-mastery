@@ -244,14 +244,19 @@ export function Chat({
     });
   }, [isNew, status, path, chatId, firstMessage, noteChatActivity]);
 
-  // Sent once, also under Strict Mode's second effect run.
+  // Sent once. Strict Mode's simulated unmount makes useChat stop the
+  // Chat, which would abort a message sent in the first effect run, so the
+  // send waits a tick and the cleanup cancels it.
   const initialSent = useRef(false);
   useEffect(() => {
     if (!isNew || !initialMessage || limitReached || initialSent.current) {
       return;
     }
-    initialSent.current = true;
-    void sendMessage({ parts: [{ type: "text", text: initialMessage }] });
+    const timer = setTimeout(() => {
+      initialSent.current = true;
+      void sendMessage({ parts: [{ type: "text", text: initialMessage }] });
+    });
+    return () => clearTimeout(timer);
   }, [isNew, initialMessage, limitReached, sendMessage]);
 
   const isBusy = status === "submitted" || status === "streaming";
