@@ -23,7 +23,6 @@ export type ParseStatus =
 
 export type ChunkView = {
   id: string;
-  position: number;
   pageFrom: number;
   pageTo: number;
   label: ChunkLabel;
@@ -43,7 +42,6 @@ export type ExerciseSolution =
   | { status: "no_solution" };
 
 export type MaterialChunks = {
-  materialId: string;
   courseId: string;
   name: string;
   parseStatus: ParseStatus;

@@ -6,8 +6,8 @@ import {
   markParsed,
   PAGES_PER_STEP,
   preparePages,
-  readPages,
 } from "@/features/ingestion/workflows/parse-steps";
+import { readPages } from "@/features/ingestion/workflows/read-pages";
 
 /**
  * Parses one Material into chunks (ADR 0007, 0009): prepares its pages and

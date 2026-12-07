@@ -1,7 +1,7 @@
 import "server-only";
 import {
   courseLanguageWithSource,
-  type CourseLanguageSource,
+  type CourseLanguage,
 } from "@/features/ingestion/domain/language";
 import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
@@ -9,13 +9,13 @@ import type { Supabase } from "@/lib/supabase/types";
 /**
  * The Course language, which the build writes the Knowledge map in: the
  * one the Student asked for in the Brief, else the most common language of
- * the Materials (`courseLanguage`). Reads on the admin client or a
- * Student's session client.
+ * the Materials (`courseLanguageWithSource`). Reads on the admin client or
+ * a Student's session client.
  */
 export async function loadCourseLanguage(
   supabase: Supabase,
   courseId: string,
-): Promise<{ name: string; source: CourseLanguageSource }> {
+): Promise<CourseLanguage> {
   const [course, materials] = await Promise.all([
     supabase
       .from("courses")

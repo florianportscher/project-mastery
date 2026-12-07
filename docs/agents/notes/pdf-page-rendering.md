@@ -1,6 +1,6 @@
 # PDF page rendering and the parse workflow
 
-Installed: unpdf 2.2.3, pdfjs-dist 6.5.438, @napi-rs/canvas 1.2.1, workflow 5.8.0. Code: `src/features/ingestion/workflows/page-images.ts`, `parse-steps.ts`.
+Installed: unpdf 2.2.3, pdfjs-dist 6.5.438, @napi-rs/canvas 1.2.1, workflow 5.8.0. Code: `src/features/ingestion/workflows/page-images.ts`, `parse-steps.ts`, `read-pages.ts`.
 
 - **Native binding must stay external.** Bundled by Next.js (Turbopack), `@napi-rs/canvas` fails in a step with "Cannot find native binding". `next.config.ts` lists it in `serverExternalPackages`; Next's built-in list has `canvas` but not `@napi-rs/canvas`.
 - **Rendering.** `openPdf` renders with pdf.js's `page.render` onto a canvas from the app's `@napi-rs/canvas` (`createCanvas`, passed as `canvas`; pdf.js ignores a `canvasContext` passed beside it), scaled to a 2,000-pixel long edge, reads its pixels with `getImageData` for the blank check and encodes it with `canvas.encode("jpeg", 85)`; unpdf's `renderPageAsImage` only gives PNG. `getDocumentProxy` takes ownership of its buffer, so pass a copy. Hand-written fixture PDFs with inexact xref offsets still open. The text layer comes from `page.getTextContent()`: each item's `str`, plus a newline where `hasEOL`.

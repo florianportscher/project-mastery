@@ -43,14 +43,22 @@ export function materialLanguageAndNotes(answers: readonly PageAnswer[]): {
   const notes = [
     ...new Set(answers.map((answer) => answer.notes?.trim() ?? "")),
   ].filter(Boolean);
+  // Cut by characters, as `char_length` counts: a cut inside a surrogate
+  // pair leaves text that PostgREST refuses.
+  const cut = [...notes.join("\n")].slice(0, MAX_NOTES_CHARS).join("");
   return {
     language: mostCommon(languages),
-    notes: notes.length > 0 ? notes.join("\n").slice(0, MAX_NOTES_CHARS) : null,
+    notes: notes.length > 0 ? cut : null,
   };
 }
 
-/** Where a Course language comes from. */
-export type CourseLanguageSource = "chosen" | "materials" | "fallback";
+/** The Course language that the build writes the Knowledge map in. */
+export type CourseLanguage = {
+  /** An English name, such as German. */
+  name: string;
+  /** The Student's choice, the Materials' own, or English before any Material is parsed. */
+  source: "chosen" | "materials" | "fallback";
+};
 
 /**
  * The Course language and where it comes from: the `chosen` one from the
@@ -60,7 +68,7 @@ export type CourseLanguageSource = "chosen" | "materials" | "fallback";
 export function courseLanguageWithSource(
   chosen: string | null,
   languages: ReadonlyArray<string | null>,
-): { name: string; source: CourseLanguageSource } {
+): CourseLanguage {
   if (chosen) return { name: chosen, source: "chosen" };
   const name = mostCommon(
     languages.flatMap((language) => (language ? [language] : [])),

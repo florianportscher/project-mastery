@@ -27,7 +27,7 @@ export async function getMaterialChunks(
 
   const material = await supabase
     .from("materials")
-    .select("id, course_id, name, parse_status")
+    .select("course_id, name, parse_status")
     .eq("id", materialId)
     .maybeSingle();
   if (material.error) failed("Loading the Material", material.error);
@@ -36,7 +36,7 @@ export async function getMaterialChunks(
   const chunks = await allRows("Loading the chunks", (from, to) =>
     supabase
       .from("chunks")
-      .select("id, position, page_from, page_to, label, markdown")
+      .select("id, page_from, page_to, label, markdown")
       .eq("material_id", materialId)
       .order("position")
       .range(from, to),
@@ -49,13 +49,11 @@ export async function getMaterialChunks(
 
   const row = material.data;
   return {
-    materialId: row.id,
     courseId: row.course_id,
     name: row.name,
     parseStatus: row.parse_status as ParseStatus,
     chunks: chunks.map((chunk) => ({
       id: chunk.id,
-      position: chunk.position,
       pageFrom: chunk.page_from,
       pageTo: chunk.page_to,
       label: z.enum(CHUNK_LABELS).parse(chunk.label),
