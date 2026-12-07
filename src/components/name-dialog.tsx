@@ -48,7 +48,6 @@ export function NameDialog({ open, onOpenChange, ...form }: NameDialogProps) {
   return (
     <Dialog
       open={open}
-      // Escape, like Cancel, waits for the save.
       onOpenChange={(next) => !isPending && onOpenChange(next)}
     >
       <DialogContent aria-describedby={undefined}>

@@ -94,7 +94,7 @@ flowchart LR
 Priority = scope × (0.25 + 0.5 × oldExamShare + 0.25 × exerciseShare)
 ```
 
-The shares are the KC's old-exam Exercises and all its Exercises, over the Course's most. `scope` is 0 when every source is in an excluded Material; otherwise it comes from the exam scope of the KC's Topic or the nearest Topic above it, 0 for `excluded`, 2 for `emphasized`, else 1. A KC is then lifted to the highest Priority of anything that builds on it, unless it is excluded. Without old exams, Exercises or exam scopes, every KC is equal.
+The shares are the KC's old-exam Exercises and all its Exercises, over the Course's most. `scope` is 0 when every source is in an excluded Material; otherwise it comes from the exam scope of the KC's Topic or the nearest Topic above it, 0 for `excluded`, 2 for `emphasized`, else 1. A KC is then lifted to the highest Priority of anything that builds on it. An excluded KC stays at 0 but passes on the lift of what builds on it, so its prerequisites are lifted through it. Without old exams, Exercises or exam scopes, every KC is equal.
 
 **FSRS cards** (`study/domain/replay.ts`): each KC's attempts replayed through `ts-fsrs` by the per-day rule ([ADR 0027](../adr/0027-per-day-scheduling-and-one-ranking.md)), on UTC days. Every Attempt counts, from a Chat or a Mock exam, and sessions play no part.
 
