@@ -34,23 +34,25 @@ export type GenAiMessage = {
   parts?: GenAiPart[];
 };
 
-/**
- * A chat-reply call's request as `pnpm replay --request` reads it: the
- * system prompt, the messages and the tools, as archived.
- */
-export function requestOf(c: ArchivedCall): {
+/** A call's input as archived: its messages, the system prompt first, and its tools. */
+export function inputOf(c: ArchivedCall): {
   messages: GenAiMessage[];
   tools: unknown[];
 } {
-  if (c.traceName !== "chat-reply")
-    throw new AgentError(
-      `--request covers chat-reply calls, not ${c.traceName}.`,
-    );
   const input = asJson(c.input) as
     GenAiMessage[] | { messages?: GenAiMessage[]; tools?: unknown[] };
   return Array.isArray(input)
     ? { messages: input, tools: [] }
     : { messages: input?.messages ?? [], tools: input?.tools ?? [] };
+}
+
+/** A chat-reply call's request as `pnpm replay --request` reads it. */
+export function requestOf(c: ArchivedCall): ReturnType<typeof inputOf> {
+  if (c.traceName !== "chat-reply")
+    throw new AgentError(
+      `--request covers chat-reply calls, not ${c.traceName}.`,
+    );
+  return inputOf(c);
 }
 
 /** `value` as JSON with sorted keys, so a re-serialized message compares equal. */
@@ -119,7 +121,7 @@ function traceSteps(calls: ArchivedCall[]): TraceStep[] {
     .map((call): TraceStep => {
       const usage = usageOf(call);
       if (call.traceName !== "chat-reply") return { kind: "side", call, usage };
-      const request = requestOf(call);
+      const request = inputOf(call);
       const { messages } = request;
       const [first, ...history] = messages;
       const prompt =
@@ -232,7 +234,7 @@ function visibleChars(answer: GenAiMessage[]): number {
     );
 }
 
-const partsOf = (m: GenAiMessage): GenAiPart[] =>
+export const partsOf = (m: GenAiMessage): GenAiPart[] =>
   m.parts ?? [{ type: "text", content: m.content }];
 const time = (c: ArchivedCall) => c.startTime.slice(11, 19);
 /** US dollars as US cents, with three significant digits (2.44¢, 0.132¢). */

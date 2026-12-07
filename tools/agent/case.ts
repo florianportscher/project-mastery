@@ -15,6 +15,8 @@ import { AgentError } from "./config";
 import {
   type GenAiMessage,
   type GenAiPart,
+  inputOf,
+  partsOf,
   requestOf,
   trace,
   traceHtml,
@@ -217,20 +219,12 @@ function partText(part: GenAiPart): string {
 
 /** One archived call: its labels, prompt (system prompt by length only) and answer. */
 function callDetail(c: ArchivedCall): string[] {
-  const input = asJson(c.input);
-  const messages = (
-    Array.isArray(input)
-      ? input
-      : ((input as { messages?: unknown })?.messages ?? [])
-  ) as GenAiMessage[];
+  const { messages } = inputOf(c);
   const output = (asJson(c.output) ?? []) as GenAiMessage[];
   const render = (m: GenAiMessage) =>
     m.role === "system" && typeof m.content === "string"
       ? `--- system (${m.content.length} chars; the prompt in code at ${String(c.metadata.appCommit ?? "an unknown commit")})`
-      : [
-          `--- ${m.role}`,
-          ...(m.parts ?? [{ type: "text", content: m.content }]).map(partText),
-        ].join("\n");
+      : [`--- ${m.role}`, ...partsOf(m).map(partText)].join("\n");
   return [
     `call ${c.id} ${c.traceName} · ${c.model ?? "?"} · ${c.startTime} · $${(c.cost ?? 0).toFixed(4)} · ${c.level}${c.statusMessage ? ` ${c.statusMessage}` : ""}`,
     ...messages.map(render),
