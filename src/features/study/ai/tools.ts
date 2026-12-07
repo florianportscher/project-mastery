@@ -12,6 +12,7 @@ import { leanResult, leanTopic } from "@/features/study/ai/lean-result";
 import {
   attemptsFromParts,
   checkedResult,
+  eachPositionOnce,
   partHelp,
   type FinalValueCheck,
   type KcAttempt,
@@ -442,11 +443,7 @@ async function grade(
     : question.parts;
   const positions = input.results.map(({ position }) => position);
   const expected = gradedParts.map(({ position }) => position);
-  if (
-    new Set(positions).size < positions.length ||
-    positions.length !== expected.length ||
-    positions.some((position) => !expected.includes(position))
-  ) {
+  if (!eachPositionOnce(positions, expected)) {
     throw new TutorToolError(
       legacy
         ? `This question has no parts: give one result for each KC it tests, by position, each once: ${gradedParts.map(({ position, kcId }) => `${position} is KC id ${kcId}`).join(", ")}.`

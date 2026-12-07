@@ -2,9 +2,10 @@ import "server-only";
 import { z } from "zod";
 import { answerKeySchema } from "@/features/knowledge-map/server";
 import type { PartToAsk, QuestionToGrade } from "@/features/study/ai/tools";
-import type {
-  FinalValueCheck,
-  KcAttempt,
+import {
+  eachPositionOnce,
+  type FinalValueCheck,
+  type KcAttempt,
 } from "@/features/study/domain/grading";
 import type { SessionQuestion } from "@/features/study/domain/tutor-context";
 import type { GradedPart, PartAnswer } from "@/features/study/types";
@@ -304,12 +305,7 @@ export async function submitRefusal(
   }
   const expected = newest.question_parts.map(({ position }) => position);
   const given = answer.parts.map(({ position }) => position);
-  if (
-    expected.length === 0 ||
-    new Set(given).size !== given.length ||
-    given.length !== expected.length ||
-    given.some((position) => !expected.includes(position))
-  ) {
+  if (expected.length === 0 || !eachPositionOnce(given, expected)) {
     return "This answer doesn't match the question's parts.";
   }
   // A choice must be one of the part's options; no other part has one.

@@ -16,6 +16,15 @@ import type {
  */
 export type FinalValueCheck = AnswerCheck | null;
 
+/**
+ * Whether `given` holds each of a Question's part positions (`expected`)
+ * once and nothing else, as a Submit's answers and `grade`'s results must.
+ */
+export const eachPositionOnce = (given: number[], expected: number[]) =>
+  new Set(given).size === given.length &&
+  given.length === expected.length &&
+  given.every((position) => expected.includes(position));
+
 /** A result after the check: a mismatch turns `full` into `partial`. */
 export const checkedResult = <Result extends AttemptResult | "unanswered">(
   result: Result,
