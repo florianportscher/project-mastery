@@ -3,7 +3,11 @@ import { failed } from "@/lib/supabase/failed";
 import { createClient } from "@/lib/supabase/server";
 
 /** The map build a flag is for: what a later rebuild changes. */
-export type FlagBuild = { appCommit: string | null; startedAt: string };
+export type FlagBuild = {
+  appCommit: string | null;
+  startedAt: string;
+  finishedAt?: string | null;
+};
 
 /**
  * Whether the developer flagged this Chat. Callers check access with
@@ -28,18 +32,23 @@ export async function isBuildFlagged(
   const supabase = await createClient();
   let query = supabase
     .from("developer_flags")
-    .select("id")
+    .select("started_at, finished_at")
     .eq("course_id", courseId)
     .is("chat_id", null);
   query =
     build.appCommit === null
       ? query.is("app_commit", null)
       : query.eq("app_commit", build.appCommit);
-  const { data, error } = await query
-    .eq("started_at", build.startedAt)
-    .limit(1);
+  const { data, error } = await query;
   if (error) failed("Reading the build's flags", error);
-  return data.length > 0;
+  const same = (a: string | null, b: string | null) =>
+    a !== null && b !== null && Date.parse(a) === Date.parse(b);
+  // Flags sent before #512 have no `started_at` and keep `finished_at`.
+  return data.some((flag) =>
+    flag.started_at === null
+      ? same(flag.finished_at, build.finishedAt ?? null)
+      : same(flag.started_at, build.startedAt),
+  );
 }
 
 /**
