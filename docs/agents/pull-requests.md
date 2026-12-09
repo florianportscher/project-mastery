@@ -25,3 +25,7 @@ Start with one or two sentences on why the change exists, then use these heading
 - `## Filed`: `Filed: #n` for every inbox issue the work produced ([issue-tracker.md](issue-tracker.md)), in place of follow-ups in prose.
 
 End with `Closes #<n>` for every issue the PR resolves. Issues close when the PR merges, so leave them open.
+
+## Release app
+
+`release-please.yml` opens the release PR with a GitHub App token, so the PR's CI runs. Setup, by the maintainer: create a GitHub App with repository permissions contents, pull requests and issues set to read and write, install it on this repo, and add its ID and a generated private key as the repo secrets `RELEASE_APP_ID` and `RELEASE_APP_PRIVATE_KEY`. Until both exist, the release job fails on every push to `main`.
