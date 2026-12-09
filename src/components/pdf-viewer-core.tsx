@@ -12,6 +12,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -33,7 +34,7 @@ const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 3;
 const ZOOM_STEP = 0.25;
 const PAGE_GAP = 8;
-// A4 until the first page says otherwise.
+// A4 until a page says otherwise.
 const DEFAULT_ASPECT = 1.414;
 
 export type PdfViewerProps = {
@@ -78,7 +79,8 @@ export function PdfViewerCore({
     onChange: onZoomChange,
   });
   const [numPages, setNumPages] = useState<number>();
-  const [aspect, setAspect] = useState(DEFAULT_ASPECT);
+  // Each page's height over its width, by page index; read on load.
+  const [aspects, setAspects] = useState<readonly number[]>([]);
   const [near, setNear] = useState<ReadonlySet<number>>(new Set());
   const containerRef = useRef<HTMLDivElement>(null);
   const pageRefs = useRef(new Map<number, HTMLElement>());
@@ -93,14 +95,18 @@ export function PdfViewerCore({
     return () => clearTimeout(timer);
   }, [pageWidth]);
   const drawnWidth = renderWidth ?? pageWidth;
-  const stride = pageWidth ? pageWidth * aspect + PAGE_GAP : 0;
+  // Where each page starts in the container, and where the last one ends.
+  const tops = useMemo(
+    () => pageTops(pageWidth ?? 0, aspects, numPages ?? 0),
+    [pageWidth, aspects, numPages],
+  );
   const currentPage = numPages ? clamp(page, 1, numPages) : page;
 
   // The page the scroll position shows, so a change of `page` that came from
   // scrolling does not scroll again.
   const shownPage = useRef(0);
   // Scroll position in pages (1.5 is half way down page 2), kept across a
-  // change of page size such as a resize of the pane.
+  // change of page size such as a resize of the pane or a page's size arriving.
   const scrollPages = useRef(0);
   // The point a zoom keeps in place: where it sits in the viewport, and where
   // in the document, as a fraction of the page width and in pages from the top.
@@ -111,7 +117,11 @@ export function PdfViewerCore({
     pages: number;
   } | null>(null);
   // Page geometry as last laid out, which the scroll position belongs to.
-  const layout = useRef({ width: 0, pageWidth: 0, stride: 0 });
+  const layout = useRef({
+    width: 0,
+    pageWidth: 0,
+    tops: [0] as readonly number[],
+  });
   const ready = Boolean(numPages && pageWidth);
 
   const scrollToPage = useCallback(
@@ -119,9 +129,9 @@ export function PdfViewerCore({
       const container = containerRef.current;
       if (!container) return;
       scrollPages.current = target - 1;
-      container.scrollTop = (target - 1) * stride;
+      container.scrollTop = pixelsAt(target - 1, tops);
     },
-    [stride],
+    [tops],
   );
 
   useEffect(() => {
@@ -140,20 +150,20 @@ export function PdfViewerCore({
     if (anchor) {
       const pageLeft = Math.max(0, (width - pageWidth) / 2);
       container.scrollLeft = pageLeft + anchor.pageX * pageWidth - anchor.viewX;
-      container.scrollTop = anchor.pages * stride - anchor.viewY;
-      scrollPages.current = Math.max(0, container.scrollTop / stride);
+      container.scrollTop = pixelsAt(anchor.pages, tops) - anchor.viewY;
+      scrollPages.current = Math.max(0, pagesAt(container.scrollTop, tops));
     } else {
-      container.scrollTop = scrollPages.current * stride;
+      container.scrollTop = pixelsAt(scrollPages.current, tops);
     }
-    layout.current = { width, pageWidth, stride };
-  }, [stride, ready, width, pageWidth]);
+    layout.current = { width, pageWidth, tops };
+  }, [tops, ready, width, pageWidth]);
 
   // Zooms around a point of the viewport, its centre unless given.
   const zoomAround = useCallback(
     (next: (current: number) => number, point?: { x: number; y: number }) => {
       const container = containerRef.current;
       const laidOut = layout.current;
-      if (container && laidOut.stride) {
+      if (container && laidOut.tops.length > 1) {
         const viewX = point?.x ?? container.clientWidth / 2;
         const viewY = point?.y ?? container.clientHeight / 2;
         const pageLeft = Math.max(0, (laidOut.width - laidOut.pageWidth) / 2);
@@ -161,7 +171,7 @@ export function PdfViewerCore({
           viewX,
           viewY,
           pageX: (container.scrollLeft + viewX - pageLeft) / laidOut.pageWidth,
-          pages: (container.scrollTop + viewY) / laidOut.stride,
+          pages: pagesAt(container.scrollTop + viewY, laidOut.tops),
         };
       }
       setZoom(next);
@@ -212,9 +222,9 @@ export function PdfViewerCore({
   const onScroll = () => {
     const container = containerRef.current;
     if (!container || !ready) return;
-    scrollPages.current = container.scrollTop / stride;
+    scrollPages.current = pagesAt(container.scrollTop, tops);
     const shown = clamp(
-      Math.floor((container.scrollTop + stride / 3) / stride) + 1,
+      Math.floor(scrollPages.current + 1 / 3) + 1,
       1,
       numPages ?? 1,
     );
@@ -245,13 +255,8 @@ export function PdfViewerCore({
           suspense={false}
           onLoadSuccess={(document) => {
             setNumPages(document.numPages);
-            void document
-              .getPage?.(1)
-              .then((first) => {
-                const [x0 = 0, y0 = 0, x1 = 1, y1 = DEFAULT_ASPECT] =
-                  first.view;
-                setAspect((y1 - y0) / (x1 - x0));
-              })
+            void readAspects(document)
+              .then(setAspects)
               .catch(() => {});
           }}
           // Links inside the PDF, e.g. a table of contents.
@@ -281,7 +286,7 @@ export function PdfViewerCore({
                     }}
                     style={{
                       width: pageWidth,
-                      height: pageWidth * aspect,
+                      height: pageWidth * (aspects[index] ?? DEFAULT_ASPECT),
                       marginBottom: PAGE_GAP,
                     }}
                     className={cn(
@@ -412,6 +417,59 @@ function PdfPage({
 
 function PageSkeleton() {
   return <Skeleton className="aspect-[1/1.414] w-full" />;
+}
+
+/**
+ * The height over the width of each page, from its `view` box. A page that
+ * cannot be read keeps the default.
+ */
+async function readAspects(document: {
+  numPages: number;
+  getPage?: (number: number) => Promise<{ view: number[] }>;
+}): Promise<number[]> {
+  if (!document.getPage) return [];
+  return Promise.all(
+    Array.from({ length: document.numPages }, async (_, index) => {
+      try {
+        const [x0 = 0, y0 = 0, x1 = 1, y1 = DEFAULT_ASPECT] = (
+          await document.getPage!(index + 1)
+        ).view;
+        return (y1 - y0) / (x1 - x0);
+      } catch {
+        return DEFAULT_ASPECT;
+      }
+    }),
+  );
+}
+
+/**
+ * Where each page starts in the scroll container at `pageWidth`, with where
+ * the last one ends as the final entry.
+ */
+function pageTops(
+  pageWidth: number,
+  aspects: readonly number[],
+  numPages: number,
+): number[] {
+  const tops = [0];
+  for (let index = 0; index < numPages; index++) {
+    const height = pageWidth * (aspects[index] ?? DEFAULT_ASPECT);
+    tops.push(tops[index]! + height + PAGE_GAP);
+  }
+  return tops;
+}
+
+/** The pixel a position in pages is at (1.5 is half way down page 2). */
+function pixelsAt(pages: number, tops: readonly number[]): number {
+  const index = clamp(Math.floor(pages), 0, tops.length - 2);
+  return tops[index]! + (pages - index) * (tops[index + 1]! - tops[index]!);
+}
+
+/** The position in pages a pixel of the scroll container is at. */
+function pagesAt(pixels: number, tops: readonly number[]): number {
+  let index = 0;
+  while (index < tops.length - 2 && tops[index + 1]! <= pixels) index++;
+  return index + (pixels - tops[index]!) / (tops[index + 1]! - tops[index]!);
 }
 
 function clamp(value: number, min: number, max: number): number {
