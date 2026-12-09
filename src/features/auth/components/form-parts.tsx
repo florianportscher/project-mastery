@@ -4,7 +4,12 @@ import { CircleAlertIcon, MailCheckIcon } from "lucide-react";
 import { useFormStatus } from "react-dom";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import type { AuthFormState } from "@/features/auth/types";
@@ -49,6 +54,39 @@ export function EmailField({
         aria-invalid={Boolean(errors)}
         aria-describedby={`${id}-error`}
       />
+      <FieldErrors id={`${id}-error`} errors={errors} />
+    </Field>
+  );
+}
+
+/**
+ * The password field of both forms. `hint` is shown under the input; other
+ * props go to the input.
+ */
+export function PasswordField({
+  id,
+  state,
+  hint,
+  ...props
+}: {
+  id: string;
+  state: AuthFormState | null;
+  hint?: string;
+} & Omit<React.ComponentProps<typeof Input>, "id" | "state">) {
+  const errors = fieldErrors(state, "password");
+  return (
+    <Field data-invalid={Boolean(errors)}>
+      <FieldLabel htmlFor={id}>Password</FieldLabel>
+      <Input
+        id={id}
+        name="password"
+        type="password"
+        required
+        aria-invalid={Boolean(errors)}
+        aria-describedby={`${hint ? `${id}-hint ` : ""}${id}-error`}
+        {...props}
+      />
+      {hint && <FieldDescription id={`${id}-hint`}>{hint}</FieldDescription>}
       <FieldErrors id={`${id}-error`} errors={errors} />
     </Field>
   );
