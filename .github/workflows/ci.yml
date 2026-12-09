@@ -126,7 +126,9 @@ jobs:
           pnpm -s agent sql "insert into courses (owner, name) select id, 'Smoke Course' from auth.users where email = 'student@example.com'"
           ref=$(pnpm -s agent open /courses | sed -n 's/.*link "Smoke Course" \[ref=\(e[0-9]*\)\].*/\1/p')
           test -n "$ref"
-          pnpm -s agent act click "@$ref" | grep -E '^http.*/courses/[0-9a-f-]{36}'
+          pnpm -s agent browser click "@$ref"
+          pnpm -s agent browser wait --url "**/courses/*" --timeout 30000
+          pnpm -s agent look | grep -E '^http.*/courses/[0-9a-f-]{36}'
           pnpm -s agent down
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
