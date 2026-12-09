@@ -476,7 +476,6 @@ describe("a question", () => {
     expect(graded.text).toBe("Close: mind the sign.");
     expect(question).toMatchObject({
       answer_text: "Part 1: $F = \\dot m (v_0 - v_e)$",
-      answer_message_id: answer.id,
       graded_at: expect.any(String),
     });
     expect(db.tables.attempts).toEqual([

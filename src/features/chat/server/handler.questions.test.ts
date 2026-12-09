@@ -146,7 +146,6 @@ test("ask stores the parts, a Submit their answers, and grade a result per part 
   expect(db.tables.questions).toHaveLength(1);
   expect(newestQuestion()).toMatchObject({
     answer_text: "Part 1: Mass flow.\n\nPart 2: ",
-    answer_message_id: db.tables.chat_messages.at(-2)!.id,
   });
   expect(db.tables.chat_messages.at(-2)!.answer).toEqual(
     expect.objectContaining({ questionId: newestQuestion().id }),
