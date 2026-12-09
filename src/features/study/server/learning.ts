@@ -7,6 +7,7 @@ import { desiredRetention, replayCourse } from "@/features/study/domain/replay";
 import { loadCourseAttempts } from "@/features/study/server/attempts";
 import { getUser } from "@/lib/auth/user";
 import { createClient } from "@/lib/supabase/server";
+import { getTimeZone } from "@/lib/time-zone-server";
 
 /**
  * What the signed-in Student has learned of each KC of a Course, as the map
@@ -18,6 +19,7 @@ export async function getKcLearning(courseId: string): Promise<MapKcLearning> {
   if (!z.uuid().safeParse(courseId).success || !(await getUser())) return {};
   const supabase = await createClient();
   const now = new Date();
+  const timeZone = await getTimeZone();
   const [exam, attempts] = await Promise.all([
     getExamFacts(supabase, courseId),
     loadCourseAttempts(supabase, courseId),
@@ -26,6 +28,7 @@ export async function getKcLearning(courseId: string): Promise<MapKcLearning> {
     examDate: exam.examDate,
     goal: exam.goal,
     now,
+    timeZone,
   });
   const retention = desiredRetention(exam.goal);
   const learning: MapKcLearning = {};

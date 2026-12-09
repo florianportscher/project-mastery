@@ -166,6 +166,7 @@ export function useMaterialUploads({
 
       update(key, { status: "registering", progress: 1 });
       let result: Awaited<ReturnType<typeof registerMaterial>>;
+      let thrown = false;
       try {
         result = await registerMaterial({
           materialId,
@@ -178,6 +179,7 @@ export function useMaterialUploads({
         // The Material may be stored and only the answer lost, so the file
         // stays. Deleting the Course removes a file left without a Material.
         console.error("Registering a Material failed", error);
+        thrown = true;
         result = { ok: false, message: uploadFailed };
       }
       controllers.current.delete(key);
@@ -193,6 +195,9 @@ export function useMaterialUploads({
         else forget(key);
         return;
       }
+      // A refusal the server answered removed the file from Storage, so the
+      // retry uploads it again; a lost answer (thrown above) leaves it there.
+      if (!thrown) attempt.uploaded = false;
       const fieldError = Object.values(result.fieldErrors ?? {})[0]?.[0];
       update(key, { status: "failed", message: fieldError ?? result.message });
     },

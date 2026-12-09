@@ -15,6 +15,7 @@ const registered = vi.hoisted(() => ({
   calls: 0,
   ids: [] as string[],
   answerLost: false,
+  refused: false,
 }));
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 
@@ -34,6 +35,7 @@ vi.mock("@/features/courses/server/actions", () => ({
     registered.calls++;
     registered.ids.push(materialId);
     if (registered.answerLost) throw new TypeError("Failed to fetch");
+    if (registered.refused) return { ok: false, message: "Did not finish." };
     return { ok: true, data: { id: materialId } };
   },
 }));
@@ -56,6 +58,7 @@ beforeEach(() => {
   registered.calls = 0;
   registered.ids = [];
   registered.answerLost = false;
+  registered.refused = false;
   router.refresh.mockClear();
 });
 
@@ -135,6 +138,22 @@ describe("useMaterialUploads", () => {
     expect(registered.ids).toHaveLength(2);
     expect(registered.ids[1]).toBe(registered.ids[0]);
     expect(storage.uploaded).toHaveLength(1);
+  });
+
+  test("uploads the file again when the server refused the registration and removed it", async () => {
+    registered.refused = true;
+    const { result } = renderUploads();
+    act(() => result.current.add([pdf()]));
+    await waitFor(() =>
+      expect(result.current.uploads[0]?.status).toBe("failed"),
+    );
+
+    registered.refused = false;
+    act(() => result.current.retry(result.current.uploads[0]!.key));
+
+    await waitFor(() => expect(result.current.uploads).toEqual([]));
+    expect(storage.uploaded).toHaveLength(2);
+    expect(registered.ids[1]).toBe(registered.ids[0]);
   });
 
   test("retries an upload that never arrived under the same id and registers it once", async () => {

@@ -69,15 +69,15 @@ How much a KC matters for this Student's exam, computed when read from how many 
 _Avoid_: Weight, importance, relevance
 
 **Attempt**:
-The evidence for one KC from one Question, in a Chat or a Mock exam: whether the Student got it right and how much help they needed. The log of attempts is the only stored learning state. A KC's first UTC day with an Attempt teaches it; on each later day its first Attempt is a Review.
+The evidence for one KC from one Question, in a Chat or a Mock exam: whether the Student got it right and how much help they needed. The log of attempts is the only stored learning state. A KC's first local day with an Attempt teaches it; on each later day its first Attempt is a Review.
 _Avoid_: Answer, result, score
 
 **Review**:
-A due KC's first Attempt of a later UTC day, which schedules its next one further out when the Student remembers it. Due Reviews come first in the Ranking.
+A due KC's first Attempt of a later local day, which schedules its next one further out when the Student remembers it. Due Reviews come first in the Ranking.
 _Avoid_: Revision, repetition, quiz
 
 **Recall band**:
-What the Student sees of a KC, from its recall at the end of the current UTC day: _new_ (not taught), _strong_ (at or above the goal's retention), _fading_ (0.7 or more) or _weak_ (below 0.7).
+What the Student sees of a KC, from its recall at the end of the current local day: _new_ (not taught), _strong_ (at or above the goal's retention), _fading_ (0.7 or more) or _weak_ (below 0.7).
 _Avoid_: KC state, mastery level, status
 
 **Ranking**:
