@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { missingPages, noPageRead, overlayPages } from "./pages";
+import { missingPages, noPageRead, overlayPages, withoutNul } from "./pages";
 
 describe("noPageRead", () => {
   test("is true when pages are unreadable and none has an answer", () => {
@@ -34,6 +34,20 @@ describe("missingPages", () => {
 
   test("ignores stored pages beyond the page count", () => {
     expect(missingPages(2, [3])).toEqual([1, 2]);
+  });
+});
+
+test("withoutNul drops NUL characters from every string, nested ones too", () => {
+  expect(
+    withoutNul({
+      language: "de\0",
+      notes: null,
+      units: [{ text: "a\0b", kcs: ["x\0"], page: 2 }],
+    }),
+  ).toEqual({
+    language: "de",
+    notes: null,
+    units: [{ text: "ab", kcs: ["x"], page: 2 }],
   });
 });
 

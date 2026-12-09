@@ -56,6 +56,22 @@ export function overlayPages(texts: readonly string[]): number[] {
   });
 }
 
+/**
+ * A value with the NUL characters taken out of every string in it. Postgres
+ * refuses a NUL in text and jsonb, and a text layer with an odd font encoding
+ * carries them, as may the answer that copied it.
+ */
+export function withoutNul<T>(value: T): T {
+  if (typeof value === "string") return value.replaceAll("\0", "") as T;
+  if (Array.isArray(value)) return value.map(withoutNul) as T;
+  if (typeof value === "object" && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, withoutNul(item)]),
+    ) as T;
+  }
+  return value;
+}
+
 /** A channel value below this is ink, not paper. */
 const INK_BELOW = 200;
 
