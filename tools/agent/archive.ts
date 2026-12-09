@@ -496,7 +496,7 @@ function appendCaseNote(caseId: string, flagNote: string, env: Env): void {
 /** Adds each unmarked flag's note to its case and marks the flag. One line per flag. */
 async function noteFlags(env: Env): Promise<string[]> {
   const flags = await allRows<Flag>(
-    "developer_flags?case_id=is.null&select=id,course_id,chat_id,note,finished_at&order=created_at",
+    "developer_flags?case_id=is.null&select=id,course_id,chat_id,note,started_at,finished_at&order=created_at",
     env,
   );
   const cases = archivedRuns(env);

@@ -3,7 +3,7 @@ import { failed } from "@/lib/supabase/failed";
 import { createClient } from "@/lib/supabase/server";
 
 /** The map build a flag is for: what a later rebuild changes. */
-export type FlagBuild = { appCommit: string | null; finishedAt: string | null };
+export type FlagBuild = { appCommit: string | null; startedAt: string };
 
 /**
  * Whether the developer flagged this Chat. Callers check access with
@@ -35,31 +35,30 @@ export async function isBuildFlagged(
     build.appCommit === null
       ? query.is("app_commit", null)
       : query.eq("app_commit", build.appCommit);
-  query =
-    build.finishedAt === null
-      ? query.is("finished_at", null)
-      : query.eq("finished_at", build.finishedAt);
-  const { data, error } = await query.limit(1);
+  const { data, error } = await query
+    .eq("started_at", build.startedAt)
+    .limit(1);
   if (error) failed("Reading the build's flags", error);
   return data.length > 0;
 }
 
 /**
  * Stores a flag for a Chat, or without `chatId` for the Course's current map
- * build. False when the Chat or Course is not the developer's own, or the
- * Course has no build.
+ * build the page showed (`buildStartedAt`). "not-found" when the Chat or
+ * Course is not the developer's own or the Course has no build, and
+ * "build-changed" when the Course's build started at another time since.
  */
 export async function addFlag(input: {
   owner: string;
   courseId: string;
   chatId?: string;
+  buildStartedAt?: string;
   note: string;
-}): Promise<boolean> {
+}): Promise<"stored" | "not-found" | "build-changed"> {
   const supabase = await createClient();
-  const { owner, courseId, chatId, note } = input;
+  const { owner, courseId, chatId, buildStartedAt, note } = input;
   let target:
-    | { chat_id: string }
-    | { app_commit: string | null; finished_at: string | null };
+    { chat_id: string } | { app_commit: string | null; started_at: string };
   if (chatId) {
     const { data, error } = await supabase
       .from("chats")
@@ -68,21 +67,27 @@ export async function addFlag(input: {
       .eq("course_id", courseId)
       .maybeSingle();
     if (error) failed("Reading the Chat", error);
-    if (!data) return false;
+    if (!data) return "not-found";
     target = { chat_id: chatId };
   } else {
     const { data, error } = await supabase
       .from("knowledge_map_builds")
-      .select("app_commit, finished_at")
+      .select("app_commit, started_at")
       .eq("course_id", courseId)
       .maybeSingle();
     if (error) failed("Reading the build", error);
-    if (!data) return false;
+    if (!data) return "not-found";
+    if (
+      !buildStartedAt ||
+      Date.parse(buildStartedAt) !== Date.parse(data.started_at)
+    ) {
+      return "build-changed";
+    }
     target = data;
   }
   const { error } = await supabase
     .from("developer_flags")
     .insert({ owner, course_id: courseId, note, ...target });
   if (error) failed("Storing the flag", error);
-  return true;
+  return "stored";
 }

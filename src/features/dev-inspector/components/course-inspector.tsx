@@ -80,7 +80,8 @@ export function CourseInspector({
           {buildSent !== null && (
             <SendToDeveloper
               // A new build is a new flag target.
-              key={`${snapshot.build?.appCommit}-${snapshot.build?.finishedAt}`}
+              key={`${snapshot.build?.appCommit}-${snapshot.build?.startedAt}`}
+              buildStartedAt={snapshot.build?.startedAt}
               courseId={snapshot.course.id}
               sent={buildSent}
             />

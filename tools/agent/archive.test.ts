@@ -80,7 +80,8 @@ const flag: Flag = {
   course_id: "c1",
   chat_id: null,
   note: "wrong",
-  finished_at: "2026-11-29T10:30:00+00:00",
+  started_at: "2026-11-29T10:00:00+00:00",
+  finished_at: null,
 };
 
 describe("flagTarget", () => {
@@ -91,9 +92,18 @@ describe("flagTarget", () => {
     });
   });
 
+  it("keeps a flag sent before builds were keyed by start with its case", () => {
+    expect(
+      flagTarget(
+        { ...flag, started_at: null, finished_at: "2026-11-29T10:30:00+00:00" },
+        [mapCase],
+      ),
+    ).toEqual({ action: "append", caseId: mapCase.caseId });
+  });
+
   it("makes a build flag wait when the Course was rebuilt since", () => {
     expect(
-      flagTarget({ ...flag, finished_at: "2026-11-28T10:30:00Z" }, [mapCase])
+      flagTarget({ ...flag, started_at: "2026-11-28T10:00:00Z" }, [mapCase])
         .action,
     ).toBe("wait");
   });

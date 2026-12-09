@@ -65,6 +65,8 @@ export type Flag = {
   course_id: string | null;
   chat_id: string | null;
   note: string;
+  /** The build's start; null for a flag sent before #512, which has `finished_at`. */
+  started_at: string | null;
   finished_at: string | null;
 };
 
@@ -90,7 +92,9 @@ export function flagTarget(
     (c) =>
       c.kind === "map" &&
       c.courseId === flag.course_id &&
-      same(c.finishedAt, flag.finished_at),
+      (flag.started_at
+        ? same(c.startedAt, flag.started_at)
+        : same(c.finishedAt, flag.finished_at)),
   );
   return found
     ? { action: "append", caseId: found.caseId }
