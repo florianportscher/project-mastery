@@ -80,7 +80,9 @@ export function ReplyParts({
         );
       case "step":
         return showSteps ? (
-          <StepCard key={segment.step.id} step={segment.step} />
+          <div key={segment.step.id} className={fadeIn}>
+            <StepCard step={segment.step} />
+          </div>
         ) : null;
     }
   });
