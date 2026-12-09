@@ -69,11 +69,6 @@ function tutorContextText(prompt: Prompt): string {
 
 const MOCK_REPLY_START = 'Mock reply to "';
 
-/** Whether a stored reply's text came from the mock models. */
-export function isMockReply(text: string): boolean {
-  return text.startsWith(MOCK_REPLY_START);
-}
-
 /**
  * The reply to a prompt: names the question and the files sent with it, so
  * tests can tell replies apart and see what reached the AI.

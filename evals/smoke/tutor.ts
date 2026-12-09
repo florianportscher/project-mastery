@@ -28,7 +28,7 @@ const CITATION_REQUEST =
 const PREFERENCE = "I learn best with examples before formulas.";
 
 /** A tool call the AI made, with the KC ids it passed. */
-export type ToolCall = {
+type ToolCall = {
   toolName: string;
   kcIds: string[];
   input: Record<string, unknown>;
@@ -42,7 +42,7 @@ export type ToolCall = {
  * Sends `text` in the Chat through the real Chat handler as the Student,
  * and returns the AI's tool calls and text. `log` gets the transcript.
  */
-export async function sendMessage(
+async function sendMessage(
   client: Supabase,
   studentId: string,
   chat: { chatId: string; courseId: string },
