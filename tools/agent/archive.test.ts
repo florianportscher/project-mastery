@@ -7,6 +7,7 @@ import {
   cleanNote,
   type Flag,
   flagTarget,
+  noCallsLine,
   runsToArchive,
 } from "./archive-runs";
 
@@ -119,6 +120,15 @@ describe("flagTarget", () => {
 
   it("reports a flag whose Course is gone as lost", () => {
     expect(flagTarget({ ...flag, course_id: null }, []).action).toBe("lost");
+  });
+});
+
+describe("noCallsLine", () => {
+  it("names a case written without model calls and stays silent otherwise", () => {
+    expect(noCallsLine("2026-12-01-map-1", 0)).toBe(
+      "case 2026-12-01-map-1: no model calls found",
+    );
+    expect(noCallsLine("2026-12-01-map-1", 3)).toBeNull();
   });
 });
 

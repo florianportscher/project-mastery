@@ -104,6 +104,15 @@ export function flagTarget(
       };
 }
 
+/**
+ * The line `archive runs` adds for a case it wrote without a model call, which
+ * cannot be replayed or analysed: the calls never existed, are older than what
+ * tracing kept, or were not found. Null when the case has calls.
+ */
+export function noCallsLine(caseId: string, archivedCalls: number) {
+  return archivedCalls === 0 ? `case ${caseId}: no model calls found` : null;
+}
+
 /** A case id as `nextCaseId` makes it, e.g. 2026-11-29-chat-1. */
 export const CASE_ID = /^\d{4}-\d{2}-\d{2}-(map|chat)-\d+$/;
 
