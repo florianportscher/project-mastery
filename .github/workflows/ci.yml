@@ -85,11 +85,12 @@ jobs:
       # database job. The app runs with AI_PROVIDER=mock (playwright.config.ts).
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
       # A runner sometimes still holds one of Supabase's ports ("failed to bind
-      # host port ... address already in use"); a second start gets through.
+      # host port ... address already in use", e.g. 54324): the retry first stops
+      # Supabase and kills what still holds 54324, then starts once more.
       - name: Start Supabase
         run: |
           start() { supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,postgres-meta; }
-          start || { supabase stop --no-backup; docker ps -aq --filter name=supabase_ | xargs -r docker rm -f; sleep 5; start; }
+          start || { supabase stop --no-backup; docker ps -aq --filter name=supabase_ | xargs -r docker rm -f; sudo fuser -k -n tcp 54324 || true; sleep 5; start; }
       - name: Point the app and tests at local Supabase
         run: |
           supabase status -o env | tr -d '"' | sed -n \
@@ -151,11 +152,11 @@ jobs:
       # Installs the CLI version pinned in pnpm-lock.yaml.
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
       # Only Postgres, Auth, Storage and the API gateway are needed here. The
-      # second start is for a port the runner still holds, as in the e2e job.
+      # retry frees a port the runner still holds (54324), as in the e2e job.
       - name: Start Supabase
         run: |
           start() { supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,postgres-meta; }
-          start || { supabase stop --no-backup; docker ps -aq --filter name=supabase_ | xargs -r docker rm -f; sleep 5; start; }
+          start || { supabase stop --no-backup; docker ps -aq --filter name=supabase_ | xargs -r docker rm -f; sudo fuser -k -n tcp 54324 || true; sleep 5; start; }
       - run: supabase db lint --local --fail-on error
       - run: supabase test db
       - name: Check that generated types are up to date
