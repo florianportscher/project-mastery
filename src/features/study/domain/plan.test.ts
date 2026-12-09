@@ -97,6 +97,8 @@ describe("the Progress", () => {
   const progress = (overrides: {
     examDate?: string | null;
     firstAttemptAt?: string | null;
+    now?: Date;
+    timeZone?: string;
   }) =>
     planProgress({
       topics: TOPICS,
@@ -135,5 +137,28 @@ describe("the Progress", () => {
     });
     expect(progress({ examDate: "2026-10-01" }).daysLeft).toBe(0);
     expect(progress({ examDate: "2026-09-30" }).daysLeft).toBeNull();
+  });
+
+  test("starts the day at the Student's local midnight, as the Course card does", () => {
+    // 00:30 in Berlin on the exam day is still the evening before in UTC.
+    const berlin = {
+      now: new Date("2026-10-21T22:30:00Z"),
+      timeZone: "Europe/Berlin",
+    };
+    expect(progress({ ...berlin, examDate: "2026-10-22" }).daysLeft).toBe(0);
+    expect(
+      progress({ ...berlin, examDate: "2026-10-22", timeZone: undefined })
+        .daysLeft,
+    ).toBe(1);
+    // 19:30 in New York the evening before is already the next day in UTC.
+    const newYork = {
+      now: new Date("2026-10-22T00:30:00Z"),
+      timeZone: "America/New_York",
+    };
+    expect(progress({ ...newYork, examDate: "2026-10-22" }).daysLeft).toBe(1);
+    expect(
+      progress({ ...newYork, examDate: "2026-10-22", timeZone: undefined })
+        .daysLeft,
+    ).toBe(0);
   });
 });

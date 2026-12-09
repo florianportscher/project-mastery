@@ -10,7 +10,9 @@ import { mockResultShares } from "@/features/study/domain/mock-grading";
 import { planProgress, planScope } from "@/features/study/domain/plan";
 import { inFinalStretch, rankNext } from "@/features/study/domain/ranking";
 import { readiness } from "@/features/study/domain/readiness";
-import { replayCourse, utcDay } from "@/features/study/domain/replay";
+import { replayCourse } from "@/features/study/domain/replay";
+import { localDay } from "@/lib/time-zone";
+import { getTimeZone } from "@/lib/time-zone-server";
 import { loadCourseAttempts } from "@/features/study/server/attempts";
 import { loadTopicChoices } from "@/features/study/server/choices";
 import type { NextItem, StudyState } from "@/features/study/types";
@@ -47,8 +49,9 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
   }
   const supabase = await createClient();
   const now = new Date();
+  const timeZone = await getTimeZone();
   const [study, lastMock, lastMinutes] = await Promise.all([
-    loadStudy(supabase, courseId, now),
+    loadStudy(supabase, courseId, now, timeZone),
     loadLastMockPercent(supabase, courseId),
     loadLastSessionMinutes(supabase, courseId),
   ]);
@@ -79,7 +82,7 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
     hasMap: map.kcs.length > 0,
     hasTopics: topics.length > 0,
     examDate,
-    finalStretch: inFinalStretch(examDate, now),
+    finalStretch: inFinalStretch(examDate, now, timeZone),
     ranking,
     scope,
     topics: Object.fromEntries(
@@ -103,10 +106,11 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
       examDate,
       firstAttemptAt: attempts[0]?.createdAt ?? null,
       now,
+      timeZone,
     }),
     readiness: {
       course: readiness(live, priorities, recall),
-      onTheDay: examDate !== null && examDate > utcDay(now),
+      onTheDay: examDate !== null && examDate > localDay(now, timeZone),
     },
     lastMockPercent: lastMock,
     taught: live.some(({ id }) => recall.get(id)?.taught),
@@ -123,6 +127,7 @@ export async function loadStudy(
   supabase: Supabase,
   courseId: string,
   now: Date,
+  timeZone?: string,
 ) {
   const [map, priorities, exam, topics, attempts, choices] = await Promise.all([
     loadStoredMap(supabase, courseId),
@@ -132,7 +137,7 @@ export async function loadStudy(
     loadCourseAttempts(supabase, courseId),
     loadTopicChoices(supabase, courseId),
   ]);
-  const recall = replayCourse(attempts, { ...exam, now });
+  const recall = replayCourse(attempts, { ...exam, now, timeZone });
   const scope = planScope({ topics, priorities, goal: exam.goal, choices });
   const ranked = rankNext({
     topics,
@@ -142,6 +147,7 @@ export async function loadStudy(
     scope,
     examDate: exam.examDate,
     now,
+    timeZone,
   });
   return {
     map,

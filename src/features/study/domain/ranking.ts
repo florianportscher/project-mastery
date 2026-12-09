@@ -1,14 +1,11 @@
 /**
  * The ranking (#250): one ordered list of what is worth doing next in a
  * Course, read on every request from the map, Priority, the replayed cards,
- * and the plan scope. Pure, on UTC days.
+ * and the plan scope. Pure, on the Student's calendar days.
  */
 import type { PlanTopic, TopicScope } from "@/features/study/domain/plan";
-import {
-  daysBetween,
-  type KcRecall,
-  utcDay,
-} from "@/features/study/domain/replay";
+import { daysBetween, type KcRecall } from "@/features/study/domain/replay";
+import { localDay } from "@/lib/time-zone";
 
 /**
  * The final stretch is the exam day and this many days before it, when
@@ -20,9 +17,13 @@ const FINAL_STRETCH_DAYS = 7;
 const REVIEW_EFFORT = 1;
 const UNTAUGHT_KC_EFFORT = 15;
 
-export function inFinalStretch(examDate: string | null, now: Date): boolean {
+export function inFinalStretch(
+  examDate: string | null,
+  now: Date,
+  timeZone?: string,
+): boolean {
   if (examDate === null) return false;
-  const days = daysBetween(utcDay(now), examDate);
+  const days = daysBetween(localDay(now, timeZone), examDate);
   return days >= 0 && days <= FINAL_STRETCH_DAYS;
 }
 
@@ -81,6 +82,7 @@ export function rankNext(input: {
   scope: TopicScope[];
   examDate: string | null;
   now: Date;
+  timeZone?: string;
 }): RankedItem[] {
   const { topics, priorities, recall } = input;
   const scope = new Map(input.scope.map((s) => [s.id, s]));
@@ -140,7 +142,7 @@ export function rankNext(input: {
   const courseOrder = (a: Ranked, b: Ranked) =>
     a.at[0] - b.at[0] || a.at[1] - b.at[1];
   let sorted: Ranked[];
-  if (inFinalStretch(input.examDate, input.now)) {
+  if (inFinalStretch(input.examDate, input.now, input.timeZone)) {
     sorted = candidates.toSorted(
       (a, b) => perEffort(b) - perEffort(a) || courseOrder(a, b),
     );
