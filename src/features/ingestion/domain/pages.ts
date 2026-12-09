@@ -39,14 +39,18 @@ function collapse(text: string): string {
 
 /**
  * The 1-based numbers of the pages that are slide overlays: a page whose
- * collapsed text is non-empty and is the start of the next page's text, so
- * the next page shows everything it does and more.
+ * collapsed text is non-empty and is the start of a longer text on
+ * the next page, so that page shows everything it does and more. Equal text
+ * layers, such as a stamp on each scan, are each read.
  */
 export function overlayPages(texts: readonly string[]): number[] {
   const collapsed = texts.map(collapse);
   return collapsed.flatMap((text, index) => {
     const next = collapsed[index + 1];
-    return text !== "" && next !== undefined && next.startsWith(text)
+    return text !== "" &&
+      next !== undefined &&
+      next.length > text.length &&
+      next.startsWith(text)
       ? [index + 1]
       : [];
   });

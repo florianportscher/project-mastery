@@ -50,6 +50,10 @@ describe("overlayPages", () => {
   });
 
   test("never skips a page without text or the last page", () => {
-    expect(overlayPages(["", "Figure", "Figure"])).toEqual([2]);
+    expect(overlayPages(["", "Figure", "Figure\nA"])).toEqual([2]);
+  });
+
+  test("reads pages that share one short text layer, such as a stamp", () => {
+    expect(overlayPages(["Stamp", "Stamp", "Stamp"])).toEqual([]);
   });
 });
