@@ -10,7 +10,7 @@ Every command and slash skill of this repo, one line each, for the maintainer an
 | `pnpm shift <issues>`                | Starts a `/build` session (Haiku) on the given spec issues                       |
 | `pnpm garden [--areas N]`            | Starts a `/garden` session (Sonnet) on the N areas that changed most (default 2) |
 | `pnpm nit "<title>" [--body-file F]` | Files an inbox issue and lists similar open issues                               |
-| `pnpm check`                         | Lint, typecheck, format check and unit tests: what a PR must pass                |
+| `pnpm check`                         | Lint, typecheck, format check, unit tests and knip: what a PR must pass          |
 | `pnpm dev`                           | Starts the dev server                                                            |
 | `pnpm build`                         | Production build                                                                 |
 | `pnpm start`                         | Serves the production build                                                      |
