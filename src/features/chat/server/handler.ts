@@ -44,6 +44,7 @@ import {
   toModelMessages,
   type LoadedMaterial,
 } from "@/features/chat/server/attached-materials";
+import { isDeveloper } from "@/features/dev-inspector/server";
 import { titleChat } from "@/features/chat/server/chat-title";
 import { retryRateLimited } from "@/features/chat/server/retry-rate-limit";
 import type { ChatUIMessage } from "@/features/chat/types";
@@ -318,6 +319,9 @@ async function streamReply({
   const tutoring = await startTutoring(supabase, chat.courseId, chat.id, {
     openedSections: openedSections(history),
   });
+  // Only a developer gets the whole tutor context in the stream; everyone gets
+  // its session part, which the session strip shows.
+  const developer = await isDeveloper();
   const settings = chatReplySettings();
   const contextText = renderTutorContext(tutoring.context);
   // What the provider reports when the call completes: its usage over all
@@ -388,7 +392,11 @@ async function streamReply({
             // The context goes on `start`, before any tool call, so a streaming
             // reply can show it at once.
             part.type === "start"
-              ? { modelId, tutorContext: tutoring.context }
+              ? {
+                  modelId,
+                  session: tutoring.context.session,
+                  ...(developer && { tutorContext: tutoring.context }),
+                }
               : part.type === "finish-step"
                 ? { modelId }
                 : part.type === "finish"
