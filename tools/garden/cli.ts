@@ -27,7 +27,7 @@ import {
   type Measure,
 } from "./ledger";
 import { renderMap } from "./map";
-import { complexFunctions, measureAreas } from "./measure";
+import { complexFunctions, measureAreas, writeOut } from "./measure";
 import { computeSizes, parseAreas, type SizeMetrics } from "./metrics";
 import {
   changeOf,
@@ -143,7 +143,7 @@ async function main([command, ...args]: string[]) {
       2,
     );
     if (out < 0) console.log(result);
-    else writeFileSync(args[out + 1]!, `${result}\n`);
+    else writeOut(args[out + 1]!, `${result}\n`);
   } else if (command === "map") {
     const area = areas.find((a) => a.name === args[0]);
     if (!area) throw new Error("Usage: map <area>");
