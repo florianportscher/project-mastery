@@ -11,7 +11,11 @@ const storage = vi.hoisted(() => ({
   uploaded: [] as string[],
   removed: [] as string[],
 }));
-const registered = vi.hoisted(() => ({ calls: 0, answerLost: false }));
+const registered = vi.hoisted(() => ({
+  calls: 0,
+  ids: [] as string[],
+  answerLost: false,
+}));
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
@@ -28,6 +32,7 @@ vi.mock("@/lib/supabase/upload", () => ({
 vi.mock("@/features/courses/server/actions", () => ({
   registerMaterial: async ({ materialId }: { materialId: string }) => {
     registered.calls++;
+    registered.ids.push(materialId);
     if (registered.answerLost) throw new TypeError("Failed to fetch");
     return { ok: true, data: { id: materialId } };
   },
@@ -49,6 +54,7 @@ beforeEach(() => {
   storage.uploaded = [];
   storage.removed = [];
   registered.calls = 0;
+  registered.ids = [];
   registered.answerLost = false;
   router.refresh.mockClear();
 });
@@ -111,6 +117,41 @@ describe("useMaterialUploads", () => {
       expect(result.current.uploads[0]?.status).toBe("failed"),
     );
     expect(storage.removed).toEqual([]);
+  });
+
+  test("retries a registration whose answer was lost under the same id, without uploading again", async () => {
+    registered.answerLost = true;
+    silenceLogs("error");
+    const { result } = renderUploads();
+    act(() => result.current.add([pdf()]));
+    await waitFor(() =>
+      expect(result.current.uploads[0]?.status).toBe("failed"),
+    );
+
+    registered.answerLost = false;
+    act(() => result.current.retry(result.current.uploads[0]!.key));
+
+    await waitFor(() => expect(result.current.uploads).toEqual([]));
+    expect(registered.ids).toHaveLength(2);
+    expect(registered.ids[1]).toBe(registered.ids[0]);
+    expect(storage.uploaded).toHaveLength(1);
+  });
+
+  test("retries an upload that never arrived under the same id and registers it once", async () => {
+    storage.outcome = "failed";
+    const { result } = renderUploads();
+    act(() => result.current.add([pdf()]));
+    await waitFor(() =>
+      expect(result.current.uploads[0]?.status).toBe("failed"),
+    );
+
+    storage.outcome = "uploaded";
+    act(() => result.current.retry(result.current.uploads[0]!.key));
+
+    await waitFor(() => expect(result.current.uploads).toEqual([]));
+    expect(storage.uploaded).toHaveLength(2);
+    expect(storage.uploaded[1]).toBe(storage.uploaded[0]);
+    expect(registered.calls).toBe(1);
   });
 
   test("reports the registered Material with its id, name and type", async () => {

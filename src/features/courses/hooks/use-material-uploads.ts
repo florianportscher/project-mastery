@@ -32,7 +32,8 @@ const uploadFailed = "The upload failed. Please try again.";
  * straight to Storage with progress under a new Material id, then
  * registered. A finished upload leaves the list, since the Materials list
  * shows it; a failed one stays with its message until retried or dismissed.
- * A retry uses a new id.
+ * A retry keeps the Material id: it registers again a file already in Storage,
+ * and uploads again one that did not arrive, so the Course holds one Material.
  */
 export function useMaterialUploads({
   ownerId,
@@ -66,6 +67,10 @@ export function useMaterialUploads({
   const waitForListing = listedIds !== undefined;
   const files = useRef(new Map<string, File>());
   const controllers = useRef(new Map<string, AbortController>());
+  // The Material id of each upload, and whether its file reached Storage.
+  const stored = useRef(
+    new Map<string, { materialId: string; uploaded: boolean }>(),
+  );
 
   const update = useCallback(
     (key: string, change: Partial<MaterialUpload>) =>
@@ -79,6 +84,7 @@ export function useMaterialUploads({
 
   const forget = useCallback((key: string) => {
     files.current.delete(key);
+    stored.current.delete(key);
     controllers.current.get(key)?.abort();
     controllers.current.delete(key);
     setUploads((current) => current.filter((upload) => upload.key !== key));
@@ -121,7 +127,12 @@ export function useMaterialUploads({
       }
 
       const name = materialNameFromFilename(file.name);
-      const materialId = crypto.randomUUID();
+      const attempt = stored.current.get(key) ?? {
+        materialId: crypto.randomUUID(),
+        uploaded: false,
+      };
+      stored.current.set(key, attempt);
+      const { materialId } = attempt;
       const path = materialStoragePath(ownerId, courseId, materialId);
       const controller = new AbortController();
       controllers.current.set(key, controller);
@@ -132,21 +143,25 @@ export function useMaterialUploads({
         canRetry: true,
       });
 
-      const outcome = await uploadFile({
-        bucket: MATERIALS_BUCKET,
-        path,
-        file,
-        signal: controller.signal,
-        onProgress: (progress) => update(key, { progress }),
-      });
-      if (outcome !== "uploaded") {
-        // Storage may have stored the file before the response was lost or
-        // the Student cancelled, so remove it; a missing file is harmless.
-        await removeUploadedFile(MATERIALS_BUCKET, path);
-        if (outcome === "cancelled") return;
-        controllers.current.delete(key);
-        update(key, { status: "failed", message: uploadFailed });
-        return;
+      // A retry after a lost registration answer finds the file in Storage.
+      if (!attempt.uploaded) {
+        const outcome = await uploadFile({
+          bucket: MATERIALS_BUCKET,
+          path,
+          file,
+          signal: controller.signal,
+          onProgress: (progress) => update(key, { progress }),
+        });
+        if (outcome !== "uploaded") {
+          // Storage may have stored the file before the response was lost or
+          // the Student cancelled, so remove it; a missing file is harmless.
+          await removeUploadedFile(MATERIALS_BUCKET, path);
+          if (outcome === "cancelled") return;
+          controllers.current.delete(key);
+          update(key, { status: "failed", message: uploadFailed });
+          return;
+        }
+        attempt.uploaded = true;
       }
 
       update(key, { status: "registering", progress: 1 });
@@ -210,7 +225,8 @@ export function useMaterialUploads({
   const retry = useCallback(
     (key: string) => {
       const file = files.current.get(key);
-      if (file) void run(key, file);
+      // One run at a time: a running upload keeps its controller.
+      if (file && !controllers.current.has(key)) void run(key, file);
     },
     [run],
   );
