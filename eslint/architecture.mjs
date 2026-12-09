@@ -99,6 +99,13 @@ const RESTRICTED_SYNTAX = [
     message:
       "List exports by name instead of `export *`, so a module's public API stays explicit.",
   },
+  // A Postgres error code has a name, so a reader need not look up 23505.
+  {
+    selector:
+      "BinaryExpression:has(MemberExpression[property.name='code']) > Literal[value=/^\\d{5}$/]",
+    message:
+      "Compare an error code with its name from @/lib/supabase/error-codes instead of a literal.",
+  },
   // An .in() filter's ids go in the query string, so one helper reads long
   // lists in slices.
   {
