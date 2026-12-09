@@ -76,9 +76,6 @@ These call real models and cost money; read [live-ai.md](live-ai.md) first.
 | `pnpm smoke <name>`              | Runs one feature path once on a real model and checks it                             |
 | `pnpm gold <command>`            | Pulls, seeds or lists the gold Course snapshots in `evals/gold/`                     |
 | `pnpm replay <caseId> <callId>…` | Sends archived calls of a case again with the current prompts ([cases.md](cases.md)) |
-| `pnpm tutor-eval <cmd>`          | Runs a tutoring scenario from `evals/tutor/scenarios/`                               |
-| `pnpm brief-eval <cmd>`          | Runs a Brief scenario from `evals/brief/scenarios/`                                  |
-| `pnpm metrics`                   | Scores Chats in Langfuse                                                             |
 | `pnpm langfuse:models`           | Pushes the model prices in `src/lib/ai/prices.ts` to Langfuse                        |
 
 ## Slash skills

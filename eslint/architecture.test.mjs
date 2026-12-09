@@ -129,12 +129,6 @@ const cases = {
       expected: ["boundaries/dependencies"],
     },
     {
-      name: "the Chat metrics may use the admin client",
-      file: "evals/metrics-cli.ts",
-      code: 'export { createAdminClient } from "@/lib/supabase/admin";',
-      expected: [],
-    },
-    {
       name: "tools cannot use the admin client",
       file: "tools/agent/example.ts",
       code: 'export { createAdminClient } from "@/lib/supabase/admin";',

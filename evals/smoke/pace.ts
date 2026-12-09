@@ -40,7 +40,7 @@ function limitOf(url: string): { host: string; rpm: number } | null {
 
 /**
  * The last minute's request times per host, shared by the processes of one
- * machine: `pnpm tutor-eval say` runs once per Student message, and each run
+ * machine: each smoke check runs in its own process, and each run
  * has to know what the one before it sent.
  */
 const SENT_FILE = path.join(
