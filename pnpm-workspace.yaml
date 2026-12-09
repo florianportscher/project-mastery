@@ -24,3 +24,5 @@ overrides:
   katex: "catalog:"
   # @vercel/cli-auth (via @workflow/cli) pins zod 4.1.11 (GHSA-mrhx-c7xc-m3w5).
   "@vercel/cli-auth>zod": ^4.6.6
+  # Dependabot alerts 34, 37, 39: minimatch 9 to 11.0.9 are vulnerable, 11.0.10 is the first patched.
+  "minimatch@>=9": ^11.0.10
