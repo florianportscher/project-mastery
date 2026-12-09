@@ -28,7 +28,8 @@ updates:
         update-types: [minor, patch]
     ignore:
       # These refuse to click, by ref, a link whose own ::after covers its
-      # card, so agents cannot open a Course. No check catches that.
+      # card, so agents cannot open a Course. CI's agent smoke test now
+      # opens a Course by ref: remove this entry once a release passes it.
       - dependency-name: agent-browser
         versions: ["0.44.x", "0.45.x"]
 

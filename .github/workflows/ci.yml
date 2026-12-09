@@ -114,12 +114,18 @@ jobs:
       - if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: pnpm exec playwright install-deps chromium
       - run: pnpm test:e2e
-      # The agent CLI (run-app skill) signs in through the real login form, so
-      # a change to that flow fails here, not in the next agent run.
+      # The agent CLI (run-app skill) signs in through the real login form and
+      # opens a Course from the Course list by snapshot ref, so a change to
+      # either, or an agent-browser release that cannot click a card's link by
+      # ref (#510), fails here, not in the next agent run.
       - name: Smoke-test the agent CLI
         run: |
           pnpm -s agent up
           pnpm -s agent login student
+          pnpm -s agent sql "insert into courses (owner, name) select id, 'Smoke Course' from auth.users where email = 'student@example.com'"
+          ref=$(pnpm -s agent open /courses | sed -n 's/.*link "Smoke Course" \[ref=\(e[0-9]*\)\].*/\1/p')
+          test -n "$ref"
+          pnpm -s agent act click "@$ref" | grep -E '^http.*/courses/[0-9a-f-]{36}'
           pnpm -s agent down
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
