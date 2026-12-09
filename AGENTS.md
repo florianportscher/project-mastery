@@ -67,3 +67,11 @@ Tests and app runs use `AI_PROVIDER=mock`. Read [docs/agents/live-ai.md](docs/ag
 To diagnose a wrong map, start with `pnpm -s agent inspect <courseId>` (suspect spots first, then Materials, Chunks, Units, KCs, Exercises, Topics, Build and model calls; `inspect <courseId> call <callId>` prints one call's input and output).
 
 The staging project holds real data: `pnpm -s agent help` lists the commands that read it and the one that writes to it, and writes have no undo. Read [ADR 0025](docs/adr/0025-staging-for-agent-review.md) and [ADR 0029](docs/adr/0029-agent-writes-to-staging.md) first.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
