@@ -54,7 +54,7 @@ export function CourseInspector({
 }) {
   const lookup = buildLookup(snapshot, units);
   const traced = calls.status === "ok" ? calls.calls : [];
-  const marks = callFlags(traced);
+  const marks = callFlags(traced, snapshot.build?.startedAt ?? null);
   const counts = [
     `${flags.chunksWithoutKcs.size} content chunks without KCs`,
     `${flags.kcsWithoutSources.size} KCs without sources`,
