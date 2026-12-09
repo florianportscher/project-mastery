@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { missingPages, noPageRead, overlayPages, withoutNul } from "./pages";
+import { missingPages, noPageRead, overlayPages, textLayer } from "./pages";
 
 describe("noPageRead", () => {
   test("is true when pages are unreadable and none has an answer", () => {
@@ -37,18 +37,10 @@ describe("missingPages", () => {
   });
 });
 
-test("withoutNul drops NUL characters from every string, nested ones too", () => {
+test("textLayer joins the items with their line ends and drops NUL characters", () => {
   expect(
-    withoutNul({
-      language: "de\0",
-      notes: null,
-      units: [{ text: "a\0b", kcs: ["x\0"], page: 2 }],
-    }),
-  ).toEqual({
-    language: "de",
-    notes: null,
-    units: [{ text: "ab", kcs: ["x"], page: 2 }],
-  });
+    textLayer([{ str: "Vec\0tors", hasEOL: true }, { str: "add" }, {}]),
+  ).toBe("Vectors\nadd");
 });
 
 describe("overlayPages", () => {

@@ -57,19 +57,22 @@ export function overlayPages(texts: readonly string[]): number[] {
 }
 
 /**
- * A value with the NUL characters taken out of every string in it. Postgres
- * refuses a NUL in text and jsonb, and a text layer with an odd font encoding
- * carries them, as may the answer that copied it.
+ * A page's text layer from pdf.js's text items, line ends kept. A NUL
+ * character, which a font with an odd encoding leaves in the layer, is
+ * dropped: the batch call would send it to the model, which may copy it.
+ * (Writes are guarded by `fetchWithoutNul`.)
  */
-export function withoutNul<T>(value: T): T {
-  if (typeof value === "string") return value.replaceAll("\0", "") as T;
-  if (Array.isArray(value)) return value.map(withoutNul) as T;
-  if (typeof value === "object" && value !== null) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, withoutNul(item)]),
-    ) as T;
-  }
-  return value;
+export function textLayer(
+  items: ReadonlyArray<{ str: string; hasEOL: boolean } | object>,
+): string {
+  return items
+    .map((item) =>
+      "str" in item
+        ? `${item.str}${"hasEOL" in item && item.hasEOL ? "\n" : ""}`
+        : "",
+    )
+    .join("")
+    .replaceAll("\0", "");
 }
 
 /** A channel value below this is ink, not paper. */

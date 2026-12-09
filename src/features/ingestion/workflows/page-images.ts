@@ -1,7 +1,7 @@
 import "server-only";
 import path from "node:path";
 import { definePDFJSModule, getDocumentProxy } from "unpdf";
-import { isBlankRender, withoutNul } from "@/features/ingestion/domain/pages";
+import { isBlankRender, textLayer } from "@/features/ingestion/domain/pages";
 import {
   fileUnreadableReason,
   parseFailureError,
@@ -81,13 +81,7 @@ export async function openPdf(bytes: Uint8Array) {
   async function pageText(pageNumber: number): Promise<string> {
     const page = await pdf.getPage(pageNumber);
     const content = await page.getTextContent();
-    return withoutNul(
-      content.items
-        .map((item) =>
-          "str" in item ? `${item.str}${item.hasEOL ? "\n" : ""}` : "",
-        )
-        .join(""),
-    );
+    return textLayer(content.items);
   }
 
   return {

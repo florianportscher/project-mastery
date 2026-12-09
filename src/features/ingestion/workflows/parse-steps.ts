@@ -4,11 +4,7 @@ import {
   PAGES_PER_BATCH,
   type PageUnit,
 } from "@/features/ingestion/domain/page-batches";
-import {
-  missingPages,
-  overlayPages,
-  withoutNul,
-} from "@/features/ingestion/domain/pages";
+import { missingPages, overlayPages } from "@/features/ingestion/domain/pages";
 import type { PageSkip } from "@/features/ingestion/types";
 import { openMaterialPdf } from "@/features/ingestion/workflows/page-images";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -106,9 +102,8 @@ export type PageRow =
 export async function storePage(
   supabase: AdminSupabase,
   material: ParseMaterialRow,
-  row: PageRow,
+  page: PageRow,
 ): Promise<boolean> {
-  const page = withoutNul(row);
   const stored = await supabase.from("material_pages").insert({
     owner: material.owner,
     material_id: material.id,
