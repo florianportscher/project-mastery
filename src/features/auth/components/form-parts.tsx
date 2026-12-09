@@ -14,13 +14,13 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import type { AuthFormState } from "@/features/auth/types";
 
-export function fieldErrors(state: AuthFormState | null, field: string) {
+function fieldErrors(state: AuthFormState | null, field: string) {
   if (!state || state.ok) return undefined;
   return state.fieldErrors?.[field];
 }
 
 /** Renders field errors with an id the input points to via `aria-describedby`. */
-export function FieldErrors({
+function FieldErrors({
   id,
   errors,
 }: {
