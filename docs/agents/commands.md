@@ -17,20 +17,19 @@ Every command and slash skill of this repo, one line each, for the maintainer an
 
 ## Checks and tests
 
-| Command              | What it does                                                    |
-| -------------------- | --------------------------------------------------------------- |
-| `pnpm lint`          | ESLint, no warnings allowed                                     |
-| `pnpm lint:fix`      | ESLint with autofix                                             |
-| `pnpm typecheck`     | Generates route types, runs `tsc`                               |
-| `pnpm format`        | Formats with Prettier                                           |
-| `pnpm format:check`  | Checks formatting without changing files                        |
-| `pnpm test`          | Unit tests in watch mode                                        |
-| `pnpm test:run`      | Unit tests once                                                 |
-| `pnpm test:coverage` | Unit tests with a coverage report                               |
-| `pnpm test:e2e`      | Playwright tests; rebuilds the app first when the code is newer |
-| `pnpm db:test`       | Database tests (Row Level Security) in `supabase/tests/`        |
-| `pnpm db:lint`       | Lints the local database schema                                 |
-| `pnpm leak-guard`    | Git hook checks for document files and quoted real Materials    |
+| Command             | What it does                                                    |
+| ------------------- | --------------------------------------------------------------- |
+| `pnpm lint`         | ESLint, no warnings allowed                                     |
+| `pnpm lint:fix`     | ESLint with autofix                                             |
+| `pnpm typecheck`    | Generates route types, runs `tsc`                               |
+| `pnpm format`       | Formats with Prettier                                           |
+| `pnpm format:check` | Checks formatting without changing files                        |
+| `pnpm test`         | Unit tests in watch mode                                        |
+| `pnpm test:run`     | Unit tests once                                                 |
+| `pnpm test:e2e`     | Playwright tests; rebuilds the app first when the code is newer |
+| `pnpm db:test`      | Database tests (Row Level Security) in `supabase/tests/`        |
+| `pnpm db:lint`      | Lints the local database schema                                 |
+| `pnpm leak-guard`   | Git hook checks for document files and quoted real Materials    |
 
 ## Local database
 
