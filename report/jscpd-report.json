@@ -192,155 +192,79 @@
     },
     {
       "firstFile": {
-        "end": 39,
+        "end": 34,
         "endLoc": {
           "column": 23,
-          "line": 39,
-          "position": 981
+          "line": 34,
+          "position": 849
         },
         "name": "features/auth/components/sign-in-form.tsx",
-        "start": 29,
+        "start": 26,
         "startLoc": {
           "column": 51,
-          "line": 29,
-          "position": 661
+          "line": 26,
+          "position": 587
         }
       },
       "format": "tsx",
-      "fragment": "  const [state, formAction] = useActionState(signIn, null);\n  if (state?.ok) return <CheckEmail email={state.email} onBack={onReset} />;\n\n  const passwordErrors = fieldErrors(state, \"password\");\n\n  return (\n    <form action={formAction}>\n      <input type=\"hidden\" name=\"next\" value={next} />\n      <FieldGroup>\n        <FormAlert state={state} />\n        <EmailField id=\"sign-in-email\" state={state} />",
+      "fragment": "  const [state, formAction] = useActionState(signIn, null);\n  if (state?.ok) return <CheckEmail email={state.email} onBack={onReset} />;\n\n  return (\n    <form action={formAction}>\n      <input type=\"hidden\" name=\"next\" value={next} />\n      <FieldGroup>\n        <FormAlert state={state} />\n        <EmailField id=\"sign-in-email\" state={state} />",
       "isNew": false,
       "kind": "exact",
-      "lines": 11,
+      "lines": 9,
       "secondFile": {
-        "end": 38,
+        "end": 29,
         "endLoc": {
           "column": 23,
-          "line": 38,
-          "position": 973
+          "line": 29,
+          "position": 809
         },
         "name": "features/auth/components/sign-up-form.tsx",
-        "start": 28,
+        "start": 21,
         "startLoc": {
           "column": 51,
-          "line": 28,
-          "position": 653
+          "line": 21,
+          "position": 547
         }
       },
-      "tokens": 83
+      "tokens": 73
     },
     {
       "firstFile": {
-        "end": 407,
-        "endLoc": {
-          "column": 46,
-          "line": 407,
-          "position": 12503
-        },
-        "name": "features/brief/server/brief-store.ts",
-        "start": 398,
-        "startLoc": {
-          "column": 34,
-          "line": 398,
-          "position": 12269
-        }
-      },
-      "format": "typescript",
-      "fragment": "export async function addBriefNote(\n  supabase: Supabase,\n  courseId: string,\n  text: string,\n): Promise<boolean> {\n  const { data, error } = await supabase.rpc(\"add_brief_note\", {\n    course_id: courseId,\n    text,\n  });\n  if (error) failed(\"Saving the note\", error);",
-      "isNew": false,
-      "kind": "exact",
-      "lines": 10,
-      "secondFile": {
-        "end": 426,
-        "endLoc": {
-          "column": 46,
-          "line": 426,
-          "position": 13042
-        },
-        "name": "features/brief/server/brief-store.ts",
-        "start": 417,
-        "startLoc": {
-          "column": 33,
-          "line": 417,
-          "position": 12808
-        }
-      },
-      "tokens": 55
-    },
-    {
-      "firstFile": {
-        "end": 62,
+        "end": 63,
         "endLoc": {
           "column": 21,
-          "line": 62,
+          "line": 63,
           "position": 2192
         },
         "name": "features/brief/server/handler.ts",
-        "start": 37,
+        "start": 33,
         "startLoc": {
-          "column": 32,
-          "line": 37,
-          "position": 1045
+          "column": 77,
+          "line": 33,
+          "position": 1014
         }
       },
       "format": "typescript",
-      "fragment": "} from \"@/features/usage/server\";\nimport { textOnlyStep } from \"@/lib/ai/models\";\nimport { messageText, replyErrorMessage } from \"@/lib/ai/reply\";\nimport { getUser } from \"@/lib/auth/user\";\nimport { createClient } from \"@/lib/supabase/server\";\nimport type { Supabase } from \"@/lib/supabase/types\";\nimport { flushTraces, withTraceAttributes } from \"@/lib/tracing\";\n\n/**\n * Handles a Student's message in a Course's Brief and streams the AI's reply,\n * with the reply pieces the Chat handler shares. The stages, in order:\n *\n * 1. require the signed-in Student\n * 2. validate the request: the message and a Course the Student owns\n * 3. refuse at the Daily limit, before any model call\n * 4. create the Brief if needed, then store the Student's message\n * 5. stream the reply from the full stored history, with the stored answers\n *    and the Course's Materials in the instructions; the tools store what\n *    the Student answers\n * 6. on end, record the call's usage and store the reply, unless the\n *    Student has written since or the message already has a reply\n *\n * Refusals are plain-text responses, which `useChat` shows as the error\n * message.\n */\nexport async function handleBriefRequest(request: Request): Promise<Response> {",
+      "fragment": "import { dailyLimitRefusal, recordReplyUsage } from \"@/features/usage/server\";\nimport { textOnlyStep } from \"@/lib/ai/models\";\nimport {\n  messageText,\n  parseRequest,\n  refuse,\n  replyErrorMessage,\n} from \"@/lib/ai/reply\";\nimport { getUser } from \"@/lib/auth/user\";\nimport { createClient } from \"@/lib/supabase/server\";\nimport type { Supabase } from \"@/lib/supabase/types\";\nimport { flushTraces, withTraceAttributes } from \"@/lib/tracing\";\n\n/**\n * Handles a Student's message in a Course's Brief and streams the AI's reply,\n * with the reply pieces the Chat handler shares. The stages, in order:\n *\n * 1. require the signed-in Student\n * 2. validate the request: the message and a Course the Student owns\n * 3. refuse at the Daily limit, before any model call\n * 4. create the Brief if needed, then store the Student's message\n * 5. stream the reply from the full stored history, with the stored answers\n *    and the Course's Materials in the instructions; the tools store what\n *    the Student answers\n * 6. on end, record the call's usage and store the reply, unless the\n *    Student has written since or the message already has a reply\n *\n * Refusals are plain-text responses, which `useChat` shows as the error\n * message.\n */\nexport async function handleBriefRequest(request: Request): Promise<Response> {",
       "isNew": false,
       "kind": "exact",
-      "lines": 26,
+      "lines": 31,
       "secondFile": {
-        "end": 110,
+        "end": 111,
         "endLoc": {
           "column": 21,
-          "line": 110,
+          "line": 111,
           "position": 3587
         },
         "name": "features/chat/server/handler.ts",
-        "start": 77,
+        "start": 73,
         "startLoc": {
           "column": 42,
-          "line": 77,
-          "position": 1949
+          "line": 73,
+          "position": 1918
         }
       },
-      "tokens": 51
-    },
-    {
-      "firstFile": {
-        "end": 93,
-        "endLoc": {
-          "column": 9,
-          "line": 93,
-          "position": 3049
-        },
-        "name": "features/brief/server/handler.ts",
-        "start": 87,
-        "startLoc": {
-          "column": 35,
-          "line": 87,
-          "position": 2871
-        }
-      },
-      "format": "typescript",
-      "fragment": "  const parsed = briefRequestSchema.safeParse(\n    await request.json().catch(() => null),\n  );\n  if (!parsed.success) {\n    return refuse(400, parsed.error.issues[0]?.message ?? \"Invalid request.\");\n  }\n  const { courseId, message } = parsed.data;",
-      "isNew": false,
-      "kind": "exact",
-      "lines": 7,
-      "secondFile": {
-        "end": 142,
-        "endLoc": {
-          "column": 9,
-          "line": 142,
-          "position": 4429
-        },
-        "name": "features/chat/server/handler.ts",
-        "start": 136,
-        "startLoc": {
-          "column": 34,
-          "line": 136,
-          "position": 4251
-        }
-      },
-      "tokens": 50
+      "tokens": 56
     },
     {
       "firstFile": {
@@ -876,44 +800,6 @@
     },
     {
       "firstFile": {
-        "end": 30,
-        "endLoc": {
-          "column": 7,
-          "line": 30,
-          "position": 1236
-        },
-        "name": "features/study/server/learning.ts",
-        "start": 20,
-        "startLoc": {
-          "column": 24,
-          "line": 20,
-          "position": 985
-        }
-      },
-      "format": "typescript",
-      "fragment": "  const now = new Date();\n  const [exam, attempts] = await Promise.all([\n    getExamFacts(supabase, courseId),\n    loadCourseAttempts(supabase, courseId),\n  ]);\n  const recall = replayCourse(attempts, {\n    examDate: exam.examDate,\n    goal: exam.goal,\n    now,\n  });\n  const retention = desiredRetention(exam.goal);",
-      "isNew": false,
-      "kind": "exact",
-      "lines": 11,
-      "secondFile": {
-        "end": 38,
-        "endLoc": {
-          "column": 7,
-          "line": 38,
-          "position": 1302
-        },
-        "name": "features/study/server/session-summary.ts",
-        "start": 27,
-        "startLoc": {
-          "column": 30,
-          "line": 27,
-          "position": 978
-        }
-      },
-      "tokens": 57
-    },
-    {
-      "firstFile": {
         "end": 165,
         "endLoc": {
           "column": 5,
@@ -1028,44 +914,44 @@
     }
   ],
   "statistics": {
-    "detectionDate": "2026-12-09T19:01:43.326Z",
+    "detectionDate": "2026-12-09T19:04:39.959Z",
     "formats": {
       "tsx": {
         "clones": 3,
-        "duplicatedLines": 28,
-        "duplicatedTokens": 202,
-        "lines": 12940,
+        "duplicatedLines": 26,
+        "duplicatedTokens": 192,
+        "lines": 12946,
         "newClones": 0,
         "newDuplicatedLines": 0,
-        "percentage": 0.21638330757341576,
-        "percentageTokens": 0.31332402667907555,
+        "percentage": 0.20083423451259078,
+        "percentageTokens": 0.2977482786427641,
         "sources": 127,
-        "tokens": 64470
+        "tokens": 64484
       },
       "typescript": {
-        "clones": 24,
-        "duplicatedLines": 259,
-        "duplicatedTokens": 1458,
-        "lines": 42051,
+        "clones": 21,
+        "duplicatedLines": 236,
+        "duplicatedTokens": 1301,
+        "lines": 42075,
         "newClones": 0,
         "newDuplicatedLines": 0,
-        "percentage": 0.6159187653087917,
-        "percentageTokens": 0.6241892603485699,
+        "percentage": 0.5609031491384433,
+        "percentageTokens": 0.5568276659034005,
         "sources": 338,
-        "tokens": 233583
+        "tokens": 233645
       }
     },
     "total": {
-      "clones": 27,
-      "duplicatedLines": 287,
-      "duplicatedTokens": 1660,
-      "lines": 54991,
+      "clones": 24,
+      "duplicatedLines": 262,
+      "duplicatedTokens": 1493,
+      "lines": 55021,
       "newClones": 0,
       "newDuplicatedLines": 0,
-      "percentage": 0.5219035842228728,
-      "percentageTokens": 0.556947925368978,
+      "percentage": 0.4761818214863415,
+      "percentageTokens": 0.5007899265083235,
       "sources": 465,
-      "tokens": 298053
+      "tokens": 298129
     }
   }
 }

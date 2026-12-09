@@ -400,12 +400,22 @@ export async function addBriefNote(
   courseId: string,
   text: string,
 ): Promise<boolean> {
+  const saved = await callAddBriefNote(supabase, courseId, text);
+  if (saved === null) throw new Error("Saving the note failed: no Brief");
+  return saved;
+}
+
+/** The `add_brief_note` call: null when the Course has no Brief. */
+async function callAddBriefNote(
+  supabase: Supabase,
+  courseId: string,
+  text: string,
+): Promise<boolean | null> {
   const { data, error } = await supabase.rpc("add_brief_note", {
     course_id: courseId,
     text,
   });
   if (error) failed("Saving the note", error);
-  if (data === null) throw new Error("Saving the note failed: no Brief");
   return data;
 }
 
@@ -419,10 +429,5 @@ export async function noteInBrief(
   courseId: string,
   text: string,
 ): Promise<boolean> {
-  const { data, error } = await supabase.rpc("add_brief_note", {
-    course_id: courseId,
-    text,
-  });
-  if (error) failed("Saving the note", error);
-  return data === true;
+  return (await callAddBriefNote(supabase, courseId, text)) === true;
 }
