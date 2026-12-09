@@ -192,6 +192,8 @@ The model gets the stored history on every reply (`toModelMessages`, then `model
 
 Every tool's result reaches the model through `leanResult` (`study/ai/lean-result.ts`, each tool's `toModelOutput`, also for the history): null at any depth, and empty lists and texts below the result's own fields, and objects left empty by that, are left out; `0` and `false` stay. `getTopic` also shows each KC's `recall` as a percentage, as in the context, and its sources without a chunk id, since no tool takes one. The stored result, which the Chat shows, keeps every field.
 
+The history is not byte-identical to what the model saw live. `toModelMessages` rebuilds each tool result from the stored UI part through `toModelOutput`, so the fields are the same, but the parts are stored as `jsonb`, which orders an object's keys shortest first: a result or a call's arguments come back in another key order than the live one (`grade`'s `questionId` last, `help` first). Only `ask`'s arguments are put back in schema order (`askArgumentsInOrder`), since `expected` came late there. Storing the exact text would take a `json` column, which keeps the order, and the order carries no meaning for the model, so it stays.
+
 ### Tools
 
 `tutorTools` in `study/ai/tools.ts` defines the nine tools, and each tool's `description` is part of the prompt. A refused call throws a `TutorToolError` whose message tells the model what to fix, and the model can try again in the next step. A call whose input fails the tool's schema gets the AI SDK's validation message instead, which `replyErrorMessage` keeps. Neither message is shown to the Student: a failed step card shows only its summary, such as "Grading your answer failed".
