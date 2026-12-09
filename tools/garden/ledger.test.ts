@@ -12,7 +12,7 @@ import {
   type Measure,
   type Rejected,
 } from "./ledger";
-import { reportSkeleton } from "./report";
+import { reportFileName, reportSkeleton } from "./report";
 
 const root = mkdtempSync(path.join(os.tmpdir(), "garden-ledger-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -71,4 +71,14 @@ it("writes the numbers before and after into the report skeleton", () => {
     { name: "lib", before: measure, after: { ...measure, loc: 7 } },
   ]);
   expect(text).toContain("| lib | 1 -> 1 | 10 -> 7 |");
+});
+
+it("gives a later report of the same day its own file name", () => {
+  expect(reportFileName([], "2026-11-30")).toBe("2026-11-30.md");
+  expect(reportFileName(["2026-11-30.md", "ledger.json"], "2026-11-30")).toBe(
+    "2026-11-30-2.md",
+  );
+  expect(
+    reportFileName(["2026-11-30.md", "2026-11-30-2.md"], "2026-11-30"),
+  ).toBe("2026-11-30-3.md");
 });

@@ -9,13 +9,13 @@
  *                                        all numbers of the areas as JSON
  *   pnpm -s garden:areas write <before.json> <area>...
  *                                        measures again, records the run in docs/garden/ledger.json
- *                                        and writes the report skeleton docs/garden/<date>.md
+ *                                        and writes the report skeleton docs/garden/<date>.md (<date>-2.md for a later run that day)
  *   pnpm -s garden:areas reject <pr> <area> <change> <reason> <file>...
  *                                        records a change the maintainer rejected in a closed garden PR
  *   pnpm -s garden:areas rejected <area> the area's rejected changes whose files are unchanged
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { listAreas, type Area } from "./areas";
 import {
@@ -38,7 +38,7 @@ import {
   sinceLastGarden,
   type AreaStat,
 } from "./pick";
-import { reportSkeleton } from "./report";
+import { reportFileName, reportSkeleton } from "./report";
 
 const root = process.cwd();
 const areas = listAreas(root);
@@ -172,10 +172,11 @@ async function main([command, ...args]: string[]) {
       ledger = recordRun(ledger, name, { commit, date, measure: after[name]! });
     }
     writeLedger(root, ledger);
-    const report = path.join(root, "docs/garden", `${date}.md`);
-    mkdirSync(path.dirname(report), { recursive: true });
+    const dir = path.join(root, "docs/garden");
+    mkdirSync(dir, { recursive: true });
+    const fileName = reportFileName(readdirSync(dir), date);
     writeFileSync(
-      report,
+      path.join(dir, fileName),
       reportSkeleton(
         date,
         names.map((name) => ({
@@ -185,7 +186,7 @@ async function main([command, ...args]: string[]) {
         })),
       ),
     );
-    console.log(`docs/garden/ledger.json and docs/garden/${date}.md written`);
+    console.log(`docs/garden/ledger.json and docs/garden/${fileName} written`);
   } else if (command === "reject") {
     const [pr, area, change, reason, ...files] = args;
     if (!Number(pr) || !area || !change || !reason || !files.length)
