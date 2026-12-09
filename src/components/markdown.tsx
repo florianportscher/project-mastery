@@ -13,6 +13,19 @@ const markdownPlugins = {
   math: createMathPlugin({ singleDollarTextMath: true }),
 };
 
+/**
+ * A `$` that opens a money amount (a digit follows, a space or the start
+ * precedes) is escaped so it is not read as math. Code is left alone.
+ */
+function escapeMoney(source: string): string {
+  return source
+    .split(/(```[\s\S]*?```|`[^`\n]*`)/)
+    .map((part, index) =>
+      index % 2 === 1 ? part : part.replace(/(^|\s)\$(?=\d)/g, "$1\\\$"),
+    )
+    .join("");
+}
+
 type MarkdownProps = {
   /** Markdown source, possibly incomplete while it streams in. */
   children: string;
@@ -45,7 +58,7 @@ export function Markdown({
       animated
       isAnimating={streaming}
     >
-      {children}
+      {escapeMoney(children)}
     </Streamdown>
   );
 }

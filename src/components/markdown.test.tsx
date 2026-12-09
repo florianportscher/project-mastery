@@ -5,6 +5,16 @@ import { describe, expect, test } from "vitest";
 import { Markdown } from "./markdown";
 
 describe("Markdown", () => {
+  test("shows money amounts as text and keeps inline math", () => {
+    const { container } = render(
+      <Markdown>{"It costs $5 and later $10, while $x^2$ is math."}</Markdown>,
+    );
+
+    expect(container.textContent).toContain("It costs $5 and later $10, while");
+    expect(container.querySelectorAll(".katex")).toHaveLength(1);
+    expect(container.querySelector("annotation")?.textContent).toBe("x^2");
+  });
+
   test("renders inline LaTeX with KaTeX", () => {
     const { container } = render(
       <Markdown>{"The area is $A = \\pi r^2$ for a circle."}</Markdown>,
