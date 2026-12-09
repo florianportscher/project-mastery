@@ -83,7 +83,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Signed-in tests create test Students in local Supabase, as in the
       # database job. The app runs with AI_PROVIDER=mock (playwright.config.ts).
+      - name: Read the Supabase CLI version from the lockfile
+        id: cli
+        run: echo "version=$(grep -m1 -oP '^  supabase@\K[0-9][^:]*(?=:)' pnpm-lock.yaml)" >> "$GITHUB_OUTPUT"
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: ${{ steps.cli.outputs.version }}
       # A runner sometimes still holds one of Supabase's ports ("failed to bind
       # host port ... address already in use"); a second start gets through.
       - name: Start Supabase
@@ -142,8 +147,12 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Installs the CLI version pinned in pnpm-lock.yaml.
+      - name: Read the Supabase CLI version from the lockfile
+        id: cli
+        run: echo "version=$(grep -m1 -oP '^  supabase@\K[0-9][^:]*(?=:)' pnpm-lock.yaml)" >> "$GITHUB_OUTPUT"
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: ${{ steps.cli.outputs.version }}
       # Only Postgres, Auth, Storage and the API gateway are needed here. The
       # second start is for a port the runner still holds, as in the e2e job.
       - name: Start Supabase
