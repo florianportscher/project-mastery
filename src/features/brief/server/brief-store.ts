@@ -56,8 +56,9 @@ export async function ensureBrief(
   const { error } = await supabase
     .from("briefs")
     .insert({ course_id: courseId });
-  // 23505: it exists. The insert policy and the foreign key refuse a Course
-  // that is not the Student's or was deleted.
+  // A unique violation means the Brief exists, which is fine. The insert
+  // policy and the foreign key refuse a Course that is not the Student's or
+  // was deleted.
   if (
     error?.code === INSUFFICIENT_PRIVILEGE ||
     error?.code === FOREIGN_KEY_VIOLATION

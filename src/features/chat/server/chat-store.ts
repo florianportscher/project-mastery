@@ -80,7 +80,6 @@ export async function createChat(
     .select(chatColumns)
     .single();
   if (error?.code === UNIQUE_VIOLATION) return "taken";
-  // The insert policy, or the foreign key once the Course is deleted.
   if (
     error?.code === INSUFFICIENT_PRIVILEGE ||
     error?.code === FOREIGN_KEY_VIOLATION

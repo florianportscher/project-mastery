@@ -15,6 +15,29 @@ describe("Markdown", () => {
     expect(container.querySelector("annotation")?.textContent).toBe("x^2");
   });
 
+  test("renders a value from the placeholders as math, not as dollars", () => {
+    // The text fillPlaceholders writes for a small and a large value
+    // (src/features/study/domain/placeholders.test.ts holds the same line).
+    const { container } = render(
+      <Markdown>
+        {String.raw`$1.602 \times 10^{-19}$ C $6.022 \times 10^{23}$ 1235`}
+      </Markdown>,
+    );
+
+    expect(container.querySelectorAll(".katex")).toHaveLength(2);
+    expect(container.textContent).not.toContain("$");
+  });
+
+  test("renders LaTeX that starts with a digit, and money next to it", () => {
+    const { container } = render(
+      <Markdown>{"Take $2x + 1$ for $5 and $10 later."}</Markdown>,
+    );
+
+    expect(container.querySelectorAll(".katex")).toHaveLength(1);
+    expect(container.querySelector("annotation")?.textContent).toBe("2x + 1");
+    expect(container.textContent).toContain("for $5 and $10 later.");
+  });
+
   test("renders inline LaTeX with KaTeX", () => {
     const { container } = render(
       <Markdown>{"The area is $A = \\pi r^2$ for a circle."}</Markdown>,
