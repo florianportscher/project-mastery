@@ -72,7 +72,7 @@ export function PasswordField({
   id: string;
   state: AuthFormState | null;
   hint?: string;
-} & Omit<React.ComponentProps<typeof Input>, "id" | "state">) {
+} & Omit<React.ComponentProps<typeof Input>, "id">) {
   const errors = fieldErrors(state, "password");
   return (
     <Field data-invalid={Boolean(errors)}>
