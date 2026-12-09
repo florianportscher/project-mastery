@@ -4,11 +4,9 @@ import { buildFlags } from "@/features/dev-inspector/domain/flags";
 import type { DevUnit, Flags, Snapshot } from "@/features/dev-inspector/types";
 import {
   MIN_UNIT_COVERAGE,
-  UNIT_CHARS,
   batchTitle,
   extractionDigest,
-  exerciseBatches,
-  teachingBatches,
+  formUnits,
   unitKey,
 } from "@/features/knowledge-map/server";
 import { failed } from "@/lib/supabase/failed";
@@ -79,36 +77,13 @@ function courseUnits(snapshot: Snapshot): DevUnit[] {
       promptCurrent: extraction?.promptDigest === extractionDigest(kind),
     };
   };
-  const teaching = snapshot.materials.flatMap((material) =>
-    teachingBatches(
-      snapshot.chunks
-        .filter((c) => c.materialId === material.id && c.label === "content")
-        .toSorted((a, b) => a.position - b.position),
-    ).map((ids, batch) => unit("content", material.id, batch, ids)),
+  return formUnits({
+    materialIds: snapshot.materials.map((material) => material.id),
+    chunks: snapshot.chunks,
+    exercises: snapshot.exercises.toSorted((a, b) => a.position - b.position),
+  }).map((formed) =>
+    unit(formed.kind, formed.materialId, formed.batch, formed.chunkIds),
   );
-  const exercises = snapshot.exercises
-    .toSorted((a, b) => a.position - b.position)
-    .flatMap((exercise) => {
-      const first = chunkOf.get(exercise.questionChunkId);
-      if (!first) return [];
-      const chars = [...exercise.questionChunkIds, ...exercise.solutionChunkIds]
-        .map((id) => chunkOf.get(id)?.chars ?? 0)
-        .reduce((sum, n) => sum + n, 0);
-      return [{ material: first.materialId, chars, id: first.id }];
-    });
-  const batchesOf = new Map<string, number>();
-  const practice = exerciseBatches(exercises, UNIT_CHARS).map((items) => {
-    const materialId = items[0]!.material;
-    const batch = batchesOf.get(materialId) ?? 0;
-    batchesOf.set(materialId, batch + 1);
-    return unit(
-      "exercise",
-      materialId,
-      batch,
-      items.map((item) => item.id),
-    );
-  });
-  return [...teaching, ...practice];
 }
 
 /** One chunk's Markdown, for a developer who owns it; null for any other. */
