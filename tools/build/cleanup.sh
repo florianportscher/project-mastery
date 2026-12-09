@@ -46,7 +46,16 @@ cleanup() {
 
   branch=$(git -C "$worktree" branch --show-current)
 
-  state=$(pr_of "$branch")
+  if [[ -z "$branch" ]]; then
+    echo "Kept: $name has a detached HEAD." >&2
+    return 1
+  fi
+  # A failed lookup (auth, rate limit, offline) must keep the worktree: only an
+  # empty, successful one means there is no PR.
+  state=$(pr_of "$branch") || {
+    echo "Kept: the PR lookup for $branch failed." >&2
+    return 1
+  }
   case "$state" in
     "")
       if [[ "$(git -C "$worktree" for-each-ref --format='%(upstream:track)' "refs/heads/$branch")" != "[gone]" ]]; then
@@ -97,7 +106,7 @@ prune_branches() {
   for branch in $(git for-each-ref --format='%(refname:short)' refs/heads); do
     [[ "$branch" == main ]] && continue
     grep -qxF -- "$branch" <<<"$checked_out" && continue
-    state=$(pr_of "$branch")
+    state=$(pr_of "$branch") || state=""
     case "$state" in
       "" | OPEN*) kept+=("$branch") ;;
       *)
