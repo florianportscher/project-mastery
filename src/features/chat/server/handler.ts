@@ -69,14 +69,15 @@ import {
   submitRefusal,
   TutorToolError,
 } from "@/features/study/server";
-import {
-  checkDailyLimit,
-  dailyLimitReachedMessage,
-  recordReplyUsage,
-} from "@/features/usage/server";
+import { dailyLimitRefusal, recordReplyUsage } from "@/features/usage/server";
 import { tokenUsage } from "@/lib/ai/cost";
 import { textOnlyStep } from "@/lib/ai/models";
-import { messageText, replyErrorMessage } from "@/lib/ai/reply";
+import {
+  messageText,
+  parseRequest,
+  refuse,
+  replyErrorMessage,
+} from "@/lib/ai/reply";
 import { getUser } from "@/lib/auth/user";
 import { createClient } from "@/lib/supabase/server";
 import type { Supabase } from "@/lib/supabase/types";
@@ -133,12 +134,8 @@ export async function respondInChat({
   supabase: Supabase;
   userId: string;
 }): Promise<Response> {
-  const parsed = chatRequestSchema.safeParse(
-    await request.json().catch(() => null),
-  );
-  if (!parsed.success) {
-    return refuse(400, parsed.error.issues[0]?.message ?? "Invalid request.");
-  }
+  const parsed = await parseRequest(request, chatRequestSchema);
+  if ("refusal" in parsed) return parsed.refusal;
   const { chatId, courseId, mockId, minutes, message } = parsed.data;
 
   const existing = await findChat(supabase, chatId);
@@ -160,10 +157,8 @@ export async function respondInChat({
     if (refusal) return refuse(400, refusal);
   }
 
-  const dailyLimit = await checkDailyLimit(supabase);
-  if (dailyLimit.level === "reached") {
-    return refuse(429, dailyLimitReachedMessage);
-  }
+  const limitRefusal = await dailyLimitRefusal(supabase);
+  if (limitRefusal) return limitRefusal;
 
   // Refused before the reply starts, which would make a reply still streaming
   // from an earlier request stale.
@@ -260,13 +255,6 @@ export async function respondInChat({
  * after a malformed call, and the text. The last one can only write text.
  */
 const MAX_STEPS = 5;
-
-function refuse(status: number, message: string) {
-  return new Response(message, {
-    status,
-    headers: { "content-type": "text/plain; charset=utf-8" },
-  });
-}
 
 const alreadySentMessage = "This message was already sent.";
 
