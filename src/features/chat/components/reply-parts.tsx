@@ -43,13 +43,20 @@ export function ReplyParts({
   answering: QuestionAnswering;
 }) {
   const segments = replySegments(parts, { inProgress });
+  // A card that arrives while the Chat is open fades in, like the text.
+  const fadeIn = arrived
+    ? "animate-in fade-in-0 duration-500 ease-out motion-reduce:animate-none"
+    : undefined;
   return segments.map((segment, i) => {
     switch (segment.kind) {
       case "text":
+        // Every run of text animates while the reply streams, not only the
+        // last: an `ask` call's lead-in arrives with a step already behind
+        // it. Streamdown fades only text it has not shown before.
         return (
           <Markdown
             key={i}
-            streaming={streaming && i === segments.length - 1}
+            streaming={streaming}
             components={chatMarkdownComponents}
           >
             {segment.text}
@@ -57,24 +64,25 @@ export function ReplyParts({
         );
       case "question":
         return (
-          <QuestionCard
-            key={segment.question.id}
-            question={segment.question}
-            problemFlags={problemFlags}
-            answering={answering}
-          />
+          <div key={segment.question.id} className={fadeIn}>
+            <QuestionCard
+              question={segment.question}
+              problemFlags={problemFlags}
+              answering={answering}
+            />
+          </div>
         );
       case "reading":
         return (
-          <ReadingCard
-            key={segment.reading.id}
-            reading={segment.reading}
-            autoOpen={arrived}
-          />
+          <div key={segment.reading.id} className={fadeIn}>
+            <ReadingCard reading={segment.reading} autoOpen={arrived} />
+          </div>
         );
       case "step":
         return showSteps ? (
-          <StepCard key={segment.step.id} step={segment.step} />
+          <div key={segment.step.id} className={fadeIn}>
+            <StepCard step={segment.step} />
+          </div>
         ) : null;
     }
   });
