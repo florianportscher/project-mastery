@@ -44,6 +44,7 @@ import {
   toModelMessages,
   type LoadedMaterial,
 } from "@/features/chat/server/attached-materials";
+import { isDeveloper } from "@/features/dev-inspector/server";
 import { titleChat } from "@/features/chat/server/chat-title";
 import { retryRateLimited } from "@/features/chat/server/retry-rate-limit";
 import type { ChatUIMessage } from "@/features/chat/types";
@@ -69,14 +70,15 @@ import {
   submitRefusal,
   TutorToolError,
 } from "@/features/study/server";
-import {
-  checkDailyLimit,
-  dailyLimitReachedMessage,
-  recordReplyUsage,
-} from "@/features/usage/server";
+import { dailyLimitRefusal, recordReplyUsage } from "@/features/usage/server";
 import { tokenUsage } from "@/lib/ai/cost";
 import { textOnlyStep } from "@/lib/ai/models";
-import { messageText, replyErrorMessage } from "@/lib/ai/reply";
+import {
+  messageText,
+  parseRequest,
+  refuse,
+  replyErrorMessage,
+} from "@/lib/ai/reply";
 import { getUser } from "@/lib/auth/user";
 import { createClient } from "@/lib/supabase/server";
 import type { Supabase } from "@/lib/supabase/types";
@@ -133,12 +135,8 @@ export async function respondInChat({
   supabase: Supabase;
   userId: string;
 }): Promise<Response> {
-  const parsed = chatRequestSchema.safeParse(
-    await request.json().catch(() => null),
-  );
-  if (!parsed.success) {
-    return refuse(400, parsed.error.issues[0]?.message ?? "Invalid request.");
-  }
+  const parsed = await parseRequest(request, chatRequestSchema);
+  if ("refusal" in parsed) return parsed.refusal;
   const { chatId, courseId, mockId, minutes, message } = parsed.data;
 
   const existing = await findChat(supabase, chatId);
@@ -160,10 +158,8 @@ export async function respondInChat({
     if (refusal) return refuse(400, refusal);
   }
 
-  const dailyLimit = await checkDailyLimit(supabase);
-  if (dailyLimit.level === "reached") {
-    return refuse(429, dailyLimitReachedMessage);
-  }
+  const limitRefusal = await dailyLimitRefusal(supabase);
+  if (limitRefusal) return limitRefusal;
 
   // Refused before the reply starts, which would make a reply still streaming
   // from an earlier request stale.
@@ -220,7 +216,7 @@ export async function respondInChat({
     history = [...stored, message];
     // A Submit, or a message with a photo, answers the open Question; a
     // typed message is a side question.
-    const sent = { messageId: message.id, text: messageText(message.parts) };
+    const sent = { text: messageText(message.parts) };
     if (answer) {
       // Answered in the meantime, by a second Submit: take this one back.
       if (!(await submitAnswer(supabase, { ...answer, ...sent }))) {
@@ -260,13 +256,6 @@ export async function respondInChat({
  * after a malformed call, and the text. The last one can only write text.
  */
 const MAX_STEPS = 5;
-
-function refuse(status: number, message: string) {
-  return new Response(message, {
-    status,
-    headers: { "content-type": "text/plain; charset=utf-8" },
-  });
-}
 
 const alreadySentMessage = "This message was already sent.";
 
@@ -318,6 +307,9 @@ async function streamReply({
   const tutoring = await startTutoring(supabase, chat.courseId, chat.id, {
     openedSections: openedSections(history),
   });
+  // Only a developer gets the whole tutor context in the stream; everyone gets
+  // its session part, which the session strip shows.
+  const developer = await isDeveloper();
   const settings = chatReplySettings();
   const contextText = renderTutorContext(tutoring.context);
   // What the provider reports when the call completes: its usage over all
@@ -388,7 +380,11 @@ async function streamReply({
             // The context goes on `start`, before any tool call, so a streaming
             // reply can show it at once.
             part.type === "start"
-              ? { modelId, tutorContext: tutoring.context }
+              ? {
+                  modelId,
+                  session: tutoring.context.session,
+                  ...(developer && { tutorContext: tutoring.context }),
+                }
               : part.type === "finish-step"
                 ? { modelId }
                 : part.type === "finish"

@@ -30,13 +30,14 @@ import {
 } from "@/features/brief/server/brief-store";
 import type { BriefUIMessage } from "@/features/brief/types";
 import { courseMapPath } from "@/features/knowledge-map/server";
-import {
-  checkDailyLimit,
-  dailyLimitReachedMessage,
-  recordReplyUsage,
-} from "@/features/usage/server";
+import { dailyLimitRefusal, recordReplyUsage } from "@/features/usage/server";
 import { textOnlyStep } from "@/lib/ai/models";
-import { messageText, replyErrorMessage } from "@/lib/ai/reply";
+import {
+  messageText,
+  parseRequest,
+  refuse,
+  replyErrorMessage,
+} from "@/lib/ai/reply";
 import { getUser } from "@/lib/auth/user";
 import { createClient } from "@/lib/supabase/server";
 import type { Supabase } from "@/lib/supabase/types";
@@ -84,18 +85,12 @@ export async function respondInBrief({
   supabase: Supabase;
   userId: string;
 }): Promise<Response> {
-  const parsed = briefRequestSchema.safeParse(
-    await request.json().catch(() => null),
-  );
-  if (!parsed.success) {
-    return refuse(400, parsed.error.issues[0]?.message ?? "Invalid request.");
-  }
+  const parsed = await parseRequest(request, briefRequestSchema);
+  if ("refusal" in parsed) return parsed.refusal;
   const { courseId, message } = parsed.data;
 
-  const dailyLimit = await checkDailyLimit(supabase);
-  if (dailyLimit.level === "reached") {
-    return refuse(429, dailyLimitReachedMessage);
-  }
+  const limitRefusal = await dailyLimitRefusal(supabase);
+  if (limitRefusal) return limitRefusal;
 
   if (!(await ensureBrief(supabase, courseId))) {
     return refuse(404, briefNotFoundMessage);
@@ -120,13 +115,6 @@ export async function respondInBrief({
  * the text.
  */
 const MAX_STEPS = 5;
-
-function refuse(status: number, message: string) {
-  return new Response(message, {
-    status,
-    headers: { "content-type": "text/plain; charset=utf-8" },
-  });
-}
 
 /**
  * Stores the Student's message and returns the history to answer, which ends

@@ -29,17 +29,20 @@ function createDb() {
       ai_usage: [] as FakeRow[],
       study_sessions: [] as FakeRow[],
       questions: [] as FakeRow[],
+      developers: [] as FakeRow[],
     },
     foreignKeys: {
       chat_messages: { chat_id: "chats" },
       questions: { session_id: "study_sessions" },
     },
     canAccess: (table, row, tables) =>
-      table === "chats"
-        ? row.owner === STUDENT
-        : tables.chats.some(
-            (chat) => chat.id === row.chat_id && chat.owner === STUDENT,
-          ),
+      table === "developers"
+        ? row.user_id === STUDENT
+        : table === "chats"
+          ? row.owner === STUDENT
+          : tables.chats.some(
+              (chat) => chat.id === row.chat_id && chat.owner === STUDENT,
+            ),
   });
 }
 
@@ -111,6 +114,30 @@ describe("getChat", () => {
       "user",
       "assistant",
     ]);
+  });
+
+  test("gives a Student the session part of a stored tutor context, not the context", async () => {
+    seedChat(chatIds[0], {
+      lastMessageAt: "2026-01-02",
+      messages: ["Hi", "Q?"],
+    });
+    const session = { topic: null, checkedToday: [], startedAt: "t" };
+    db.tables.chat_messages[1]!.tutor_context = {
+      session,
+      secret: "expected answer 42",
+    };
+
+    const asStudent = await getChat(COURSE, chatIds[0]);
+    expect(JSON.stringify(asStudent?.messages)).not.toContain(
+      "expected answer",
+    );
+    expect(asStudent?.messages[1]?.metadata?.session).toEqual(session);
+
+    db.tables.developers.push({ user_id: STUDENT });
+    const asDeveloper = await getChat(COURSE, chatIds[0]);
+    expect(asDeveloper?.messages[1]?.metadata?.tutorContext).toMatchObject({
+      secret: "expected answer 42",
+    });
   });
 
   test.each([

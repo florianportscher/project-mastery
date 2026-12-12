@@ -131,6 +131,16 @@ test.each([413, 429])(
   },
 );
 
+test("an empty transcript says nothing was heard", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(Response.json({ text: "" })),
+  );
+  const { onError } = setup();
+  await dictate();
+  expect(onError).toHaveBeenLastCalledWith("Didn't catch anything. Try again.");
+});
+
 test("a second press while the browser asks for access is ignored", async () => {
   vi.mocked(navigator.mediaDevices.getUserMedia).mockReturnValue(
     new Promise(() => {}),

@@ -1,9 +1,19 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { useEffect, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { PdfViewerCore } from "./pdf-viewer-core";
 
-const pdf = vi.hoisted(() => ({ loadFails: false }));
+const pdf = vi.hoisted(() => ({
+  loadFails: false,
+  // A page's `view` box by page index; a page without one is 600 x 800.
+  views: [] as number[][],
+}));
 
 // PDF.js needs a worker and canvas, which jsdom lacks. The mock loads a
 // five-page document of 600 x 800 pages, or fails to when `pdf.loadFails` is
@@ -26,7 +36,9 @@ vi.mock("react-pdf", () => ({
       if (!pdf.loadFails) {
         onLoadSuccess({
           numPages: 5,
-          getPage: async () => ({ view: [0, 0, 600, 800] }),
+          getPage: async (number: number) => ({
+            view: pdf.views[number - 1] ?? [0, 0, 600, 800],
+          }),
         });
       }
     }, [onLoadSuccess]);
@@ -74,6 +86,7 @@ const scrolled = vi.hoisted(() => ({ top: 0 }));
 
 beforeEach(() => {
   pdf.loadFails = false;
+  pdf.views = [];
   viewport.near = new Set([1, 2, 3, 4, 5]);
   scrolled.top = 0;
   vi.stubGlobal(
@@ -129,6 +142,33 @@ describe("PdfViewerCore", () => {
     expect(await screen.findAllByTestId("pdf-page")).toHaveLength(5);
     expect(screen.getByText("Page 3 of 5")).toBeInTheDocument();
     expect(scrolled.top).toBe(2 * PAGE_STRIDE);
+  });
+
+  test("lays out each page at its own size, also in scroll math", async () => {
+    // A portrait page, a landscape one, a portrait one.
+    pdf.views = [
+      [0, 0, 600, 800],
+      [0, 0, 800, 600],
+      [0, 0, 600, 800],
+    ];
+    const { container } = render(
+      <PdfViewerCore file="/mixed.pdf" defaultPage={3} />,
+    );
+
+    await screen.findAllByTestId("pdf-page");
+    await waitFor(() =>
+      expect(
+        [...container.querySelectorAll<HTMLElement>("[data-page]")]
+          .slice(0, 3)
+          .map((box) => box.style.height),
+      ).toEqual(["800px", "450px", "800px"]),
+    );
+    // Page 3 starts below pages 1 and 2 and their gaps.
+    expect(scrolled.top).toBe(800 + 8 + 450 + 8);
+
+    scrolled.top = 800 + 8 + 100;
+    fireEvent.scroll(container.querySelector(".overflow-auto")!);
+    expect(screen.getByText("Page 2 of 5")).toBeInTheDocument();
   });
 
   test("renders only the pages near the viewport", async () => {

@@ -109,8 +109,8 @@ type ChatProps = {
   minutes?: number;
   dailyLimit: DailyLimitStatus;
   /**
-   * Whether replies show their step cards and Context sheet: outside
-   * production only.
+   * Whether replies show their step cards, Context sheet and footer:
+   * developers only.
    */
   showDetails: boolean;
   /** A developer's own row of controls above the messages. */
