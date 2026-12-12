@@ -18,11 +18,5 @@ export default defineConfig({
       "evals/**/*.test.ts",
       "eslint/**/*.test.mjs",
     ],
-    coverage: {
-      provider: "v8",
-      include: ["src/**/*.{ts,tsx}"],
-      // The developer view is vibe-coded UI for the maintainer (#337).
-      exclude: ["src/**/*.test.{ts,tsx}", "src/features/dev-inspector/**"],
-    },
   },
 });

@@ -11,6 +11,6 @@
 - **Flags** are computed in TypeScript from the snapshot and the stored check report, with no vector math: near-duplicates come from the report's pairs.
 - **Send to developer.** The one write: a `developer_flags` table, filled by the `sendToDeveloper` Server Action from a button in a Chat and on the Course inspector. The server code (`isDeveloper`, false in production) is the production guard; the RLS policy checks only the `developers` row and ownership. `pnpm archive runs` adds a flag's note to the case of its Chat or build ([ADR 0035](0035-case-archive.md)).
 - **Chat details.** The Chat shows a reply's footer, step cards and Context sheet to a developer only (`isDeveloper`). The stored tutor context holds the expected answers, so `getChat` gives a Student its session part alone, on a reload as on the live stream.
-- `features/dev-inspector` is UI for the maintainer, written fast: it is left out of coverage, not out of the lint boundaries.
+- `features/dev-inspector` is UI for the maintainer, written fast: it is held to the lint boundaries like the rest of the code.
 
 **Consequences.** Production never serves the view, whoever is signed in. A developer sees only their own Courses, so reviewing another account's build still goes through `agent staging-sql`. Each page load spends Langfuse API requests, whose free-plan rate limits and trace retention are unverified; old calls may be gone. The snapshot's shape is a contract between the SQL function, `features/dev-inspector/types.ts` and the CLI.

@@ -1,25 +1,39 @@
 #!/usr/bin/env bash
 # Removes agent worktrees whose PRs are merged or closed, from the main checkout:
 #
-#   tools/build/cleanup.sh [spec-issue ...]
+#   tools/build/cleanup.sh [--dry] [spec-issue ...]
 #
 # Without an issue it goes through every worktree under `.claude/worktrees/`;
 # with issues, only `.claude/worktrees/build-<issue>`. For each it stops the
 # processes running in the worktree (the dev server from `pnpm -s agent up` and
 # any other process whose working directory is inside it), removes the worktree
-# and deletes its branch. It lists and keeps a worktree that has
-# uncommitted changes, whose branch has no PR or an open one, and the
-# `chore/279-*` one until #342 is merged. At the end it prunes stale worktree
-# records and the remote branches GitHub deleted, and fast-forwards `main` when
-# it is checked out.
+# and deletes its branch. It lists and keeps a worktree that has uncommitted
+# changes or whose branch has an open PR. A clean worktree whose upstream is
+# gone and that has no PR is removed too; one that was never pushed stays.
+# Without issues it then deletes local branches with no worktree whose PR is
+# merged or closed, and lists the ones with no PR or an open one in one line.
+# `main`, the current branch and branches checked out in a worktree are never
+# deleted. It prunes the remote branches GitHub deleted first, stale worktree
+# records after, and fast-forwards `main` when it is checked out.
+# `--dry` prints what it would remove and removes nothing.
 set -euo pipefail
 
-usage='usage: tools/build/cleanup.sh [spec-issue ...]'
+usage='usage: tools/build/cleanup.sh [--dry] [spec-issue ...]'
+dry=0
+if [[ "${1:-}" == --dry ]]; then
+  dry=1
+  shift
+fi
 main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
 if [[ "$(git rev-parse --show-toplevel)" != "$main" ]]; then
   echo "Run this in the main checkout, not in a worktree." >&2
   exit 1
 fi
+
+# Prints the PR of a branch as "STATE #n", or nothing when it has none.
+pr_of() {
+  gh pr list --head "$1" --state all --json number,state --jq '.[0] | select(.) | "\(.state) #\(.number)"'
+}
 
 # Prints why a worktree stays and returns 1, or removes it and returns 0.
 cleanup() {
@@ -31,17 +45,24 @@ cleanup() {
   }
 
   branch=$(git -C "$worktree" branch --show-current)
-  # TODO(#342): drop this once #342 is merged.
-  if [[ "$branch" == chore/279-* ]]; then
-    echo "Kept: $name ($branch) waits for #342." >&2
+
+  if [[ -z "$branch" ]]; then
+    echo "Kept: $name has a detached HEAD." >&2
     return 1
   fi
-
-  state=$(gh pr list --head "$branch" --state all --json number,state --jq '.[0] | select(.) | "\(.state) #\(.number)"')
+  # A failed lookup (auth, rate limit, offline) must keep the worktree: only an
+  # empty, successful one means there is no PR.
+  state=$(pr_of "$branch") || {
+    echo "Kept: the PR lookup for $branch failed." >&2
+    return 1
+  }
   case "$state" in
     "")
-      echo "Kept: no PR for $branch." >&2
-      return 1
+      if [[ "$(git -C "$worktree" for-each-ref --format='%(upstream:track)' "refs/heads/$branch")" != "[gone]" ]]; then
+        echo "Kept: no PR for $branch." >&2
+        return 1
+      fi
+      state="upstream gone, no PR"
       ;;
     OPEN*)
       echo "Kept: the PR of $branch is still open (${state#OPEN })." >&2
@@ -53,6 +74,11 @@ cleanup() {
     echo "Kept: $name has uncommitted changes:" >&2
     echo "$changes" >&2
     return 1
+  fi
+
+  if ((dry)); then
+    echo "Would remove $name and $branch (${state#* })."
+    return 0
   fi
 
   # Finds processes by their working directory, not by name: `pkill -f` would
@@ -70,9 +96,36 @@ cleanup() {
   git worktree remove --force "$worktree" || return 1
   # -D: a squash merge leaves the branch unmerged in git's eyes.
   git branch -D --quiet "$branch" || return 1
-  echo "Removed $name and $branch (PR ${state#* })."
+  echo "Removed $name and $branch (${state#* })."
 }
 
+# Deletes local branches with no worktree whose PR is merged or closed.
+prune_branches() {
+  local branch state checked_out kept=()
+  checked_out=$(git worktree list --porcelain | sed -n 's|^branch refs/heads/||p')
+  for branch in $(git for-each-ref --format='%(refname:short)' refs/heads); do
+    [[ "$branch" == main ]] && continue
+    grep -qxF -- "$branch" <<<"$checked_out" && continue
+    state=$(pr_of "$branch") || state=""
+    case "$state" in
+      "" | OPEN*) kept+=("$branch") ;;
+      *)
+        if ((dry)); then
+          echo "Would delete branch $branch (PR ${state#* })."
+        else
+          # -D: a squash merge leaves the branch unmerged in git's eyes.
+          git branch -D --quiet "$branch" && echo "Deleted branch $branch (PR ${state#* })."
+        fi
+        ;;
+    esac
+  done
+  if ((${#kept[@]})); then
+    echo "Kept branches with no PR or an open one: ${kept[*]}"
+  fi
+}
+
+# First, so that a worktree's upstream shows as gone.
+git fetch --prune --quiet
 status=0
 if [[ $# -gt 0 ]]; then
   for issue in "$@"; do
@@ -92,8 +145,11 @@ else
   done
 fi
 
-git worktree prune
-git fetch --prune --quiet
+((dry)) || git worktree prune
+[[ $# -gt 0 ]] || prune_branches
+if ((dry)); then
+  exit "$status"
+fi
 if [[ "$(git branch --show-current)" == main ]]; then
   git pull --ff-only --quiet && echo "main is at $(git log -1 --format='%h %s')."
 fi

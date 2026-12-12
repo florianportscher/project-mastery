@@ -17,20 +17,19 @@ Every command and slash skill of this repo, one line each, for the maintainer an
 
 ## Checks and tests
 
-| Command              | What it does                                                    |
-| -------------------- | --------------------------------------------------------------- |
-| `pnpm lint`          | ESLint, no warnings allowed                                     |
-| `pnpm lint:fix`      | ESLint with autofix                                             |
-| `pnpm typecheck`     | Generates route types, runs `tsc`                               |
-| `pnpm format`        | Formats with Prettier                                           |
-| `pnpm format:check`  | Checks formatting without changing files                        |
-| `pnpm test`          | Unit tests in watch mode                                        |
-| `pnpm test:run`      | Unit tests once                                                 |
-| `pnpm test:coverage` | Unit tests with a coverage report                               |
-| `pnpm test:e2e`      | Playwright tests; rebuilds the app first when the code is newer |
-| `pnpm db:test`       | Database tests (Row Level Security) in `supabase/tests/`        |
-| `pnpm db:lint`       | Lints the local database schema                                 |
-| `pnpm leak-guard`    | Git hook checks for document files and quoted real Materials    |
+| Command             | What it does                                                    |
+| ------------------- | --------------------------------------------------------------- |
+| `pnpm lint`         | ESLint, no warnings allowed                                     |
+| `pnpm lint:fix`     | ESLint with autofix                                             |
+| `pnpm typecheck`    | Generates route types, runs `tsc`                               |
+| `pnpm format`       | Formats with Prettier                                           |
+| `pnpm format:check` | Checks formatting without changing files                        |
+| `pnpm test`         | Unit tests in watch mode                                        |
+| `pnpm test:run`     | Unit tests once                                                 |
+| `pnpm test:e2e`     | Playwright tests; rebuilds the app first when the code is newer |
+| `pnpm db:test`      | Database tests (Row Level Security) in `supabase/tests/`        |
+| `pnpm db:lint`      | Lints the local database schema                                 |
+| `pnpm leak-guard`   | Git hook checks for document files and quoted real Materials    |
 
 ## Local database
 
@@ -102,16 +101,16 @@ Started in a Claude Code session. They live in `.claude/skills/`.
 
 ## Scripts the skills call
 
-| Command                                     | Owner                                                                                                                                                      |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tools/build/setup.sh <issue>`              | `/build`: prepares the worktree and branch                                                                                                                 |
-| `tools/build/ready.sh <pr> <body>`          | `/build`: marks a PR ready and arms auto-merge                                                                                                             |
-| `tools/build/cleanup.sh [issue ...]`        | `/build`: removes finished worktrees                                                                                                                       |
-| `tools/shift/session.sh <model> "<prompt>"` | `/build`: runs a shift job (analysis, routine, agent test run) as its own session and prints its last message                                              |
-| `tools/sitting/brief.sh [--dry]`            | `/sitting`: the opening briefing (Goal, Your turn, Since, Due, Inbox); keeps one milestone per Now item of ROADMAP.md                                      |
-| `tools/sitting/waiting.sh [pr ...]`         | `/sitting`: what stands in the way of each waiting PR                                                                                                      |
-| `pnpm -s retro`                             | `/retro`: digests recent Claude Code runs                                                                                                                  |
-| `tools/garden/setup.sh [areas]`             | `/garden`: prepares the worktree, lists closed garden PRs to record and the areas                                                                          |
-| `pnpm -s garden:areas`                      | `/garden`: areas with change counts and numbers; `map` for an area's structure; `pick`, `measure`, `write`, `reject`, `rejected` for the ledger and report |
+| Command                                      | Owner                                                                                                                                                                                                |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tools/build/setup.sh <issue>`               | `/build`: prepares the worktree and branch                                                                                                                                                           |
+| `tools/build/ready.sh <pr> <body>`           | `/build`: marks a PR ready and arms auto-merge                                                                                                                                                       |
+| `tools/build/cleanup.sh [--dry] [issue ...]` | `/build`: removes worktrees and local branches whose PR is merged or closed, or whose upstream is gone with no PR; keeps any with changes, an open PR or a failed PR lookup; `--dry` removes nothing |
+| `tools/shift/session.sh <model> "<prompt>"`  | `/build`: runs a shift job (analysis, routine, agent test run) as its own session and prints its last message                                                                                        |
+| `tools/sitting/brief.sh [--dry]`             | `/sitting`: the opening briefing (Goal, Your turn, Since, Due, Inbox); keeps one milestone per Now item of ROADMAP.md                                                                                |
+| `tools/sitting/waiting.sh [pr ...]`          | `/sitting`: what stands in the way of each waiting PR                                                                                                                                                |
+| `pnpm -s retro`                              | `/retro`: digests recent Claude Code runs                                                                                                                                                            |
+| `tools/garden/setup.sh [areas]`              | `/garden`: prepares the worktree, lists closed garden PRs to record and the areas                                                                                                                    |
+| `pnpm -s garden:areas`                       | `/garden`: areas with change counts and numbers; `map` for an area's structure; `pick`, `measure`, `write`, `reject`, `rejected` for the ledger and report                                           |
 
 `pnpm prepare` installs the Git hooks and runs by itself on `pnpm install`.
