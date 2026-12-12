@@ -216,7 +216,7 @@ export async function respondInChat({
     history = [...stored, message];
     // A Submit, or a message with a photo, answers the open Question; a
     // typed message is a side question.
-    const sent = { messageId: message.id, text: messageText(message.parts) };
+    const sent = { text: messageText(message.parts) };
     if (answer) {
       // Answered in the meantime, by a second Submit: take this one back.
       if (!(await submitAnswer(supabase, { ...answer, ...sent }))) {

@@ -231,7 +231,6 @@ function createDb() {
         owner: signedIn,
         asked_at: new Date().toISOString(),
         answer_text: null,
-        answer_message_id: null,
         answered_at: null,
         graded_at: null,
       }),
