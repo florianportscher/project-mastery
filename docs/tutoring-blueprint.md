@@ -5,39 +5,57 @@ How tutoring in Project Mastery behaves, from a Student's first minute with a to
 **Decided by the maintainer:**
 
 - There is no chat history. The AI teaches through one written chapter and improves it when the Student asks.
-- After reading, the chapter is hidden and the Student builds a concept graph on their own.
+- The chapter is written for this one Student: their prior knowledge decides how much it covers and in how much detail.
+- After reading, the Student can build a concept graph from memory, starting empty each time. It is an extra tool, not the core.
 - The Knowledge map stays basically as it is.
 - We start over: nothing of the old tutoring has to survive, and its docs, specs and ADRs are not input.
 
-Everything else is a proposal, and every number is a first guess to test.
+Everything else is a proposal, and every number is a first guess.
 
 ## In short
 
-Tutoring has one job: change what the Student can do **alone, later, without the AI**. It takes four steps:
+Tutoring has one job: change what the Student can do **alone, later, without the AI**.
 
-| Step             | The Student                                     | The AI                                         | In view         |
-| ---------------- | ----------------------------------------------- | ---------------------------------------------- | --------------- |
-| **1. Read**      | reads a short chapter and asks about it         | writes the chapter and improves unclear parts  | the chapter     |
-| **2. Connect**   | draws from memory how the ideas belong together | stays out of it, then shows gaps and mistakes  | their own graph |
-| **3. Solve**     | solves exam-like tasks                          | gives feedback, and as little help as possible | one task        |
-| **4. Come back** | solves a new task on a later day, without help  | picks the day and the task                     | one task        |
+| Step                      | The Student                                     | The AI                                         | In view         |
+| ------------------------- | ----------------------------------------------- | ---------------------------------------------- | --------------- |
+| **1. Read**               | reads a short chapter and asks about it         | writes the chapter and improves unclear parts  | the chapter     |
+| **2. Connect** (optional) | draws from memory how the ideas belong together | stays out of it, then shows gaps and mistakes  | their own graph |
+| **3. Solve**              | solves exam-like tasks                          | gives feedback, and as little help as possible | one task        |
+| **4. Come back**          | solves a new task on a later day, without help  | picks the day and the task                     | one task        |
 
 When step 2 or 3 shows that an idea isn't clear, the Student returns to that passage of the chapter, and the AI improves it.
 
 ## 1. Read: the chapter
 
-A chapter covers a few KCs that belong together and takes about 15 minutes. It reads like a good textbook written for this one Student: it skips what they already know and links to the pages of their Materials.
+The AI writes the textbook chapter that fits this Student best, based on their Materials and linked to the pages. All the effort should go into the subject, none into the text: no repetition, no decoration, the same terms and notation as the Materials, and every picture next to the words it belongs to.
 
-**How it explains an idea:**
+### How much and how detailed
+
+Two to four KCs that belong together are the baseline. Prior knowledge moves it, because the detail a beginner needs slows down someone who knows more:
+
+| The Student                        | The chapter                                                                           |
+| ---------------------------------- | ------------------------------------------------------------------------------------- |
+| is new to it and lacks some basics | Fewer KCs in small steps. Refreshes the missing basics first. More solved examples    |
+| is new to it, with solid basics    | The baseline: one concrete case per idea, then its definition                         |
+| has seen it before                 | More KCs, compact. Only what is missing or often confused, then straight to the tasks |
+| can already do it                  | No chapter, only a task that proves it                                                |
+
+The AI judges this from the levels of the KCs and their Prerequisites, the Brief and earlier questions. If that says too little, it asks one or two quick questions first. The Student can always say "shorter" or "more detail".
+
+### How it is built
+
+**It opens with a rough overview,** readable in under a minute: the question the chapter answers, its parts in order, and what they build on. The Student knows what is coming and where to put it. The overview only names the parts, and the headings repeat those names. How the parts relate in detail is left to the text and to step 2.
+
+**Then it explains each idea** in this order:
 
 1. The problem the idea solves.
 2. A concrete case, with a picture only where it shows something words can't.
 3. The idea in plain words.
 4. Its name and formal definition, each part tied to the case.
 
-The chapter ends with one solved example and a second one whose last steps the Student fills in.
-
 **The Student does something while reading.** Two or three times, the text asks them to predict or calculate something before they read on. The answer is folded away below the question. Without this, a well-written text is easy to read and easy to forget.
+
+**It ends with examples:** one solved, and a second one whose last steps the Student fills in.
 
 ### Asking the AI
 
@@ -63,14 +81,14 @@ The chapter stays available afterwards, as the Student's own text to look things
 
 ## 2. Connect: the concept graph
 
-When the Student feels they understood the chapter, it disappears and they get an empty surface. They place the ideas, connect them and **write on each connection what it means**. "Eigenvector → matrix" says nothing. "Is only stretched by the matrix, not turned" is the understanding.
+This step organizes what was read: what belongs to which bigger idea, what is a part of what, and how they relate. It makes complex relations simpler and less abstract. That is all it is for. It doesn't show whether the Student can solve an exam task, so it never replaces step 3.
 
+The chapter disappears, overview included, and the Student gets an empty surface. They place the ideas, group them, connect them and write on a connection what it means: "is only stretched by the matrix, not turned" instead of just a line.
+
+- **It is offered only when it helps:** when several ideas depend on each other. For a single idea or a pure calculation method, the AI goes straight to the tasks. The Student can always skip it.
 - **The AI adds nothing while they work.** If they are stuck, it can offer the names of missing ideas, but never the connections.
 - **Then it compares.** It says what is right, what is missing and which connection is wrong. The Student fixes the graph; the AI never edits it.
 - **On a phone,** they draw it on paper and send a photo.
-- **It is offered only when it helps:** when several ideas depend on each other. For a single idea or a pure calculation method, the AI goes straight to the tasks. The Student can always skip it.
-
-The graph shows whether the Student has the big picture. It doesn't show whether they can solve an exam task, so it never replaces step 3.
 
 ## 3. Solve: the task page
 
@@ -93,7 +111,6 @@ Every KC has a level. Only what the Student did moves it, never "got it".
 | **Alone**     | solved one without help                | A task on a later day                               |
 | **Kept**      | solved one without help on a later day | Mixed and real exam tasks, at growing distances     |
 
-- A Student who already knows something proves it with a task and skips its chapter.
 - Forgetting is normal: the KC goes back to With help and returns sooner.
 - After three failed tasks, the AI changes the approach: another explanation, smaller pieces or a missing Prerequisite.
 
@@ -101,36 +118,24 @@ Every KC has a level. Only what the Student did moves it, never "got it".
 
 **Towards the exam,** new chapters give way to returning KCs and mixed tasks, and in the last days to full exam tasks and repairing what fails in them.
 
-## Open questions
+## Still open
 
-1. **How much does one chapter cover?** _Suggested: two to four KCs. A whole Topic can have ten, which is too long before the first task._
-2. **Is the whole chapter visible from the start?** _Suggested: yes, with only the answers to its questions folded away._
-3. **One graph per chapter, or one that grows over the Course?** _Suggested: one per chapter first, because an empty start is what makes the Student remember._
+- **Is the whole chapter visible from the start?** _Suggested: yes, with only the answers to its questions folded away._
+- **Facts and proofs:** how their chapters and tasks differ from those for methods.
+- **Correctness:** how we make sure that chapters, changed passages, graph feedback and tasks are right.
 
-For later: how facts and proofs differ from methods, and how we make sure that changed passages, graph feedback and tasks are correct.
-
-## Next step
-
-Test it by hand with one chapter the maintainer finds hard. An agent writes the chapter and changes it on request. The maintainer then draws the graph on paper with the chapter closed, solves two tasks, and solves another one a few days later.
-
-It doesn't work if the maintainer:
-
-- only reads, and can't explain the idea afterwards
-- loses their place when the chapter changes
-- misses an earlier reply
-- finds drawing the graph to be busywork
-- has to guess what the AI wants
-
-After that, settle the open questions and write the specs for the rebuild.
+Once these are settled, the specs for the rebuild follow. The first real test is studying with the result.
 
 ## What it rests on
 
 Ids point to claims in [docs/research](research/).
 
-- **Hiding the chapter is the part of step 2 with the best evidence.** Recalling from memory beats studying again (LS-6). In [an experiment with 80 students](https://learninglab.psych.purdue.edu/downloads/2014/2014_Blunt_Karpicke_JEDP.pdf), those who worked without the text did better a week later than those who had it in view. Whether they drew a concept map or wrote paragraphs made little difference. That the graph also gives a better overview is our bet.
-- **The Student builds the graph** because building one helps more than studying a finished one (STU-12).
+- **Detail that fits prior knowledge** has strong evidence. Across 60 experiments, beginners learned more with a lot of guidance (_d_ = 0.51), and those who knew more learned more with little (_d_ = −0.43) (LS-16).
+- **Text without extra load:** UX-1, UX-3, UX-7.
+- **The overview at the start** helps a little: in [a review of 135 studies](https://files.eric.ed.gov/fulltext/ED171803.pdf), organizers given in advance had an average effect of 0.21 on learning and 0.26 on retention. So it stays short.
 - **Questions inside the chapter:** a fluent text with the answer in view feels like knowing it (AM-15).
-- **Solved examples first, then less and less help:** LS-15, LS-16, LS-17, TUT-12.
+- **The graph** made organizing and chunking clearly easier when the maintainer studied for real exams with textbook chapters. Building one also helps more than studying a finished one (STU-12). It has to come from memory: in [an experiment with 80 students](https://learninglab.psych.purdue.edu/downloads/2014/2014_Blunt_Karpicke_JEDP.pdf), those who worked without the text did better a week later than those who had it in view, whether they drew a map or wrote paragraphs.
+- **Solved examples first, then less and less help:** LS-15, LS-17, TUT-12.
 - **Help is recorded and solutions are followed by a new task:** AM-12, LLM-2.
 - **Later days and mixed tasks:** LS-8, LS-10.
 - **Not tested by any study we know:** a chapter that changes while it is being read. The rules for changes come from the finding that short interruptions make people lose their place (UX-21).
