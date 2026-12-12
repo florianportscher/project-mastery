@@ -4,8 +4,10 @@ How tutoring in Project Mastery behaves, from a Student's first minute with a to
 
 **Decided by the maintainer:**
 
+- **It works for every subject and every kind of material.** No rule here may fit only one subject.
 - There is no chat history. The AI teaches through one written chapter and improves it when the Student asks.
-- The chapter is written for this one Student: their prior knowledge decides how much it covers and in how much detail.
+- The chapter is grounded in the uploaded Materials and stays close to them, from light tidying up to a complete rewrite where they are bad.
+- It is written for this one Student: their prior knowledge decides how much it covers and in how much detail.
 - After reading, the Student can build a concept graph from memory, starting empty each time. It is an extra tool, not the core.
 - The Knowledge map stays basically as it is.
 - We start over: nothing of the old tutoring has to survive, and its docs, specs and ADRs are not input.
@@ -26,7 +28,25 @@ When step 2 or 3 shows that an idea isn't clear, the Student returns to that pas
 
 ## 1. Read: the chapter
 
-The AI writes the textbook chapter that fits this Student best, based on their Materials and linked to the pages. All the effort should go into the subject, none into the text: no repetition, no decoration, the same terms and notation as the Materials, and every picture next to the words it belongs to.
+The AI turns the Student's Materials into the textbook chapter that fits them best. All the effort should go into the subject, none into the text: no repetition, no decoration, the same terms and notation as the Materials, and every picture next to the words it belongs to.
+
+### From the Materials to the chapter
+
+The AI changes a passage only as much as the Student gains from it. One chapter usually mixes all four:
+
+| The passage in the Materials is                               | The AI                                                 |
+| ------------------------------------------------------------- | ------------------------------------------------------ |
+| clear                                                         | keeps it, with its pictures                            |
+| good but cluttered                                            | cuts and tidies it                                     |
+| right but hard for this Student                               | keeps it and adds a note, a missing step or an example |
+| bad: bare bullet points, confusing, spread over several files | rewrites or summarizes it                              |
+
+**Staying correct.** Students believe a confident mistake, so closeness to the Materials is the main protection. It is no guarantee, because rewriting can introduce mistakes and the Materials can contain some. Therefore:
+
+- Every passage links to the pages it comes from.
+- What the AI adds from its own knowledge, such as an example or a missing explanation, is marked as added.
+- Before the Student sees a new or changed passage, a second check compares it with those pages. Calculations are checked by code.
+- If the Materials look wrong or contradict each other, the AI says so at that spot and never corrects them silently.
 
 ### How much and how detailed
 
@@ -45,16 +65,28 @@ The AI judges this from earlier results and the Brief. If they say too little, i
 
 **It opens with a rough overview,** readable in under a minute: the question the chapter answers, its parts in order, and what they build on. The Student knows what is coming and where to put it. The overview only names the parts, and the headings repeat those names. How the parts relate in detail is left to the text and to step 2.
 
-**Then it explains each idea** in this order:
+**Then it explains each idea.** Where the Materials already do that well, their order stays. Otherwise:
 
 1. The problem the idea solves.
-2. A concrete case, with a picture only where it shows something words can't.
+2. A concrete case, such as a calculation, a patient, a court ruling or a historical event, with a picture only where it shows something words can't.
 3. The idea in plain words.
-4. Its name and formal definition, each part tied to the case.
+4. Its name and exact definition, each part tied to the case.
 
-**The Student does something while reading.** Two or three times, the text asks them to predict or calculate something before they read on. The answer is folded away below the question. Without this, a well-written text is easy to read and easy to forget.
+**The Student does something while reading.** Two or three times, the text asks them to predict, explain or work out something before they read on. The answer is folded away below the question. Without this, a well-written text is easy to read and easy to forget.
 
 **It ends with examples:** one solved, and a second one whose last steps the Student fills in.
+
+### Different kinds of content
+
+The chapter and the tasks depend on what the Student has to be able to do in the exam, not on the subject. Most courses mix several kinds:
+
+| The Student must                   | For example                               | The chapter                                           | The tasks                                                |
+| ---------------------------------- | ----------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------- |
+| **apply a method**                 | a balance sheet, an integral, a drug dose | Solved examples                                       | A new case                                               |
+| **understand how something works** | inflation, the immune system              | Causes and effects on a concrete case                 | Explain it, or predict what happens if something changes |
+| **judge or argue**                 | a legal case, an essay, a source          | The positions, and what makes a good answer good      | Their own answer or an outline                           |
+| **prove or derive**                | a theorem, a formula                      | How one gets to the idea, including what doesn't work | The key idea first, then the whole proof                 |
+| **know by heart**                  | vocabulary, dates, anatomy                | None, or a short overview                             | Short questions that come back on later days             |
 
 ### Asking the AI
 
@@ -95,9 +127,11 @@ After the chapter, the Student solves tasks from memory. The same kind of task c
 
 ### The task page
 
-One task as it could appear in the exam, with chapter and graph out of view. It always says what is given, what to do, what the answer looks like and what may be used. The Student usually works on paper and sends a photo.
+One task as it could appear in the exam, with chapter and graph out of view. It always says what is given, what to do, what the answer looks like and what may be used. The Student works as in the exam, usually on paper with a photo, or by typing.
 
 **Feedback** says what is right, names the first wrong step and why it is wrong, and lets the Student fix it.
+
+**Open answers,** such as an essay, have no single correct result. The AI compares them with criteria it set before the task, taken from the Materials and old exams, and says where it is unsure.
 
 **Help** comes in steps, only as far as needed: where to look, which rule to use, one step shown, the full solution. Questions about what the task means are free.
 
@@ -126,10 +160,8 @@ Every KC has a level. Only what the Student did moves it, never "got it".
 ## Still open
 
 - **Is the whole chapter visible from the start?** _Suggested: yes, with only the answers to its questions folded away._
-- **Proofs:** following a finished proof doesn't teach how to find one. _Suggested: the chapter shows the search, including what doesn't work and why, and the tasks ask for the key idea first._
-- **Things to learn by heart,** with nothing to understand. _Suggested: no chapter, only short questions that come back on later days._
-- **Open answers,** such as "discuss" or "justify", which have no single correct result. How does the AI judge them reliably?
-- **Correctness:** how we make sure that chapters, changed passages, graph feedback and tasks are right.
+- **How the second check works,** for the chapter as well as for tasks and graph feedback, and how it stays fast enough.
+- **Skills that writing can't show,** such as speaking a language or working in a lab. _Suggested: leave them out and say so._
 
 Once these are settled, the specs for the rebuild follow. The first real test is studying with the result.
 
@@ -138,6 +170,8 @@ Once these are settled, the specs for the rebuild follow. The first real test is
 Ids point to claims in [docs/research](research/).
 
 - **Detail that fits prior knowledge** has strong evidence. Across 60 experiments, beginners learned more with a lot of guidance (_d_ = 0.51), and those who knew more learned more with little (_d_ = −0.43) (LS-16).
+- **Staying close to the Materials and checking:** in one small study, learners adopted about 65% of the false statements an AI gave them, with high confidence (LLM-11). The AI tutors that worked had vetted content to check against (LLM-1, LLM-15).
+- **Criteria for open answers:** with them, AI marks short answers about as consistently as people do. Essays are harder (LLM-16).
 - **Text without extra load:** UX-1, UX-3, UX-7.
 - **The overview at the start** helps a little: in [a review of 135 studies](https://files.eric.ed.gov/fulltext/ED171803.pdf), organizers given in advance had an average effect of 0.21 on learning and 0.26 on retention. So it stays short.
 - **Questions inside the chapter:** a fluent text with the answer in view feels like knowing it (AM-15).
