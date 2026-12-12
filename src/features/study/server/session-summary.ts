@@ -9,6 +9,7 @@ import type {
 } from "@/features/study/types";
 import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
+import { getTimeZone } from "@/lib/time-zone-server";
 
 /**
  * What the close card shows of a Chat's Study session now: each KC checked
@@ -20,10 +21,16 @@ export async function loadSessionSummary(
   chatId: string,
 ): Promise<SessionSummary | null> {
   const now = new Date();
+  const timeZone = await getTimeZone();
   const session = await loadChatSession(supabase, chatId);
   if (!session) return null;
   const { courseId } = session;
-  const { attempts, recall } = await loadCourseReplay(supabase, courseId, now);
+  const { attempts, recall } = await loadCourseReplay(
+    supabase,
+    courseId,
+    now,
+    timeZone,
+  );
   // Each KC's latest result in the session, in the order first checked.
   const results = new Map<
     string,
