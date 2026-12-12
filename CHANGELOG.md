@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.1.7](https://github.com/florianportscher/project-mastery/compare/project-mastery-v0.1.6...project-mastery-v0.1.7) (2026-12-12)
+
+
+### Features
+
+* **agent:** case trace prints a chat's model calls as text or an html page ([#523](https://github.com/florianportscher/project-mastery/issues/523)) ([9278dc3](https://github.com/florianportscher/project-mastery/commit/9278dc3287e4c6a21e57c89f788dc24699d25c39))
+* answer forms, a task in parts with a field and a verdict per part ([#462](https://github.com/florianportscher/project-mastery/issues/462)) ([a173fc3](https://github.com/florianportscher/project-mastery/commit/a173fc397dfd6ef53278798861dce76cc732832a))
+* Hint and Show the solution on each part of an open Question ([#464](https://github.com/florianportscher/project-mastery/issues/464)) ([186cd3d](https://github.com/florianportscher/project-mastery/commit/186cd3dfb84e8a198996e76b4c67f04a781a0ab3))
+* observations close only when a later run shows them gone ([#491](https://github.com/florianportscher/project-mastery/issues/491)) ([b8e2773](https://github.com/florianportscher/project-mastery/commit/b8e27731271f13801d11f3d178286857b753bac4))
+* read cases, replay their calls, and turn them into observations with /analyze ([#424](https://github.com/florianportscher/project-mastery/issues/424)) ([6fed0e8](https://github.com/florianportscher/project-mastery/commit/6fed0e8625c917628d6ae759426598e80053130d))
+* remove the time estimates from the today card ([#456](https://github.com/florianportscher/project-mastery/issues/456)) ([fa14b6c](https://github.com/florianportscher/project-mastery/commit/fa14b6ca21da2fbac078df502d5844c819f39df0))
+* reserve several old exams for the final Mock exams ([#461](https://github.com/florianportscher/project-mastery/issues/461)) ([d6c5898](https://github.com/florianportscher/project-mastery/commit/d6c5898632c8d5089876a5c81e404936a7598bee))
+* rewrite tutor instruction lines to match good tutoring ([#454](https://github.com/florianportscher/project-mastery/issues/454)) ([2442252](https://github.com/florianportscher/project-mastery/commit/2442252d1c9cd3753278dda1c0b4f29da9daa8e5))
+* tell the Student that working earns points in a Mock exam ([#463](https://github.com/florianportscher/project-mastery/issues/463)) ([4888ad1](https://github.com/florianportscher/project-mastery/commit/4888ad17dc1fe5a3e09d80ff6ea48ee5fc79dfb4)), closes [#460](https://github.com/florianportscher/project-mastery/issues/460)
+* the shift runs analyses and routines as their own sessions, with agent test runs last ([#493](https://github.com/florianportscher/project-mastery/issues/493)) ([5642a30](https://github.com/florianportscher/project-mastery/commit/5642a30e2bec8a1aafa3968811dd22c209c6ae01))
+* **tracing:** record reasoning tokens of model calls in langfuse ([#525](https://github.com/florianportscher/project-mastery/issues/525)) ([40404ff](https://github.com/florianportscher/project-mastery/commit/40404ff4144290ed8d1a246660c856488ed643f7))
+* tutor Chats, title and grading in the Course language ([#457](https://github.com/florianportscher/project-mastery/issues/457)) ([3b40165](https://github.com/florianportscher/project-mastery/commit/3b401654f4fa483e06720534dd07e7576fe5702d))
+* **tutoring:** each part asks one point, graded against an expected answer shown after Submit ([#540](https://github.com/florianportscher/project-mastery/issues/540)) ([261e7b5](https://github.com/florianportscher/project-mastery/commit/261e7b5767ea8b9b7087a0e6d3993ceeed0f20ad))
+* **tutoring:** open wrong ideas are asked first in the next session, and Topic notes are no longer cut off ([#542](https://github.com/florianportscher/project-mastery/issues/542)) ([7adec74](https://github.com/florianportscher/project-mastery/commit/7adec746899c7f969b5ed96dc379770c24b86447))
+* **tutoring:** Topics no Exercise tests are groundwork, the course's Exercises come first ([#547](https://github.com/florianportscher/project-mastery/issues/547)) ([53e4e1f](https://github.com/florianportscher/project-mastery/commit/53e4e1f35fac96983870813a0099eb54b63b42ac))
+* UI rework with a Setup page, a focused Course home, Student words and a studyable Topic page ([#476](https://github.com/florianportscher/project-mastery/issues/476)) ([b0c702a](https://github.com/florianportscher/project-mastery/commit/b0c702a24980561a7c61e5275b8b56c180d6653e))
+
+
+### Bug Fixes
+
+* fail a parse that reads no page and re-read unreadable pages on retry ([#455](https://github.com/florianportscher/project-mastery/issues/455)) ([f36bc5a](https://github.com/florianportscher/project-mastery/commit/f36bc5a64ef85e29bc1dd69a08b0fd88b48402ec))
+* keep a tutor reply from announcing a Question card it never creates ([#465](https://github.com/florianportscher/project-mastery/issues/465)) ([f306045](https://github.com/florianportscher/project-mastery/commit/f3060455f4578d12d4e42a93ea19988f20d1d1b3))
+* polish the course, setup and chat pages ([#566](https://github.com/florianportscher/project-mastery/issues/566)) ([ffe8b7f](https://github.com/florianportscher/project-mastery/commit/ffe8b7f4132f0593b0e675e0f71cfd9ff52fc16c))
+* render math with one katex version and lift a vulnerable zod copy ([#507](https://github.com/florianportscher/project-mastery/issues/507)) ([562a8eb](https://github.com/florianportscher/project-mastery/commit/562a8ebbe07a36a01f74cbecd0ee108091940044)), closes [#505](https://github.com/florianportscher/project-mastery/issues/505)
+* ship the mathjs link so deployed builds can start the math runner ([#474](https://github.com/florianportscher/project-mastery/issues/474)) ([ab58e9d](https://github.com/florianportscher/project-mastery/commit/ab58e9dd824170de514dd80f6fd31e9078e9b5ad))
+* study text boxes, dictation at the cursor, theme script, Chat case, vision wording ([#458](https://github.com/florianportscher/project-mastery/issues/458)) ([8b66e90](https://github.com/florianportscher/project-mastery/commit/8b66e90d9c6db4bf141a93780e49949aab90c7f6))
+
 ## [0.1.6](https://github.com/florianportscher/project-mastery/compare/project-mastery-v0.1.5...project-mastery-v0.1.6) (2026-11-23)
 
 
