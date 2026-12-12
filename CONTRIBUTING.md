@@ -98,8 +98,7 @@ Add `!` (e.g. `feat!:`) for breaking changes.
 
 `main` is protected. A PR can be merged only when these pass:
 
-- Lint, typecheck & unit tests
-- Build & E2E tests
+- CI ok (lint, typecheck, unit tests, knip, build, e2e tests and the database checks)
 - Analyze (javascript-typescript), CodeQL
 - Analyze (actions), CodeQL
 - Conventional Commits

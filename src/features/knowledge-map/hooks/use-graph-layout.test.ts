@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { renderHook, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { useGraphLayout } from "./use-graph-layout";
