@@ -29,6 +29,7 @@ import { readingLabel, sourceView } from "@/features/study/server/source-view";
 import { loadTutorContext } from "@/features/study/server/tutor-context";
 import type { AskedProblem, TutorContext } from "@/features/study/types";
 import type { Supabase } from "@/lib/supabase/types";
+import { getTimeZone } from "@/lib/time-zone-server";
 
 const SOURCES_PER_KC = 3;
 
@@ -46,6 +47,7 @@ export async function startTutoring(
   { openedSections }: { openedSections: string[] },
 ): Promise<{ context: TutorContext; tools: TutorTools }> {
   const session = await loadTutorSession(supabase, chatId);
+  const timeZone = await getTimeZone();
   const { context, ...reads } = await loadTutorContext(
     supabase,
     { courseId, session, openedSections },
@@ -58,6 +60,7 @@ export async function startTutoring(
         supabase,
         { courseId, chatId, sessionId: session?.id ?? null },
         reads,
+        timeZone,
       ),
     ),
   };
@@ -83,6 +86,7 @@ function tutorToolActions(
     reserved,
     topicFacts,
   }: Omit<Awaited<ReturnType<typeof loadTutorContext>>, "context">,
+  timeZone: string,
 ): TutorToolActions {
   const kcById = new Map(map.kcs.map((kc) => [kc.id, kc]));
   const session = () => {
@@ -220,7 +224,7 @@ function tutorToolActions(
         );
       }
       const [recall, assumes] = await Promise.all([
-        loadRecall(supabase, courseId, exam, new Date()),
+        loadRecall(supabase, courseId, exam, new Date(), timeZone),
         loadKcAssumes(supabase, courseId),
       ]);
       const bandOf = (id: string) => kcBand(recall.get(id), retention);

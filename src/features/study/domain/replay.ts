@@ -1,7 +1,7 @@
 /**
  * FSRS replay under the per-day rule (ADR "Per-day scheduling and one
  * ranking"): each KC's card, replayed with `ts-fsrs` from its Attempts on
- * every read, on UTC days. Nothing derived is stored, so a changed exam date
+ * every read, on the Student's calendar days (UTC without a time zone). Nothing derived is stored, so a changed exam date
  * or goal applies on the next read.
  */
 import {
@@ -12,6 +12,7 @@ import {
   type FSRS,
   type Grade,
 } from "ts-fsrs";
+import { localDay, localDayStart } from "@/lib/time-zone";
 
 export type AttemptHelp = "none" | "some" | "solution_shown";
 
@@ -33,7 +34,7 @@ export type KcRecall = {
   taught: boolean;
   /** It has at least one `full` Attempt without help. */
   learned: boolean;
-  /** FSRS recall at the end of today's UTC day, 0 to 1; 0 untaught. */
+  /** FSRS recall at the end of today's local day, 0 to 1; 0 untaught. */
   recallToday: number;
   /** FSRS recall on the exam day; `recallToday` without an exam ahead. */
   recallOnExamDay: number;
@@ -53,15 +54,12 @@ export const UNTAUGHT: KcRecall = {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export const utcDay = (timestamp: string | Date) =>
-  new Date(timestamp).toISOString().slice(0, 10);
-
 /** The days from one YYYY-MM-DD day to another, negative when earlier. */
 export const daysBetween = (from: string, to: string) =>
   Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
 
 const addDays = (day: string, days: number) =>
-  utcDay(new Date(Date.parse(day) + days * DAY_MS));
+  localDay(new Date(Date.parse(day) + days * DAY_MS));
 
 export function desiredRetention(goal: Goal): number {
   switch (goal) {
@@ -110,18 +108,23 @@ function scheduler(retention: number): FSRS {
 
 /**
  * One KC's Attempts by the per-day rule; null without any. `first` holds
- * the Attempts of its first UTC day, which teaches it; `reviews` the first
- * Attempt of each later UTC day, oldest first. Its other Attempts don't
+ * the Attempts of its first local day, which teaches it; `reviews` the first
+ * Attempt of each later local day, oldest first. Its other Attempts don't
  * schedule.
  */
-function kcDays(attempts: ReplayAttempt[]): {
+function kcDays(
+  attempts: ReplayAttempt[],
+  timeZone?: string,
+): {
   first: ReplayAttempt[];
   reviews: ReplayAttempt[];
 } | null {
   const sorted = attempts.toSorted(
     (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt),
   );
-  const days = [...Map.groupBy(sorted, (a) => utcDay(a.createdAt)).values()];
+  const days = [
+    ...Map.groupBy(sorted, (a) => localDay(a.createdAt, timeZone)).values(),
+  ];
   const [first, ...later] = days;
   if (!first) return null;
   return { first, reviews: later.map((day) => day[0]!) };
@@ -135,8 +138,9 @@ function kcDays(attempts: ReplayAttempt[]): {
 export function replayCard(
   attempts: ReplayAttempt[],
   retention: number,
+  timeZone?: string,
 ): Card | null {
-  const days = kcDays(attempts);
+  const days = kcDays(attempts, timeZone);
   if (days === null) return null;
   const f = scheduler(retention);
   const review = (card: Card, attempt: ReplayAttempt) =>
@@ -177,20 +181,27 @@ const AGAIN_TODAY_MARGIN = 0.01;
  */
 export function replayCourse(
   attempts: ReplayAttempt[],
-  { examDate, goal, now }: { examDate: string | null; goal: Goal; now: Date },
+  {
+    examDate,
+    goal,
+    now,
+    timeZone,
+  }: { examDate: string | null; goal: Goal; now: Date; timeZone?: string },
 ): Map<string, KcRecall> {
   const retention = desiredRetention(goal);
-  const today = utcDay(now);
-  const endOfToday = new Date(Date.parse(addDays(today, 1)) - 1);
+  const today = localDay(now, timeZone);
+  const endOfToday = new Date(
+    localDayStart(addDays(today, 1), timeZone).getTime() - 1,
+  );
   const recall = new Map<string, KcRecall>();
   for (const [kcId, kcAttempts] of Map.groupBy(attempts, (a) => a.kcId)) {
-    const card = replayCard(kcAttempts, retention);
+    const card = replayCard(kcAttempts, retention, timeZone);
     if (card === null) continue;
     const newest = kcAttempts.reduce((a, b) =>
       Date.parse(b.createdAt) > Date.parse(a.createdAt) ? b : a,
     );
     const againToday =
-      utcDay(newest.createdAt) === today &&
+      localDay(newest.createdAt, timeZone) === today &&
       rateAttempt(newest) === Rating.Again;
     const recallToday = againToday
       ? Math.min(
@@ -204,10 +215,10 @@ export function replayCourse(
       recallToday,
       recallOnExamDay:
         examDate !== null && examDate > today
-          ? retrievability(card, new Date(examDate))
+          ? retrievability(card, localDayStart(examDate, timeZone))
           : recallToday,
-      due: utcDay(card.due) <= today,
-      nextReview: utcDay(card.due),
+      due: localDay(card.due, timeZone) <= today,
+      nextReview: localDay(card.due, timeZone),
     });
   }
   return recall;

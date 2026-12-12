@@ -96,7 +96,7 @@ Priority = scope × (0.25 + 0.5 × oldExamShare + 0.25 × exerciseShare)
 
 The shares are the KC's old-exam Exercises and all its Exercises, over the Course's most. `scope` is 0 when every source is in an excluded Material; otherwise it comes from the exam scope of the KC's Topic or the nearest Topic above it, 0 for `excluded`, 2 for `emphasized`, else 1. A KC is then lifted to the highest Priority of anything that builds on it. An excluded KC stays at 0 but passes on the lift of what builds on it, so its prerequisites are lifted through it. Without old exams, Exercises or exam scopes, every KC is equal.
 
-**FSRS cards** (`study/domain/replay.ts`): each KC's attempts replayed through `ts-fsrs` by the per-day rule ([ADR 0027](../adr/0027-per-day-scheduling-and-one-ranking.md)), on UTC days. Every Attempt counts, from a Chat or a Mock exam, and sessions play no part.
+**FSRS cards** (`study/domain/replay.ts`): each KC's attempts replayed through `ts-fsrs` by the per-day rule ([ADR 0027](../adr/0027-per-day-scheduling-and-one-ranking.md)), on the Student's calendar days: the time zone their browser reports in the `tz` cookie (`lib/time-zone.ts`, `localDay`), UTC before it has reported one. The Course card counts with the same function. Every Attempt counts, from a Chat or a Mock exam, and sessions play no part.
 
 - A KC's **first day** with an Attempt teaches it: its card is created from that day's _newest_ Attempt so far, dated at it, so it changes until the day ends.
 - On **each later day**, only the KC's _first_ Attempt is a Review. Its other Attempts that day don't schedule.
@@ -108,7 +108,7 @@ The shares are the KC's old-exam Exercises and all its Exercises, over the Cours
 | `partial`, or `full` with `some` help | Hard        |
 | `full` without help                   | Good        |
 
-Replay gives each KC `taught` (it has a card), `learned` (a `full` Attempt without help), `recallToday` (at the end of today's UTC day, so an answer just given counts; just under retention at most when the newest Attempt is today and rated Again, so a KC answered wrong is not `strong` that day), `recallOnExamDay` (today's without a future exam date), `due` (its due day is today or earlier) and `nextReview`.
+Replay gives each KC `taught` (it has a card), `learned` (a `full` Attempt without help), `recallToday` (at the end of today's local day, so an answer just given counts; just under retention at most when the newest Attempt is today and rated Again, so a KC answered wrong is not `strong` that day), `recallOnExamDay` (today's without a future exam date), `due` (its due day is today or earlier) and `nextReview`.
 
 **Recall band** (`study/domain/recall-band.ts`), what the Student sees of a KC, on `recallToday`: `new` (untaught), `strong` (at or above the goal's retention), `fading` (0.7 or more), `weak`.
 
