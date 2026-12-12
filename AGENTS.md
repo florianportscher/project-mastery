@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Product vision
 
-[VISION.md](VISION.md) defines what this product is and what it is not. Read it before any product, UX or scope decision: proposing or planning features, writing issues, designing flows, UI or AI tutor behavior, or deciding between options that change what the user experiences. It is not needed for purely technical work such as implementing a well-specified issue, refactoring, fixing bugs, tooling or code review.
+[VISION.md](VISION.md) defines what this product is, what it is not and how learning works in it. Read it before any product, UX or scope decision: proposing or planning features, writing issues, designing flows, UI or AI tutor behavior, or deciding between options that change what the user experiences. It is not needed for purely technical work such as implementing a well-specified issue, refactoring, fixing bugs, tooling or code review.
 
 [ROADMAP.md](ROADMAP.md) holds the long-term plan. Read it before proposing or ordering work.
 
@@ -32,7 +32,7 @@ Where code goes is defined in [Project structure](docs/ARCHITECTURE.md#project-s
 
 [docs/features/knowledge-map.md](docs/features/knowledge-map.md) and [docs/features/tutoring.md](docs/features/tutoring.md) describe how both systems work: data flow, model calls, how prompts get built. Read them before changing parsing, the map build, the AI's prompt, context or tools, or scheduling, and update them in the same PR.
 
-[docs/features/good-tutoring.md](docs/features/good-tutoring.md) is the standard for how the AI tutors: read it before changing the AI's instructions, tools, context or Chat interface, and when judging a Chat.
+[docs/features/good-tutoring.md](docs/features/good-tutoring.md) is the standard for how the AI tutors, with rules that hold for any subject and material: read it before changing the AI's instructions, tools, context or Chat interface, and when judging a Chat.
 
 ## Library docs
 

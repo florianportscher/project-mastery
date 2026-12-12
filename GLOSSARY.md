@@ -121,8 +121,16 @@ The pane beside a Chat that shows a Material's own pages, at a Reading section o
 _Avoid_: Viewer, reader, side panel
 
 **Study session**:
-One sitting of study with a start and an end: a Chat, or a Mock exam. Every Chat is one kind of session, ended by the Student, a Session rating or 2 idle hours, and then closed by one model call that writes its notes. A Chat's session has a length the Student chose on the Today card, or none (Open), and a shape the AI follows: an opening with a goal and a plan, teaching one idea at a time with a small task each, a task combining them once a few stand, and a short final check of at most four parts with a recap.
+One sitting of study with a start and an end: a Chat, or a Mock exam. Every Chat is one kind of session, ended by the Student, a Session rating or 2 idle hours, and then closed by one model call that writes its notes. A Chat's session has a length the Student chose on the Today card, or none (Open), and a shape the AI follows: an opening with a goal and a plan, teaching one idea at a time with a small task each, a task combining them once a few stand, and a short final check of at most four parts with a recap. It serves two purposes, Encoding and Consolidation.
 _Avoid_: Lesson, sitting, session alone when a Chat is meant
+
+**Encoding**:
+The Student building a new idea into what they already know: the AI's explanation, docked onto their prior knowledge, and the Student's first, light use of the idea right after it. A purpose within a Study session, never a mode or a stage of one. The Student never sees the word.
+_Avoid_: Teaching phase, explain mode, input
+
+**Consolidation**:
+Keeping what was understood and being able to use it: recalling and applying it later in the session and on later days, at growing gaps, without help and in the exam's form. Questions, Problems, Reviews and the final check serve it. A purpose within a Study session, never a mode or a stage of one. The Student never sees the word.
+_Avoid_: Practice phase, drill, memorisation
 
 **Session rating**:
 The Student's verdict on a Study session at its close: 1 to 5, with an optional short note.
