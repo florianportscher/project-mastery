@@ -20,8 +20,7 @@ Tutoring has one job: change what the Student can do **alone, later, without the
 | ------------------------- | ----------------------------------------------- | ---------------------------------------------- | --------------- |
 | **1. Read**               | reads a short chapter and asks about it         | writes the chapter and improves unclear parts  | the chapter     |
 | **2. Connect** (optional) | draws from memory how the ideas belong together | stays out of it, then shows gaps and mistakes  | their own graph |
-| **3. Solve**              | solves exam-like tasks                          | gives feedback, and as little help as possible | one task        |
-| **4. Come back**          | solves a new task on a later day, without help  | picks the day and the task                     | one task        |
+| **3. Solve**              | solves exam-like tasks, today and on later days | gives feedback, and as little help as possible | one task        |
 
 When step 2 or 3 shows that an idea isn't clear, the Student returns to that passage of the chapter, and the AI improves it.
 
@@ -40,7 +39,7 @@ Two to four KCs that belong together are the baseline. Prior knowledge moves it,
 | has seen it before                 | More KCs, compact. Only what is missing or often confused, then straight to the tasks |
 | can already do it                  | No chapter, only a task that proves it                                                |
 
-The AI judges this from the levels of the KCs and their Prerequisites, the Brief and earlier questions. If that says too little, it asks one or two quick questions first. The Student can always say "shorter" or "more detail".
+The AI judges this from earlier results and the Brief. If they say too little, it starts with one or two quick questions. To save time, the Student can skip them and rate themselves instead, from "new to me" to "I can do this". That is less reliable, but a wrong rating costs little: it only shapes the chapter and never counts as a result, and the first task shows the truth. The Student can also say "shorter" or "more detail" at any time.
 
 ### How it is built
 
@@ -90,7 +89,11 @@ The chapter disappears, overview included, and the Student gets an empty surface
 - **Then it compares.** It says what is right, what is missing and which connection is wrong. The Student fixes the graph; the AI never edits it.
 - **On a phone,** they draw it on paper and send a photo.
 
-## 3. Solve: the task page
+## 3. Solve: tasks, today and later
+
+After the chapter, the Student solves tasks from memory. The same kind of task comes back on later days, because only that shows whether it stuck.
+
+### The task page
 
 One task as it could appear in the exam, with chapter and graph out of view. It always says what is given, what to do, what the answer looks like and what may be used. The Student usually works on paper and sends a photo.
 
@@ -100,7 +103,7 @@ One task as it could appear in the exam, with chapter and graph out of view. It 
 
 **The full solution is never refused.** A new task with the same idea follows, and only that one counts.
 
-## 4. Come back: what counts as learned
+### What counts as learned
 
 Every KC has a level. Only what the Student did moves it, never "got it".
 
@@ -114,6 +117,8 @@ Every KC has a level. Only what the Student did moves it, never "got it".
 - Forgetting is normal: the KC goes back to With help and returns sooner.
 - After three failed tasks, the AI changes the approach: another explanation, smaller pieces or a missing Prerequisite.
 
+## A session, and the weeks before the exam
+
 **A session** starts with a task from an earlier day, continues with one chapter and its tasks, and ends with what the Student can now do alone and when it comes back. A Student who arrives with their own question starts with that.
 
 **Towards the exam,** new chapters give way to returning KCs and mixed tasks, and in the last days to full exam tasks and repairing what fails in them.
@@ -121,7 +126,9 @@ Every KC has a level. Only what the Student did moves it, never "got it".
 ## Still open
 
 - **Is the whole chapter visible from the start?** _Suggested: yes, with only the answers to its questions folded away._
-- **Facts and proofs:** how their chapters and tasks differ from those for methods.
+- **Proofs:** following a finished proof doesn't teach how to find one. _Suggested: the chapter shows the search, including what doesn't work and why, and the tasks ask for the key idea first._
+- **Things to learn by heart,** with nothing to understand. _Suggested: no chapter, only short questions that come back on later days._
+- **Open answers,** such as "discuss" or "justify", which have no single correct result. How does the AI judge them reliably?
 - **Correctness:** how we make sure that chapters, changed passages, graph feedback and tasks are right.
 
 Once these are settled, the specs for the rebuild follow. The first real test is studying with the result.
