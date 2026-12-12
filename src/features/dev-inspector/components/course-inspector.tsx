@@ -54,7 +54,7 @@ export function CourseInspector({
 }) {
   const lookup = buildLookup(snapshot, units);
   const traced = calls.status === "ok" ? calls.calls : [];
-  const marks = callFlags(traced);
+  const marks = callFlags(traced, snapshot.build?.startedAt ?? null);
   const counts = [
     `${flags.chunksWithoutKcs.size} content chunks without KCs`,
     `${flags.kcsWithoutSources.size} KCs without sources`,
@@ -80,7 +80,8 @@ export function CourseInspector({
           {buildSent !== null && (
             <SendToDeveloper
               // A new build is a new flag target.
-              key={`${snapshot.build?.appCommit}-${snapshot.build?.finishedAt}`}
+              key={`${snapshot.build?.appCommit}-${snapshot.build?.startedAt}`}
+              buildStartedAt={snapshot.build?.startedAt}
               courseId={snapshot.course.id}
               sent={buildSent}
             />

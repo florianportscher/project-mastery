@@ -56,6 +56,7 @@ const HELP = `pnpm -s agent <command>   (local stack, except \`staging\`)
 
 Setup
   up [--live]            start Supabase and next dev if needed, create test users; the app runs on the mock unless --live keeps the provider of .env.local
+  up --standalone        serve a standalone \`next build\` instead of next dev (minutes to build), so a dependency that file tracing drops fails here as on Vercel; \`check\`, \`routes\` and error reports need next dev
   up --mock-fault <error|timeout|empty|malformed>
                          restart the app so every mock model call fails that way; \`up\` alone turns it off
   down                   stop the dev server that \`up\` started
@@ -150,7 +151,11 @@ const appUrl = (port: number, target: string) =>
 async function appTarget(): Promise<{ base: string; port?: number }> {
   if (readState().staging) return { base: stagingAppEnv().url };
   const port = await requireDevServer();
-  return { base: `http://localhost:${port}`, port };
+  // A standalone build has no dev tools to report errors with.
+  return {
+    base: `http://localhost:${port}`,
+    port: readState().mode === "standalone" ? undefined : port,
+  };
 }
 
 /** URL, snapshot, and only the problems that are new since the last look (local app only). */
@@ -172,7 +177,7 @@ function mockFaultArg(args: string[]) {
   return kind;
 }
 
-async function up(live: boolean, mockFault?: string) {
+async function up(live: boolean, mockFault?: string, standalone = false) {
   const lines: string[] = [];
   const supabase = supabaseEnv();
   if (await isSupabaseUp()) {
@@ -190,11 +195,17 @@ async function up(live: boolean, mockFault?: string) {
     `users     ${Object.keys(PERSONAS).join(", ")} (\`agent login <name>\`)`,
   );
   let running = await findDevServer();
-  // The fault is part of the server's environment: a change restarts it.
-  if (running !== null && !live && readState().mockFault !== mockFault) {
+  // The fault is part of the server's environment, and a standalone build is
+  // another server: a change of either restarts it.
+  const state = readState();
+  if (
+    running !== null &&
+    ((!live && state.mockFault !== mockFault) ||
+      (state.mode === "standalone") !== standalone)
+  ) {
     if (!ownsDevServer()) {
       throw new AgentError(
-        "The running app was not started by `agent up`: stop it before changing --mock-fault.",
+        "The running app was not started by `agent up`: stop it before changing --mock-fault or --standalone.",
       );
     }
     await stopDevServer();
@@ -206,9 +217,9 @@ async function up(live: boolean, mockFault?: string) {
   if (running !== null) {
     lines.push(`app       running · http://localhost:${running}`);
   } else {
-    const { port, pid } = await startDevServer(live, mockFault);
+    const { port, pid } = await startDevServer(live, mockFault, standalone);
     lines.push(
-      `app       started · http://localhost:${port} (pid ${pid}, log ${path.relative(process.cwd(), DEV_LOG)})`,
+      `app       started${standalone ? " (standalone build)" : ""} · http://localhost:${port} (pid ${pid}, log ${path.relative(process.cwd(), DEV_LOG)})`,
     );
   }
   return lines.join("\n");
@@ -222,7 +233,7 @@ async function status() {
   const app =
     port === null
       ? "stopped (run `agent up`)"
-      : `running · http://localhost:${port}${ownsDevServer() ? "" : " (not started by `agent up`)"}`;
+      : `running · http://localhost:${port}${readState().mode === "standalone" ? " (standalone build)" : ""}${ownsDevServer() ? "" : " (not started by `agent up`)"}`;
   return [
     `supabase  ${supabase}`,
     `app       ${app}`,
@@ -323,7 +334,11 @@ async function run(
 ): Promise<string> {
   switch (command) {
     case "up":
-      return up(args.includes("--live"), mockFaultArg(args));
+      return up(
+        args.includes("--live"),
+        mockFaultArg(args),
+        args.includes("--standalone"),
+      );
     case "down":
       return stopDevServer();
     case "status":
@@ -367,10 +382,10 @@ async function run(
     case "shot":
       return shot(args);
     case "check":
-      return (await checkAll(await requireDevServer())).join("\n");
+      return (await checkAll(await requireDevServer(true))).join("\n");
     case "routes": {
       const { appRouter } = await callNextTool<{ appRouter: string[] }>(
-        await requireDevServer(),
+        await requireDevServer(true),
         "get_routes",
       );
       return appRouter
@@ -417,7 +432,7 @@ async function run(
         return diffWalks(path.resolve(args[1]), path.resolve(args[2]));
       }
       if (!args[0]) throw new AgentError("Usage: agent walk <dir>");
-      return walk(path.resolve(args[0]), await requireDevServer(), login);
+      return walk(path.resolve(args[0]), await requireDevServer(true), login);
     }
     case "users":
       return Object.entries(PERSONAS)

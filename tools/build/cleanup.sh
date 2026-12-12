@@ -8,7 +8,7 @@
 # processes running in the worktree (the dev server from `pnpm -s agent up` and
 # any other process whose working directory is inside it), removes the worktree
 # and deletes its branch. It lists and keeps a worktree that has
-# uncommitted changes, whose branch has no PR or an open one, and the
+# uncommitted changes, that another session locks, whose branch has no PR or an open one, and the
 # `chore/279-*` one until #342 is merged. At the end it prunes stale worktree
 # records and the remote branches GitHub deleted, and fast-forwards `main` when
 # it is checked out.
@@ -23,7 +23,7 @@ fi
 
 # Prints why a worktree stays and returns 1, or removes it and returns 0.
 cleanup() {
-  local worktree=$1 branch state changes pid cwd
+  local worktree=$1 branch state changes locked pid cwd
   local name=${worktree#"$main"/}
   [[ -d "$worktree" ]] || {
     echo "No worktree at $name." >&2
@@ -52,6 +52,14 @@ cleanup() {
   if [[ -n "$changes" ]]; then
     echo "Kept: $name has uncommitted changes:" >&2
     echo "$changes" >&2
+    return 1
+  fi
+
+  # Another session holds it: `git worktree remove` would fail with a `fatal:`
+  # line, and killing its processes would hurt that session.
+  locked=$(git worktree list --porcelain | awk -v w="$worktree" '$1 == "worktree" { in_w = ($2 == w) } in_w && $1 == "locked" { print "locked"; exit }')
+  if [[ -n "$locked" ]]; then
+    echo "Kept: $name is locked by another session." >&2
     return 1
   fi
 

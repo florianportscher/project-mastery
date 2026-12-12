@@ -23,6 +23,7 @@ import {
 } from "./archive-bundle";
 import {
   appendNote,
+  noCallsLine,
   type ArchivedRun,
   type Build,
   CASE_ID,
@@ -237,7 +238,7 @@ async function archiveCase(
     materials: number;
     assemble: (caseId: string, archivedAt: string) => Bundle;
   }>,
-): Promise<{ caseId: string; report: string }> {
+): Promise<{ caseId: string; report: string; calls: number }> {
   const dirs = {
     cases: real(casesDir(env)),
     materials: real(materialsDir(env)),
@@ -296,7 +297,7 @@ async function archiveCase(
     // Placeholder until `pnpm leak-guard` exists (#382): then refresh the quote fingerprints here.
     "quote fingerprints not refreshed",
   ].join("\n");
-  return { caseId, report };
+  return { caseId, report, calls: calls.archived };
 }
 
 /** Archives a Course's current map build as a case. */
@@ -496,7 +497,7 @@ function appendCaseNote(caseId: string, flagNote: string, env: Env): void {
 /** Adds each unmarked flag's note to its case and marks the flag. One line per flag. */
 async function noteFlags(env: Env): Promise<string[]> {
   const flags = await allRows<Flag>(
-    "developer_flags?case_id=is.null&select=id,course_id,chat_id,note,finished_at&order=created_at",
+    "developer_flags?case_id=is.null&select=id,course_id,chat_id,note,started_at,finished_at&order=created_at",
     env,
   );
   const cases = archivedRuns(env);
@@ -553,9 +554,15 @@ async function archiveRuns(env: Env): Promise<string> {
   ]);
   const todo = runsToArchive(sessions, builds, archivedRuns(env));
   const lines: string[] = [];
-  const run = async (label: string, archiveOne: () => Promise<string>) => {
+  const run = async (
+    label: string,
+    archiveOne: () => Promise<{ caseId: string; calls: number }>,
+  ) => {
     try {
-      lines.push(`${label}: case ${await archiveOne()}`);
+      const { caseId, calls } = await archiveOne();
+      lines.push(`${label}: case ${caseId}`);
+      const empty = noCallsLine(caseId, calls);
+      if (empty) lines.push(empty);
     } catch (error) {
       lines.push(
         `${label}: failed, ${error instanceof Error ? error.message : String(error)}`,
@@ -563,14 +570,10 @@ async function archiveRuns(env: Env): Promise<string> {
     }
   };
   for (const chatId of todo.chats)
-    await run(
-      `Chat ${chatId}`,
-      async () => (await chatCase(chatId, null, env)).caseId,
-    );
+    await run(`Chat ${chatId}`, () => chatCase(chatId, null, env));
   for (const courseId of todo.courses)
-    await run(
-      `build of Course ${courseId}`,
-      async () => (await courseCase(courseId, null, env)).caseId,
+    await run(`build of Course ${courseId}`, () =>
+      courseCase(courseId, null, env),
     );
   lines.push(...(await noteFlags(env)));
   return lines.length ? lines.join("\n") : "no runs waiting";

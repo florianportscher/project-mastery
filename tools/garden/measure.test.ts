@@ -1,6 +1,9 @@
 import { expect, it } from "vitest";
 import type { Area } from "./areas";
-import { countClones, countKnip } from "./measure";
+import { mkdtempSync, readFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { countClones, countKnip, writeOut } from "./measure";
 
 const areas: Area[] = [
   { name: "lib", paths: ["src/lib"] },
@@ -32,4 +35,14 @@ it("counts a clone once for each area it lies in", () => {
     ],
   });
   expect(countClones(json, areas)).toEqual({ lib: 2, app: 1 });
+});
+
+it("writes a file into a folder that does not exist yet", () => {
+  const file = path.join(
+    mkdtempSync(path.join(os.tmpdir(), "garden-")),
+    "run",
+    "before.json",
+  );
+  writeOut(file, "{}\n");
+  expect(readFileSync(file, "utf8")).toBe("{}\n");
 });

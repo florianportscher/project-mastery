@@ -5,7 +5,14 @@
  * output by area.
  */
 import { execFile } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { areaOf, isExcluded, type Area } from "./areas";
@@ -225,4 +232,10 @@ export async function measureAreas(
 function jsonOf(out: string): string {
   const start = out.search(/^[[{]/m);
   return start < 0 ? "[]" : out.slice(start);
+}
+
+/** Writes `text` to `file`, creating its folder (a run's /tmp folder does not exist yet). */
+export function writeOut(file: string, text: string) {
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, text);
 }

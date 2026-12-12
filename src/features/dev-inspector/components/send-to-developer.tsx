@@ -25,10 +25,13 @@ import { sendToDeveloper } from "@/features/dev-inspector/server/actions";
 export function SendToDeveloper({
   courseId,
   chatId,
+  buildStartedAt,
   sent: initiallySent,
 }: {
   courseId: string;
   chatId?: string;
+  /** The `startedAt` of the build the page shows, for a map build flag. */
+  buildStartedAt?: string;
   sent: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -53,6 +56,7 @@ export function SendToDeveloper({
         <FlagForm
           courseId={courseId}
           chatId={chatId}
+          buildStartedAt={buildStartedAt}
           onSent={() => {
             setSent(true);
             setOpen(false);
@@ -66,10 +70,12 @@ export function SendToDeveloper({
 function FlagForm({
   courseId,
   chatId,
+  buildStartedAt,
   onSent,
 }: {
   courseId: string;
   chatId?: string;
+  buildStartedAt?: string;
   onSent: () => void;
 }) {
   const [note, setNote] = useState("");
@@ -80,7 +86,12 @@ function FlagForm({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     startTransition(async () => {
-      const result = await sendToDeveloper({ courseId, chatId, note });
+      const result = await sendToDeveloper({
+        courseId,
+        chatId,
+        buildStartedAt,
+        note,
+      });
       if (!result.ok) {
         setError(result.message);
         return;

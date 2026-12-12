@@ -20,30 +20,48 @@ const call = (over: Partial<DevCall> & { id: string }): DevCall => ({
 
 describe("callFlags", () => {
   it("marks error calls as failed", () => {
-    const flags = callFlags([
-      call({ id: "a", level: "ERROR" }),
-      call({ id: "b" }),
-    ]);
+    const flags = callFlags(
+      [call({ id: "a", level: "ERROR" }), call({ id: "b" })],
+      null,
+    );
     expect([...flags.failed]).toEqual(["a"]);
   });
 
   it("marks a unit call retried when a later call of its name ran for the unit", () => {
-    const flags = callFlags([
-      call({
-        id: "late",
-        unitKey: "c1/content/0",
-        startTime: "2026-11-20T10:05:00Z",
-      }),
-      call({ id: "early", unitKey: "c1/content/0" }),
-      call({
-        id: "other-name",
-        name: "extract-exercises",
-        unitKey: "c1/content/0",
-      }),
-      call({ id: "batch-1", name: "parse-batch" }),
-      call({ id: "batch-2", name: "parse-batch" }),
-    ]);
+    const flags = callFlags(
+      [
+        call({
+          id: "late",
+          unitKey: "c1/content/0",
+          startTime: "2026-11-20T10:05:00Z",
+        }),
+        call({ id: "early", unitKey: "c1/content/0" }),
+        call({
+          id: "other-name",
+          name: "extract-exercises",
+          unitKey: "c1/content/0",
+        }),
+        call({ id: "batch-1", name: "parse-batch" }),
+        call({ id: "batch-2", name: "parse-batch" }),
+      ],
+      "2026-11-20T09:00:00Z",
+    );
     expect([...flags.retried]).toEqual(["early"]);
+  });
+
+  it("does not mark an earlier build's call retried by the current build's", () => {
+    const flags = callFlags(
+      [
+        call({ id: "old", unitKey: "c1/content/0" }),
+        call({
+          id: "new",
+          unitKey: "c1/content/0",
+          startTime: "2026-11-21T10:00:00Z",
+        }),
+      ],
+      "2026-11-21T09:00:00Z",
+    );
+    expect(flags.retried.size).toBe(0);
   });
 });
 

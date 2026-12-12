@@ -88,6 +88,26 @@ export async function loadMapInput(
   };
 }
 
+/**
+ * Every stored Prerequisite of the Course, those of retired KCs included:
+ * a retired KC may come back, with its links, so a cycle check reads all.
+ */
+export async function loadStoredLinks(
+  supabase: AdminSupabase,
+  courseId: string,
+): Promise<Link[]> {
+  const rows = await allRows("Loading the Prerequisites", (from, to) =>
+    supabase
+      .from("prerequisite_links")
+      .select("from_kc, to_kc")
+      .eq("course_id", courseId)
+      .order("from_kc")
+      .order("to_kc")
+      .range(from, to),
+  );
+  return rows.map((row) => ({ from: row.from_kc, to: row.to_kc }));
+}
+
 /** The map without the KCs whose sources all lie on `chunkIds`. */
 export function withoutOwnKcs(
   map: MapInput,

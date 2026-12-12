@@ -1,7 +1,16 @@
 import type { NextConfig } from "next";
 import { withWorkflow } from "workflow/next";
 
+// `pnpm -s agent up --standalone` builds this way, into its own folder: a
+// standalone server ships only what tracing finds, as a Vercel function does.
+const standalone = process.env.NEXT_STANDALONE === "1";
+
 const nextConfig: NextConfig = {
+  ...(standalone && {
+    output: "standalone",
+    distDir: ".next-standalone",
+    outputFileTracingRoot: process.cwd(),
+  }),
   reactCompiler: true,
   // Lets a browser on the host open `next dev` running in an OrbStack Linux
   // machine at <machine>.orb.local; Next.js otherwise blocks live reload
