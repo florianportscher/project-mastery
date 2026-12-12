@@ -91,6 +91,7 @@ function createDb() {
       problems: [],
       problem_kcs: [],
       problem_runs: [],
+      developers: [],
     },
     primaryKeys: { memories: ["course_id"] },
     foreignKeys: {
@@ -296,6 +297,7 @@ function createDb() {
             ),
         );
       }
+      if (table === "developers") return row.user_id === signedIn;
       if ((COURSE_TABLES as readonly string[]).includes(table)) {
         return tables.courses.some(
           (course) => course.id === row.course_id && course.owner === signedIn,

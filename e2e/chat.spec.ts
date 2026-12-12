@@ -206,6 +206,11 @@ test.describe("signed in", () => {
     student,
     course,
   }) => {
+    // Step cards, footer and Context sheet are for developers.
+    const developer = await adminClient()
+      .from("developers")
+      .insert({ user_id: student.id });
+    expect(developer.error).toBeNull();
     // The mock AI calls no tools, so the reply is stored as the AI would.
     const chatId = await seedChat(student.id, course.id, {
       firstMessage: "Teach me limits",

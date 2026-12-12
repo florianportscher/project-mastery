@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { missingPages, noPageRead, overlayPages } from "./pages";
+import { missingPages, noPageRead, overlayPages, textLayer } from "./pages";
 
 describe("noPageRead", () => {
   test("is true when pages are unreadable and none has an answer", () => {
@@ -37,6 +37,12 @@ describe("missingPages", () => {
   });
 });
 
+test("textLayer joins the items with their line ends and drops NUL characters", () => {
+  expect(
+    textLayer([{ str: "Vec\0tors", hasEOL: true }, { str: "add" }, {}]),
+  ).toBe("Vectors\nadd");
+});
+
 describe("overlayPages", () => {
   test("skips a slide whose text starts the next slide's, whatever the line breaks", () => {
     expect(
@@ -50,6 +56,10 @@ describe("overlayPages", () => {
   });
 
   test("never skips a page without text or the last page", () => {
-    expect(overlayPages(["", "Figure", "Figure"])).toEqual([2]);
+    expect(overlayPages(["", "Figure", "Figure\nA"])).toEqual([2]);
+  });
+
+  test("reads pages that share one short text layer, such as a stamp", () => {
+    expect(overlayPages(["Stamp", "Stamp", "Stamp"])).toEqual([]);
   });
 });

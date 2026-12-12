@@ -1,6 +1,11 @@
 import "server-only";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { allRows } from "@/lib/supabase/all-rows";
+import {
+  FOREIGN_KEY_VIOLATION,
+  INSUFFICIENT_PRIVILEGE,
+  UNIQUE_VIOLATION,
+} from "@/lib/supabase/error-codes";
 import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
 import {
@@ -51,10 +56,16 @@ export async function ensureBrief(
   const { error } = await supabase
     .from("briefs")
     .insert({ course_id: courseId });
-  // 23505: it exists. The insert policy and the foreign key refuse a Course
-  // that is not the Student's or was deleted.
-  if (error?.code === "42501" || error?.code === "23503") return false;
-  if (error && error.code !== "23505") failed("Creating the Brief", error);
+  // A unique violation means the Brief exists, which is fine. The insert
+  // policy and the foreign key refuse a Course that is not the Student's or
+  // was deleted.
+  if (
+    error?.code === INSUFFICIENT_PRIVILEGE ||
+    error?.code === FOREIGN_KEY_VIOLATION
+  )
+    return false;
+  if (error && error.code !== UNIQUE_VIOLATION)
+    failed("Creating the Brief", error);
 
   const { error: openingError } = await supabase.from("brief_messages").insert({
     id: openingMessageId(courseId),
@@ -63,7 +74,7 @@ export async function ensureBrief(
     parts: [{ type: "text", text: OPENING_MESSAGE }],
     model_id: STATIC_MODEL_ID,
   });
-  if (openingError && openingError.code !== "23505") {
+  if (openingError && openingError.code !== UNIQUE_VIOLATION) {
     failed("Saving the opening message", openingError);
   }
   return true;
@@ -113,7 +124,8 @@ async function askOldExams(
     ],
     model_id: STATIC_MODEL_ID,
   });
-  if (error && error.code !== "23505") failed("Asking about old exams", error);
+  if (error && error.code !== UNIQUE_VIOLATION)
+    failed("Asking about old exams", error);
 }
 
 function toUIMessage(row: MessageRow): BriefUIMessage {
@@ -160,7 +172,7 @@ export async function saveMessage(
     parts: message.parts as unknown as Json[],
     model_id: message.metadata?.modelId ?? null,
   });
-  if (error?.code === "23505") return false;
+  if (error?.code === UNIQUE_VIOLATION) return false;
   if (error) failed("Saving the message", error);
   return true;
 }

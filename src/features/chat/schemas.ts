@@ -59,6 +59,12 @@ export const chatMessageMetadataSchema = z
           typeof value === "object" && value !== null && !Array.isArray(value),
       )
       .optional(),
+    session: z
+      .custom<TutorContext["session"]>(
+        (value) =>
+          typeof value === "object" && value !== null && !Array.isArray(value),
+      )
+      .optional(),
     usage: z
       .object({
         inputTokens: z.number(),
