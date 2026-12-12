@@ -5,6 +5,7 @@ How tutoring in Project Mastery behaves, from a Student's first minute with a to
 **Decided by the maintainer:**
 
 - **It works for every subject and every kind of material.** No rule here may fit only one subject.
+- **Old exams decide what matters most.** A calculated Priority sets the order of learning, not the order of the Materials.
 - There is no chat history. The AI teaches through one written chapter and improves it when the Student asks.
 - The chapter is grounded in the uploaded Materials and stays close to them, from light tidying up to a complete rewrite where they are bad.
 - It is written for this one Student: their prior knowledge decides how much it covers and in how much detail.
@@ -26,6 +27,32 @@ Tutoring has one job: change what the Student can do **alone, later, without the
 
 When step 2 or 3 shows that an idea isn't clear, the Student returns to that passage of the chapter, and the AI improves it.
 
+## What to learn first: Priority
+
+Not everything in the Materials matters equally for the exam, and old exams are the best sign of what does. So the Student learns by Priority, on purpose not in the order of the Materials.
+
+**Priority is calculated by fixed rules, not judged by the AI.** The same inputs always give the same order, and the app can always say why: "in 4 of 5 old exams, about 12 points each". These things count for a KC:
+
+| What counts         | How                                                                                                                                                                                                                                                  |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Old exams**       | How many of them test it, and for how many points                                                                                                                                                                                                    |
+| **Similarity**      | The Student says in the Brief how close the real exam will be to the old ones: almost the same, similar, or only a rough guide. The closer, the more the old exams count. If they don't know, it depends on how much the old exams repeat each other |
+| **Other Exercises** | How often they test it. This counts most when there are few or no old exams                                                                                                                                                                          |
+| **The Brief**       | What the lecturer stresses or leaves out                                                                                                                                                                                                             |
+| **Prerequisites**   | A KC counts at least as much as what needs it, and comes before it. It is learned only as deep as that requires                                                                                                                                      |
+
+**The time left and the Student's goal decide how far down the list they get:**
+
+- **With enough time,** they learn everything that counts, the most important first.
+- **When time is tight,** the app suggests working backwards from the old exams. It starts with the kinds of tasks that keep coming back and bring the most points, and the chapter teaches only what such a task needs. The rest is left out, and the app says so.
+
+**So that the bet doesn't go wrong:**
+
+- One or two old exams prove little. A KC they don't test drops only slightly.
+- The Student practices a kind of task on new cases, not one old solution by heart.
+- If there are enough old exams, one stays unseen for a final test.
+- The Student can always move something up or skip it.
+
 ## 1. Read: the chapter
 
 The AI turns the Student's Materials into the textbook chapter that fits them best. All the effort should go into the subject, none into the text: no repetition, no decoration, the same terms and notation as the Materials, and every picture next to the words it belongs to.
@@ -45,8 +72,9 @@ The AI changes a passage only as much as the Student gains from it. One chapter 
 
 - Every passage links to the pages it comes from.
 - What the AI adds from its own knowledge, such as an example or a missing explanation, is marked as added.
-- Before the Student sees a new or changed passage, a second check compares it with those pages. Calculations are checked by code.
 - If the Materials look wrong or contradict each other, the AI says so at that spot and never corrects them silently.
+
+_Side note: a second check compares each passage with its pages. How it works is technical and comes later._
 
 ### How much and how detailed
 
@@ -153,14 +181,14 @@ Every KC has a level. Only what the Student did moves it, never "got it".
 
 ## A session, and the weeks before the exam
 
-**A session** starts with a task from an earlier day, continues with one chapter and its tasks, and ends with what the Student can now do alone and when it comes back. A Student who arrives with their own question starts with that.
+**A session** starts with a task from an earlier day, continues with the chapter that has the highest Priority and its tasks, and ends with what the Student can now do alone and when it comes back. A Student who arrives with their own question starts with that.
 
 **Towards the exam,** new chapters give way to returning KCs and mixed tasks, and in the last days to full exam tasks and repairing what fails in them.
 
 ## Still open
 
 - **Is the whole chapter visible from the start?** _Suggested: yes, with only the answers to its questions folded away._
-- **How the second check works,** for the chapter as well as for tasks and graph feedback, and how it stays fast enough.
+- **KCs that no old exam tests,** when the old exams are almost the same as the real one. _Suggested: they come last when there is time, and are left out when it is tight._
 - **Skills that writing can't show,** such as speaking a language or working in a lab. _Suggested: leave them out and say so._
 
 Once these are settled, the specs for the rebuild follow. The first real test is studying with the result.
@@ -172,6 +200,7 @@ Ids point to claims in [docs/research](research/).
 - **Detail that fits prior knowledge** has strong evidence. Across 60 experiments, beginners learned more with a lot of guidance (_d_ = 0.51), and those who knew more learned more with little (_d_ = −0.43) (LS-16).
 - **Staying close to the Materials and checking:** in one small study, learners adopted about 65% of the false statements an AI gave them, with high confidence (LLM-11). The AI tutors that worked had vetted content to check against (LLM-1, LLM-15).
 - **Criteria for open answers:** with them, AI marks short answers about as consistently as people do. Essays are harder (LLM-16).
+- **Old exams:** practice helps most when it asks for the same kind of thinking as the exam (STU-8, LS-34). But someone who only drills old tasks can miss what a new exam asks differently (STU-8).
 - **Text without extra load:** UX-1, UX-3, UX-7.
 - **The overview at the start** helps a little: in [a review of 135 studies](https://files.eric.ed.gov/fulltext/ED171803.pdf), organizers given in advance had an average effect of 0.21 on learning and 0.26 on retention. So it stays short.
 - **Questions inside the chapter:** a fluent text with the answer in view feels like knowing it (AM-15).
