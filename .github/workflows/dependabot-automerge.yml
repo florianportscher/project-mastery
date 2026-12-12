@@ -1,7 +1,8 @@
 name: Dependabot auto-merge
 
-# Dependabot's minor-and-patch group merges itself once the required checks
-# pass. Majors and the next-react group stay manual (docs/agents/pull-requests.md).
+# A Dependabot PR whose updates are all minor or patch merges itself once the
+# required checks pass, whatever its group, except next-react. Majors and
+# next-react stay manual (docs/agents/pull-requests.md).
 
 on:
   pull_request:
@@ -14,18 +15,34 @@ permissions:
 jobs:
   automerge:
     name: Arm auto-merge
-    if: >-
-      github.actor == 'dependabot[bot]'
-      && contains(github.head_ref, 'minor-and-patch')
+    if: github.actor == 'dependabot[bot]'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       PR_URL: ${{ github.event.pull_request.html_url }}
     steps:
+      - id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      # update-type is the highest bump among the PR's updates.
+      - name: Check the updates are minor or patch
+        id: eligible
+        env:
+          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
+          GROUP: ${{ steps.metadata.outputs.dependency-group }}
+        run: |
+          if { [ "$UPDATE_TYPE" = "version-update:semver-minor" ] || [ "$UPDATE_TYPE" = "version-update:semver-patch" ]; } && [ "$GROUP" != "next-react" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Manual merge: update type '$UPDATE_TYPE', group '$GROUP'."
+          fi
       # The "Protect main" ruleset requires one approving review.
       # A rejected approval must not block arming.
       - name: Approve
+        if: steps.eligible.outputs.ok == 'true'
         continue-on-error: true
         run: gh pr review --approve "$PR_URL"
       - name: Arm auto-merge
+        if: steps.eligible.outputs.ok == 'true'
         run: gh pr merge --auto --squash "$PR_URL"

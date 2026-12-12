@@ -9,7 +9,12 @@ import {
   listChats,
   loadMessages,
 } from "@/features/chat/server/chat-store";
-import type { ChatListItem, ChatWithMessages } from "@/features/chat/types";
+import type {
+  ChatListItem,
+  ChatUIMessage,
+  ChatWithMessages,
+} from "@/features/chat/types";
+import { isDeveloper } from "@/features/dev-inspector/server";
 import { getSessionEnd, loadProblemFlags } from "@/features/study/server";
 import { getUser, requireUser } from "@/lib/auth/user";
 import { createClient } from "@/lib/supabase/server";
@@ -29,19 +34,32 @@ export async function getChat(
   const supabase = await createClient();
   const chat = await findChat(supabase, chatId);
   if (chat?.courseId !== courseId) return null;
-  const [messages, end, problemFlags] = await Promise.all([
+  const [messages, end, problemFlags, developer] = await Promise.all([
     loadMessages(supabase, chat.id),
     getSessionEnd(supabase, chat.id),
     loadProblemFlags(supabase, chat.id),
+    isDeveloper(),
   ]);
   return {
     id: chat.id,
     courseId: chat.courseId,
     title: chat.title,
-    messages: hideExpected(messages),
+    messages: hideExpected(developer ? messages : sessionOnly(messages)),
     ended: end !== null,
     problemFlags,
   };
+}
+
+/**
+ * The messages without the stored tutor context, which holds the expected
+ * answers: a Student gets its session part, as on the live stream.
+ */
+function sessionOnly(messages: ChatUIMessage[]): ChatUIMessage[] {
+  return messages.map(({ metadata, ...message }) => {
+    if (!metadata?.tutorContext) return { ...message, metadata };
+    const { tutorContext, ...rest } = metadata;
+    return { ...message, metadata: { ...rest, session: tutorContext.session } };
+  });
 }
 
 /**

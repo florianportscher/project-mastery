@@ -218,6 +218,25 @@ describe("a mock fault", () => {
     vi.unstubAllEnvs();
   });
 
+  describe("on the transcription model", () => {
+    async function dictate(fault: string) {
+      vi.stubEnv("AI_PROVIDER", "mock");
+      vi.stubEnv("MOCK_AI_FAULT", fault);
+      const { transcribe } = await import("ai");
+      const { aiTask } = await import("./models");
+      return transcribe({
+        ...aiTask("transcribe"),
+        audio: new Uint8Array([1, 2, 3]),
+      });
+    }
+
+    test("error fails it, empty hears nothing", async () => {
+      await expect(dictate("error")).rejects.toThrow();
+      expect((await dictate("empty")).text).toBe("");
+      vi.unstubAllEnvs();
+    });
+  });
+
   test("malformed fails a text call like error", async () => {
     await expect((await ask("malformed")).text()).rejects.toThrow(
       /Mock AI fault/,

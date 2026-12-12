@@ -15,6 +15,12 @@ export type ChatMessageMetadata = {
    */
   tutorContext?: TutorContext;
   /**
+   * The session part of the tutor context, which the session strip reads.
+   * Sent on every reply's start, also to Students, who get no other part of
+   * the context.
+   */
+  session?: TutorContext["session"];
+  /**
    * The reply's tokens and cost. Sent on the stream's `finish` part, and
    * loaded from the reply's `ai_usage` record; missing on older replies.
    */

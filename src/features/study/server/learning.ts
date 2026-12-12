@@ -1,10 +1,9 @@
 import "server-only";
 import { z } from "zod";
-import { getExamFacts } from "@/features/brief/server";
 import type { MapKcLearning } from "@/features/knowledge-map";
 import { kcBand } from "@/features/study/domain/recall-band";
-import { desiredRetention, replayCourse } from "@/features/study/domain/replay";
-import { loadCourseAttempts } from "@/features/study/server/attempts";
+import { desiredRetention } from "@/features/study/domain/replay";
+import { loadCourseReplay } from "@/features/study/server/attempts";
 import { getUser } from "@/lib/auth/user";
 import { createClient } from "@/lib/supabase/server";
 import { getTimeZone } from "@/lib/time-zone-server";
@@ -20,16 +19,12 @@ export async function getKcLearning(courseId: string): Promise<MapKcLearning> {
   const supabase = await createClient();
   const now = new Date();
   const timeZone = await getTimeZone();
-  const [exam, attempts] = await Promise.all([
-    getExamFacts(supabase, courseId),
-    loadCourseAttempts(supabase, courseId),
-  ]);
-  const recall = replayCourse(attempts, {
-    examDate: exam.examDate,
-    goal: exam.goal,
+  const { exam, attempts, recall } = await loadCourseReplay(
+    supabase,
+    courseId,
     now,
     timeZone,
-  });
+  );
   const retention = desiredRetention(exam.goal);
   const learning: MapKcLearning = {};
   for (const [kcId, kcAttempts] of Map.groupBy(attempts, (a) => a.kcId)) {

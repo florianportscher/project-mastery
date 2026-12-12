@@ -68,7 +68,7 @@ export function AiReply({
   inProgress: boolean;
   /** Whether it arrived while the Chat is open, not with the stored Chat. */
   arrived: boolean;
-  /** Whether its step cards and Context sheet show: outside production. */
+  /** Whether its step cards, Context sheet and footer show: developers only. */
   showDetails: boolean;
   problemFlags: Record<string, ProblemFlag>;
   /** What its Question cards answer with. */
@@ -99,9 +99,11 @@ export function AiReply({
         onRegenerate={onRegenerate}
       >
         {showDetails && (
-          <ContextAction context={message.metadata?.tutorContext} />
+          <>
+            <ContextAction context={message.metadata?.tutorContext} />
+            <ReplyFooter metadata={message.metadata} />
+          </>
         )}
-        <ReplyFooter metadata={message.metadata} />
       </MessageActionRow>
     </Message>
   );

@@ -13,6 +13,28 @@ const markdownPlugins = {
   math: createMathPlugin({ singleDollarTextMath: true }),
 };
 
+/**
+ * A `$` that opens a money amount (a digit follows, a space or the start
+ * precedes) is escaped so it is not read as math, unless a `$` closes it on
+ * the same line the way LaTeX does (not after a space, not before a digit):
+ * `$1.6 \times 10^{-19}$ C` is math, `$5 and later $10` is money. Code is
+ * left alone.
+ */
+function escapeMoney(source: string): string {
+  return source
+    .split(/(```[\s\S]*?```|`[^`\n]*`)/)
+    .map((part, index) =>
+      index % 2 === 1
+        ? part
+        : part.replace(
+            /(^|\s)\$(?=\d)([^$\n]*[^\s$]\$(?!\d))?/g,
+            (match, before: string, span?: string) =>
+              span ? match : `${before}\\$`,
+          ),
+    )
+    .join("");
+}
+
 type MarkdownProps = {
   /** Markdown source, possibly incomplete while it streams in. */
   children: string;
@@ -45,7 +67,7 @@ export function Markdown({
       animated
       isAnimating={streaming}
     >
-      {children}
+      {escapeMoney(children)}
     </Streamdown>
   );
 }

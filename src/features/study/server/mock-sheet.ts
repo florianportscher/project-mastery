@@ -1,4 +1,5 @@
 import "server-only";
+import { OBJECT_NOT_IN_PREREQUISITE_STATE } from "@/lib/supabase/error-codes";
 import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
 
@@ -65,7 +66,7 @@ export async function saveMockAnswer(
     .eq("id", questionId)
     .select("id");
   // Raised by the questions_check_mock_answer trigger.
-  if (error?.code === "55000") return "closed";
+  if (error?.code === OBJECT_NOT_IN_PREREQUISITE_STATE) return "closed";
   if (error) failed("Saving the answer", error);
   return data.length > 0 ? "saved" : "unknown";
 }
