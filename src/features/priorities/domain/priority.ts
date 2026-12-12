@@ -108,17 +108,25 @@ function levelOf(priority: number, ranked: number[]): PriorityLevel {
 /** Each KC's Priority by KC id. */
 export function kcPriorities(input: PriorityInput): Record<string, KcPriority> {
   const counts = exerciseCounts(input);
-  const maxOldExam = Math.max(0, ...[...counts.values()].map((c) => c.oldExam));
+  const excluded = new Set(input.excludedMaterialIds);
+  const scopes = new Map(
+    input.kcs.map((kc) => [kc.id, scopeOf(kc, input, excluded)]),
+  );
+  // The ceilings count the KCs in scope only: an excluded KC moves no other.
+  const inScope = input.kcs.filter((kc) => scopes.get(kc.id)?.factor !== 0);
+  const maxOldExam = Math.max(
+    0,
+    ...inScope.map((kc) => counts.get(kc.id)?.oldExam ?? 0),
+  );
   const maxExercises = Math.max(
     0,
-    ...[...counts.values()].map((c) => c.exercises),
+    ...inScope.map((kc) => counts.get(kc.id)?.exercises ?? 0),
   );
-  const excluded = new Set(input.excludedMaterialIds);
   type Own = { priority: number; excluded: boolean; reasons: string[] };
   const own = new Map<string, Own>(
     input.kcs.map((kc) => {
       const count = counts.get(kc.id) ?? { exercises: 0, oldExam: 0 };
-      const scope = scopeOf(kc, input, excluded);
+      const scope = scopes.get(kc.id) ?? scopeOf(kc, input, excluded);
       const oldExamShare = maxOldExam > 0 ? count.oldExam / maxOldExam : 0;
       const exerciseShare =
         maxExercises > 0 ? count.exercises / maxExercises : 0;

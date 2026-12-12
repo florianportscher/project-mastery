@@ -21,7 +21,7 @@ Library and environment gotchas verified in earlier work are in `docs/agents/not
 
 All checkouts share one local Supabase, the AI Gateway credit, the Gemini API's daily quota and the machine's ports.
 
-- **Database**: apply migrations with `pnpm exec supabase migration up --local --include-all`. A reset wipes other checkouts' data, so the Bash guard refuses it. The database can hold other branches' tables, so after `pnpm db:types` keep only the changes for your own migrations in `database.types.ts`.
+- **Database**: apply migrations with `pnpm exec supabase migration up --local --include-all`. A reset wipes other checkouts' data, so the Bash guard refuses it. The database can hold other branches' tables, so after `pnpm db:types` keep only the changes for your own migrations in `database.types.ts`. When `migration up` fails with `MigrationMissingLocalError`, the migration it names belongs to another branch, often an earlier build of the same shift, and a `db:test` failure in tables your diff does not touch comes from that branch too. Merge `origin/main` if it holds that migration; otherwise CI decides, since its database starts fresh. Don't block a PR on such a red.
 - **AI**: tests and runtime checks use `AI_PROVIDER=mock`. What live calls are allowed, and how, is in [live-ai.md](live-ai.md).
 - **Ports**: `pnpm -s agent up` and Playwright pick a port for each checkout. Leave `PORT` unset.
 

@@ -18,7 +18,7 @@ export type SmallCourse = {
 };
 
 /** Rows of one table, in insert order. */
-export type Inserts = Array<{
+type Inserts = Array<{
   table: string;
   rows: Array<Record<string, unknown>>;
 }>;
@@ -31,7 +31,7 @@ export type Inserts = Array<{
  * two top-level Topics, one per teaching Chapter. Parents come before
  * children.
  */
-export function smallCourseRows(
+function smallCourseRows(
   studentId: string,
   name: string,
   newId: () => string = randomUUID,

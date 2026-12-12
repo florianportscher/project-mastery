@@ -37,9 +37,22 @@ const PLACEHOLDER = /\{\{\s*([^{}]*?)\s*\}\}/g;
 
 const SIGNIFICANT_FIGURES = 4;
 
-/** A number at 4 significant figures, trailing zeros dropped, with its unit. */
+/** A value from 10^6 up or below 10^-3 is written in LaTeX, not e-notation. */
+const LARGE = 1e6;
+const SMALL = 1e-3;
+
+/**
+ * A number at 4 significant figures, trailing zeros dropped, with its unit;
+ * a very large or small one as `$1.602 \times 10^{-19}$`.
+ */
 function formatValue(value: number, unit: string | null): string {
-  const number = String(Number(value.toPrecision(SIGNIFICANT_FIGURES)));
+  const rounded = Number(value.toPrecision(SIGNIFICANT_FIGURES));
+  const size = Math.abs(rounded);
+  let number = String(rounded);
+  if (size >= LARGE || (size > 0 && size < SMALL)) {
+    const [mantissa, exponent] = rounded.toExponential().split("e");
+    number = String.raw`$${mantissa} \times 10^{${Number(exponent)}}$`;
+  }
   return unit ? `${number} ${unit}` : number;
 }
 

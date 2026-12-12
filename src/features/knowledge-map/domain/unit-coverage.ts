@@ -5,6 +5,8 @@
  * still below it.
  */
 
+import { characters } from "@/features/knowledge-map/domain/form-units";
+
 export const MIN_UNIT_COVERAGE = 0.5;
 
 /**
@@ -16,10 +18,14 @@ export function unitCoverage(
   citedIds: Iterable<string>,
 ): number {
   const cited = new Set(citedIds);
-  const total = chunks.reduce((sum, chunk) => sum + chunk.markdown.length, 0);
+  const total = chunks.reduce(
+    (sum, chunk) => sum + characters(chunk.markdown),
+    0,
+  );
   if (total === 0) return 1;
   const covered = chunks.reduce(
-    (sum, chunk) => sum + (cited.has(chunk.id) ? chunk.markdown.length : 0),
+    (sum, chunk) =>
+      sum + (cited.has(chunk.id) ? characters(chunk.markdown) : 0),
     0,
   );
   return covered / total;

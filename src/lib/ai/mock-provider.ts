@@ -69,11 +69,6 @@ function tutorContextText(prompt: Prompt): string {
 
 const MOCK_REPLY_START = 'Mock reply to "';
 
-/** Whether a stored reply's text came from the mock models. */
-export function isMockReply(text: string): boolean {
-  return text.startsWith(MOCK_REPLY_START);
-}
-
 /**
  * The reply to a prompt: names the question and the files sent with it, so
  * tests can tell replies apart and see what reached the AI.
@@ -519,20 +514,24 @@ const MOCK_DICTATION = "The determinant of A is zero, so A is not invertible.";
 /**
  * Answers any audio with `MOCK_DICTATION`, 5 seconds long, with no token
  * usage, like `openai/gpt-transcribe` (docs/agents/notes/gpt-transcribe.md).
+ * A fault fails it (`error`, `timeout`) or hears nothing (`empty`).
  */
 function transcriptionModel(modelId: string) {
   return {
     specificationVersion: "v4" as const,
     provider: "mock",
     modelId,
-    doGenerate: async () => ({
-      text: MOCK_DICTATION,
-      segments: [],
-      language: "en",
-      durationInSeconds: 5,
-      warnings: [],
-      response: { timestamp: new Date(), modelId, headers: undefined },
-    }),
+    doGenerate: async ({ abortSignal }: { abortSignal?: AbortSignal }) => {
+      await failCall(abortSignal);
+      return {
+        text: mockFault() === "empty" ? "" : MOCK_DICTATION,
+        segments: [],
+        language: "en",
+        durationInSeconds: 5,
+        warnings: [],
+        response: { timestamp: new Date(), modelId, headers: undefined },
+      };
+    },
   };
 }
 

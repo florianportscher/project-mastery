@@ -15,6 +15,28 @@ const markdownPlugins = {
 };
 
 /**
+ * A `$` that opens a money amount (a digit follows, a space or the start
+ * precedes) is escaped so it is not read as math, unless a `$` closes it on
+ * the same line the way LaTeX does (not after a space, not before a digit):
+ * `$1.6 \times 10^{-19}$ C` is math, `$5 and later $10` is money. Code is
+ * left alone.
+ */
+function escapeMoney(source: string): string {
+  return source
+    .split(/(```[\s\S]*?```|`[^`\n]*`)/)
+    .map((part, index) =>
+      index % 2 === 1
+        ? part
+        : part.replace(
+            /(^|\s)\$(?=\d)([^$\n]*[^\s$]\$(?!\d))?/g,
+            (match, before: string, span?: string) =>
+              span ? match : `${before}\\$`,
+          ),
+    )
+    .join("");
+}
+
+/**
  * How streamed words appear: each fades in softly, one after another, so a
  * large chunk from the network reads as a smooth flow instead of a block that
  * drops in.
@@ -86,7 +108,7 @@ export function Markdown({
       animated={streamAnimation}
       isAnimating={fading}
     >
-      {children}
+      {escapeMoney(children)}
     </Streamdown>
   );
 }

@@ -6,7 +6,6 @@ import type { ChunkView, MaterialChunks } from "@/features/ingestion/types";
 function chunk(overrides: Partial<ChunkView>): ChunkView {
   return {
     id: "c1",
-    position: 0,
     pageFrom: 1,
     pageTo: 1,
     label: "content",
@@ -18,7 +17,6 @@ function chunk(overrides: Partial<ChunkView>): ChunkView {
 
 function renderList(chunks: ChunkView[]) {
   const material: MaterialChunks = {
-    materialId: "m1",
     courseId: "course",
     name: "Lecture 1",
     parseStatus: "parsed",

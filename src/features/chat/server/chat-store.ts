@@ -1,5 +1,10 @@
 import "server-only";
 import type { Database, Json } from "@/lib/supabase/database.types";
+import {
+  FOREIGN_KEY_VIOLATION,
+  INSUFFICIENT_PRIVILEGE,
+  UNIQUE_VIOLATION,
+} from "@/lib/supabase/error-codes";
 import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
 import type {
@@ -74,9 +79,12 @@ export async function createChat(
     .insert({ id: chatId, course_id: courseId, latest_reply_id: replyId })
     .select(chatColumns)
     .single();
-  if (error?.code === "23505") return "taken";
-  // The insert policy, or the foreign key once the Course is deleted.
-  if (error?.code === "42501" || error?.code === "23503") return "no course";
+  if (error?.code === UNIQUE_VIOLATION) return "taken";
+  if (
+    error?.code === INSUFFICIENT_PRIVILEGE ||
+    error?.code === FOREIGN_KEY_VIOLATION
+  )
+    return "no course";
   if (error) failed("Creating the Chat", error);
   return toStoredChat(data);
 }
@@ -327,7 +335,7 @@ export async function saveMessage(
   const { error } = await supabase
     .from("chat_messages")
     .insert(messageRow(chatId, message));
-  if (error?.code === "23505") return false;
+  if (error?.code === UNIQUE_VIOLATION) return false;
   if (error) failed("Saving the message", error);
   return true;
 }
@@ -352,7 +360,7 @@ export async function saveReply(
     .insert(messageRow(chatId, reply))
     .select("created_at")
     .single();
-  if (error?.code === "23505") return false;
+  if (error?.code === UNIQUE_VIOLATION) return false;
   if (error) failed("Saving the reply", error);
 
   const { data: chat, error: chatError } = await supabase

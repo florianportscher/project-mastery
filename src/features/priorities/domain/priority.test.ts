@@ -117,6 +117,24 @@ describe("kcPriorities", () => {
     expect(result.b.reasons).toEqual(["Needed for KC c"]);
   });
 
+  it("takes the ceilings over the KCs in scope only", () => {
+    const result = run({
+      excludedMaterialIds: ["notes"],
+      chunkMaterials: { "c-a": "notes", "c-b": "slides", "c-c": "slides" },
+      exercises: [
+        ...Array.from({ length: 10 }, () => ({
+          kcs: ["a"],
+          oldExam: true,
+        })),
+        { kcs: ["b"], oldExam: true },
+        { kcs: ["c"] },
+      ],
+    });
+    expect(result.a.value).toBe(0);
+    expect(result.b.value).toBe(1);
+    expect(result.c.value).toBe(0.25 + 0.25);
+  });
+
   it("keeps an excluded KC at 0 when something builds on it", () => {
     const result = run({
       kcs: [kc("a"), { ...kc("b"), prerequisites: ["a"] }],
