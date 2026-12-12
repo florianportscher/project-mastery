@@ -12,6 +12,7 @@ import {
   type StudentScope,
 } from "@/features/usage/server/usage-store";
 import type { DailyLimitStatus, DailyUsage } from "@/features/usage/types";
+import { refuse } from "@/lib/ai/reply";
 import { createClient } from "@/lib/supabase/server";
 import type {
   AdminSupabase,
@@ -51,6 +52,16 @@ export async function checkDailyLimit(
     studentId,
   });
   return { level: dailyLimitLevel(spentUsd, limitUsd), resetsAt };
+}
+
+/** The 429 refusal for a Student at the Daily limit, otherwise null. */
+export async function dailyLimitRefusal(
+  supabase: SessionSupabase,
+): Promise<Response | null> {
+  const status = await checkDailyLimit(supabase);
+  return status.level === "reached"
+    ? refuse(429, dailyLimitReachedMessage)
+    : null;
 }
 
 /**

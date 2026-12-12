@@ -4,6 +4,7 @@ import {
   NoSuchToolError,
   RetryError,
 } from "ai";
+import type { ZodType } from "zod";
 import { gatewayRateLimitWaitMs } from "@/lib/ai/rate-limit";
 
 /**
@@ -100,4 +101,27 @@ export function replyErrorMessage(error: unknown): string {
   return isRateLimited(error)
     ? "The AI is busy right now. Please try again in a moment."
     : "The AI could not reply. Please try again.";
+}
+
+/** A refusal: a plain-text response, which `useChat` shows as the error message. */
+export function refuse(status: number, message: string) {
+  return new Response(message, {
+    status,
+    headers: { "content-type": "text/plain; charset=utf-8" },
+  });
+}
+
+/**
+ * The request's JSON body parsed with `schema`, or the 400 refusal for the
+ * first problem.
+ */
+export async function parseRequest<T>(
+  request: Request,
+  schema: ZodType<T>,
+): Promise<{ data: T } | { refusal: Response }> {
+  const parsed = schema.safeParse(await request.json().catch(() => null));
+  if (parsed.success) return { data: parsed.data };
+  return {
+    refusal: refuse(400, parsed.error.issues[0]?.message ?? "Invalid request."),
+  };
 }

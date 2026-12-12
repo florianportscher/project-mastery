@@ -4,9 +4,8 @@ import { useActionState } from "react";
 import {
   CheckEmail,
   EmailField,
-  FieldErrors,
-  fieldErrors,
   FormAlert,
+  PasswordField,
   SubmitButton,
 } from "@/features/auth/components/form-parts";
 import { signIn } from "@/features/auth/server/actions";
@@ -14,10 +13,8 @@ import {
   Field,
   FieldDescription,
   FieldGroup,
-  FieldLabel,
   FieldSeparator,
 } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 
 type SignInFormProps = {
   /** Same-origin path to return to after signing in. */
@@ -29,27 +26,17 @@ export function SignInForm({ next, onReset }: SignInFormProps) {
   const [state, formAction] = useActionState(signIn, null);
   if (state?.ok) return <CheckEmail email={state.email} onBack={onReset} />;
 
-  const passwordErrors = fieldErrors(state, "password");
-
   return (
     <form action={formAction}>
       <input type="hidden" name="next" value={next} />
       <FieldGroup>
         <FormAlert state={state} />
         <EmailField id="sign-in-email" state={state} />
-        <Field data-invalid={Boolean(passwordErrors)}>
-          <FieldLabel htmlFor="sign-in-password">Password</FieldLabel>
-          <Input
-            id="sign-in-password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            aria-invalid={Boolean(passwordErrors)}
-            aria-describedby="sign-in-password-error"
-          />
-          <FieldErrors id="sign-in-password-error" errors={passwordErrors} />
-        </Field>
+        <PasswordField
+          id="sign-in-password"
+          state={state}
+          autoComplete="current-password"
+        />
         <SubmitButton intent="password">Sign in</SubmitButton>
         <FieldSeparator>or</FieldSeparator>
         <Field>

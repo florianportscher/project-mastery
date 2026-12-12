@@ -60,3 +60,6 @@ next-env.d.ts
 
 # Claude Code agent worktrees
 /.claude/worktrees/
+
+# jscpd output
+/report/
