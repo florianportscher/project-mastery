@@ -93,12 +93,14 @@ export function Brief({ brief, dailyLimit: initialDailyLimit }: BriefProps) {
   const isShown = (message: BriefUIMessage) =>
     messageText(message.parts) !== "" || (message === lastMessage && isBusy);
   // A reply with neither text nor saved answers fails like one that errored;
-  // the server does not store it.
+  // the server does not store it, so after a reload the Student's message
+  // is the last one, which Retry answers again.
   const emptyReply =
     status === "ready" &&
-    lastMessage?.role === "assistant" &&
-    messageText(lastMessage.parts) === "" &&
-    !lastMessage.parts.some(isToolUIPart);
+    (lastMessage?.role === "user" ||
+      (lastMessage?.role === "assistant" &&
+        messageText(lastMessage.parts) === "" &&
+        !lastMessage.parts.some(isToolUIPart)));
 
   async function handleSubmit({ text }: { text: string }) {
     if (text.trim() === "" || isBusy || limitReached) {

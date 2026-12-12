@@ -23,11 +23,13 @@ export type SessionStrip = {
  */
 export function sessionStrip(messages: ChatUIMessage[]): SessionStrip | null {
   const reply = messages.findLast(
-    ({ role, metadata }) => role === "assistant" && metadata?.tutorContext,
+    ({ role, metadata }) =>
+      role === "assistant" && (metadata?.session ?? metadata?.tutorContext),
   );
-  const context = reply?.metadata?.tutorContext;
-  if (!reply || !context) return null;
-  const { topic, checkedToday, startedAt, plannedMinutes } = context.session;
+  const session =
+    reply?.metadata?.session ?? reply?.metadata?.tutorContext?.session;
+  if (!reply || !session) return null;
+  const { topic, checkedToday, startedAt, plannedMinutes } = session;
 
   const dots = new Map<string, SessionStrip["dots"][number]>();
   for (const kc of topic?.kcs ?? []) {

@@ -99,6 +99,25 @@ const RESTRICTED_SYNTAX = [
     message:
       "List exports by name instead of `export *`, so a module's public API stays explicit.",
   },
+  // A Postgres error code has a name, so a reader need not look up 23505.
+  {
+    selector:
+      "BinaryExpression:has(MemberExpression[property.name='code']) > Literal[value=/^\\d{5}$/]",
+    message:
+      "Compare an error code with its name from @/lib/supabase/error-codes instead of a literal.",
+  },
+  {
+    selector:
+      "SwitchStatement[discriminant.property.name='code'] > SwitchCase > Literal.test[value=/^\\d{5}$/]",
+    message:
+      "Compare an error code with its name from @/lib/supabase/error-codes instead of a literal.",
+  },
+  {
+    selector:
+      "CallExpression[callee.property.name='includes'][arguments.0.property.name='code'] > MemberExpression.callee > ArrayExpression > Literal[value=/^\\d{5}$/]",
+    message:
+      "Compare an error code with its name from @/lib/supabase/error-codes instead of a literal.",
+  },
   // An .in() filter's ids go in the query string, so one helper reads long
   // lists in slices.
   {
@@ -251,15 +270,13 @@ export const architecture = [
               message: `Routes read and write data through a feature's server code (the Data Access Layer), not through Supabase clients directly. ${DOCS}`,
             },
             // The service role bypasses Row Level Security (ADR 0003). Smoke
-            // checks use it to set up and inspect a throwaway Student locally,
-            // and `pnpm -s metrics` to read every Student's Chats.
+            // checks use it to set up and inspect a throwaway Student locally.
             {
               from: {
                 file: {
                   path: notIn([
                     "src/features/*/workflows/**",
                     "evals/smoke{.ts,/**}",
-                    "evals/metrics-cli.ts",
                   ]),
                 },
               },
@@ -272,7 +289,7 @@ export const architecture = [
                 },
               },
               message:
-                "createAdminClient bypasses Row Level Security, so only background workflows (src/features/<feature>/workflows/), smoke checks (evals/smoke/) and the Chat metrics (evals/metrics-cli.ts) may use it (docs/adr/0003-supabase-js-with-rls.md). Handle user requests with createClient from @/lib/supabase/server.",
+                "createAdminClient bypasses Row Level Security, so only background workflows (src/features/<feature>/workflows/) and smoke checks (evals/smoke/) may use it (docs/adr/0003-supabase-js-with-rls.md). Handle user requests with createClient from @/lib/supabase/server.",
             },
             ...RESTRICTED_PACKAGES.map(({ source, allowedIn, message }) => ({
               from: { file: { path: notIn(allowedIn) } },

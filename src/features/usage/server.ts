@@ -5,6 +5,7 @@ import "server-only";
 export { dailyLimitReason } from "./domain/daily-limit";
 export {
   checkDailyLimit,
+  dailyLimitRefusal,
   dailyLimitReachedMessage,
   getDailyUsage,
   getDailyLimitStatus,

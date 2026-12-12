@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Chat, newChatPath } from "@/features/chat";
 import { newChat } from "@/features/chat/server";
+import { isDeveloper } from "@/features/dev-inspector/server";
 import { getCourse, getMaterialList } from "@/features/courses/server";
 import { courseMapPath, topicPath } from "@/features/knowledge-map";
 import { getTopicNames } from "@/features/knowledge-map/server";
@@ -15,7 +16,6 @@ import {
 import { getStudyState } from "@/features/study/server";
 import { getDailyLimitStatus } from "@/features/usage/server";
 import { requireUser } from "@/lib/auth/user";
-import { isProductionDeployment } from "@/lib/deployment-env";
 
 export const metadata: Metadata = {
   title: "New chat",
@@ -49,13 +49,15 @@ export default async function NewChatPage({
       ? `${newChatPath(courseId)}?${query}`
       : newChatPath(courseId),
   );
-  const [course, dailyLimit, materials, study, topicNames] = await Promise.all([
-    getCourse(courseId),
-    getDailyLimitStatus(),
-    getMaterialList(courseId),
-    getStudyState(courseId),
-    typeof topic === "string" ? getTopicNames(courseId) : [],
-  ]);
+  const [course, dailyLimit, materials, study, topicNames, developer] =
+    await Promise.all([
+      getCourse(courseId),
+      getDailyLimitStatus(),
+      getMaterialList(courseId),
+      getStudyState(courseId),
+      typeof topic === "string" ? getTopicNames(courseId) : [],
+      isDeveloper(),
+    ]);
   if (!course) notFound();
   const chat = newChat(course.id);
   const topicMessage = topicMessageFor(topicNames, topic);
@@ -83,7 +85,7 @@ export default async function NewChatPage({
         />
       }
       dailyLimit={dailyLimit}
-      showDetails={!isProductionDeployment()}
+      showDetails={developer}
     />
   );
 }

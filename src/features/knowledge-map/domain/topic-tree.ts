@@ -4,6 +4,7 @@
  * learned as a block; every live KC sits in exactly one Topic, and the tree
  * is at most two levels deep. Pure code.
  */
+import { cutText } from "@/lib/cut-text";
 
 export const MAX_TOPIC_NAME = 80;
 const MAX_CENTRAL_QUESTION = 500;
@@ -170,7 +171,7 @@ export function planTopicTree({
   const plan: PlannedTopic[] = [];
   const visit = (node: Node, parent: number | null) => {
     const fallback = materialOf.get(node.kcs[0] ?? "") ?? "Topic";
-    const name = node.topic.name.trim().slice(0, MAX_TOPIC_NAME) || fallback;
+    const name = cutText(node.topic.name.trim(), MAX_TOPIC_NAME) || fallback;
     const own = node.kcs.length > 0;
     const index = plan.length;
     plan.push({
@@ -178,7 +179,7 @@ export function planTopicTree({
       parent,
       name,
       centralQuestion: own
-        ? node.topic.centralQuestion.trim().slice(0, MAX_CENTRAL_QUESTION) ||
+        ? cutText(node.topic.centralQuestion.trim(), MAX_CENTRAL_QUESTION) ||
           name
         : null,
       kcs: node.kcs,
