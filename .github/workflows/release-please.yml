@@ -4,8 +4,10 @@ name: Release
 # release; then production is migrated first and deployed second, both behind
 # the maintainer's approval of the database-production environment (ADR 0030).
 # A release made with GITHUB_TOKEN triggers no `release` workflow, so the
-# migration and the deploy live here, gated on release_created. After a
-# failure use "Re-run failed jobs": "Re-run all jobs" asks release-please
+# migration and the deploy live here, gated on release_created. The release
+# PR is opened with a GitHub App token for the same reason: a PR opened with
+# GITHUB_TOKEN triggers no workflows, so its CI would wait at "action_required".
+# After a failure use "Re-run failed jobs": "Re-run all jobs" asks release-please
 # again, finds no new release, and skips both.
 
 on:
@@ -24,9 +26,24 @@ jobs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
+      - name: Check the release app secrets
+        env:
+          APP_ID: ${{ secrets.RELEASE_APP_ID }}
+          APP_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "$APP_ID" ] || [ -z "$APP_KEY" ]; then
+            echo "::error::Secrets RELEASE_APP_ID and RELEASE_APP_PRIVATE_KEY are missing. Create the GitHub App and add them (setup: docs/agents/pull-requests.md, section Release app)."
+            exit 1
+          fi
+      - id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
       - id: release
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
+          token: ${{ steps.app-token.outputs.token }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 

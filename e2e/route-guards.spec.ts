@@ -33,6 +33,8 @@ test.describe("signed out", () => {
 
 test("an invalid email link shows the link error page", async ({ page }) => {
   await page.goto(`/auth/confirm?token_hash=${randomUUID()}&type=email`);
+  // The link only shows Continue; the token is checked on its POST.
+  await page.getByRole("button", { name: "Continue" }).click();
 
   await expect(page).toHaveURL("/auth/error");
   await expect(

@@ -13,6 +13,8 @@ A spec has two halves. The **top half**, down to `Try it`, is the user's: what t
 
 1. **Collect what is settled.** Take the decisions from the conversation and the parent issue, if any. Read only the code they touch, use the words from `GLOSSARY.md`, and follow the ADRs in that area. When a decision about what a Student sees or can do, what their data means or what the app costs to run is missing, ask about that one decision. Settle every other missing decision yourself, with the simplest option that works.
 
+   For a fix to a tutoring or map-build problem, name the general cause first, and test the fix on differently shaped material (another subject, kind of material or layout). A fix that exists only because of one Course or case, and is no structural change, is not specified: it stays an [observation](../../../docs/agents/issue-tracker.md) with one more **Seen on** line when the problem returns. Why: a rule per special case does not scale, see [Any material](../../../docs/features/knowledge-map.md).
+
 2. **Verify external facts now.** When the spec depends on how a provider or library behaves, check it before the build, within [the live AI rules](../../../docs/agents/live-ai.md), and write what you verified, with the date, into `docs/agents/notes/`.
 
 3. **Cut the scope.** List everything the spec would build beyond what was asked: extra states, retries, concurrency guards, caches, polish, data no feature reads yet. Defer each item unless the change breaks without it, and give it a line in `Not building`, where the user can pull it back in. Storing or duplicating data, and adding a dependency, need an explicit yes even when requested.
@@ -38,7 +40,7 @@ A spec has two halves. The **top half**, down to `Try it`, is the user's: what t
 
 ## Goal
 
-Two or three sentences: what is different after this ships, for the Student or the codebase, and which part of which parent issue it is.
+Two or three sentences: what is different after this ships, for the Student or the codebase, and which part of which parent issue it is. For a tutoring or map-build fix, it states the general cause.
 
 ## Behaviour
 

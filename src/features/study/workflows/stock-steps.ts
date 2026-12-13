@@ -12,7 +12,7 @@ import {
   planTopicStock,
   type PlannedProblem,
 } from "@/features/study/domain/problem-stock";
-import { utcDay } from "@/features/study/domain/replay";
+import { localDay } from "@/lib/time-zone";
 import {
   loadReservedChunks,
   withoutReserved,
@@ -204,7 +204,7 @@ async function dueKcs(
       kcId: id,
       nextReview: recall.get(id)?.nextReview ?? null,
     })),
-    utcDay(now),
+    localDay(now),
   );
 }
 

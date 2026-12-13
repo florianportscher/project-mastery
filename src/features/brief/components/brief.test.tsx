@@ -90,3 +90,45 @@ test("an empty reply says so and offers Retry", async () => {
   ).toBeTruthy();
   expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
 });
+
+test("after a reload, a Student message without a reply says so, and Retry answers it", async () => {
+  const fetchMock = vi.fn().mockResolvedValue(emptyReply());
+  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const asked: BriefWithMessages = {
+    ...brief,
+    messages: [
+      ...brief.messages,
+      {
+        id: "aaaaaaaa-0000-4000-8000-000000000003",
+        role: "user",
+        parts: [{ type: "text", text: "In March." }],
+      },
+    ],
+  };
+  render(
+    <TooltipProvider>
+      <Brief
+        brief={asked}
+        dailyLimit={{ level: "ok", resetsAt: "2026-12-08T00:00:00Z" }}
+      />
+    </TooltipProvider>,
+  );
+
+  expect(screen.getByText("The AI sent no answer. Try again.")).toBeTruthy();
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  });
+
+  const body = JSON.parse(fetchMock.mock.calls[0]![1].body as string) as {
+    message: { id: string };
+  };
+  expect(body.message.id).toBe("aaaaaaaa-0000-4000-8000-000000000003");
+});

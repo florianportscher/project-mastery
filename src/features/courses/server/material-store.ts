@@ -7,6 +7,10 @@ import type {
 import type { ParseStatus } from "@/features/ingestion";
 import { withLease } from "@/features/ingestion/server";
 import { MATERIALS_BUCKET } from "@/lib/supabase/buckets";
+import {
+  INSUFFICIENT_PRIVILEGE,
+  UNIQUE_VIOLATION,
+} from "@/lib/supabase/error-codes";
 import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
 
@@ -135,8 +139,8 @@ export async function insertMaterial(
     storage_path: material.storagePath,
   });
   if (!error) return "ok";
-  if (error.code === "23505") return "duplicate";
-  if (error.code === "42501") return "denied";
+  if (error.code === UNIQUE_VIOLATION) return "duplicate";
+  if (error.code === INSUFFICIENT_PRIVILEGE) return "denied";
   failed("Registering the Material", error);
 }
 

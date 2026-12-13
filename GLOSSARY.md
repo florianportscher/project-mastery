@@ -69,15 +69,15 @@ How much a KC matters for this Student's exam, computed when read from how many 
 _Avoid_: Weight, importance, relevance
 
 **Attempt**:
-The evidence for one KC from one Question, in a Chat or a Mock exam: whether the Student got it right and how much help they needed. The log of attempts is the only stored learning state. A KC's first UTC day with an Attempt teaches it; on each later day its first Attempt is a Review.
+The evidence for one KC from one Question, in a Chat or a Mock exam: whether the Student got it right and how much help they needed. The log of attempts is the only stored learning state. A KC's first local day with an Attempt teaches it; on each later day its first Attempt is a Review.
 _Avoid_: Answer, result, score
 
 **Review**:
-A due KC's first Attempt of a later UTC day, which schedules its next one further out when the Student remembers it. Due Reviews come first in the Ranking.
+A due KC's first Attempt of a later local day, which schedules its next one further out when the Student remembers it. Due Reviews come first in the Ranking.
 _Avoid_: Revision, repetition, quiz
 
 **Recall band**:
-What the Student sees of a KC, from its recall at the end of the current UTC day: _new_ (not taught), _strong_ (at or above the goal's retention), _fading_ (0.7 or more) or _weak_ (below 0.7).
+What the Student sees of a KC, from its recall at the end of the current local day: _new_ (not taught), _strong_ (at or above the goal's retention), _fading_ (0.7 or more) or _weak_ (below 0.7).
 _Avoid_: KC state, mastery level, status
 
 **Ranking**:
@@ -121,8 +121,16 @@ The pane beside a Chat that shows a Material's own pages, at a Reading section o
 _Avoid_: Viewer, reader, side panel
 
 **Study session**:
-One sitting of study with a start and an end: a Chat, or a Mock exam. Every Chat is one kind of session, ended by the Student, a Session rating or 2 idle hours, and then closed by one model call that writes its notes. A Chat's session has a length the Student chose on the Today card, or none (Open), and a shape the AI follows: an opening with a goal and a plan, teaching one idea at a time with a small task each, a task combining them once a few stand, and a short final check of at most four parts with a recap.
+One sitting of study with a start and an end: a Chat, or a Mock exam. Every Chat is one kind of session, ended by the Student, a Session rating or 2 idle hours, and then closed by one model call that writes its notes. A Chat's session has a length the Student chose on the Today card, or none (Open), and a shape the AI follows: an opening with a goal and a plan, teaching one idea at a time with a small task each, a task combining them once a few stand, and a short final check of at most four parts with a recap. It serves two purposes, Encoding and Consolidation.
 _Avoid_: Lesson, sitting, session alone when a Chat is meant
+
+**Encoding**:
+The Student building a new idea into what they already know: the AI's explanation, docked onto their prior knowledge, and the Student's first, light use of the idea right after it. A purpose within a Study session, never a mode or a stage of one. The Student never sees the word.
+_Avoid_: Teaching phase, explain mode, input
+
+**Consolidation**:
+Keeping what was understood and being able to use it: recalling and applying it later in the session and on later days, at growing gaps, without help and in the exam's form. Questions, Problems, Reviews and the final check serve it. A purpose within a Study session, never a mode or a stage of one. The Student never sees the word.
+_Avoid_: Practice phase, drill, memorisation
 
 **Session rating**:
 The Student's verdict on a Study session at its close: 1 to 5, with an optional short note.

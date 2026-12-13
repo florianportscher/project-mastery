@@ -8,6 +8,10 @@ import { missingPages, overlayPages } from "@/features/ingestion/domain/pages";
 import type { PageSkip } from "@/features/ingestion/types";
 import { openMaterialPdf } from "@/features/ingestion/workflows/page-images";
 import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  FOREIGN_KEY_VIOLATION,
+  UNIQUE_VIOLATION,
+} from "@/lib/supabase/error-codes";
 import { failed } from "@/lib/supabase/failed";
 import type { AdminSupabase } from "@/lib/supabase/types";
 
@@ -19,12 +23,6 @@ import type { AdminSupabase } from "@/lib/supabase/types";
  * heartbeat, and does nothing when it is gone. The page reads are in
  * `read-pages.ts`.
  */
-
-/** Postgres error code of a row that points at a deleted parent. */
-const FOREIGN_KEY_VIOLATION = "23503";
-
-/** Postgres error code of a row that is there already. */
-const UNIQUE_VIOLATION = "23505";
 
 export const PAGES_PER_STEP = 4 * PAGES_PER_BATCH;
 

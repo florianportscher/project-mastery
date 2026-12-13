@@ -1,4 +1,9 @@
 import { randomUUID } from "node:crypto";
+import {
+  FOREIGN_KEY_VIOLATION,
+  INSUFFICIENT_PRIVILEGE,
+  UNIQUE_VIOLATION,
+} from "./error-codes";
 import { fakeStorage } from "./testing-storage";
 
 /**
@@ -251,14 +256,14 @@ export function fakeSupabase<Table extends string>(
             !rowsOf(referenced as Table).some((other) => other.id === value)
           ) {
             return failure(
-              "23503",
+              FOREIGN_KEY_VIOLATION,
               `insert or update on table "${table}" violates foreign key constraint "${table}_${column}_fkey"`,
             );
           }
         }
         if (!visible(table, row)) {
           return failure(
-            "42501",
+            INSUFFICIENT_PRIVILEGE,
             `new row violates row-level security policy for table "${table}"`,
           );
         }
@@ -269,7 +274,7 @@ export function fakeSupabase<Table extends string>(
           )
         ) {
           return failure(
-            "23505",
+            UNIQUE_VIOLATION,
             `duplicate key value violates unique constraint "${table}_pkey"`,
           );
         }

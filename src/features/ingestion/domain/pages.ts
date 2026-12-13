@@ -39,17 +39,40 @@ function collapse(text: string): string {
 
 /**
  * The 1-based numbers of the pages that are slide overlays: a page whose
- * collapsed text is non-empty and is the start of the next page's text, so
- * the next page shows everything it does and more.
+ * collapsed text is non-empty and is the start of a longer text on
+ * the next page, so that page shows everything it does and more. Equal text
+ * layers, such as a stamp on each scan, are each read.
  */
 export function overlayPages(texts: readonly string[]): number[] {
   const collapsed = texts.map(collapse);
   return collapsed.flatMap((text, index) => {
     const next = collapsed[index + 1];
-    return text !== "" && next !== undefined && next.startsWith(text)
+    return text !== "" &&
+      next !== undefined &&
+      next.length > text.length &&
+      next.startsWith(text)
       ? [index + 1]
       : [];
   });
+}
+
+/**
+ * A page's text layer from pdf.js's text items, line ends kept. A NUL
+ * character, which a font with an odd encoding leaves in the layer, is
+ * dropped: the batch call would send it to the model, which may copy it.
+ * (Writes are guarded by `fetchWithoutNul`.)
+ */
+export function textLayer(
+  items: ReadonlyArray<{ str: string; hasEOL: boolean } | object>,
+): string {
+  return items
+    .map((item) =>
+      "str" in item
+        ? `${item.str}${"hasEOL" in item && item.hasEOL ? "\n" : ""}`
+        : "",
+    )
+    .join("")
+    .replaceAll("\0", "");
 }
 
 /** A channel value below this is ink, not paper. */

@@ -30,6 +30,18 @@ test("fills each placeholder at 4 significant figures with its unit, LaTeX brace
   });
 });
 
+test("writes very large and very small values as LaTeX, not e-notation", () => {
+  const big = {
+    charge: { value: 1.602e-19, unit: "C" },
+    avogadro: { value: 6.022e23, unit: null },
+    plain: { value: 1234.5678, unit: null },
+  };
+  expect(fillPlaceholders("{{charge}} {{avogadro}} {{plain}}", big)).toEqual({
+    ok: true,
+    text: String.raw`$1.602 \times 10^{-19}$ C $6.022 \times 10^{23}$ 1235`,
+  });
+});
+
 test("an unknown, non-numeric or malformed placeholder is an error", () => {
   expect(fillPlaceholders("{{speed}} and {{matrix}}", values)).toMatchObject({
     ok: false,

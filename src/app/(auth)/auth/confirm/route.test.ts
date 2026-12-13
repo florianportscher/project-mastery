@@ -3,17 +3,22 @@ import { NextRequest } from "next/server";
 import { expect, test, vi } from "vitest";
 
 const confirmEmailLink = vi.fn();
-vi.mock("@/features/auth/server", () => ({ confirmEmailLink }));
+const emailLinkPage = vi.fn();
+vi.mock("@/features/auth/server", () => ({ confirmEmailLink, emailLinkPage }));
 
-const { GET } = await import("./route");
+const { GET, POST } = await import("./route");
 
-test("GET hands the email link's request to confirmEmailLink", async () => {
+test("GET shows the page with Continue and POST confirms the link", async () => {
   const request = new NextRequest(
     "http://localhost:3000/auth/confirm?token_hash=abc&type=email",
   );
-  const response = new Response(null, { status: 307 });
-  confirmEmailLink.mockResolvedValue(response);
+  const page = new Response("page");
+  const signedIn = new Response(null, { status: 303 });
+  emailLinkPage.mockReturnValue(page);
+  confirmEmailLink.mockResolvedValue(signedIn);
 
-  await expect(GET(request)).resolves.toBe(response);
+  expect(GET(request)).toBe(page);
+  await expect(POST(request)).resolves.toBe(signedIn);
+  expect(emailLinkPage).toHaveBeenCalledWith(request);
   expect(confirmEmailLink).toHaveBeenCalledWith(request);
 });

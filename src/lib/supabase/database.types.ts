@@ -1805,7 +1805,6 @@ export type Database = {
       };
       questions: {
         Row: {
-          answer_message_id: string | null;
           answer_text: string | null;
           answered_at: string | null;
           asked_at: string;
@@ -1820,7 +1819,6 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
-          answer_message_id?: string | null;
           answer_text?: string | null;
           answered_at?: string | null;
           asked_at?: string;
@@ -1834,7 +1832,6 @@ export type Database = {
           session_id: string;
         };
         Update: {
-          answer_message_id?: string | null;
           answer_text?: string | null;
           answered_at?: string | null;
           asked_at?: string;
@@ -1848,13 +1845,6 @@ export type Database = {
           session_id?: string;
         };
         Relationships: [
-          {
-            foreignKeyName: "questions_answer_message_id_fkey";
-            columns: ["answer_message_id"];
-            isOneToOne: false;
-            referencedRelation: "chat_messages";
-            referencedColumns: ["id"];
-          },
           {
             foreignKeyName: "questions_exercise_id_fkey";
             columns: ["exercise_id"];

@@ -247,13 +247,12 @@ async function newestChatQuestion(supabase: Supabase, chatId: string) {
 async function storeAnswer(
   supabase: Supabase,
   questionId: string,
-  answer: { messageId: string; text: string },
+  answer: { text: string },
 ): Promise<boolean> {
   const { data, error } = await supabase
     .from("questions")
     .update({
       answer_text: answer.text || null,
-      answer_message_id: answer.messageId,
       answered_at: new Date().toISOString(),
     })
     .eq("id", questionId)
@@ -265,14 +264,14 @@ async function storeAnswer(
 }
 
 /**
- * Records the Student's Chat message `messageId` that sends a photo, or
+ * Records the Student's Chat message that sends a photo, or
  * another attached Material, as the answer to the whole open Question.
  * Nothing is stored when there is no open, unanswered Question.
  */
 export async function recordAnswer(
   supabase: Supabase,
   chatId: string,
-  answer: { messageId: string; text: string },
+  answer: { text: string },
 ): Promise<void> {
   const newest = await newestChatQuestion(supabase, chatId);
   if (!newest || newest.answered_at !== null || newest.graded_at !== null) {
@@ -372,15 +371,14 @@ export async function recordMove(
 }
 
 /**
- * Stores a Submit: the Question's answer, as the message `messageId` and its
- * text, and each part's answer, an empty field as null. False, storing
+ * Stores a Submit: the Question's answer text, and each part's answer, an
+ * empty field as null. False, storing
  * nothing, when the Question was answered or graded in the meantime.
  */
 export async function submitAnswer(
   supabase: Supabase,
   answer: {
     questionId: string;
-    messageId: string;
     text: string;
     parts: PartAnswer[];
   },

@@ -1,4 +1,5 @@
 import "server-only";
+import { getExamFacts } from "@/features/brief/server";
 import {
   replayCourse,
   type AttemptHelp,
@@ -54,9 +55,33 @@ export async function loadRecall(
   courseId: string,
   facts: { examDate: string | null; goal: Goal },
   now: Date,
+  timeZone?: string,
 ): Promise<Map<string, KcRecall>> {
   const attempts = await loadCourseAttempts(supabase, courseId);
-  return replayCourse(attempts, { ...facts, now });
+  return replayCourse(attempts, { ...facts, now, timeZone });
+}
+
+/**
+ * The Course's exam facts, its attempts and their recall at `now`, for the
+ * pages that show both.
+ */
+export async function loadCourseReplay(
+  supabase: Supabase,
+  courseId: string,
+  now: Date,
+  timeZone: string,
+) {
+  const [exam, attempts] = await Promise.all([
+    getExamFacts(supabase, courseId),
+    loadCourseAttempts(supabase, courseId),
+  ]);
+  const recall = replayCourse(attempts, {
+    examDate: exam.examDate,
+    goal: exam.goal,
+    now,
+    timeZone,
+  });
+  return { exam, attempts, recall };
 }
 
 /**

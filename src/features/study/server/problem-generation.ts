@@ -3,6 +3,7 @@ import { start } from "workflow/api";
 import { loadStudy } from "@/features/study/server/study-state";
 import { generateProblems } from "@/features/study/workflows/generate-problems";
 import type { Supabase } from "@/lib/supabase/types";
+import { getTimeZone } from "@/lib/time-zone-server";
 
 /**
  * After a Study session ended, starts generating the Course's review stock
@@ -15,7 +16,12 @@ export async function queueSessionEndGeneration(
 ): Promise<void> {
   let topicId: string | null = null;
   try {
-    const { ranked } = await loadStudy(supabase, courseId, new Date());
+    const { ranked } = await loadStudy(
+      supabase,
+      courseId,
+      new Date(),
+      await getTimeZone(),
+    );
     const next = ranked.find((item) => item.kind === "topic");
     topicId = next?.topicId ?? null;
   } catch (error) {
