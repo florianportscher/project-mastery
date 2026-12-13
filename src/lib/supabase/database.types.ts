@@ -73,28 +73,49 @@ export type Database = {
       answers: {
         Row: {
           choice: number | null;
+          corrected_judgement: Json | null;
+          correction: string | null;
           course_id: string;
           created_at: string;
+          help: Json | null;
           id: string;
+          judgement: Json | null;
           owner: string;
+          photos: Json | null;
+          read: string | null;
           task_id: string;
+          text: string | null;
         };
         ComputedFields: never;
         Insert: {
           choice?: number | null;
+          corrected_judgement?: Json | null;
+          correction?: string | null;
           course_id: string;
           created_at?: string;
+          help?: Json | null;
           id?: string;
+          judgement?: Json | null;
           owner?: string;
+          photos?: Json | null;
+          read?: string | null;
           task_id: string;
+          text?: string | null;
         };
         Update: {
           choice?: number | null;
+          corrected_judgement?: Json | null;
+          correction?: string | null;
           course_id?: string;
           created_at?: string;
+          help?: Json | null;
           id?: string;
+          judgement?: Json | null;
           owner?: string;
+          photos?: Json | null;
+          read?: string | null;
           task_id?: string;
+          text?: string | null;
         };
         Relationships: [
           {
@@ -2039,6 +2060,68 @@ export type Database = {
           },
         ];
       };
+      results: {
+        Row: {
+          answer_id: string;
+          course_id: string;
+          created_at: string;
+          day: string;
+          disputed: boolean;
+          id: string;
+          kc_id: string;
+          mistake: string | null;
+          owner: string;
+          verdict: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          answer_id: string;
+          course_id: string;
+          created_at?: string;
+          day: string;
+          disputed?: boolean;
+          id?: string;
+          kc_id: string;
+          mistake?: string | null;
+          owner?: string;
+          verdict: string;
+        };
+        Update: {
+          answer_id?: string;
+          course_id?: string;
+          created_at?: string;
+          day?: string;
+          disputed?: boolean;
+          id?: string;
+          kc_id?: string;
+          mistake?: string | null;
+          owner?: string;
+          verdict?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "results_answer_id_course_id_fkey";
+            columns: ["answer_id", "course_id"];
+            isOneToOne: false;
+            referencedRelation: "answers";
+            referencedColumns: ["id", "course_id"];
+          },
+          {
+            foreignKeyName: "results_kc_id_fkey";
+            columns: ["kc_id"];
+            isOneToOne: false;
+            referencedRelation: "kcs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "results_owner_fkey";
+            columns: ["owner"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       sessions: {
         Row: {
           chapter_id: string | null;
@@ -2227,11 +2310,16 @@ export type Database = {
           correct_choice: number | null;
           course_id: string;
           created_at: string;
+          exercise_id: string | null;
+          final_answers: Json | null;
           id: string;
           kind: string;
           owner: string;
+          pictures: Json | null;
           session_id: string | null;
+          solution: string | null;
           statement: string;
+          steps: Json | null;
         };
         ComputedFields: never;
         Insert: {
@@ -2239,22 +2327,32 @@ export type Database = {
           correct_choice?: number | null;
           course_id: string;
           created_at?: string;
+          exercise_id?: string | null;
+          final_answers?: Json | null;
           id?: string;
           kind: string;
           owner?: string;
+          pictures?: Json | null;
           session_id?: string | null;
+          solution?: string | null;
           statement: string;
+          steps?: Json | null;
         };
         Update: {
           choices?: Json | null;
           correct_choice?: number | null;
           course_id?: string;
           created_at?: string;
+          exercise_id?: string | null;
+          final_answers?: Json | null;
           id?: string;
           kind?: string;
           owner?: string;
+          pictures?: Json | null;
           session_id?: string | null;
+          solution?: string | null;
           statement?: string;
+          steps?: Json | null;
         };
         Relationships: [
           {
@@ -2262,6 +2360,13 @@ export type Database = {
             columns: ["course_id"];
             isOneToOne: false;
             referencedRelation: "courses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "tasks_exercise_id_fkey";
+            columns: ["exercise_id"];
+            isOneToOne: false;
+            referencedRelation: "exercises";
             referencedColumns: ["id"];
           },
           {

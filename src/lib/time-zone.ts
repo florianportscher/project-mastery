@@ -51,6 +51,22 @@ export function localDay(
   return `${pad(p.year, 4)}-${pad(p.month, 2)}-${pad(p.day, 2)}`;
 }
 
+const DAY_MS = 86_400_000;
+
+/** The calendar date `days` after a YYYY-MM-DD date. */
+export function addDays(day: string, days: number): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS)
+    .toISOString()
+    .slice(0, 10);
+}
+
+/** How many days lie from one YYYY-MM-DD date to another. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round(
+    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS,
+  );
+}
+
 /** The instant a calendar date starts at in a time zone (its local midnight). */
 export function localDayStart(day: string, timeZone: string = UTC): Date {
   const wall = Date.parse(`${day}T00:00:00Z`);

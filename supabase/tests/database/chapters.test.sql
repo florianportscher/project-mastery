@@ -110,10 +110,13 @@ reset role;
 
 delete from public.courses where id = 'aaaaaaaa-0000-0000-0000-000000000001';
 
+-- Filtered as a whole: the local database may hold other checkouts' rows.
 select is_empty(
-  $$select id from public.chapters union all select chapter_id from public.chapter_kcs
-    union all select id from public.sessions union all select task_id from public.answers
-    union all select id from public.tasks where course_id = 'aaaaaaaa-0000-0000-0000-000000000001'$$,
+  $$select * from (
+      select course_id from public.chapters union all select course_id from public.chapter_kcs
+      union all select course_id from public.sessions union all select course_id from public.answers
+      union all select course_id from public.tasks
+    ) rows where course_id = 'aaaaaaaa-0000-0000-0000-000000000001'$$,
   'it goes with its Course');
 
 select * from finish();
