@@ -28,6 +28,8 @@ const brief: BriefWithMessages = {
     openBook: null,
     formulaSheet: null,
     calculator: null,
+    similarity: null,
+    goalShare: null,
     scopeConfirmed: false,
   },
   notes: null,

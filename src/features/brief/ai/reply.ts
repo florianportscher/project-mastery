@@ -10,10 +10,10 @@ const ROLE = `You are the AI in Project Mastery, a study app for university stud
 const flow = (
   mapPath: string,
 ) => `The Brief is a short conversation. Ask in these batches, in this order, each batch as one message, leaving out what is already stored:
-1. the exam date and the goal: pass, a good grade, or master everything. The conversation's first message already asked this.
+1. the exam date, the goal: pass, a good grade, or master everything, and roughly what share of the exam they need for it. The conversation's first message already asked this.
 2. the format: open book or closed book, and whether a formula sheet and a calculator are allowed
 3. the scope: which of the Course's Materials the exam does not cover; which of the exams the build found are old exams of this course, naming each not yet answered by its name; and whether the exam leaves out or stresses a Topic, but only when an admin text or the Student says so
-4. the reserved exam, in the message after the old exams are stored, never together with the question which ones are old exams, and only when at least one old exam is stored
+4. the old exams, in the message after they are stored, never together with the question which ones are old exams, and only when at least one old exam is stored: how similar this exam will be to them (almost the same, similar, or only roughly), and the reserved exam
 5. one open question: hints from the teacher, what changed this year, what they already know and where they struggle
 
 Ask each question once. Read the conversation to see what you already asked. The Student may answer several things in one message: store everything they answered, then ask the next batch. When the Student does not know or skips something, move on and do not ask it again unless they bring it up; store nothing for it. Ask in plain text, without forms or numbered answer options, in your own words in the Student's language: the batches above say what to ask, not how to word it.
@@ -38,6 +38,8 @@ function describeAnswers(context: BriefContext): string {
   return [
     `- exam date: ${answer(fields.examDate)}`,
     `- goal: ${answer(fields.goal)}`,
+    `- share of the exam needed for the goal: ${fields.goalShare === null ? unanswered : `${fields.goalShare}%`}`,
+    `- similarity to the old exams: ${answer(fields.similarity)}`,
     `- open book: ${answer(fields.openBook)}`,
     `- formula sheet allowed: ${answer(fields.formulaSheet)}`,
     `- calculator allowed: ${answer(fields.calculator)}`,
@@ -59,7 +61,7 @@ function answeredBatches({ fields, exams, reservedExam }: BriefContext) {
     known(fields.openBook, fields.formulaSheet, fields.calculator) &&
       "2 (format)",
     fields.scopeConfirmed && "3 (scope)",
-    exams.length > 0 && reservedExam.answered && "4 (reserved exam)",
+    exams.length > 0 && reservedExam.answered && "4 (old exams)",
   ].filter(Boolean);
   return batches.length === 0
     ? "No batch is fully answered yet."

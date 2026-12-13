@@ -57,6 +57,23 @@ describe("a tool result", () => {
     );
   });
 
+  test("saveBrief stores the similarity and the share, and null for either changes nothing", async () => {
+    seedBrief();
+    useMockModels({
+      brief: toolModel("saveBrief", { similarity: "same", goalShare: 40 }),
+    });
+    await send({ courseId: COURSE, message: userMessage("…") });
+    useMockModels({
+      brief: toolModel("saveBrief", { similarity: null, goalShare: null }),
+    });
+    await send({ courseId: COURSE, message: userMessage("…") });
+
+    expect(db.tables.briefs[0]).toMatchObject({
+      similarity: "same",
+      goal_share: 40,
+    });
+  });
+
   test("saveBrief stores the reserved exams, or none, and names an id that is no old exam", async () => {
     seedBrief();
     foundExam(KLAUSUR_2023).confirmed = true;

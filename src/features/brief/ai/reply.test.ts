@@ -12,6 +12,8 @@ const context: BriefContext = {
     openBook: null,
     formulaSheet: null,
     calculator: null,
+    similarity: null,
+    goalShare: null,
     scopeConfirmed: false,
   },
   notes: null,
@@ -32,7 +34,7 @@ describe("briefReplySettings", () => {
       "/courses/course-1/map",
     );
     const order = ["1. the exam date", "2. the format", "3. the scope"]
-      .concat(["4. the reserved exam", "5. one open question"])
+      .concat(["4. the old exams", "5. one open question"])
       .map((batch) => instructions.indexOf(batch));
     expect(order.every((at, i) => at >= 0 && at > (order[i - 1] ?? -1))).toBe(
       true,

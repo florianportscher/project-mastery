@@ -32,6 +32,25 @@ const batchUnitSchema = z.object({
     ),
 });
 
+const pictureSchema = z.object({
+  pageNumber: z.number().int().describe("The page the picture is on."),
+  description: z
+    .string()
+    .describe(
+      "What the picture shows, in a few words, in the page's language.",
+    ),
+  box: z
+    .object({
+      left: z.number().int(),
+      top: z.number().int(),
+      right: z.number().int(),
+      bottom: z.number().int(),
+    })
+    .describe(
+      "The smallest rectangle that holds the whole picture with its labels, axis titles, axis numbers and legend, in whole numbers from 0 to 1000: left and right relative to the page's width, top and bottom relative to the page's height, 0,0 at the page's top-left corner.",
+    ),
+});
+
 export const batchResultSchema = z.object({
   language: z
     .string()
@@ -53,6 +72,11 @@ export const batchResultSchema = z.object({
     )
     .describe(
       "Every page of the batch that has no unit, with the reason nothing_to_learn: a page with nothing to learn or practise, such as decoration, a picture without information, a repeated course header, a title page, a table of contents, an index or a reference list. A page with units is not listed. Empty when every page has units.",
+    ),
+  pictures: z
+    .array(pictureSchema)
+    .describe(
+      "Every plot, chart, diagram, drawing or photo on these pages that carries content, with its page and box. Empty when there is none.",
     ),
 });
 
@@ -78,6 +102,7 @@ const BATCH_INSTRUCTIONS = `You transcribe consecutive pages of a Student's cour
 - Do not transcribe running headers, footers, page numbers or logos. A page with nothing to learn or practise (decoration, a picture without information, a repeated course header, a title page, a table of contents, an index, a reference list) is not transcribed: it has no units, list it in skippedPages. Every page of the batch either has units or is listed there.
 - Give each unit the page it starts on and the page it ends on. A unit may run over several of these pages.
 - When the context unit from before these pages is given, do not transcribe it again. Mark the first unit when it starts mid-way and goes on from before these pages, and the last unit when it is cut off at the end of the last page.
+- pictures: every plot, chart, diagram, drawing or photo that carries content gets an entry with its page, a short description and its box; logos, decoration, tables and text boxes get none. The box holds the whole picture: its labels, axis titles, axis numbers, legend and the dimensions or annotations that belong to it, but not the surrounding text.
 - language: the language these pages are written in, as an English name.
 - notes: notation and conventions on these pages that differ from the usual ones and that a reader of one passage needs. Never their structure, headings or numbering. Empty when there are none.`;
 

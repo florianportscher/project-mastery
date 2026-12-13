@@ -133,6 +133,8 @@ function createDb() {
         const brief = ownBrief(tables.briefs, args.course_id);
         if (!brief) return false;
         Object.assign(brief, args.fields);
+        if (args.similarity) brief.similarity = args.similarity;
+        if (args.goal_share) brief.goal_share = args.goal_share;
         const exams = args.exam_ids as string[] | undefined;
         const asked = (args.asked_exam_ids ?? []) as string[];
         if (exams) {
@@ -210,6 +212,8 @@ function createDb() {
         open_book: null,
         formula_sheet: null,
         calculator: null,
+        similarity: null,
+        goal_share: null,
         scope_confirmed: false,
         notes: null,
       }),

@@ -8,6 +8,10 @@ export type BriefFields = {
   openBook: boolean | null;
   formulaSheet: boolean | null;
   calculator: boolean | null;
+  /** How similar the exam will be to the old exams; null for "don't know". */
+  similarity: "same" | "similar" | "rough" | null;
+  /** The share of the exam, 1 to 100 percent, the goal needs; null for "don't know". */
+  goalShare: number | null;
   /**
    * Whether the Student answered the scope step: the excluded Materials, the
    * old exams and the exam scope.

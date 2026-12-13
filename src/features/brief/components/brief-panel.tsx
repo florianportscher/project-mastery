@@ -89,6 +89,11 @@ export function BriefPanel({
               <li key={exam.id}>{exam.name}</li>
             ))}
           </ul>
+          {brief.fields.similarity && (
+            <p className="text-sm text-muted-foreground">
+              This exam: {SIMILARITY[brief.fields.similarity]}
+            </p>
+          )}
         </Section>
       )}
       {brief.examScopes.length > 0 && (
@@ -125,6 +130,12 @@ export function BriefPanel({
   );
 }
 
+const SIMILARITY = {
+  same: "almost the same",
+  similar: "similar",
+  rough: "only roughly alike",
+} as const;
+
 function ExamFacts({
   fields,
   reservedExams,
@@ -138,7 +149,13 @@ function ExamFacts({
       fields.examDate &&
         dayFormat.format(new Date(`${fields.examDate}T00:00Z`)),
     ],
-    ["Goal", fields.goal && goalLabel(fields.goal)],
+    [
+      "Goal",
+      fields.goal &&
+        (fields.goalShare === null
+          ? goalLabel(fields.goal)
+          : `${goalLabel(fields.goal)}, about ${fields.goalShare}% of the exam`),
+    ],
     [
       "Aids",
       fields.openBook === null &&

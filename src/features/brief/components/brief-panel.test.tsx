@@ -12,6 +12,8 @@ const brief: Props["brief"] = {
     openBook: null,
     formulaSheet: null,
     calculator: null,
+    similarity: null,
+    goalShare: null,
     scopeConfirmed: false,
   },
   notes: null,
@@ -72,6 +74,8 @@ describe("BriefPanel", () => {
           openBook: false,
           formulaSheet: true,
           calculator: true,
+          similarity: "same",
+          goalShare: 40,
           scopeConfirmed: true,
         },
       },
@@ -81,7 +85,7 @@ describe("BriefPanel", () => {
     const value = (label: string) =>
       within(exam).getByText(label).nextElementSibling?.textContent;
     expect(value("Date")).toBe("Dec 3, 2026");
-    expect(value("Goal")).toBe("A good grade");
+    expect(value("Goal")).toBe("A good grade, about 40% of the exam");
     expect(value("Aids")).toBe("Formula sheet, Calculator");
     expect(within(exam).queryByText("Open book")).toBeNull();
     expect(within(exam).queryByText("Not set")).toBeNull();

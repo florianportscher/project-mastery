@@ -186,6 +186,8 @@ type FieldsRow = Pick<
   | "open_book"
   | "formula_sheet"
   | "calculator"
+  | "similarity"
+  | "goal_share"
   | "scope_confirmed"
 >;
 
@@ -196,6 +198,8 @@ function toFields(row: FieldsRow): BriefFields {
     openBook: row.open_book,
     formulaSheet: row.formula_sheet,
     calculator: row.calculator,
+    similarity: row.similarity as BriefFields["similarity"],
+    goalShare: row.goal_share,
     scopeConfirmed: row.scope_confirmed,
   };
 }
@@ -212,7 +216,7 @@ export async function loadFields(
   const { data, error } = await supabase
     .from("briefs")
     .select(
-      "exam_date, goal, open_book, formula_sheet, calculator, scope_confirmed",
+      "exam_date, goal, open_book, formula_sheet, calculator, similarity, goal_share, scope_confirmed",
     )
     .eq("course_id", courseId)
     .maybeSingle();
@@ -225,7 +229,7 @@ export async function loadBrief(supabase: Supabase, courseId: string) {
   const { data, error } = await supabase
     .from("briefs")
     .select(
-      "exam_date, goal, open_book, formula_sheet, calculator, scope_confirmed, notes, notes_updated_at, reserved_exam_answered",
+      "exam_date, goal, open_book, formula_sheet, calculator, similarity, goal_share, scope_confirmed, notes, notes_updated_at, reserved_exam_answered",
     )
     .eq("course_id", courseId)
     .maybeSingle();
@@ -366,7 +370,8 @@ export type BriefFieldsUpdate = Pick<
  * Course's confirmed old exams (others that were, or that are among
  * `askedExamIds`, become rejected) and `language` the Course language,
  * marking the exams among `askedExamIds` asked, and `reservedExamIds` the
- * reserved exams (only confirmed ones count). All or nothing, in one
+ * reserved exams (only confirmed ones count), and stores `similarity` and
+ * `goalShare` unless null. All or nothing, in one
  * transaction (`save_brief`); throws when it fails.
  */
 export async function saveBrief(
@@ -379,12 +384,16 @@ export async function saveBrief(
     askedExamIds,
     language,
     reservedExamIds,
+    similarity = null,
+    goalShare = null,
   }: {
     excludedMaterialIds: string[] | null;
     examIds: string[] | null;
     askedExamIds: string[];
     language: string | null;
     reservedExamIds: string[] | null;
+    similarity?: BriefFields["similarity"];
+    goalShare?: number | null;
   },
 ): Promise<void> {
   const { data, error } = await supabase.rpc("save_brief", {
@@ -397,6 +406,8 @@ export async function saveBrief(
     }),
     ...(language && { course_language: language }),
     ...(reservedExamIds && { reserved_exam_ids: reservedExamIds }),
+    ...(similarity && { similarity }),
+    ...(goalShare !== null && { goal_share: goalShare }),
   });
   if (error) failed("Saving the Brief", error);
   if (!data) throw new Error("Saving the Brief failed: it does not exist");

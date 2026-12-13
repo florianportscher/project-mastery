@@ -15,6 +15,10 @@ import {
 } from "@/features/ingestion/domain/page-batches";
 import { noPageReadReason } from "@/features/ingestion/domain/parse-failure";
 import { noPageRead } from "@/features/ingestion/domain/pages";
+import {
+  picturesOnPage,
+  type PagePicture,
+} from "@/features/ingestion/domain/pictures";
 import { pageSource } from "@/features/ingestion/workflows/page-images";
 import {
   loadMaterial,
@@ -182,7 +186,8 @@ async function readBatch(
     if (!uncovered.has(pageNumber)) {
       const units = onPages.get(pageNumber) ?? [];
       const { language, notes } = answer;
-      pages.push({ pageNumber, units, language, notes });
+      const pictures = picturesOnPage(answer.pictures, pageNumber);
+      pages.push({ pageNumber, units, pictures, language, notes });
       context = units.at(-1) ?? context;
       continue;
     }
@@ -239,10 +244,14 @@ async function readEach(
 }
 
 /**
- * What an answered batch call says: its units, the pages it skips, and the
- * pages' language and notation.
+ * What an answered batch call says: its units, the pages it skips, the
+ * pictures on its pages, and the pages' language and notation.
  */
-type BatchAnswer = PageAnswer & { units: PageUnit[]; skipped: number[] };
+type BatchAnswer = PageAnswer & {
+  units: PageUnit[];
+  skipped: number[];
+  pictures: Array<PagePicture & { pageNumber: number }>;
+};
 
 /** One batch call of the step's Material (`callBatch`). */
 type PageCall = (
@@ -253,11 +262,12 @@ type PageCall = (
 /** A page's result from an answer of its call alone: every unit on it. */
 function readAlone(
   pageNumber: number,
-  { units, language, notes }: BatchAnswer,
+  { units, pictures, language, notes }: BatchAnswer,
 ) {
   return {
     pageNumber,
     units: unitsOnPages(units, [pageNumber]).get(pageNumber) ?? [],
+    pictures: picturesOnPage(pictures, pageNumber),
     language,
     notes,
   };
@@ -314,6 +324,7 @@ async function callBatch(
       notes: answer.notes,
       units: answer.units,
       skipped: answer.skippedPages.map((page) => page.pageNumber),
+      pictures: answer.pictures,
     };
   } catch (error) {
     return failedCall(error);

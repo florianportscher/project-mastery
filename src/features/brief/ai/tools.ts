@@ -11,6 +11,21 @@ export const saveBriefInputSchema = z.object({
     .enum(["pass", "good_grade", "master_everything"])
     .nullish()
     .describe("What the Student wants from the exam."),
+  goalShare: z
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .nullish()
+    .describe(
+      "Roughly what share of the exam, in percent, the Student needs for their goal, such as 40 for 40%.",
+    ),
+  similarity: z
+    .enum(["same", "similar", "rough"])
+    .nullish()
+    .describe(
+      "How similar the Student expects the exam to be to the old exams: same (almost the same tasks), similar (the same kinds of tasks, other details) or rough (only roughly alike).",
+    ),
   openBook: z.boolean().nullish().describe("Whether the exam is open book."),
   formulaSheet: z
     .boolean()

@@ -136,6 +136,7 @@ function pageModel(answers: Answer[], onCall?: (call: number) => void) {
           language: "English",
           notes: "",
           skippedPages: [],
+          pictures: [],
           ...answer,
         }),
       );

@@ -231,12 +231,14 @@ export type Database = {
           exam_date: string | null;
           formula_sheet: boolean | null;
           goal: string | null;
+          goal_share: number | null;
           notes: string | null;
           notes_updated_at: string | null;
           open_book: boolean | null;
           owner: string;
           reserved_exam_answered: boolean;
           scope_confirmed: boolean;
+          similarity: string | null;
           updated_at: string;
         };
         ComputedFields: never;
@@ -247,12 +249,14 @@ export type Database = {
           exam_date?: string | null;
           formula_sheet?: boolean | null;
           goal?: string | null;
+          goal_share?: number | null;
           notes?: string | null;
           notes_updated_at?: string | null;
           open_book?: boolean | null;
           owner?: string;
           reserved_exam_answered?: boolean;
           scope_confirmed?: boolean;
+          similarity?: string | null;
           updated_at?: string;
         };
         Update: {
@@ -262,12 +266,14 @@ export type Database = {
           exam_date?: string | null;
           formula_sheet?: boolean | null;
           goal?: string | null;
+          goal_share?: number | null;
           notes?: string | null;
           notes_updated_at?: string | null;
           open_book?: boolean | null;
           owner?: string;
           reserved_exam_answered?: boolean;
           scope_confirmed?: boolean;
+          similarity?: string | null;
           updated_at?: string;
         };
         Relationships: [
@@ -1084,6 +1090,7 @@ export type Database = {
           notes: string | null;
           owner: string;
           page_number: number;
+          pictures: Json | null;
           skipped: string | null;
           units: NonNullable<Json>;
         };
@@ -1096,6 +1103,7 @@ export type Database = {
           notes?: string | null;
           owner: string;
           page_number: number;
+          pictures?: Json | null;
           skipped?: string | null;
           units: NonNullable<Json>;
         };
@@ -1107,6 +1115,7 @@ export type Database = {
           notes?: string | null;
           owner?: string;
           page_number?: number;
+          pictures?: Json | null;
           skipped?: string | null;
           units?: NonNullable<Json>;
         };
@@ -2299,7 +2308,9 @@ export type Database = {
           exam_ids?: string[];
           excluded_material_ids?: string[];
           fields?: Json;
+          goal_share?: number;
           reserved_exam_ids?: string[];
+          similarity?: string;
         };
         Returns: boolean;
       };

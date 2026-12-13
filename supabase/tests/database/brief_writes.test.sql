@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(19);
+select plan(23);
 
 insert into auth.users (id, email)
 values
@@ -179,6 +179,29 @@ select is(
   (select language from public.courses where id = 'aaaaaaaa-c000-0000-0000-000000000001'),
   'German',
   'the Course language is stored'
+);
+
+select ok(
+  public.save_brief('aaaaaaaa-c000-0000-0000-000000000001', similarity => 'same', goal_share => 40::smallint),
+  'save_brief takes the similarity and the share'
+);
+
+select ok(
+  public.save_brief('aaaaaaaa-c000-0000-0000-000000000001', '{"goal": "good_grade"}'),
+  'save_brief without them still works'
+);
+
+select results_eq(
+  $$select similarity, goal_share, goal from public.briefs where course_id = 'aaaaaaaa-c000-0000-0000-000000000001'$$,
+  $$values ('same'::text, 40::smallint, 'good_grade'::text)$$,
+  'a call without them keeps the stored ones'
+);
+
+select throws_ok(
+  $$select public.save_brief('aaaaaaaa-c000-0000-0000-000000000001', goal_share => 0::smallint)$$,
+  '23514',
+  null,
+  'a share outside 1 to 100 is refused'
 );
 
 select * from finish();

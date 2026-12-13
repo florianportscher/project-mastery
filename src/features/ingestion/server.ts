@@ -4,6 +4,7 @@ import "server-only";
 
 export { chunkAnchor } from "./domain/chunk-anchor";
 export { withLease } from "./domain/parse-state";
+export { isValidBox, type PagePicture } from "./domain/pictures";
 export { getMaterialChunks } from "./server/chunk-queries";
 export {
   loadAdminChunks,

@@ -5,6 +5,7 @@ import {
   type PageUnit,
 } from "@/features/ingestion/domain/page-batches";
 import { missingPages, overlayPages } from "@/features/ingestion/domain/pages";
+import type { PagePicture } from "@/features/ingestion/domain/pictures";
 import type { PageSkip } from "@/features/ingestion/types";
 import { openMaterialPdf } from "@/features/ingestion/workflows/page-images";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -86,11 +87,15 @@ export async function hasChunks(
 }
 
 /**
- * One stored page: read, with the units that start on it and what its read
- * answered about language and notation, or skipped.
+ * One stored page: read, with the units that start on it, its pictures and
+ * what its read answered about language and notation; or skipped.
  */
 export type PageRow =
-  | ({ pageNumber: number; units: PageUnit[] } & PageAnswer)
+  | ({
+      pageNumber: number;
+      units: PageUnit[];
+      pictures: PagePicture[];
+    } & PageAnswer)
   | { pageNumber: number; skipped: PageSkip };
 
 /**
@@ -108,7 +113,12 @@ export async function storePage(
     page_number: page.pageNumber,
     ...("skipped" in page
       ? { units: [], skipped: page.skipped }
-      : { units: page.units, language: page.language, notes: page.notes }),
+      : {
+          units: page.units,
+          pictures: page.pictures,
+          language: page.language,
+          notes: page.notes,
+        }),
   });
   if (stored.error?.code === FOREIGN_KEY_VIOLATION) return false;
   if (stored.error && stored.error.code !== UNIQUE_VIOLATION) {
