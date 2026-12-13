@@ -22,6 +22,18 @@ export type ChapterInput = {
   exercises: Array<{ statement: string; oldExam: boolean }>;
   /** What is known about the Student, one fact a line. */
   student: string[];
+  /** The earlier version, when the Student asked for the whole chapter again. */
+  rewrite?: { earlier: string; wish: RewriteWish };
+};
+
+/** What the Student asks of the whole chapter: shorter or in more detail. */
+export type RewriteWish = "shorter" | "longer";
+
+const WISH = {
+  shorter:
+    "The Student asks for it shorter. Keep what teaches the KCs and leads to the exam, and cut the rest.",
+  longer:
+    "The Student asks for more detail. Spell out the steps between the ideas, and add a worked example where the earlier version moved fast.",
 };
 
 /**
@@ -118,6 +130,13 @@ function chapterPrompt(input: ChapterInput): string {
     input.student.length > 0
       ? input.student.map((line) => `- ${line}`).join("\n")
       : "Nothing yet.",
+    ...(input.rewrite
+      ? [
+          "## Your earlier version of the chapter",
+          input.rewrite.earlier,
+          WISH[input.rewrite.wish],
+        ]
+      : []),
   ].join("\n\n");
 }
 

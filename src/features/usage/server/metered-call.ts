@@ -65,12 +65,13 @@ type GenerateCall = Parameters<typeof generateText>[0] & { model: string };
  * The frame of a metered generate or stream call: the Daily-limit check, the
  * traced call and the usage record. `run` makes the call and returns the
  * usage it reports with what the caller keeps; null when the limit is
- * reached or the provider's daily quota is used up.
+ * reached or the provider's daily quota is used up. A session client works
+ * too: with the Student's own id, Row Level Security agrees with the scope.
  */
 async function meteredFrame<
   R extends { usage: Parameters<typeof tokenUsage>[0] },
 >(
-  admin: AdminSupabase,
+  client: Supabase,
   {
     studentId,
     task,
@@ -82,6 +83,7 @@ async function meteredFrame<
   call: SentCall,
   run: () => Promise<R>,
 ): Promise<R | null> {
+  const admin = client as AdminSupabase;
   if (dailyLimit === "enforce") {
     const limit = await checkDailyLimit(admin, { studentId });
     if (limit.level === "reached") return null;
@@ -135,7 +137,7 @@ type StreamCall = Parameters<typeof streamText>[0] & { model: string };
  * stream is the call's.
  */
 export async function meteredStream(
-  admin: AdminSupabase,
+  admin: Supabase,
   scope: CallScope,
   call: StreamCall,
 ): Promise<{ readonly output: Promise<unknown> } | null> {

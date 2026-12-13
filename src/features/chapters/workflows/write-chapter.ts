@@ -1,3 +1,4 @@
+import type { RewriteWish } from "@/features/chapters/ai/chapter";
 import {
   checkChapter,
   endChapter,
@@ -12,14 +13,19 @@ const MAX_FIX_RUNS = 3;
  * Writes a chapter, checks it once and fixes it once (#626): `chapter`
  * writes the text while the page shows it, `check` and the form check find
  * mistakes, and `fix` corrects the paragraphs they name. Nothing wrong
- * skips the fix. A chapter that changed during the fix is fixed on its new
- * version. A step that fails for good fails an unwritten chapter and
- * leaves a written one readable as `unchecked`.
+ * skips the fix. With a `wish`, it writes the whole chapter again, shorter
+ * or in more detail, and the text before stays for Undo. A chapter that
+ * changed during the fix is fixed on its new version. A step that fails
+ * for good fails an unwritten chapter and leaves a written one readable as
+ * `unchecked`.
  */
-export async function writeChapter(chapterId: string): Promise<void> {
+export async function writeChapter(
+  chapterId: string,
+  wish?: RewriteWish,
+): Promise<void> {
   "use workflow";
   try {
-    if ((await writeChapterText(chapterId)) !== "checking") return;
+    if ((await writeChapterText(chapterId, wish)) !== "checking") return;
     const checked = await checkChapter(chapterId);
     if (checked === "done") return;
     for (let run = 0; run < MAX_FIX_RUNS; run += 1) {

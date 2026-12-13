@@ -1,5 +1,9 @@
 import "server-only";
-import { chapterSettings, pagesText } from "@/features/chapters/ai/chapter";
+import {
+  chapterSettings,
+  pagesText,
+  type RewriteWish,
+} from "@/features/chapters/ai/chapter";
 import {
   checkSchema,
   checkSettings,
@@ -17,9 +21,9 @@ import {
   toStoredReferences,
 } from "@/features/chapters/domain/references";
 import {
+  callScope,
   loadChapter,
   loadChapterSources,
-  type ChapterRow,
   type ChapterSources,
 } from "@/features/chapters/workflows/chapter-input";
 import { pageSource } from "@/features/ingestion/server";
@@ -60,13 +64,6 @@ async function setStatus(
   if (error) failed("Storing the chapter", error);
 }
 
-const scope = (chapter: ChapterRow, traceName: string) => ({
-  studentId: chapter.owner,
-  task: "tutoring" as const,
-  traceName,
-  metadata: { courseId: chapter.course_id, chapterId: chapter.id },
-});
-
 /** Whether the chapter's workflow goes on to its check. */
 export type Written = "checking" | "done";
 
@@ -74,9 +71,13 @@ export type Written = "checking" | "done";
  * Writes a `writing` chapter with the `chapter` call, storing the text
  * about once a second so the page shows it while it is written, then moves
  * it to `checking`. A timed-out or empty call, and a reached Daily limit,
- * fail it, so the page offers Try again.
+ * fail it, so the page offers Try again. With a `wish`, the call rewrites
+ * the earlier version, kept as the text before, shorter or in more detail.
  */
-export async function writeChapterText(chapterId: string): Promise<Written> {
+export async function writeChapterText(
+  chapterId: string,
+  wish?: RewriteWish,
+): Promise<Written> {
   "use step";
   const supabase = createAdminClient();
   const chapter = await loadChapter(supabase, chapterId);
@@ -84,6 +85,10 @@ export async function writeChapterText(chapterId: string): Promise<Written> {
   if (chapter?.status !== "writing") return "done";
   const { input, sources } = await loadChapterSources(supabase, chapter);
   const stored = (text: string) => toStoredReferences(text, sources.materials);
+  if (wish && chapter.previous_text) {
+    const earlier = toShortReferences(chapter.previous_text, sources.materials);
+    input.rewrite = { earlier, wish };
+  }
 
   let storedAt = Date.now();
   const onText = async (text: string) => {
@@ -97,7 +102,7 @@ export async function writeChapterText(chapterId: string): Promise<Written> {
   const text = await call(() =>
     meteredText(
       supabase,
-      scope(chapter, "chapter"),
+      callScope(chapter, "chapter"),
       { ...chapterSettings(input), maxRetries: 0 },
       onText,
     ),
@@ -169,7 +174,7 @@ export async function checkChapter(chapterId: string): Promise<Checked> {
 
   await paceCall(LEFT_FREE);
   const answer = await call(() =>
-    meteredStream(supabase, scope(chapter, "check"), {
+    meteredStream(supabase, callScope(chapter, "check"), {
       ...checkSettings({ numbered: numberedParagraphs(text), ...pages }),
       maxRetries: 0,
     }).then(async (result) => result && checkSchema.parse(await result.output)),
@@ -220,7 +225,7 @@ export async function fixChapter(
 
   await paceCall(LEFT_FREE);
   const answer = await call(() =>
-    meteredStream(supabase, scope(chapter, "fix"), {
+    meteredStream(supabase, callScope(chapter, "fix"), {
       ...fixSettings({
         numbered: numberedParagraphs(text),
         pages: pagesText(input.pages),

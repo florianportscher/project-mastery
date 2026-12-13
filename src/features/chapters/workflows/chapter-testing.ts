@@ -167,11 +167,12 @@ export type ChapterCalls = {
   chapter?: string;
   check?: CheckClaim[] | Error;
   fix?: Array<{ number: number; text: string }>;
+  ask?: { reply: string; paragraphs: Array<{ number: number; text: string }> };
 };
 
 const structured = (value: unknown) => mockTextModel(JSON.stringify(value));
 
-/** One `tutoring` mock for all three calls, telling them apart by their instructions. */
+/** One `tutoring` mock for the chapter's calls, telling them apart by their instructions. */
 export function chapterModels(calls: ChapterCalls) {
   const seen: Array<{ call: string; prompt: unknown }> = [];
   const pick = (system: string) => {
@@ -187,6 +188,10 @@ export function chapterModels(calls: ChapterCalls) {
         ...claim,
       }));
       return ["check", structured({ claims })] as const;
+    }
+    if (system.startsWith("A Student reads a chapter")) {
+      const ask = calls.ask ?? { reply: "Because.", paragraphs: [] };
+      return ["ask", structured(ask)] as const;
     }
     return ["fix", structured({ paragraphs: calls.fix ?? [] })] as const;
   };

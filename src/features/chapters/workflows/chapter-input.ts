@@ -5,7 +5,7 @@ import type { CitablePages } from "@/features/chapters/domain/form-check";
 import { loadCourseLanguage } from "@/features/ingestion/server";
 import { loadSources, type CourseSources } from "@/features/plan/server";
 import { failed } from "@/lib/supabase/failed";
-import type { AdminSupabase } from "@/lib/supabase/types";
+import type { Supabase } from "@/lib/supabase/types";
 
 /** A chapter as its workflow reads it. */
 export type ChapterRow = {
@@ -13,22 +13,31 @@ export type ChapterRow = {
   owner: string;
   course_id: string;
   text: string;
+  previous_text: string | null;
   version: number;
   status: string;
 };
 
 export async function loadChapter(
-  supabase: AdminSupabase,
+  supabase: Supabase,
   chapterId: string,
 ): Promise<ChapterRow | null> {
   const { data, error } = await supabase
     .from("chapters")
-    .select("id, owner, course_id, text, version, status")
+    .select("id, owner, course_id, text, previous_text, version, status")
     .eq("id", chapterId)
     .maybeSingle();
   if (error) failed("Loading the chapter", error);
   return data;
 }
+
+/** The usage scope and trace of a call about a chapter. */
+export const callScope = (chapter: ChapterRow, traceName: string) => ({
+  studentId: chapter.owner,
+  task: "tutoring" as const,
+  traceName,
+  metadata: { courseId: chapter.course_id, chapterId: chapter.id },
+});
 
 /** Everything the chapter's calls read about its KCs, in short references. */
 export type ChapterSources = {
@@ -49,7 +58,7 @@ const RATING_LINE = {
  * Brief's notes.
  */
 async function studentLines(
-  supabase: AdminSupabase,
+  supabase: Supabase,
   chapter: ChapterRow,
 ): Promise<string[]> {
   const [session, brief] = await Promise.all([
@@ -91,7 +100,7 @@ async function studentLines(
 
 /** The chapter's KCs, its Materials through the one reader, and the Student. */
 export async function loadChapterSources(
-  supabase: AdminSupabase,
+  supabase: Supabase,
   chapter: ChapterRow,
 ): Promise<ChapterSources> {
   const links = await supabase
