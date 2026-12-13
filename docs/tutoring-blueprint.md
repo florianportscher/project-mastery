@@ -8,7 +8,10 @@ How tutoring in Project Mastery behaves, from a Student's first minute with a to
 - Old exams decide what matters most. A calculated Priority sets the order of learning, not the order of the Materials.
 - There is no chat history. The AI teaches through one written chapter and improves it when the Student asks.
 - The chapter stays close to the uploaded Materials and is written for this one Student.
-- After reading, the Student can build a concept graph from memory. It is an extra tool, not the core.
+- The AI is free in how it explains. A chapter has no fixed shape to fill in.
+- After reading, the Student can add the new ideas to their one concept graph of the whole Course. It is an extra tool, not the core.
+- Real Exercises come before tasks by the AI. Judging is fair, not harsh, and only what went wrong comes back.
+- The app calculates no learning times and never promises that the Student will pass.
 - The Knowledge map stays basically as it is.
 - We start over: nothing of the old tutoring has to survive, and its docs, specs and ADRs are not input.
 
@@ -18,40 +21,35 @@ The details are proposals, and every number is a first guess.
 
 Tutoring has one job: change what the Student can do **alone, later, without the AI**. Priority picks a few KCs (a KC is one thing to master, from the Knowledge map). Then the Student takes three steps:
 
-| Step                      | The Student                                     | The AI                                         | In view         |
-| ------------------------- | ----------------------------------------------- | ---------------------------------------------- | --------------- |
-| **1. Read**               | reads a short chapter and asks about it         | writes the chapter and improves unclear parts  | the chapter     |
-| **2. Connect** (optional) | draws from memory how the ideas belong together | stays out of it, then shows gaps and mistakes  | their own graph |
-| **3. Solve**              | solves exam-like tasks, today and on later days | gives feedback, and as little help as possible | one task        |
+| Step                      | The Student                                           | The AI                                         | In view         |
+| ------------------------- | ----------------------------------------------------- | ---------------------------------------------- | --------------- |
+| **1. Read**               | reads a short chapter and asks about it               | writes the chapter and improves unclear parts  | the chapter     |
+| **2. Connect** (optional) | adds the new ideas to their graph of the whole Course | stays out of it, then shows gaps and mistakes  | their own graph |
+| **3. Solve**              | solves real and exam-like tasks, today and later      | gives feedback, and as little help as possible | one task        |
 
-When step 2 or 3 shows that an idea isn't clear, the Student returns to that passage of the chapter, and the AI improves it.
+When step 3 shows that an idea isn't clear, the Student returns to that passage of the chapter, and the AI improves it.
 
-**A session** starts with a task from an earlier day, continues with the next chapter and its tasks, and ends with what the Student can now do alone and when it comes back. A Student who arrives with their own question starts with that.
+**A session** has one chapter. It starts with one or two quick questions about what comes next and a few tasks from earlier days, continues with the chapter and its tasks, and ends with what the Student can now do alone and when it comes back. A Student who arrives with their own question starts with that.
 
 ## What to learn first: Priority
 
-Old exams are the best sign of what matters in the real one. Priority is calculated from them by fixed rules, not judged by the AI. The same inputs always give the same order, and the app can say why: "in 4 of 5 old exams, about 12 points each".
+Old exams are the best sign of what matters in the real one. Priority is calculated from them by fixed rules, not judged by the AI. The same inputs always give the same order, and the app can say why: "in 4 old exam tasks".
+
+Every KC gets a Priority from 1 to 3. Anything finer would only look precise. Exam points don't count, because they are often missing or wrong.
 
 | What counts for a KC | How                                                                                                |
 | -------------------- | -------------------------------------------------------------------------------------------------- |
-| **Old exams**        | How many of them test it, and for how many points                                                  |
+| **Old exams**        | How many of their tasks test it                                                                    |
 | **Similarity**       | The closer the real exam will be to the old ones, the more they count                              |
 | **Other Exercises**  | How often they test it. This counts most when there are few or no old exams                        |
 | **The Brief**        | What the lecturer stresses or leaves out                                                           |
 | **Prerequisites**    | A KC comes before what needs it and counts at least as much, but is learned only as deep as needed |
 
-The Brief asks for the similarity: almost the same, similar, or only a rough guide. If the Student doesn't know, it depends on how much the old exams repeat each other.
+The Brief asks for the similarity: almost the same, similar, or only a rough guide. If the Student doesn't know, the app takes "similar". If the real exam will be almost the same, KCs that no old exam tests come last.
 
-**The time left and the Student's goal decide how far they get:**
+**The highest Priority always comes first,** with much time as with little. The app doesn't calculate how long something takes or what still fits, because such numbers are unreliable.
 
-- **Enough time:** everything that counts, the most important first.
-- **Little time:** the app suggests working backwards from the old exams. It starts with the kinds of tasks that keep coming back and bring the most points, and the chapter teaches only what they need.
-- **Last days:** full exam tasks, and repairing what fails in them.
-
-**KCs that no old exam tests:**
-
-- If the real exam will be almost the same as the old ones, they come last. When time is tight, they are left out. The app shows what it leaves out, and the Student can bring it back.
-- With only one or two old exams, they drop only slightly, because so few exams prove little.
+**The goal:** the Brief asks roughly how much of the exam the Student needs. In one exam 40% is enough to pass, in another it takes 80%. The app marks in the plan where that goal roughly lies. If the Student doesn't know, it uses 70% to pass, 90% for a good grade and 100% for everything, and says that this is a guess.
 
 ## Every subject: what the Student must be able to do
 
@@ -86,7 +84,7 @@ Staying close is the main protection against mistakes, but no guarantee: rewriti
 - What the AI adds from its own knowledge is marked.
 - If the Materials look wrong or contradict each other, the AI says so at that spot and never corrects them silently.
 
-_Side note: a second check compares each passage with its pages. How it works is technical and comes later._
+One check compares the chapter with the pages, and the AI fixes what it finds. The Student can already read meanwhile.
 
 ### As long and detailed as this Student needs
 
@@ -101,12 +99,14 @@ Two to four KCs that belong together are the baseline. The detail a beginner nee
 
 The AI judges this from earlier results and the Brief, and asks one or two quick questions if they say too little. To save time, the Student can rate themselves instead. That is less reliable, but costs little: a rating only shapes the chapter and never counts as a result. The Student can also ask for "shorter" or "more detail" at any time.
 
-### How it is built
+### What usually helps
 
-1. **A rough overview,** readable in under a minute: the question the chapter answers, its parts in order and what they build on. It only names the parts, so the Student knows what is coming and where to put it. The headings repeat those names.
-2. **The ideas, one after another.** Where the Materials explain an idea well, their order stays. Otherwise: the problem it solves, a concrete case, the idea in plain words, and only then its name and exact definition. A picture appears only where it shows something words can't.
-3. **Small questions in between.** Two or three times, the Student predicts, explains or works out something before reading on. The answer is folded away below. Without this, a well-written text is easy to read and easy to forget.
-4. **Two examples at the end:** one solved, and one whose last steps the Student fills in.
+This is advice for the AI, not a form. It knows how to explain, and it decides what this content and this Student need. The whole chapter is visible from the start, and only the answers to its questions are folded away.
+
+- **A rough overview** at the start: the question the chapter answers, its parts in order and what they build on.
+- **The ideas, one after another.** Where the Materials explain an idea well, their order stays. Otherwise: the problem it solves, a concrete case, the idea in plain words, and only then its name and exact definition. A picture appears where it shows something words can't.
+- **Small questions in between,** where the Student predicts, explains or works out something before reading on. Without this, a well-written text is easy to read and easy to forget.
+- **Examples at the end:** one solved, and one whose last steps the Student fills in.
 
 ### Asking the AI
 
@@ -123,54 +123,56 @@ A text field is always there, and the Student can mark a passage first. Then two
 
 **Rules for changing the chapter:**
 
-- It changes only when the Student asks, or when step 2 or 3 shows a gap.
+- It changes only when the Student asks, when the check finds a mistake, or when step 3 shows a gap.
 - Only the passage in question changes. Everything else stays word for word, so the Student keeps their place.
 - A better explanation replaces the old one, so the chapter doesn't grow with every question.
-- The change is marked, and the old version is one click away.
+- The last change is lightly marked, and a back button undoes it. Older versions are not kept.
 
-The chapter stays available afterwards, for looking things up.
+Chapters stay. Together they form the **Summary**: one page for the whole Course, for looking things up, which says at the top what is still missing.
 
 ## 2. Connect: the concept graph
 
-This step organizes what was read: what belongs to which bigger idea, and how the ideas relate. That makes complex relations simpler and less abstract. It doesn't show whether the Student can solve an exam task, so it never replaces step 3.
+While studying, one easily gets lost in details and forgets how everything belongs together. This quick step keeps the big picture. It doesn't show whether the Student can solve an exam task, so it never replaces step 3.
 
-The chapter disappears and the Student gets an empty surface, for every chapter anew. They place the ideas, group them, connect them and write on each connection what it means: "is only stretched by the matrix, not turned" instead of just a line.
+There is one graph for the whole Course, and it grows. The chapter disappears, and its new ideas lie next to the graph. The Student adds them where they belong, groups them, connects them with the old ones and writes on each connection what it means: "is only stretched by the matrix, not turned" instead of just a line.
 
-- **Only when it helps:** the AI offers it when several ideas depend on each other, and the Student can always skip it.
-- **The AI adds nothing while they work.** If they are stuck, it can name missing ideas, but never the connections.
-- **Then it compares:** what is right, what is missing, which connection is wrong. The Student fixes the graph; the AI never edits it.
-- **On a phone,** they draw it on paper and send a photo.
+- **Always optional.** What was skipped waits for the next time.
+- **The AI adds nothing while they work.**
+- **Then it compares** the new part with the Knowledge map and the chapter: which connection is wrong, and which important one is missing. Often several solutions are right. The Student fixes the graph; the AI never edits it.
+- **On a phone,** the graph can only be viewed.
 
 ## 3. Solve: tasks, today and later
 
-The Student solves tasks from memory, with chapter and graph out of view. The same kind of task comes back on later days, because only that shows whether it stuck.
+The Student solves tasks from memory, with chapter and graph out of view. The ideas come back on later days, because only that shows whether they stuck.
 
-**The task** looks like one from the exam. It says what is given, what to do, what the answer looks like and what may be used. When a kind of task comes back, it uses a new case, so that nobody learns a solution by heart. If there are enough old exams, one stays unseen for a final test.
+**The task** is a real Exercise whenever there is one that fits, from an exercise sheet or an old exam. Otherwise the AI writes one that looks like them. Skills that writing can't show, such as speaking a language or working in a lab, are left out, and the app says so.
+
+**On later days,** what is already solid comes back mixed: one task for several KCs, from a new angle each time. That saves time, and nobody learns a solution by heart.
 
 **The answer** is given as in the exam, usually on paper with a photo, or typed.
 
 **Feedback** says what is right, names the first wrong step and why it is wrong, and lets the Student fix it. An open answer, such as an essay, is compared with criteria the AI set before the task from the Materials and old exams. The AI says where it is unsure.
 
-**Help** comes in steps, only as far as needed: where to look, which rule to use, one step shown, the full solution. The full solution is never refused, but a new task with the same idea follows, and only that one counts. Questions about what the task means are free.
+**It judges like a fair examiner.** A typo, a small calculation error or a forgotten side fact is named, but the idea still counts as right. In doubt, the milder judgement wins.
+
+**Help** comes when the Student asks, and only as far as needed: a hint, a more concrete one, one step shown. The full solution is never refused, but a new task follows for what it gave away. A text field answers side questions, such as a forgotten definition, for free.
+
+**The Mock exam** is a separate part of the app: an old exam the Student hasn't seen, with a timer, a serious interface and no help.
 
 ### What counts as learned
 
 Every KC has a level. Only what the Student did moves it, never "got it".
 
-| Level         | The Student                            | What comes next                                     |
-| ------------- | -------------------------------------- | --------------------------------------------------- |
-| **New**       | hasn't solved a task yet               | The chapter, then a task with the definitions given |
-| **With help** | solved a task with help                | A new task, without help                            |
-| **Alone**     | solved one without help                | A task on a later day                               |
-| **Kept**      | solved one without help on a later day | Mixed and real exam tasks, at growing distances     |
+| Level         | The Student                            | What comes next                         |
+| ------------- | -------------------------------------- | --------------------------------------- |
+| **New**       | hasn't solved a task yet               | The chapter, then a task                |
+| **With help** | solved a task with help                | A short question about what needed help |
+| **Alone**     | solved one without help                | A task on a later day                   |
+| **Kept**      | solved one without help on a later day | Mixed tasks, at growing distances       |
 
-- Forgetting is normal: the KC goes back to With help and returns sooner.
+- **Only what went wrong comes back,** not the whole task with everything in it.
+- Forgetting is normal: the KC goes back one level and returns sooner.
 - After three failed tasks, the AI changes the approach: another explanation, smaller pieces or a missing Prerequisite.
-
-## Still open
-
-- **Is the whole chapter visible from the start?** _Suggested: yes, with only the answers to its questions folded away._
-- **Skills that writing can't show,** such as speaking a language or working in a lab. _Suggested: leave them out and say so._
 
 Next, the specs for the rebuild are written from this document. The first real test is studying with the result.
 
