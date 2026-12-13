@@ -112,7 +112,7 @@
     "eslint-plugin-import-x": "^4.19.0",
     "husky": "^9.1.7",
     "jscpd": "5.4.3",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.1.0",
     "knip": "6.51.1",
     "lint-staged": "^17.6.3",
     "postgres": "^4.2.0",
