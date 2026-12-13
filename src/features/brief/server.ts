@@ -3,3 +3,7 @@ import "server-only";
 
 export { handleBriefRequest, respondInBrief } from "./server/handler";
 export { getBrief, getIntakeDone } from "./server/queries";
+// The plan reads the Brief's facts and what it leaves out.
+export { loadBrief } from "./server/brief-store";
+export { loadExamScopes } from "./server/exam-scopes";
+export { loadExcludedMaterialIds } from "./server/excluded-materials";

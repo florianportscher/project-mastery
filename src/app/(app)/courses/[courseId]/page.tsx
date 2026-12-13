@@ -1,9 +1,37 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { briefPath } from "@/features/brief";
+import { examCountdown } from "@/features/courses";
+import { getCourse } from "@/features/courses/server";
 import { courseMapPath } from "@/features/knowledge-map";
+import { PlanPage, planPath } from "@/features/plan";
+import { getPlan } from "@/features/plan/server";
+import { requireUser } from "@/lib/auth/user";
+import { getTimeZone } from "@/lib/time-zone-server";
+
+export const metadata: Metadata = {
+  title: "Plan",
+};
 
 export default async function CoursePage({
   params,
 }: PageProps<"/courses/[courseId]">) {
   const { courseId } = await params;
-  redirect(courseMapPath(courseId));
+  await requireUser(planPath(courseId));
+  const [course, view, timeZone] = await Promise.all([
+    getCourse(courseId),
+    getPlan(courseId),
+    getTimeZone(),
+  ]);
+  if (!course || !view) notFound();
+
+  return (
+    <PlanPage
+      courseName={course.name}
+      plan={view.plan}
+      examLine={examCountdown(view.examDate, new Date(), timeZone)}
+      briefHref={briefPath(courseId)}
+      courseMapHref={courseMapPath(courseId)}
+    />
+  );
 }

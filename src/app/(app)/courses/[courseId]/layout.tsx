@@ -20,13 +20,13 @@ import {
   courseMapPath,
 } from "@/features/knowledge-map";
 import { getTopicNames } from "@/features/knowledge-map/server";
+import { PlanLink, planPath } from "@/features/plan";
 import { getUser } from "@/lib/auth/user";
 import { isSidebarOpen } from "@/lib/sidebar-state";
 
 /**
- * Shell inside a Course: the sidebar shows the Course switcher, Home (the
- * Course map), for a developer outside production the developer view,
- * and Setup above the account menu;
+ * Shell inside a Course: the sidebar shows the Course switcher, Plan (home), the Course map,
+ * for a developer outside production the developer view, and Setup above the account menu;
  * the top bar shows where in the Course the page is. An unknown or another Student's
  * Course is not found.
  *
@@ -59,7 +59,7 @@ export default async function CourseLayout({
   // Signed out, the page sends the Student to sign in instead.
   if (!user) return children;
   if (!course) notFound();
-  const courseCrumb = { href: courseMapPath(courseId), label: course.name };
+  const courseCrumb = { href: planPath(courseId), label: course.name };
   const setupCrumb = { href: materialsPath(courseId), label: "Setup" };
 
   return (
@@ -70,6 +70,7 @@ export default async function CourseLayout({
         header={
           <>
             <CourseSwitcher course={course} courses={courses} />
+            <PlanLink courseId={course.id} />
             <CourseMapLink courseId={course.id} />
             {developer && <DevLink courseId={course.id} />}
           </>
@@ -88,9 +89,11 @@ export default async function CourseLayout({
                 label: "Brief",
                 parents: [courseCrumb, setupCrumb],
               },
+              { path: planPath(course.id), label: course.name, exact: true },
               {
                 path: courseMapPath(course.id),
-                label: course.name,
+                label: "Course map",
+                parents: [courseCrumb],
                 href: courseMapPath(course.id),
                 detail: <TopicTitle courseId={course.id} topics={topicNames} />,
               },

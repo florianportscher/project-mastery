@@ -4,6 +4,7 @@ export { CourseList } from "./components/course-list";
 export { CourseSwitcher } from "./components/course-switcher";
 export { Materials } from "./components/materials";
 export { SetupLink } from "./components/setup-link";
+export { examCountdown } from "./domain/exam-countdown";
 export {
   COURSE_LIST_PATH,
   materialChunksPath,

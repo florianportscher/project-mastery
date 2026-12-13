@@ -20,3 +20,6 @@ export { formUnits } from "./domain/form-units";
 export { MIN_UNIT_COVERAGE } from "./domain/unit-coverage";
 // `pnpm replay` rebuilds archived build calls with the current prompts.
 export { MAP_CALL_REPLAYS } from "./ai/replay";
+// The plan reads the stored map and its Topic tree.
+export { loadStoredMap } from "./server/stored-map";
+export { loadTopicTree } from "./server/stored-topics";
