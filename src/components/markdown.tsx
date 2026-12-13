@@ -1,7 +1,8 @@
 "use client";
 
 import { createMathPlugin } from "@streamdown/math";
-import { type Components, Streamdown } from "streamdown";
+import { mermaid } from "@streamdown/mermaid";
+import { type AllowedTags, type Components, Streamdown } from "streamdown";
 import { cn } from "@/lib/utils";
 
 /**
@@ -43,6 +44,10 @@ type MarkdownProps = {
   className?: string;
   /** Renderers that replace Streamdown's own, such as for links. */
   components?: Components;
+  /** Tags beyond Streamdown's own that may stand in the text, with their attributes. */
+  allowedTags?: AllowedTags;
+  /** Draws a `mermaid` code block as a diagram. */
+  diagrams?: boolean;
 };
 
 /**
@@ -55,6 +60,8 @@ export function Markdown({
   streaming = false,
   className,
   components,
+  allowedTags,
+  diagrams = false,
 }: MarkdownProps) {
   return (
     <Streamdown
@@ -62,8 +69,9 @@ export function Markdown({
         "size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
         className,
       )}
-      plugins={markdownPlugins}
+      plugins={diagrams ? { ...markdownPlugins, mermaid } : markdownPlugins}
       components={components}
+      allowedTags={allowedTags}
       animated
       isAnimating={streaming}
     >

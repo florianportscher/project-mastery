@@ -6,6 +6,8 @@ import { getCourse } from "@/features/courses/server";
 import { courseMapPath } from "@/features/knowledge-map";
 import { PlanPage, planPath } from "@/features/plan";
 import { getPlan } from "@/features/plan/server";
+import { StartButton, sessionPath } from "@/features/session";
+import { getOpenSession } from "@/features/session/server";
 import { requireUser } from "@/lib/auth/user";
 import { getTimeZone } from "@/lib/time-zone-server";
 
@@ -18,10 +20,11 @@ export default async function CoursePage({
 }: PageProps<"/courses/[courseId]">) {
   const { courseId } = await params;
   await requireUser(planPath(courseId));
-  const [course, view, timeZone] = await Promise.all([
+  const [course, view, timeZone, session] = await Promise.all([
     getCourse(courseId),
     getPlan(courseId),
     getTimeZone(),
+    getOpenSession(courseId),
   ]);
   if (!course || !view) notFound();
 
@@ -32,6 +35,14 @@ export default async function CoursePage({
       examLine={examCountdown(view.examDate, new Date(), timeZone)}
       briefHref={briefPath(courseId)}
       courseMapHref={courseMapPath(courseId)}
+      start={
+        view.plan.entries.length > 0 && (
+          <StartButton
+            courseId={courseId}
+            sessionHref={session ? sessionPath(courseId) : null}
+          />
+        )
+      }
     />
   );
 }

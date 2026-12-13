@@ -17,6 +17,7 @@ import "./next-aliases";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { AdminSupabase } from "@/lib/supabase/types";
 import { briefSmoke } from "./smoke/brief";
+import { chapterSmoke } from "./smoke/chapter";
 import { dictationSmoke } from "./smoke/dictation";
 import { mapSmoke } from "./smoke/map";
 import { pairSmoke } from "./smoke/pair";
@@ -32,6 +33,7 @@ const CHECKS: SmokeCheck[] = [
   mapSmoke,
   briefSmoke,
   dictationSmoke,
+  chapterSmoke,
 ];
 
 /**

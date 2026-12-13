@@ -6,7 +6,7 @@ import {
 import { loadCourseLanguage } from "@/features/ingestion/server";
 import { meteredStream } from "@/features/usage/server";
 import { failed } from "@/lib/supabase/failed";
-import type { AdminSupabase } from "@/lib/supabase/types";
+import type { Supabase } from "@/lib/supabase/types";
 
 /** The most quick questions before a chapter. */
 const MOST_QUESTIONS = 2;
@@ -25,12 +25,12 @@ export type QuickQuestionsRequest = {
 /**
  * Writes one or two quick questions for a session with the
  * `quick-questions` call and stores them as tasks with the KCs they ask
- * about, the right choice at a random place. On the admin client, since
- * only the app writes tasks; a caller that runs in the background paces it.
+ * about, the right choice at a random place. On the Student's session client,
+ * or the admin client in a background run, which paces it itself.
  * "daily-limit" and "failed" store nothing.
  */
 export async function writeQuickQuestions(
-  supabase: AdminSupabase,
+  supabase: Supabase,
   request: QuickQuestionsRequest,
 ): Promise<"written" | "daily-limit" | "failed"> {
   const { studentId, courseId, sessionId } = request;

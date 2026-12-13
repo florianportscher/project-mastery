@@ -25,6 +25,7 @@ export function PlanPage({
   briefHref,
   courseMapHref,
   welcome,
+  start,
 }: {
   courseName: string;
   plan: Plan;
@@ -34,6 +35,8 @@ export function PlanPage({
   courseMapHref: string;
   /** The demo account's welcome, shown above the plan. */
   welcome?: ReactNode;
+  /** Start, or Continue with an open session, under the header. */
+  start?: ReactNode;
 }) {
   if (plan.total === 0 && plan.leftOut.length === 0) {
     return (
@@ -75,6 +78,7 @@ export function PlanPage({
           </>
         }
       />
+      {start}
       {groups.map(({ priority, entries }) => (
         <section key={priority} className="flex flex-col gap-2">
           <h2 className="text-sm font-semibold">{HEADINGS[priority]}</h2>

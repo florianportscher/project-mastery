@@ -20,6 +20,7 @@ import {
   courseMapPath,
 } from "@/features/knowledge-map";
 import { getTopicNames } from "@/features/knowledge-map/server";
+import { SummaryLink, summaryPath } from "@/features/chapters";
 import { PlanLink, planPath } from "@/features/plan";
 import { getUser } from "@/lib/auth/user";
 import { isSidebarOpen } from "@/lib/sidebar-state";
@@ -71,6 +72,7 @@ export default async function CourseLayout({
           <>
             <CourseSwitcher course={course} courses={courses} />
             <PlanLink courseId={course.id} />
+            <SummaryLink courseId={course.id} />
             <CourseMapLink courseId={course.id} />
             {developer && <DevLink courseId={course.id} />}
           </>
@@ -90,6 +92,21 @@ export default async function CourseLayout({
                 parents: [courseCrumb, setupCrumb],
               },
               { path: planPath(course.id), label: course.name, exact: true },
+              {
+                path: `${planPath(course.id)}/chapters`,
+                label: "Chapter",
+                parents: [courseCrumb],
+              },
+              {
+                path: `${planPath(course.id)}/session`,
+                label: "Session",
+                parents: [courseCrumb],
+              },
+              {
+                path: summaryPath(course.id),
+                label: "Summary",
+                parents: [courseCrumb],
+              },
               {
                 path: courseMapPath(course.id),
                 label: "Course map",

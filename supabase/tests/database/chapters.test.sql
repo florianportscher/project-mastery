@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(12);
+select plan(16);
 
 insert into auth.users (id, email)
 values
@@ -74,6 +74,26 @@ select throws_ok(
   $$insert into public.answers (course_id, task_id, choice)
     values ('aaaaaaaa-0000-0000-0000-000000000002', 'dddddddd-0000-0000-0000-000000000002', 0)$$,
   '42501', null, 'a Student cannot answer another Student''s task');
+select lives_ok(
+  $$insert into public.tasks (owner, course_id, session_id, kind, statement, choices, correct_choice)
+    select owner, course_id, id, 'quick', 'Which?', '["a", "b"]', 0 from public.sessions;
+    insert into public.task_kcs (task_id, kc_id, owner, course_id)
+    select t.id, 'cccccccc-0000-0000-0000-000000000001', t.owner, t.course_id
+    from public.tasks t where t.statement = 'Which?'$$,
+  'a Student adds a quick question to their own session, with their own KC');
+select throws_ok(
+  $$insert into public.tasks (owner, course_id, kind, statement, choices, correct_choice)
+    values ('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000001', 'quick', 'x', '["a"]', 0)$$,
+  '42501', null, 'a quick question needs the Student''s own session');
+select throws_ok(
+  $$insert into public.tasks (owner, course_id, session_id, kind, statement, choices, correct_choice)
+    select '22222222-2222-2222-2222-222222222222', course_id, id, 'quick', 'x', '["a"]', 0 from public.sessions$$,
+  '42501', null, 'a Student cannot add a task owned by another Student');
+select throws_ok(
+  $$insert into public.task_kcs (task_id, kc_id, owner, course_id)
+    select t.id, 'cccccccc-0000-0000-0000-000000000002', t.owner, t.course_id
+    from public.tasks t where t.statement = 'Which?'$$,
+  '42501', null, 'a quick question cannot ask about another Student''s KC');
 select throws_ok(
   $$update public.chapters set owner = '22222222-2222-2222-2222-222222222222'$$,
   '42501', null, 'a Student cannot change who owns a chapter');
