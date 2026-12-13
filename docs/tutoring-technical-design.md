@@ -317,7 +317,7 @@ New fields: the bounds of pictures in what the parse stores, and similarity and 
 
 **Speed:** today's model wrote 4,600 tokens in under 10 seconds, so a chapter should take 10 to 20. The tighter limit is the free credit, with 5 calls a minute for everyone together. Background work takes at most 3 of them and leaves the rest for questions and feedback. That is enough for one Student at a time. Real Students need paid credits, as the [roadmap](../ROADMAP.md) already plans.
 
-**The model** can be set for each call. `chapter` and `feedback` are where a better one would help most.
+**The model** is Muse Ember for every call: the best one the free credit gives access to at a reasonable price. Another one needs paid credits, which is to be avoided, so the design has to work with this model. Weak results are fixed by better prompts, better input or smaller calls.
 
 ## When something goes wrong
 
@@ -361,10 +361,9 @@ Everything is built in one go, on one branch, and arrives as one PR, because hal
 - **The old tutoring goes first,** so that no builder mixes old and new, and nothing is built to keep it running. `main` keeps it until the PR is merged.
 - **Its tables are dropped one release later,** in a small PR of their own, because the released app still reads them until then. Its Chats and results go with them.
 
-**Three things are tried before the build,** with the app's own model and a few calls, because everything else rests on them:
+**Two things are tried before the build,** with the app's own model and a few calls. Reading handwriting was already tested by the maintainer and works.
 
-| Question                                           | If not                                                    |
-| -------------------------------------------------- | --------------------------------------------------------- |
-| Does the app's model find the bounds of a picture? | Show the whole page                                       |
-| Are its chapters good enough to learn from?        | A better model for `chapter`, probably with paid credits  |
-| Can it read your handwriting and judge the steps?  | A better model for `feedback`, or typing the final result |
+| Question                                           | If not                                                                                                |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Does the app's model find the bounds of a picture? | Show the whole page                                                                                   |
+| Are its chapters good enough to learn from?        | Improve the prompt and what the call gets, let the model think longer, or write fewer KCs per chapter |
