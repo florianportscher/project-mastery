@@ -84,13 +84,13 @@ The Student's estimate from the Brief draws a line in the plan: "Your goal, abou
 
 Every KC in an answer gets one verdict. Only what went wrong comes back, not the whole task.
 
-| Verdict       | For example                                                               | Level                               | What comes back                                                 |
-| ------------- | ------------------------------------------------------------------------- | ----------------------------------- | --------------------------------------------------------------- |
-| **Right**     |                                                                           | Up, as drawn below                  | The KC, at its next date                                        |
-| **Slip**      | A typo, a small calculation error, a minor fact left out                  | Up as well. The feedback names it   | The same as for right                                           |
-| **With help** | The idea was there, but it took a hint or a correction after the feedback | New becomes With help, others stay  | In the next session, one short question about exactly that spot |
-| **Wrong**     | The idea is missing or mixed up, even after the feedback                  | One down, but never below With help | In the next session, this KC, after its passage was improved    |
-| **Open**      | Not reached, or the AI is unsure                                          | Stays                               | Nothing extra                                                   |
+| Verdict       | For example                                                               | Level                                              | What comes back                                                 |
+| ------------- | ------------------------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------- |
+| **Right**     |                                                                           | Up, as drawn below                                 | The KC, at its next date                                        |
+| **Slip**      | A typo, a small calculation error, a minor fact left out                  | Up as well. The feedback names it                  | The same as for right                                           |
+| **With help** | The idea was there, but it took a hint or a correction after the feedback | New becomes With help, others stay                 | In the next session, one short question about exactly that spot |
+| **Wrong**     | The idea is missing or mixed up, even after the feedback                  | One down, but never below With help. New stays New | In the next session, this KC, after its passage was improved    |
+| **Open**      | Not reached, or the AI is unsure                                          | Stays                                              | Nothing extra                                                   |
 
 The other KCs of the same task keep their own verdicts. When the short question is answered, the KC goes on with the gap it had before.
 
@@ -105,6 +105,7 @@ stateDiagram-v2
   Kept --> Kept: right or slip, longer gap
   Kept --> Alone: wrong
   Alone --> Help: wrong
+  New --> New: wrong
 ```
 
 - **When a KC comes back:** Alone on the next day, Kept after 3, 7, 14 and 30 days, but never later than half the time left until the exam.
@@ -142,7 +143,9 @@ One session has one chapter:
 
 The quick questions come first because the chapter depends on them. In the first session there are no earlier tasks, so the chapter follows directly and appears while it is being written.
 
-The Student can stop at any time and goes on at the same place. Whoever wants more starts the next session right away. Whoever arrives with an own question types it on the plan page: the reply comes from the Materials and offers a chapter about it. A photo of an exercise becomes a task.
+- **Stopping.** The Student can stop at any time. The session stays open and goes on at the same place. If that is on a later day, the tasks due by then come first. Whoever wants more starts the next session right away.
+- **Already knowing the next KCs.** The Student gets a task instead of a chapter, and the session moves on to the KCs after them, with new quick questions. It goes on like this until some KCs need a chapter or the Student stops.
+- **Arriving with something of their own.** The Student types a question on the plan page: the reply comes from the Materials and offers a chapter about it. A photo of an exercise becomes a task.
 
 ## 1. Read
 
@@ -165,7 +168,7 @@ It can use everything the page can show: tables, formulas, code, pictures from t
 
 The prompt describes the Student, the KCs, the Exercises that test them and what makes a chapter good, as advice. Only four things are fixed:
 
-1. It teaches all its KCs, with the terms and notation of the Materials.
+1. It teaches all its KCs, in the Course language and with the terms and notation of the Materials.
 2. Where something comes from the Materials, a link to the page stands next to it.
 3. What the AI adds or finds wrong in the Materials is marked as such.
 4. Answers to questions in the text are folded away.
@@ -231,7 +234,7 @@ Materials that the Brief excludes and old exams that it keeps unseen are never u
 - **The statement.** An Exercise appears as printed, with its pictures.
 - **The solution in steps.** Each step names its KC and what an answer must show to get it right. For an open task, these are the points a good answer makes, and several positions can be right. So every subject is judged in the same way.
 
-The steps come from the printed solution if there is one. Otherwise the AI writes the solution, and a second call solves the task without seeing it. If the results differ, the task is dropped. Numbers are computed by a small program, which the app already has.
+The steps come from the printed solution if there is one. Otherwise the AI writes the solution, and a second call solves the task without seeing it. If the results differ, both are done once more. If they still differ, a new task is dropped, and an Exercise is skipped for now in favour of the next one that fits. Open tasks skip this comparison, because several answers can be right. Numbers are computed by a small program, which the app already has.
 
 ### Help
 
@@ -243,9 +246,9 @@ Nothing is written in advance, so the help fits what the Student has done so far
 
 ### Answer and feedback
 
-The Student types, or takes a photo. On a computer, a QR code opens the task on their phone.
+The Student types, or takes a photo. On a computer, a QR code opens the task on their phone, where they have to be signed in.
 
-1. **The AI writes down what it read,** and the Student sees it next to their photo.
+1. **The AI writes down what it read.** The Student sees it next to their photo and can correct it, and then the answer is judged again.
 2. **It judges each step,** and code compares the final result where it can.
 3. **The Student sees** what is right, the first mistake and why it is one, but not the solution. They can correct it.
 4. **Code turns the steps into one verdict per KC.**
@@ -271,6 +274,8 @@ It uses old exams that stay unseen until then, which the Brief already asks abou
 erDiagram
   COURSE ||--o{ CHAPTER : has
   COURSE ||--o| GRAPH : has
+  COURSE ||--o{ SESSION : has
+  SESSION |o--o| CHAPTER : "is about"
   CHAPTER ||--|{ KC : teaches
   TASK }o--|{ KC : tests
   EXERCISE |o--o{ TASK : "used for"
@@ -281,6 +286,7 @@ erDiagram
 
 | Table      | Holds                                                                                                                       |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `sessions` | Its chapter if it has one, the day it started, and whether it is finished. Where the Student stands in it is calculated     |
 | `chapters` | Its KCs, the text, the text before the last change, the last question with its reply, and how far it is                     |
 | `graphs`   | One for each Course: boxes, groups, arrows and the last comparison                                                          |
 | `tasks`    | The statement or the Exercise it uses, the steps and the final result. A quick question is a row here too, with its choices |
@@ -289,22 +295,23 @@ erDiagram
 
 New fields: the bounds of pictures in what the parse stores, and similarity and the share for the goal in `briefs`.
 
-**Almost everything is text,** a few kilobytes for a chapter. The only images are photos of answers. They are deleted when the session ends, and what the AI read from them stays. As everywhere in the app, a Student can read only their own rows.
+**Almost everything is text,** a few kilobytes for a chapter. The only images are photos of answers. They are deleted when the session is finished, or after 7 days if it is not, and what the AI read from them stays. As everywhere in the app, a Student can read only their own rows.
 
 ## The AI calls
 
-| Call              | When                                          | Returns                                          | Student waits                      | Cost in cents |
-| ----------------- | --------------------------------------------- | ------------------------------------------------ | ---------------------------------- | ------------- |
-| `quick-questions` | After a session for the next, or at the start | One or two multiple-choice questions             | no                                 | 0.1           |
-| `chapter`         | After the quick questions                     | The chapter as free text                         | only if there are no earlier tasks | 0.6           |
-| `check`           | After `chapter`                               | A list of mistakes                               | no                                 | 0.4           |
-| `fix`             | If `check` found something                    | The corrected spots                              | no                                 | 0.2           |
-| `ask`             | The Student asks, or a KC was wrong           | The reply, and better text if needed             | a few seconds                      | 0.2           |
-| `graph`           | The Student is done with the graph            | What contradicts, and what is missing            | a few seconds                      | 0.2           |
-| `tasks`           | While the Student reads, and after a session  | Up to four tasks, or the steps of real Exercises | no                                 | 0.5           |
-| `solve`           | For solutions that aren't printed             | Its own results                                  | no                                 | 0.3           |
-| `help`            | A hint or a side question in a task           | The reply, and which step it gave away           | a few seconds                      | 0.1           |
-| `feedback`        | The Student hands in an answer                | What it read, and a judgement for each step      | a few seconds                      | 0.2           |
+| Call              | When                                                              | Returns                                                                 | Student waits                      | Cost in cents |
+| ----------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------- | ------------- |
+| `quick-questions` | After a session for the next, or at the start                     | One or two multiple-choice questions                                    | no                                 | 0.1           |
+| `chapter`         | After the quick questions                                         | The chapter as free text                                                | only if there are no earlier tasks | 0.6           |
+| `check`           | After `chapter`                                                   | A list of mistakes                                                      | no                                 | 0.4           |
+| `fix`             | If `check` found something                                        | The corrected spots                                                     | no                                 | 0.2           |
+| `ask`             | The Student asks, or a KC was wrong                               | The reply, and better text if needed                                    | a few seconds                      | 0.2           |
+| `graph`           | The Student is done with the graph                                | What contradicts, and what is missing                                   | a few seconds                      | 0.2           |
+| `tasks`           | While the Student reads, and after a session                      | Up to four tasks, or the steps of real Exercises                        | no                                 | 0.5           |
+| `solve`           | For solutions that aren't printed                                 | Its own results                                                         | no                                 | 0.3           |
+| `own-start`       | The Student types an own question or sends a photo of an exercise | The reply and the KCs it is about, or the exercise as text with its KCs | a few seconds                      | 0.2           |
+| `help`            | A hint or a side question in a task                               | The reply, and which step it gave away                                  | a few seconds                      | 0.1           |
+| `feedback`        | The Student hands in an answer                                    | What it read, and a judgement for each step                             | a few seconds                      | 0.2           |
 
 **Cost:** about 7 cents for a full session, 4 for the chapter with everything around it and 3 for five earlier tasks. A Course with 60 KCs costs under $2, later days included. This is estimated from today's model prices and the size of similar calls.
 
@@ -314,14 +321,14 @@ New fields: the bounds of pictures in what the parse stores, and similarity and 
 
 ## When something goes wrong
 
-| Problem                          | What happens                                                                                                     |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| A call fails or the limit is hit | Background work tries again by itself. A question or an answer shows "Try again"                                 |
-| The check or the fix fails       | The chapter stays readable and says that it wasn't checked                                                       |
-| The Daily limit is reached       | Nothing new is written. Everything prepared still works, and an answer already handed in still gets its feedback |
-| A photo can't be read            | The app says so and asks for another one. No verdict                                                             |
-| The map changes while studying   | Chapters and graph stay. Results stay valid, because KCs keep their ids                                          |
-| A Material is deleted            | Chapters stay readable, but their links and pictures from it disappear                                           |
+| Problem                          | What happens                                                                                                                                                                          |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A call fails or the limit is hit | Background work tries again by itself. A question or an answer shows "Try again"                                                                                                      |
+| The check or the fix fails       | The chapter stays readable and says that it wasn't checked                                                                                                                            |
+| The Daily limit is reached       | Nothing new is written. Everything prepared still works, and an answer already handed in still gets its feedback                                                                      |
+| A photo can't be read            | The app says so and asks for another one. No verdict                                                                                                                                  |
+| The map changes while studying   | Chapters and graph stay. A KC normally keeps its id, and its results with it. If a similar KC replaces it, the new one takes over its results, its chapter and its place in the graph |
+| A Material is deleted            | Chapters stay readable, but their links and pictures from it disappear                                                                                                                |
 
 ## In the code
 
@@ -335,27 +342,29 @@ New fields: the bounds of pictures in what the parse stores, and similarity and 
 `plan` and `session` can be covered completely by ordinary tests. Writing and checking run as background jobs, like the map build. `ask`, `help`, `graph` and `feedback` run directly.
 
 - **Stays:** Materials, the map and its page, the Brief, the Daily limit, the PDF viewer, search, and the parts that compute and compare numbers.
-- **Goes:** the features `chat`, `study` and `priorities` with their tables, the spaced repetition library, and the old tutoring documents. New ADRs replace 0018, 0027 and 0028, and 0021 gets the second solving call. The glossary gets the words from the table above.
+- **Goes first:** the features `chat`, `study` and `priorities`, the spaced repetition library, and the old tutoring documents. New ADRs replace 0018, 0027 and 0028, and 0021 gets the second solving call. The glossary gets the words from the table above.
 - **Must be adapted:** the map page (levels instead of recall bands), the Brief page, and the agent tools that read Chats, such as the case archive, `/analyze` and the test runs.
 
 ## Build order
 
-Each step becomes one or two specs. The old tutoring stays usable until the last one.
+Everything is built in one go, on one branch, and arrives as one PR, because half a tutoring system can't be tested in a useful way. One parent issue holds the order, and each row is a spec of its own.
 
-| Step | What is built                                                                                  | What you can do then                                    |
-| ---- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| 1    | The bounds of pictures, the two Brief questions, Priority and the plan page                    | Check if the order and the reasons fit your real course |
-| 2    | The task page with quick questions only, the chapter with check and fix, the Summary           | Read real chapters. The biggest risk is decided here    |
-| 3    | Asking and improving                                                                           | Ask about a chapter and see it change                   |
-| 4    | Tasks, help, feedback, levels, dates and the session                                           | Study for real, over several days                       |
-| 5    | The graph                                                                                      | Build the big picture chapter by chapter                |
-| 6    | The Mock exam                                                                                  | Test yourself under real conditions                     |
-| 7    | The old tutoring is removed with its Chats and results, once you have studied with the new one | Use only the new one                                    |
+| Spec | What is built                                                                                                            |
+| ---- | ------------------------------------------------------------------------------------------------------------------------ |
+| 1    | The old tutoring goes, with its documents. Then the bounds of pictures, the two Brief questions, Priority, the plan page |
+| 2    | The task page with quick questions only, the chapter with check and fix, asking and improving, the Summary               |
+| 3    | Tasks, help, answers and feedback, levels and dates                                                                      |
+| 4    | The session from start to end, and starting with an own question or a photo of an exercise                               |
+| 5    | The graph                                                                                                                |
+| 6    | The Mock exam                                                                                                            |
 
-**What only the real thing shows,** with the way out if it fails:
+- **The old tutoring goes first,** so that no builder mixes old and new, and nothing is built to keep it running. `main` keeps it until the PR is merged.
+- **Its tables are dropped one release later,** in a small PR of their own, because the released app still reads them until then. Its Chats and results go with them.
 
-| Question                                           | Seen in step | If not                                                    |
-| -------------------------------------------------- | ------------ | --------------------------------------------------------- |
-| Does the app's model find the bounds of a picture? | 1            | Show the whole page                                       |
-| Are its chapters good enough to learn from?        | 2            | A better model for `chapter`, probably with paid credits  |
-| Can it read your handwriting and judge the steps?  | 4            | A better model for `feedback`, or typing the final result |
+**Three things are tried before the build,** with the app's own model and a few calls, because everything else rests on them:
+
+| Question                                           | If not                                                    |
+| -------------------------------------------------- | --------------------------------------------------------- |
+| Does the app's model find the bounds of a picture? | Show the whole page                                       |
+| Are its chapters good enough to learn from?        | A better model for `chapter`, probably with paid credits  |
+| Can it read your handwriting and judge the steps?  | A better model for `feedback`, or typing the final result |

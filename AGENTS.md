@@ -30,9 +30,11 @@ Where code goes is defined in [Project structure](docs/ARCHITECTURE.md#project-s
 
 ## Knowledge map and tutoring
 
-[docs/features/knowledge-map.md](docs/features/knowledge-map.md) and [docs/features/tutoring.md](docs/features/tutoring.md) describe how both systems work: data flow, model calls, how prompts get built. Read them before changing parsing, the map build, the AI's prompt, context or tools, or scheduling, and update them in the same PR.
+[docs/features/knowledge-map.md](docs/features/knowledge-map.md) describes how the Knowledge map is made: data flow, model calls, how prompts get built. Read it before changing parsing or the map build, and update it in the same PR.
 
-[docs/features/good-tutoring.md](docs/features/good-tutoring.md) is the standard for how the AI tutors, with rules that hold for any subject and material: read it before changing the AI's instructions, tools, context or Chat interface, and when judging a Chat.
+Tutoring is being rebuilt from scratch. [docs/tutoring-blueprint.md](docs/tutoring-blueprint.md) says how it behaves, [docs/tutoring-technical-design.md](docs/tutoring-technical-design.md) how it is built. Read both before specifying, building or judging anything a Student learns with: plan, chapters, graph, tasks, feedback, sessions, Mock exam. They win where VISION.md, GLOSSARY.md or an ADR describes tutoring differently. A change to what they decide updates them in the same PR.
+
+The features `chat`, `study` and `priorities`, described in `docs/features/tutoring.md` and `good-tutoring.md`, are the old tutoring, which the rebuild deletes. Design the new one from the two documents above alone.
 
 ## Library docs
 

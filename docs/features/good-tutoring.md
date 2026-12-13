@@ -1,5 +1,7 @@
 # Good tutoring
 
+> **The old tutoring.** The rebuild deletes what this document describes. The new tutoring is in the [blueprint](../tutoring-blueprint.md) and its [technical design](../tutoring-technical-design.md).
+
 The tutoring Project Mastery gives, for any subject, Student and written exam, designed from the eight research reports in [docs/research/](../research/). It is the standard the app is compared with and the AI is judged by; [tutoring.md](tutoring.md) says how the tutoring is built. It puts the learning model of [VISION.md](../../VISION.md#how-learning-works) into practice: GT-2, GT-4 and GT-16 serve encoding, GT-8 and GT-9 consolidation, GT-5 and GT-6 feedback.
 
 **Every rule holds for any subject and any material.** Principles, the AI's instructions, tool messages, context and the examples here are stated in terms of the Student's knowledge and the purpose of a step. The test for each one: could it be written without naming a subject, a kind of material, a course or a case? If not, it is a special case. A failure seen in one Chat is fixed by correcting the general rule or the design that let it happen, never by a rule, prompt line or example for that case, so the AI behaves right on a course nobody has tried, from the general rules alone.

@@ -29,7 +29,7 @@ Tutoring has one job: change what the Student can do **alone, later, without the
 
 When step 3 shows that an idea isn't clear, the Student returns to that passage of the chapter, and the AI improves it.
 
-**A session** has one chapter. It starts with one or two quick questions about what comes next and a few tasks from earlier days, continues with the chapter and its tasks, and ends with what the Student can now do alone and when it comes back. A Student who arrives with their own question starts with that.
+**A session** has one chapter. It starts with one or two quick questions about what comes next and a few tasks from earlier days, continues with the chapter and its tasks, and ends with what the Student can now do alone and when it comes back. A Student who arrives with their own question starts with that. A Student who already knows what comes next gets tasks instead of a chapter, until something needs one. A session that was stopped goes on at the same place.
 
 ## What to learn first: Priority
 
@@ -165,7 +165,7 @@ Every KC has a level. Only what the Student did moves it, never "got it".
 
 | Level         | The Student                            | What comes next                         |
 | ------------- | -------------------------------------- | --------------------------------------- |
-| **New**       | hasn't solved a task yet               | The chapter, then a task                |
+| **New**       | hasn't solved a task yet               | The chapter, then tasks until one works |
 | **With help** | solved a task with help                | A short question about what needed help |
 | **Alone**     | solved one without help                | A task on a later day                   |
 | **Kept**      | solved one without help on a later day | Mixed tasks, at growing distances       |
@@ -174,7 +174,7 @@ Every KC has a level. Only what the Student did moves it, never "got it".
 - Forgetting is normal: the KC goes back one level and returns sooner.
 - After three failed tasks, the AI changes the approach: another explanation, smaller pieces or a missing Prerequisite.
 
-Next, the specs for the rebuild are written from this document. The first real test is studying with the result.
+Next, the specs for the rebuild are written from this document and the [technical design](tutoring-technical-design.md). The first real test is studying with the result.
 
 ## What it rests on
 
