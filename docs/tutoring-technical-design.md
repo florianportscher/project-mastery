@@ -43,7 +43,7 @@ Three rules hold everywhere:
 
 **The map needs one thing: where a picture is.** Today it only describes pictures in words. The call that reads the pages returns the bounds as well, four numbers for each picture. No image is stored: the app shows that part of the page from the Material's own file, which it already opens for the PDF viewer. The same goes for pictures in Exercises.
 
-- Tried with a small Claude model (Haiku) on eight pages of the sample Courses, slides and handwriting: all 12 boxes were on the right picture, but several cut off a label. With a margin of 3% of the page, all 12 pictures were complete. The app's own model has not been tried.
+- Tried with a small Claude model (Haiku) on eight pages of the sample Courses, slides and handwriting: all 12 boxes were on the right picture, but several cut off a label. With a margin of 3% of the page, all 12 pictures were complete. The app's own model (Muse Ember, 2026-12-13) did the same on 16 pages of slides, exercise sheets and handwriting: all 31 boxes on the right picture, 29 complete with the margin, one picture missed.
 - A Material that was read before this change has no bounds. Its pictures are shown as whole pages until it is uploaded again.
 
 **The Brief gets two new questions.** Both can be answered with "don't know":
@@ -139,7 +139,7 @@ One session has one chapter:
 - **It only shapes the chapter.** There is no help and no feedback, because the chapter explains it right after. Code checks the choice, and no level moves.
 - **It can be skipped:** by the Student with a rating of their own ("new to me", "seen it before", "I can do this"), and by the app when earlier results already say enough.
 
-**A session runs on four pages:** the plan, the chapter, the graph and the task page. The Summary and the Mock exam stand apart.
+**A session runs on four pages:** the plan, the chapter, the graph and the task page. The plan is the Course's home. The Summary and the Mock exam stand apart.
 
 The quick questions come first because the chapter depends on them. In the first session there are no earlier tasks, so the chapter follows directly and appears while it is being written.
 
@@ -168,10 +168,10 @@ It can use everything the page can show: tables, formulas, code, pictures from t
 
 The prompt describes the Student, the KCs, the Exercises that test them and what makes a chapter good, as advice. Only four things are fixed:
 
-1. It teaches all its KCs, in the Course language and with the terms and notation of the Materials.
+1. It teaches all its KCs, in the Course language and with the terms and notation of the Materials. It speaks to the Student informally where the language has such a form ("du", "tu").
 2. Where something comes from the Materials, a link to the page stands next to it.
-3. What the AI adds or finds wrong in the Materials is marked as such.
-4. Answers to questions in the text are folded away.
+3. A fact that the pages don't contain is marked as added, and what looks wrong in the Materials is marked too. Explanations and examples that follow from the pages need no mark.
+4. A question stands in the open text, and only its answer is folded away.
 
 ### How much goes into it
 
@@ -187,10 +187,10 @@ A chapter starts with the first KC in the plan and adds those that share a Topic
 ### How it is written
 
 1. **One call writes the chapter.** It gets the KCs, their text in the Materials, the Exercises that test them, and what the Student knows and got wrong so far. The Student can read it from the first sentence on. A small line says that it is still being checked.
-2. **A second call only looks for mistakes.** It compares the finished chapter with images of the original pages, so it can also find what was misread from them. It returns a list: the spot, what is wrong, and what the page says.
+2. **A second call only looks for mistakes.** It compares the finished chapter with images of the original pages, so it can also find what was misread from them. It lists every claim that could be wrong (a calculation, a direction such as "larger" or "later", a consequence, a page, a number that changed on the way), works each one out itself and only then decides. Code adds what is broken in the form: an open fold, a formula that doesn't render, a link or picture that doesn't exist.
 3. **The writer fixes these spots,** which are then marked as changed. If the list is empty, this step is skipped.
 
-That is all: no second check and no further round. The check uses the same model as the writer, so it will miss some mistakes. The links to the pages remain the Student's own way to check.
+That is all: no second check and no further round. The check uses the same model as the writer, so it will miss some mistakes: in the trial it found five, all real, and missed at least one and a few cents of rounding. The links to the pages remain the Student's own way to check.
 
 ### Asking and improving
 
@@ -250,7 +250,7 @@ The Student types, or takes a photo. On a computer, a QR code opens the task on 
 
 1. **The AI writes down what it read.** The Student sees it next to their photo and can correct it, and then the answer is judged again.
 2. **It judges each step,** and code compares the final result where it can.
-3. **The Student sees** what is right, the first mistake and why it is one, but not the solution. They can correct it.
+3. **The Student sees** what is right, the first mistake and why it is one, but not the solution. They can correct it once, and then the solution can be opened.
 4. **Code turns the steps into one verdict per KC.**
 
 **It judges like a fair examiner:**
@@ -266,7 +266,7 @@ The button "That's not right" takes a verdict out of the count.
 
 A Mock exam tests under real conditions, so it has nothing to do with sessions. It has its own page, a timer, a plain and serious interface and no help. Feedback comes after handing in, and only then do the verdicts count.
 
-It uses old exams that stay unseen until then, which the Brief already asks about today. No chapter, task or reply uses them before. Only Priority counts them, because that gives nothing away. If there are none, it takes old exam tasks the Student has seen, and says so. It gets its own spec. From here it only needs the tasks, the feedback call and the verdicts.
+It uses old exams that stay unseen until then, which the Brief already asks about today. No chapter, task or reply uses them before. Only Priority counts them, because that gives nothing away. If there are none, it takes old exam tasks the Student has seen, and says so. It shows which tasks went right, but no grade and no points, which are often missing or wrong. From here it only needs the tasks, the feedback call and the verdicts, and one table of its own.
 
 ## What is stored
 
@@ -284,14 +284,15 @@ erDiagram
   KC ||--o{ RESULT : "known from"
 ```
 
-| Table      | Holds                                                                                                                       |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `sessions` | Its chapter if it has one, the day it started, and whether it is finished. Where the Student stands in it is calculated     |
-| `chapters` | Its KCs, the text, the text before the last change, the last question with its reply, and how far it is                     |
-| `graphs`   | One for each Course: boxes, groups, arrows and the last comparison                                                          |
-| `tasks`    | The statement or the Exercise it uses, the steps and the final result. A quick question is a row here too, with its choices |
-| `answers`  | The text, or what the AI read from the photo, the help used and the feedback                                                |
-| `results`  | KC, verdict, day, and what went wrong in one line. Only added to                                                            |
+| Table       | Holds                                                                                                                                                                      |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sessions`  | Its chapter if it has one, the day it started, whether it is finished, and the Student's rating from 1 to 5 if they gave one. Where the Student stands in it is calculated |
+| `chapters`  | Its KCs, the text, the text before the last change, the last question with its reply, and how far it is                                                                    |
+| `graphs`    | One for each Course: boxes, groups, arrows and the last comparison                                                                                                         |
+| `tasks`     | The statement or the Exercise it uses, the steps and the final result. A quick question is a row here too, with its choices                                                |
+| `answers`   | The text, or what the AI read from the photo, the help used and the feedback                                                                                               |
+| `results`   | KC, verdict, day, and what went wrong in one line. Only added to                                                                                                           |
+| `exam_runs` | A Mock exam: which old exam, how many minutes, when it started and was handed in                                                                                           |
 
 New fields: the bounds of pictures in what the parse stores, and similarity and the share for the goal in `briefs`.
 
@@ -302,9 +303,9 @@ New fields: the bounds of pictures in what the parse stores, and similarity and 
 | Call              | When                                                              | Returns                                                                 | Student waits                      | Cost in cents |
 | ----------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------- | ------------- |
 | `quick-questions` | After a session for the next, or at the start                     | One or two multiple-choice questions                                    | no                                 | 0.1           |
-| `chapter`         | After the quick questions                                         | The chapter as free text                                                | only if there are no earlier tasks | 0.6           |
-| `check`           | After `chapter`                                                   | A list of mistakes                                                      | no                                 | 0.4           |
-| `fix`             | If `check` found something                                        | The corrected spots                                                     | no                                 | 0.2           |
+| `chapter`         | After the quick questions                                         | The chapter as free text                                                | only if there are no earlier tasks | 0.7           |
+| `check`           | After `chapter`                                                   | A list of mistakes                                                      | no                                 | 0.6           |
+| `fix`             | If `check` found something                                        | The corrected spots                                                     | no                                 | 0.3           |
 | `ask`             | The Student asks, or a KC was wrong                               | The reply, and better text if needed                                    | a few seconds                      | 0.2           |
 | `graph`           | The Student is done with the graph                                | What contradicts, and what is missing                                   | a few seconds                      | 0.2           |
 | `tasks`           | While the Student reads, and after a session                      | Up to four tasks, or the steps of real Exercises                        | no                                 | 0.5           |
@@ -313,9 +314,9 @@ New fields: the bounds of pictures in what the parse stores, and similarity and 
 | `help`            | A hint or a side question in a task                               | The reply, and which step it gave away                                  | a few seconds                      | 0.1           |
 | `feedback`        | The Student hands in an answer                                    | What it read, and a judgement for each step                             | a few seconds                      | 0.2           |
 
-**Cost:** about 7 cents for a full session, 4 for the chapter with everything around it and 3 for five earlier tasks. A Course with 60 KCs costs under $2, later days included. This is estimated from today's model prices and the size of similar calls.
+**Cost:** about 7 to 8 cents for a full session, 4 to 5 for the chapter with everything around it and 3 for five earlier tasks. A Course with 60 KCs costs about $2, later days included. The chapter with its check and fix is measured (1.0 and 1.8 cents for two chapters), the rest is estimated from today's model prices and the size of similar calls.
 
-**Speed:** today's model wrote 4,600 tokens in under 10 seconds, so a chapter should take 10 to 20. The tighter limit is the free credit, with 5 calls a minute for everyone together. Background work takes at most 3 of them and leaves the rest for questions and feedback. That is enough for one Student at a time. Real Students need paid credits, as the [roadmap](../ROADMAP.md) already plans.
+**Speed:** a chapter took 16 and 27 seconds in the trial, with the first words after roughly 10 to 20, because the model thinks before it writes. The tighter limit is the free credit, with 5 calls a minute for everyone together. Background work takes at most 3 of them and leaves the rest for questions and feedback. That is enough for one Student at a time. Real Students need paid credits, as the [roadmap](../ROADMAP.md) already plans.
 
 **The model** is Muse Ember for every call: the best one the free credit gives access to at a reasonable price. Another one needs paid credits, which is to be avoided, so the design has to work with this model. Weak results are fixed by better prompts, better input or smaller calls.
 
@@ -361,9 +362,9 @@ Everything is built in one go, on one branch, and arrives as one PR, because hal
 - **The old tutoring goes first,** so that no builder mixes old and new, and nothing is built to keep it running. `main` keeps it until the PR is merged.
 - **Its tables are dropped one release later,** in a small PR of their own, because the released app still reads them until then. Its Chats and results go with them.
 
-**Two things are tried before the build,** with the app's own model and a few calls. Reading handwriting was already tested by the maintainer and works.
+**Two things were tried before the build,** with the app's own model on 2026-12-13. Reading handwriting was already tested by the maintainer and works. The tested prompts and all numbers are in [the note on the trials](agents/notes/tutoring-trials.md).
 
-| Question                                           | If not                                                                                                |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Does the app's model find the bounds of a picture? | Show the whole page                                                                                   |
-| Are its chapters good enough to learn from?        | Improve the prompt and what the call gets, let the model think longer, or write fewer KCs per chapter |
+| Question                                           | Result                                                                                                                              |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Does the app's model find the bounds of a picture? | Yes, with the margin of 3%                                                                                                          |
+| Are its chapters good enough to learn from?        | Yes for now, says the maintainer, with a little too much text. It took longer thinking and a prompt that shows one good explanation |

@@ -65,7 +65,7 @@ Chapter and tasks depend on what the exam asks the Student to do, not on the sub
 
 ## 1. Read: the chapter
 
-The AI turns the Materials into the textbook chapter that fits this Student best. All the effort should go into the subject, none into the text: no repetition, no decoration, the same terms and notation as the Materials, and every picture next to the words it belongs to.
+The AI turns the Materials into the textbook chapter that fits this Student best. All the effort should go into the subject, none into the text: no repetition, no decoration, the same terms and notation as the Materials, and every picture next to the words it belongs to. It speaks to the Student informally where the language has such a form, "du" in German.
 
 ### Close to the Materials
 
