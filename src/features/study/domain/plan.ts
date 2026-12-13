@@ -1,15 +1,15 @@
 /**
  * The plan scope of a Course over its Topics (#250): which Topics the goal
  * and the Student's pins and skips put in the plan, and the Progress over
- * them. Pure code on UTC days, like the FSRS replay; nothing about it is
+ * them. Pure code on the Student's calendar days, like the FSRS replay; nothing about it is
  * stored.
  */
 import {
   daysBetween,
   type Goal,
   type KcRecall,
-  utcDay,
 } from "@/features/study/domain/replay";
+import { localDay } from "@/lib/time-zone";
 
 /** The share of the total Topic priority the goal *to pass* takes. */
 const PASS_SHARE = 0.8;
@@ -106,7 +106,7 @@ export function topicBadges(topic: TopicScope): string[] {
 
 /**
  * How far the Student has come: the in-plan KCs (`total`) and how many of
- * them are learned (`learned`), the UTC days since the first Attempt with
+ * them are learned (`learned`), the days since the first Attempt with
  * that day counting as 1 (`daysIn`), and the days to the exam (`daysLeft`,
  * 0 on its day). It falls only when the plan or the map changes.
  */
@@ -131,13 +131,15 @@ export function planProgress(input: {
   /** The Course's first Attempt, as an ISO timestamp; null without one. */
   firstAttemptAt: string | null;
   now: Date;
+  /** The Student's time zone; UTC without one. */
+  timeZone?: string;
 }): Progress {
   const { recall, examDate, firstAttemptAt, now } = input;
   const inPlan = new Set(
     input.scope.filter((t) => t.status === "in_plan").map((t) => t.id),
   );
   const kcs = input.topics.flatMap((t) => (inPlan.has(t.id) ? t.kcs : []));
-  const today = utcDay(now);
+  const today = localDay(now, input.timeZone);
   const daysLeft = examDate === null ? null : daysBetween(today, examDate);
   return {
     learned: kcs.filter((id) => recall.get(id)?.learned).length,
@@ -145,7 +147,7 @@ export function planProgress(input: {
     daysIn:
       firstAttemptAt === null
         ? null
-        : daysBetween(utcDay(firstAttemptAt), today) + 1,
+        : daysBetween(localDay(firstAttemptAt, input.timeZone), today) + 1,
     daysLeft: daysLeft !== null && daysLeft >= 0 ? daysLeft : null,
   };
 }

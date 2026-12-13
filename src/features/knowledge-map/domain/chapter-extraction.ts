@@ -3,6 +3,7 @@
  * teaches again, the new KCs it teaches and their Prerequisites, checked in
  * code against the ids the call was offered.
  */
+import { cutText } from "@/lib/cut-text";
 
 /** Something a KC uses that no KC of the Course teaches. */
 type Assumption = { name: string; description: string };
@@ -63,15 +64,16 @@ export function checkExtraction(
   ];
   const kept = answer.kcs.flatMap((kc) => {
     const chunkIds = storedChunks(kc.chunkIds);
-    const name = kc.name.trim().slice(0, MAX_NAME);
-    const description = kc.description.trim().slice(0, MAX_DESCRIPTION);
+    const name = cutText(kc.name.trim(), MAX_NAME);
+    const description = cutText(kc.description.trim(), MAX_DESCRIPTION);
     if (chunkIds.length === 0 || !name || !description) return [];
     const assumes = kc.outside
       .flatMap((assumed) => {
-        const name = assumed.name.trim().slice(0, MAX_NAME);
-        const description = assumed.description
-          .trim()
-          .slice(0, MAX_DESCRIPTION);
+        const name = cutText(assumed.name.trim(), MAX_NAME);
+        const description = cutText(
+          assumed.description.trim(),
+          MAX_DESCRIPTION,
+        );
         return name && description ? [{ name, description }] : [];
       })
       .slice(0, MAX_OUTSIDE);

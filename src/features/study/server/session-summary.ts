@@ -1,8 +1,6 @@
 import "server-only";
-import { getExamFacts } from "@/features/brief/server";
-import { replayCourse } from "@/features/study/domain/replay";
 import { sessionEnd } from "@/features/study/domain/session-end";
-import { loadCourseAttempts } from "@/features/study/server/attempts";
+import { loadCourseReplay } from "@/features/study/server/attempts";
 import { loadChatSession } from "@/features/study/server/sessions";
 import type {
   AttemptHelp,
@@ -11,6 +9,7 @@ import type {
 } from "@/features/study/types";
 import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
+import { getTimeZone } from "@/lib/time-zone-server";
 
 /**
  * What the close card shows of a Chat's Study session now: each KC checked
@@ -22,18 +21,16 @@ export async function loadSessionSummary(
   chatId: string,
 ): Promise<SessionSummary | null> {
   const now = new Date();
+  const timeZone = await getTimeZone();
   const session = await loadChatSession(supabase, chatId);
   if (!session) return null;
   const { courseId } = session;
-  const [exam, attempts] = await Promise.all([
-    getExamFacts(supabase, courseId),
-    loadCourseAttempts(supabase, courseId),
-  ]);
-  const recall = replayCourse(attempts, {
-    examDate: exam.examDate,
-    goal: exam.goal,
+  const { attempts, recall } = await loadCourseReplay(
+    supabase,
+    courseId,
     now,
-  });
+    timeZone,
+  );
   // Each KC's latest result in the session, in the order first checked.
   const results = new Map<
     string,

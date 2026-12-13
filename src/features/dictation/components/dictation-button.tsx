@@ -17,6 +17,7 @@ import { insertAt } from "@/features/dictation/domain/insert-at";
 import { MAX_DICTATION_SECONDS } from "@/features/dictation/domain/limits";
 
 const TRANSCRIBE_FAILED = "Couldn't transcribe that. Try again.";
+const NOTHING_HEARD = "Didn't catch anything. Try again.";
 const ACCESS_NEEDED =
   "Microphone access is needed to dictate. Allow it for this site and try again.";
 
@@ -140,6 +141,8 @@ export function DictationButton({
         );
         caretAfter.current = result.caret;
         textInput.setInput(result.text);
+      } else {
+        onError(NOTHING_HEARD);
       }
     } catch {
       onError(TRANSCRIBE_FAILED);

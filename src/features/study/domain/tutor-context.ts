@@ -2,6 +2,7 @@
  * The tutor context (#251): the facts the AI gets on every reply, derived
  * from what the Chat's reply reads. Pure.
  */
+import { localDay } from "@/lib/time-zone";
 import type { OpenWrongIdea } from "@/features/study/domain/close";
 import type { TopicScope } from "@/features/study/domain/plan";
 import {
@@ -12,7 +13,6 @@ import { kcBand } from "@/features/study/domain/recall-band";
 import {
   daysBetween,
   desiredRetention,
-  utcDay,
   type AttemptHelp,
   type AttemptResult,
   type Goal,
@@ -52,7 +52,9 @@ export type SessionQuestion = {
 };
 
 export type TutorContextInput = {
+  /** The Student's time zone; UTC without one. */
   now: Date;
+  timeZone?: string;
   exam: { examDate: string | null; goal: Goal };
   language: NonNullable<TutorContext["language"]>;
   /** The live KCs in map order, with what each assumes. */
@@ -105,8 +107,8 @@ export type TutorContextInput = {
 };
 
 export function tutorContext(input: TutorContextInput): TutorContext {
-  const { now, exam, recall, topics } = input;
-  const today = utcDay(now);
+  const { now, exam, recall, topics, timeZone } = input;
+  const today = localDay(now, timeZone);
   const retention = desiredRetention(exam.goal);
   const kcById = new Map(input.kcs.map((kc) => [kc.id, kc]));
   const nameOf = (id: string) => kcById.get(id)?.name ?? id;
@@ -118,7 +120,9 @@ export function tutorContext(input: TutorContextInput): TutorContext {
     topics.flatMap((topic) => topic.kcs.map((kc) => [kc, topic] as const)),
   );
 
-  const todays = input.attempts.filter((a) => utcDay(a.createdAt) === today);
+  const todays = input.attempts.filter(
+    (a) => localDay(a.createdAt, timeZone) === today,
+  );
   const open = input.session.questions.at(-1);
   const graded = input.session.questions
     .flatMap(({ gradedAt }) => (gradedAt === null ? [] : [gradedAt]))
@@ -238,7 +242,7 @@ function propose(
 ): Proposal {
   const { ranked, topics } = input;
   const topicById = new Map(topics.map((topic) => [topic.id, topic]));
-  if (inFinalStretch(input.exam.examDate, input.now)) {
+  if (inFinalStretch(input.exam.examDate, input.now, input.timeZone)) {
     return {
       finalStretch: true,
       items: ranked.slice(0, FINAL_STRETCH_ITEMS).map((item) =>
@@ -296,7 +300,7 @@ function propose(
  * KCs' Topics, and how many KCs it checked and had below `full`.
  */
 function lastSession(
-  { attempts, session }: TutorContextInput,
+  { attempts, session, timeZone }: TutorContextInput,
   topicOf: Map<string, { name: string }>,
 ): TutorContext["notes"]["lastSession"] {
   const last = attempts.findLast((a) => a.sessionId !== session.id);
@@ -307,7 +311,7 @@ function lastSession(
     its.filter(({ result }) => result !== "full").map(({ kcId }) => kcId),
   );
   return {
-    date: utcDay(its[0]!.createdAt),
+    date: localDay(its[0]!.createdAt, timeZone),
     topics: [
       ...new Set(its.flatMap(({ kcId }) => topicOf.get(kcId)?.name ?? [])),
     ],

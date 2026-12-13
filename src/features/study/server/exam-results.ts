@@ -1,4 +1,8 @@
 import "server-only";
+import {
+  INSUFFICIENT_PRIVILEGE,
+  UNIQUE_VIOLATION,
+} from "@/lib/supabase/error-codes";
 import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
 
@@ -17,7 +21,8 @@ export async function recordExamResult(
     grade: result.grade || null,
   });
   // Not the Student's Course, or answered already.
-  if (error?.code === "42501") return false;
-  if (error && error.code !== "23505") failed("Saving the exam result", error);
+  if (error?.code === INSUFFICIENT_PRIVILEGE) return false;
+  if (error && error.code !== UNIQUE_VIOLATION)
+    failed("Saving the exam result", error);
   return true;
 }

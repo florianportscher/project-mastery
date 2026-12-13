@@ -20,6 +20,7 @@ export default defineConfig({
         test: {
           name: "node",
           environment: "node",
+          setupFiles: ["./vitest.setup.ts"],
           testTimeout,
           include: [
             "src/**/*.test.ts",
@@ -34,17 +35,11 @@ export default defineConfig({
         test: {
           name: "jsdom",
           environment: "jsdom",
-          setupFiles: ["./vitest.setup.ts"],
+          setupFiles: ["./vitest.setup.ts", "./vitest.setup.dom.ts"],
           testTimeout,
           include: ["src/**/*.test.tsx"],
         },
       },
     ],
-    coverage: {
-      provider: "v8",
-      include: ["src/**/*.{ts,tsx}"],
-      // The developer view is vibe-coded UI for the maintainer (#337).
-      exclude: ["src/**/*.test.{ts,tsx}", "src/features/dev-inspector/**"],
-    },
   },
 });

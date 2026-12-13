@@ -35,14 +35,10 @@ export { buildKnowledgeMap } from "./workflows/build-knowledge-map";
 export { loadCourseUnits, unitKey } from "./workflows/course-units";
 // The grouping smoke check runs the grouping step alone.
 export { groupExercises } from "./workflows/group-steps";
-// The developer view forms the units from its snapshot.
-export {
-  batchTitle,
-  teachingBatches,
-  UNIT_CHARS,
-} from "./domain/teaching-batches";
+// The developer view forms the units from its snapshot as the build does.
+export { batchTitle } from "./domain/teaching-batches";
 export { extractionDigest } from "./workflows/course-units";
-export { exerciseBatches } from "./domain/exercise-groups";
+export { formUnits } from "./domain/form-units";
 export { MIN_UNIT_COVERAGE } from "./domain/unit-coverage";
 // `pnpm replay` rebuilds archived build calls with the current prompts.
 export { MAP_CALL_REPLAYS } from "./ai/replay";

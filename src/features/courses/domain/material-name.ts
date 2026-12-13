@@ -1,4 +1,5 @@
 import { MAX_MATERIAL_NAME_LENGTH } from "@/features/courses/schemas";
+import { cutText } from "@/lib/cut-text";
 
 /**
  * The name a new Material gets: its filename without the extension, trimmed
@@ -9,11 +10,6 @@ export function materialNameFromFilename(filename: string): string {
   const trimmed = filename.trim();
   const dot = trimmed.lastIndexOf(".");
   const base = dot > 0 ? trimmed.slice(0, dot) : trimmed;
-  const name = base
-    .trim()
-    .slice(0, MAX_MATERIAL_NAME_LENGTH)
-    // A cut inside a character leaves half of it, which the database refuses.
-    .replace(/[\uD800-\uDBFF]$/, "")
-    .trim();
+  const name = cutText(base.trim(), MAX_MATERIAL_NAME_LENGTH).trim();
   return name || "Untitled";
 }

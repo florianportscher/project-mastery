@@ -96,8 +96,9 @@ describe("the tutor context", () => {
     expect(db.tables.problem_runs).toEqual([]);
   });
 
-  test("is sent on the reply's start and saved with it", async () => {
+  test("is saved with the reply and sent on its start to a developer", async () => {
     useMockModels({ chat: mockTextModel("Let's start.") });
+    db.tables.developers.push({ user_id: STUDENT });
     const body = firstMessage();
 
     const reply = await send(body);
@@ -111,6 +112,22 @@ describe("the tutor context", () => {
     );
     expect(studentRow?.tutor_context).toBeNull();
     expect(replyRow?.tutor_context).toEqual(context);
+  });
+
+  test("sends a Student only its session part, a developer the whole context", async () => {
+    useMockModels({ chat: mockTextModel("Let's start.") });
+    const student = await send(firstMessage());
+    expect(student.startMetadata?.tutorContext).toBeUndefined();
+    expect(student.startMetadata?.session).toMatchObject({
+      startedAt: expect.any(String),
+    });
+
+    useMockModels({ chat: mockTextModel("Let's start.") });
+    db.tables.developers.push({ user_id: STUDENT });
+    const developer = await send(firstMessage());
+    expect(developer.startMetadata?.tutorContext).toMatchObject({
+      session: developer.startMetadata?.session,
+    });
   });
 
   test("gives the goal and the Brief's notes", async () => {

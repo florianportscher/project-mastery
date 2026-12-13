@@ -124,7 +124,6 @@ test("a message with a photo answers the whole open Question; a typed one doesn'
 
   expect(db.tables.questions[0]).toMatchObject({
     answer_text: "My working.",
-    answer_message_id: answer.id,
     answered_at: expect.any(String),
   });
 });

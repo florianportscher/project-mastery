@@ -1,14 +1,13 @@
 import "server-only";
 import { chapterExtractionDigest } from "@/features/knowledge-map/ai/chapter-extraction";
 import { exerciseExtractionDigest } from "@/features/knowledge-map/ai/exercise-extraction";
+import type { ExerciseGroup } from "@/features/knowledge-map/domain/exercise-groups";
 import {
-  exerciseBatches,
-  type ExerciseGroup,
-} from "@/features/knowledge-map/domain/exercise-groups";
+  characters,
+  formUnits,
+} from "@/features/knowledge-map/domain/form-units";
 import {
   batchTitle,
-  teachingBatches,
-  UNIT_CHARS,
   unitHash,
 } from "@/features/knowledge-map/domain/teaching-batches";
 import { partialHash } from "@/features/knowledge-map/domain/unit-pieces";
@@ -70,7 +69,9 @@ export async function loadCourseUnits(
     allRows("Loading the chunks", (from, to) =>
       supabase
         .from("chunks")
-        .select("id, material_id, heading, markdown, page_from, page_to")
+        .select(
+          "id, material_id, heading, position, markdown, page_from, page_to",
+        )
         .eq("course_id", courseId)
         .eq("label", kind)
         .order("material_id")
@@ -79,35 +80,38 @@ export async function loadCourseUnits(
     ),
   ]);
   if (materials.error) failed("Loading the Materials", materials.error);
-  return materials.data.flatMap((material) => {
-    const ofMaterial = chunks.filter((c) => c.material_id === material.id);
-    const chunkOf = new Map(ofMaterial.map((chunk) => [chunk.id, chunk]));
-    return teachingBatches(
-      ofMaterial.map((c) => ({
-        id: c.id,
-        heading: c.heading,
-        chars: c.markdown.length,
+  const chunkOf = new Map(chunks.map((chunk) => [chunk.id, chunk]));
+  return formUnits({
+    materialIds: materials.data.map((material) => material.id),
+    chunks: chunks.map((c) => ({
+      id: c.id,
+      materialId: c.material_id,
+      label: kind,
+      position: c.position,
+      heading: c.heading,
+      chars: characters(c.markdown),
+    })),
+    exercises: [],
+  }).map((unit) => {
+    const material = materials.data.find((m) => m.id === unit.materialId)!;
+    const rows = unit.chunkIds.map((id) => chunkOf.get(id)!);
+    return {
+      materialId: material.id,
+      kind,
+      batch: unit.batch,
+      title: batchTitle(
+        material.name,
+        rows.map((row) => ({ pageFrom: row.page_from, pageTo: row.page_to })),
+      ),
+      contentHash: unitHash(rows.map((row) => row.markdown)),
+      promptDigest: chapterExtractionDigest(),
+      materialName: material.name,
+      chunks: rows.map((row) => ({
+        id: row.id,
+        heading: row.heading,
+        markdown: row.markdown,
       })),
-    ).map((ids, batch) => {
-      const rows = ids.map((id) => chunkOf.get(id)!);
-      return {
-        materialId: material.id,
-        kind,
-        batch,
-        title: batchTitle(
-          material.name,
-          rows.map((row) => ({ pageFrom: row.page_from, pageTo: row.page_to })),
-        ),
-        contentHash: unitHash(rows.map((row) => row.markdown)),
-        promptDigest: chapterExtractionDigest(),
-        materialName: material.name,
-        chunks: rows.map((row) => ({
-          id: row.id,
-          heading: row.heading,
-          markdown: row.markdown,
-        })),
-      };
-    });
+    };
   });
 }
 
@@ -155,7 +159,9 @@ async function loadExerciseBatches(
     allRows("Loading the exercise chunks", (from, to) =>
       supabase
         .from("chunks")
-        .select("id, material_id, heading, markdown, page_from, page_to")
+        .select(
+          "id, material_id, heading, position, markdown, page_from, page_to",
+        )
         .eq("course_id", courseId)
         .in("label", ["exercise", "solution"])
         .order("id")
@@ -165,65 +171,60 @@ async function loadExerciseBatches(
   if (materials.error) failed("Loading the Materials", materials.error);
   if (!groups) return [];
   const chunkOf = new Map(chunks.map((chunk) => [chunk.id, chunk]));
-  const exercises = groups.exercises.flatMap((group) => {
-    const present = (ids: string[]) => ids.filter((id) => chunkOf.has(id));
-    const questionChunkIds = present(group.questionChunkIds);
-    const solutionChunkIds = present(group.solutionChunkIds);
-    const first = chunkOf.get(questionChunkIds[0] ?? "");
-    if (!first) return [];
-    const markdown = (ids: string[]) =>
-      ids.map((id) => chunkOf.get(id)!.markdown);
-    const statement = joined(markdown(questionChunkIds));
-    const solution =
-      solutionChunkIds.length > 0 ? joined(markdown(solutionChunkIds)) : null;
-    return [
-      {
-        material: first.material_id,
-        heading: first.heading,
-        pages: { pageFrom: first.page_from, pageTo: first.page_to },
-        chars: statement.length + (solution?.length ?? 0),
-        exercise: {
-          id: first.id,
-          questionChunkIds,
-          solutionChunkIds,
-          statement,
-          solution,
-        } satisfies BatchExercise,
-      },
-    ];
-  });
-
-  const batchesOf = new Map<string, number>();
-  return exerciseBatches(exercises, UNIT_CHARS).flatMap((items) => {
-    const materialId = items[0]!.material;
-    const material = materials.data.find((m) => m.id === materialId);
+  return formUnits({
+    materialIds: materials.data.map((material) => material.id),
+    chunks: chunks.map((c) => ({
+      id: c.id,
+      materialId: c.material_id,
+      label: "exercise",
+      position: c.position,
+      heading: c.heading,
+      chars: characters(c.markdown),
+    })),
+    exercises: groups.exercises,
+  }).flatMap((unit) => {
+    const material = materials.data.find((m) => m.id === unit.materialId);
     if (!material) return [];
-    const batch = batchesOf.get(materialId) ?? 0;
-    batchesOf.set(materialId, batch + 1);
+    const exercises = unit.exercises!.map((exercise): BatchExercise => {
+      const markdown = (ids: string[]) =>
+        ids.map((id) => chunkOf.get(id)!.markdown);
+      return {
+        ...exercise,
+        id: exercise.questionChunkIds[0]!,
+        statement: joined(markdown(exercise.questionChunkIds)),
+        solution:
+          exercise.solutionChunkIds.length > 0
+            ? joined(markdown(exercise.solutionChunkIds))
+            : null,
+      };
+    });
     return [
       {
-        materialId,
+        materialId: unit.materialId,
         kind: "exercise" as const,
-        batch,
+        batch: unit.batch,
         title: batchTitle(
           material.name,
-          items.map((item) => item.pages),
+          exercises.map((e) => {
+            const first = chunkOf.get(e.id)!;
+            return { pageFrom: first.page_from, pageTo: first.page_to };
+          }),
         ),
         contentHash: unitHash(
-          items.map(({ exercise: e }) =>
+          exercises.map((e) =>
             [...e.questionChunkIds, "|", ...e.solutionChunkIds].join(","),
           ),
         ),
         promptDigest: exerciseExtractionDigest(),
         materialName: material.name,
-        chunks: items.map(({ exercise: e, heading }) => ({
+        chunks: exercises.map((e) => ({
           id: e.id,
-          heading,
+          heading: chunkOf.get(e.id)!.heading,
           markdown: e.solution
             ? `${e.statement}\n\n${e.solution}`
             : e.statement,
         })),
-        exercises: items.map((item) => item.exercise),
+        exercises,
       },
     ];
   });

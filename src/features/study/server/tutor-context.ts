@@ -28,6 +28,7 @@ import {
 import { readingLabel } from "@/features/study/server/source-view";
 import type { TutorSession } from "@/features/study/server/sessions";
 import { loadStudy } from "@/features/study/server/study-state";
+import { getTimeZone } from "@/lib/time-zone-server";
 import type { ContextMockTask, TutorContext } from "@/features/study/types";
 import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
@@ -52,6 +53,7 @@ export async function loadTutorContext(
   },
   now: Date,
 ) {
+  const timeZone = await getTimeZone();
   const [
     study,
     storedReadings,
@@ -67,7 +69,7 @@ export async function loadTutorContext(
     topicTree,
     language,
   ] = await Promise.all([
-    loadStudy(supabase, courseId, now),
+    loadStudy(supabase, courseId, now, timeZone),
     loadReadingSections(supabase, courseId),
     loadReservedChunks(supabase, courseId),
     loadMemory(supabase, courseId),
@@ -114,6 +116,7 @@ export async function loadTutorContext(
   });
 
   const context: TutorContext = tutorContext({
+    timeZone,
     now,
     exam: study.exam,
     language,

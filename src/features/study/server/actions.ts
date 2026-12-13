@@ -24,6 +24,7 @@ import { flagReadyProblem } from "@/features/study/server/problems";
 import { closeIdleSession, endSession } from "@/features/study/server/sessions";
 import type { ProblemFlag, SessionSummary } from "@/features/study/types";
 import { getUser } from "@/lib/auth/user";
+import { INSUFFICIENT_PRIVILEGE } from "@/lib/supabase/error-codes";
 import { failed } from "@/lib/supabase/failed";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -53,7 +54,7 @@ export async function saveMemory(input: {
   )
     .from("memories")
     .upsert({ course_id: courseId, text }, { onConflict: "course_id" });
-  if (error?.code === "42501") {
+  if (error?.code === INSUFFICIENT_PRIVILEGE) {
     return { ok: false, message: "This Course was not found." };
   }
   if (error) failed("Saving the Memory", error);
