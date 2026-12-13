@@ -142,7 +142,7 @@ export async function chooseJobs(
   const [open, used, taught, { input, examDate }] = await Promise.all([
     supabase
       .from("tasks")
-      .select("id, answers(id), task_kcs(kc_id)")
+      .select("id, answers(id, results(id)), task_kcs(kc_id)")
       .eq("session_id", session.id)
       .neq("kind", "quick"),
     supabase
@@ -156,9 +156,10 @@ export async function chooseJobs(
   if (open.error) failed("Loading the session's tasks", open.error);
   if (used.error) failed("Loading the used Exercises", used.error);
   if (taught.error) failed("Loading the taught KCs", taught.error);
+  // A task is done once its answer has verdicts; help alone leaves it open.
   const covered = new Set(
     open.data
-      .filter((task) => task.answers.length === 0)
+      .filter((task) => !task.answers.some((a) => a.results.length > 0))
       .flatMap((task) => task.task_kcs.map((link) => link.kc_id)),
   );
   const groups = request.groups

@@ -146,6 +146,7 @@ function createDb(exercises: Array<{ id: string; solution: boolean }>) {
     },
     foreignKeys: {
       answers: { task_id: "tasks" },
+      results: { answer_id: "answers" },
       task_kcs: { task_id: "tasks" },
     },
     defaults: { ai_usage: () => ({ created_at: new Date().toISOString() }) },

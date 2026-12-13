@@ -1,10 +1,10 @@
 -- Results (#627): a Student adds verdicts only to their own answers, can only
--- dispute them, reads no other Student's answers or results, and all of it
+-- dispute them, stores the feedback only on their own answers, reads no other Student's answers or results, and all of it
 -- goes with the Course. Run with `pnpm db:test`.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(7);
+select plan(10);
 
 insert into auth.users (id, email)
 values
@@ -61,8 +61,20 @@ select results_eq(
   $$select verdict, disputed from public.results$$,
   $$values ('wrong', true)$$,
   'the verdict stays, with its flag');
+select lives_ok(
+  $$update public.answers set read = 'p = 0.03', judgement = '[]', help = '[]'$$,
+  'a Student stores the feedback on their own answer');
+select throws_ok(
+  $$update public.answers set task_id = 'dddddddd-0000-0000-0000-000000000002'$$,
+  '42501', null, 'a Student cannot move an answer to another task');
+update public.answers set read = 'changed'
+  where id = 'ffffffff-0000-0000-0000-000000000002';
 
 set local request.jwt.claims = '{"sub": "22222222-2222-2222-2222-222222222222", "role": "authenticated"}';
+
+select is(
+  (select read from public.answers where id = 'ffffffff-0000-0000-0000-000000000002'),
+  null, 'a Student cannot change another Student''s answer');
 
 select is_empty(
   $$select id from public.results union all select id from public.answers
