@@ -21,6 +21,7 @@ import {
   firstSourcePlaces,
   kcsInCourseOrder,
   loadMapInput,
+  loadStoredLinks,
 } from "@/features/knowledge-map/workflows/map-input";
 import {
   dailyLimitReason,
@@ -189,7 +190,10 @@ export async function recheckAssumes(
   );
   const { data, error } = await supabase.rpc("store_assumed_prerequisites", {
     p_course_id: courseId,
-    p_prerequisites: acyclicLinks(map.prerequisites, links),
+    p_prerequisites: acyclicLinks(
+      await loadStoredLinks(supabase, courseId),
+      links,
+    ),
     p_assumes: [],
     p_matched: matched.map(({ kc, name }) => ({ kc, name })),
     p_extraction_ids: [],

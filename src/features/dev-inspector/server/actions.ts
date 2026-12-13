@@ -46,6 +46,8 @@ export async function loadChunkMarkdown(input: {
 export async function sendToDeveloper(input: {
   courseId: string;
   chatId?: string;
+  /** The `startedAt` of the build the page showed, for a map build flag. */
+  buildStartedAt?: string;
   note: string;
 }): Promise<ActionResult> {
   const user = await getUser();
@@ -54,7 +56,14 @@ export async function sendToDeveloper(input: {
   if (!parsed.ok) return parsed;
   if (!(await isDeveloper())) return NOT_FOUND;
   const stored = await addFlag({ owner: user.id, ...parsed.data });
-  return stored ? { ok: true, data: undefined } : NOT_FOUND;
+  if (stored === "build-changed") {
+    return {
+      ok: false,
+      message:
+        "The build changed since this page loaded. Reload and try again.",
+    };
+  }
+  return stored === "stored" ? { ok: true, data: undefined } : NOT_FOUND;
 }
 
 /**

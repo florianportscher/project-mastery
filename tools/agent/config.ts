@@ -81,6 +81,8 @@ export type State = {
   seenErrors?: string[];
   /** The `--mock-fault` the dev server started with. */
   mockFault?: string;
+  /** How `agent up` started the app: `next dev`, or a standalone build (`--standalone`). */
+  mode?: "dev" | "standalone";
   /** Signed in on staging (`login staging`): browser commands go there. */
   staging?: boolean;
 };

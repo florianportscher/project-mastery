@@ -8,19 +8,25 @@ export type CallFlags = {
 
 /**
  * The Course's calls in time order, marked: a call failed when Langfuse
- * logged it as an error; a unit call was retried when a later call of the
- * same name ran for the same unit.
+ * logged it as an error; a unit call of the current build (from
+ * `buildStartedAt` on) was retried when a later call of the same name ran
+ * for the same unit. Earlier builds' calls are never marked retried: their
+ * unit keys can stand for other units.
  */
-export function callFlags(calls: readonly DevCall[]): CallFlags {
+export function callFlags(
+  calls: readonly DevCall[],
+  buildStartedAt: string | null,
+): CallFlags {
   const failed = new Set(
     calls.filter((call) => call.level === "ERROR").map((call) => call.id),
   );
   const retried = new Set<string>();
   const last = new Map<string, string>();
+  const from = buildStartedAt === null ? NaN : Date.parse(buildStartedAt);
   for (const call of calls.toSorted((a, b) =>
     a.startTime.localeCompare(b.startTime),
   )) {
-    if (!call.unitKey) continue;
+    if (!call.unitKey || !(Date.parse(call.startTime) >= from)) continue;
     const key = `${call.name} ${call.unitKey}`;
     const before = last.get(key);
     if (before) retried.add(before);

@@ -13,5 +13,6 @@ export const MAX_FLAG_NOTE_LENGTH = 1000;
 export const sendFlagSchema = z.object({
   courseId: z.uuid(),
   chatId: z.uuid().optional(),
+  buildStartedAt: z.string().max(40).optional(),
   note: z.string().trim().max(MAX_FLAG_NOTE_LENGTH),
 });

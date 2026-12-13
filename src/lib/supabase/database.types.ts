@@ -502,6 +502,7 @@ export type Database = {
           id: string;
           note: string;
           owner: string;
+          started_at: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -514,6 +515,7 @@ export type Database = {
           id?: string;
           note?: string;
           owner: string;
+          started_at?: string | null;
         };
         Update: {
           app_commit?: string | null;
@@ -525,6 +527,7 @@ export type Database = {
           id?: string;
           note?: string;
           owner?: string;
+          started_at?: string | null;
         };
         Relationships: [
           {

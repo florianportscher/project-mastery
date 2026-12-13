@@ -12,6 +12,7 @@ import {
   UNITS_PER_STEP,
   type StepOutcome,
 } from "@/features/knowledge-map/workflows/build-steps";
+import { loadStoredLinks } from "@/features/knowledge-map/workflows/map-input";
 import {
   loadCurrentExtractions,
   type StoredUnit,
@@ -291,13 +292,7 @@ async function storeKcs(
       to: idOf(part, link.to),
     })),
   ]);
-  const storedLinks = await supabase
-    .from("prerequisite_links")
-    .select("from_kc, to_kc")
-    .eq("course_id", courseId);
-  if (storedLinks.error) {
-    failed("Loading the Prerequisites", storedLinks.error);
-  }
+  const storedLinks = await loadStoredLinks(supabase, courseId);
 
   const kcIds = batch.map(({ extraction }, part) =>
     extraction.kcs.map((_, k) => idOf(part, k)),
@@ -305,10 +300,7 @@ async function storeKcs(
   const { data, error } = await supabase.rpc("store_unit_kcs", {
     p_course_id: courseId,
     p_kcs: [...rows.values()],
-    p_prerequisites: acyclicLinks(
-      storedLinks.data.map((link) => ({ from: link.from_kc, to: link.to_kc })),
-      links,
-    ),
+    p_prerequisites: acyclicLinks(storedLinks, links),
     p_units: batch.map(({ extractionId, extraction }, part) => ({
       extractionId,
       kcIds: kcIds[part]!,

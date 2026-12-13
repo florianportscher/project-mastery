@@ -65,6 +65,8 @@ export type Flag = {
   course_id: string | null;
   chat_id: string | null;
   note: string;
+  /** The build's start; null for a flag sent before #512, which has `finished_at`. */
+  started_at: string | null;
   finished_at: string | null;
 };
 
@@ -90,7 +92,9 @@ export function flagTarget(
     (c) =>
       c.kind === "map" &&
       c.courseId === flag.course_id &&
-      same(c.finishedAt, flag.finished_at),
+      (flag.started_at
+        ? same(c.startedAt, flag.started_at)
+        : same(c.finishedAt, flag.finished_at)),
   );
   return found
     ? { action: "append", caseId: found.caseId }
@@ -98,6 +102,15 @@ export function flagTarget(
         action: "wait",
         reason: "no case keeps that build (not finished, or rebuilt since)",
       };
+}
+
+/**
+ * The line `archive runs` adds for a case it wrote without a model call, which
+ * cannot be replayed or analysed: the calls never existed, are older than what
+ * tracing kept, or were not found. Null when the case has calls.
+ */
+export function noCallsLine(caseId: string, archivedCalls: number) {
+  return archivedCalls === 0 ? `case ${caseId}: no model calls found` : null;
 }
 
 /** A case id as `nextCaseId` makes it, e.g. 2026-11-29-chat-1. */

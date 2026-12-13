@@ -19,6 +19,17 @@ const COLUMNS: [string, (m: Measure) => string][] = [
 
 const pending = "_To write._";
 
+/**
+ * The file name of a run's report among the ones in docs/garden/: `<date>.md`,
+ * and for a later run of the same day `<date>-2.md`, `<date>-3.md`, so it never
+ * replaces an earlier report.
+ */
+export function reportFileName(existing: readonly string[], date: string) {
+  let name = `${date}.md`;
+  for (let n = 2; existing.includes(name); n++) name = `${date}-${n}.md`;
+  return name;
+}
+
 export function reportSkeleton(date: string, areas: AreaRun[]): string {
   const cells = (a: AreaRun) =>
     COLUMNS.map(([, f]) => `${f(a.before)} -> ${f(a.after)}`);

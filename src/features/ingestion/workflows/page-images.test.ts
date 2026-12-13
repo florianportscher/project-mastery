@@ -45,4 +45,18 @@ describe("openPdf", () => {
     expect((await pdf.renderPage(3)).blank).toBe(true);
     expect((await pdf.renderPage(1)).blank).toBe(false);
   });
+
+  test("renders when pdf.js could not set Path2D and DOMMatrix itself", async () => {
+    const globals = globalThis as Record<string, unknown>;
+    const saved = { Path2D: globals.Path2D, DOMMatrix: globals.DOMMatrix };
+    delete globals.Path2D;
+    delete globals.DOMMatrix;
+    try {
+      const pdf = await openPdf(new Uint8Array(await readFile(LECTURE)));
+
+      expect((await pdf.renderPage(1)).blank).toBe(false);
+    } finally {
+      Object.assign(globals, saved);
+    }
+  });
 });

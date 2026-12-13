@@ -2,7 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { firstSourcePlaces, withoutOwnKcs, type MapInput } from "./map-input";
+import { acyclicLinks } from "@/features/knowledge-map/domain/prerequisite-cycles";
+import type { AdminSupabase } from "@/lib/supabase/types";
+import {
+  firstSourcePlaces,
+  loadStoredLinks,
+  withoutOwnKcs,
+  type MapInput,
+} from "./map-input";
 
 const chunk = (id: string) => ({
   id,
@@ -69,6 +76,31 @@ describe("firstSourcePlaces", () => {
       ),
     );
     expect(places.get("x")).toBe(0.5);
+  });
+});
+
+describe("loadStoredLinks", () => {
+  it("reads a retired KC's links too, so a revived KC cannot close a cycle", async () => {
+    // a -> gone -> b, where `gone` is retired; b -> a would close a cycle.
+    const rows = [
+      { from_kc: "a", to_kc: "gone" },
+      { from_kc: "gone", to_kc: "b" },
+    ];
+    const query = {
+      select: () => query,
+      eq: () => query,
+      order: () => query,
+      range: () => Promise.resolve({ data: rows, error: null }),
+    };
+    const supabase = { from: () => query } as unknown as AdminSupabase;
+
+    const stored = await loadStoredLinks(supabase, "course");
+
+    expect(stored).toEqual([
+      { from: "a", to: "gone" },
+      { from: "gone", to: "b" },
+    ]);
+    expect(acyclicLinks(stored, [{ from: "b", to: "a" }])).toEqual([]);
   });
 });
 

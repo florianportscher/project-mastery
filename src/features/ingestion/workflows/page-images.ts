@@ -43,7 +43,14 @@ export async function openPdf(bytes: Uint8Array) {
   // pdf.js would otherwise create canvases (masks, patterns) with its own
   // `require("@napi-rs/canvas")` from the pnpm store, which the deployed
   // function lacks (docs/agents/notes/pdf-page-rendering.md).
-  const { createCanvas } = await canvasImport();
+  const { createCanvas, Path2D, DOMMatrix } = await canvasImport();
+  // Rendering needs these globals, and only pdf.js's own require of the
+  // canvas package sets them: when that cannot resolve, a render fails with
+  // "Path2D is not defined".
+  Object.assign(globalThis, {
+    Path2D: globalThis.Path2D ?? Path2D,
+    DOMMatrix: globalThis.DOMMatrix ?? DOMMatrix,
+  });
   class CanvasFactory {
     create(width: number, height: number) {
       if (width <= 0 || height <= 0) throw new Error("Invalid canvas size");
