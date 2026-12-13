@@ -1,6 +1,6 @@
 # FSRS replay
 
-> Superseded by [ADR 0027](0027-per-day-scheduling-and-one-ranking.md), where one per-day rule on UTC days replaces the session rules, Easy, the exam cap and the final-week sweep.
+> Superseded by [ADR 0027](0027-per-day-scheduling-and-one-ranking.md), where one per-day rule on UTC days replaces the session rules, Easy, the exam cap and the final-week sweep. ADR 0027 is itself superseded by [ADR 0037](0037-tutoring-from-chapters-tasks-and-calculated-state.md), which also removes `ts-fsrs`.
 
 **Context.** ADR 0010 scheduled reviews on a fixed review ladder until FSRS could be fitted to a Student's history. The ladder ignored how well a KC was answered beyond correct or not, and its levels said nothing about how likely the Student is to remember a KC today, which ranking due reviews and later the exam projection need. FSRS-6's default weights are a better start than a fixed ladder even unfitted, and M1 (#173, ADR 0018) gave every attempt a session, a result and the help given, which is what a rating needs.
 

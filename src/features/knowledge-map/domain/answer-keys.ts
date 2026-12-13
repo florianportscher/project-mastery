@@ -4,7 +4,7 @@ import { MAX_ANSWER_LENGTH } from "@/features/knowledge-map/schemas";
 /**
  * Answer keys (#249): the final results of Exercises and generated Problems
  * as mathjs expressions, and the code check of a Student's final value
- * against one. The Chat's `grade` and Mock grading use the same check.
+ * against one. The Task feedback and Mock grading use the same check.
  */
 
 /**

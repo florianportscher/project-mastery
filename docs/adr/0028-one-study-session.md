@@ -1,6 +1,8 @@
 # One Study session
 
 > Supersedes the session parts of [ADR 0018](0018-questions-as-first-class-objects.md): the modes, Topic and stages of a Study session, and the `kind` of an Attempt and of a Question.
+>
+> Superseded by [ADR 0037](0037-tutoring-from-chapters-tasks-and-calculated-state.md): the Chat and its Study session are gone.
 
 **Context.** The Chat tutored in four modes (learn, review, practice, results). A learn session had a Topic fixed at its first reply and eight Stages the AI moved through with `setStage`, and the instructions were rebuilt per mode and Stage, so they changed from reply to reply and could not be cached. Code made the decisions (the Topic, the review queue, the practice KCs, the Stage) and the AI mostly followed them, which cost prompts, tools, tables and tests for little teaching value: a Student who wanted something else had to fight the plan. Map Findings, Session notes and pinned Memory lines grew around the same structure.
 

@@ -1,5 +1,7 @@
 # KCs without sources
 
+> Amended by [ADR 0037](0037-tutoring-from-chapters-tasks-and-calculated-state.md): Topic state, the study plan and Readiness are gone; the plan is calculated from Priority ([ADR 0037](0037-tutoring-from-chapters-tasks-and-calculated-state.md)), and what a Course assumes without teaching stays text on the KC.
+
 > Superseded by [ADR 0026](0026-assumptions-as-text.md), where what a KC assumes and no KC means stays as text on the assuming KC, and every KC has sources.
 
 **Context.** The Prerequisite check of [ADR 0022](0022-knowledge-map-from-parts.md), kept by [ADR 0023](0023-knowledge-map-from-chapters.md), turned a name a KC `assumes` into a Prerequisite only when it matched an earlier KC, and dropped it otherwise. So everything the Course's first KCs assume, from earlier semesters or other courses, was lost: the map had no place for it, and new knowledge had nothing to dock onto in the first Study session (#236).

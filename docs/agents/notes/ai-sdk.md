@@ -3,7 +3,7 @@
 The installed `ai` package is version 7; most training data is version 5 or 6. Read `node_modules/ai/docs/08-migration-guides/23-migration-guide-7-0.mdx` before writing AI SDK code from memory.
 
 - **Renames**: `system` is `instructions`, `onFinish` is `onEnd`, `experimental_onToolCallFinish` is `onToolExecutionEnd`.
-- **Stopping a stream**: pass `abortSignal: request.signal` to `streamText`, and `consumeSseStream: consumeStream` to `createUIMessageStreamResponse`, so `onEnd` still runs when the client disconnects; `onEnd` then reports `isAborted`. A stopped or failed call reports no usage. `src/features/chat/server/handler.ts` is the worked example, including estimating the cost of a stopped reply. Guide: `node_modules/ai/docs/06-advanced/02-stopping-streams.mdx`.
+- **Stopping a stream**: pass `abortSignal: request.signal` to `streamText`, and `consumeSseStream: consumeStream` to `createUIMessageStreamResponse`, so `onEnd` still runs when the client disconnects; `onEnd` then reports `isAborted`. A stopped or failed call reports no usage. `src/features/brief/server/handler.ts` is the worked example. Guide: `node_modules/ai/docs/06-advanced/02-stopping-streams.mdx`.
 - **Route handlers** answer `401` for a signed-out user; `requireUser` redirects, which suits pages only.
 - **Errors**: a call that exhausted its retries throws `RetryError` with the provider's `APICallError` as `lastError`; `statusCode` is on the `APICallError`.
 - **Embedding usage**: the Gemini provider's `doEmbed` returned `usage: undefined` (verified when development used it); `cohere/embed-v5.0-fast` through the gateway reports `usage.tokens` (verified 2026-10-14), and `embedMany` then reports `usage.tokens` as `NaN`. Check `Number.isFinite` and estimate (`estimatedUsage`); the mocks return `undefined` too. `MockEmbeddingModelV4` defaults to one value per call unless given `maxEmbeddingsPerCall`.
@@ -25,9 +25,9 @@ The installed `ai` package is version 7; most training data is version 5 or 6. R
 
 Verified in `node_modules/ai/dist/index.js` and `node_modules/ai/docs/07-reference/02-ai-sdk-ui/31-convert-to-model-messages.mdx`.
 
-- **`convertToModelMessages` is async**, and it drops `data-*` parts on user messages unless `convertDataPart` returns a text or file part for one. `src/features/chat/server/attached-materials.ts` is the worked example: it turns a `data-material` part into the Material's file.
-- **Typing**: `UIMessage<Metadata, DataParts>` types `part.data`, as `ChatUIMessage` in `src/features/chat/types.ts` does.
-- **Validation**: once `validateUIMessages` gets `dataSchemas`, as the Chat handler passes, every `data-*` part needs a schema or fails with "No data schema found for data part X".
+- **`convertToModelMessages` is async**, and it drops `data-*` parts on user messages unless `convertDataPart` returns a text or file part for one. The part can become a file the model reads.
+- **Typing**: `UIMessage<Metadata, DataParts>` types `part.data`, as `BriefUIMessage` in `src/features/brief/types.ts` does.
+- **Validation**: once `validateUIMessages` gets `dataSchemas`, as the Brief handler passes, every `data-*` part needs a schema or fails with "No data schema found for data part X".
 - **File parts in UI messages are URL-only** (`{ type: 'file', mediaType, filename?, url }`), with inline bytes as a base64 `data:` URL. A file part returned from `convertDataPart` takes `data: Uint8Array` or base64 instead.
 - **Hosted URLs get downloaded** before the call when the model does not support that URL, a signed Storage URL included, so prefer bytes already in hand.
 - **The mock** (`src/lib/ai/mock-provider.ts`) names the attached files in its reply, so a test sees what reached the AI. To check the bytes, assert on the `prompt` passed to `doGenerate` or `doStream`.

@@ -1,5 +1,7 @@
 # Developer view outside production
 
+> Amended by [ADR 0037](0037-tutoring-from-chapters-tasks-and-calculated-state.md): the Chat, its stored tutor context and the Context sheet are gone; **Send to developer** stays on the Course inspector for a map build.
+
 **Context.** A wrong Knowledge map had to be traced by hand through SQL on staging: from a KC to its chunks, its unit and the call that wrote it. The maintainer wants to see a Course's map build on the staging preview, and agents want the same data as text (#337).
 
 **Decision.**

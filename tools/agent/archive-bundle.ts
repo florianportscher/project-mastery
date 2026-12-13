@@ -17,7 +17,7 @@ export type ArchivedMaterial = {
 
 export type Manifest = {
   caseId: string;
-  kind: "map" | "chat";
+  kind: "map";
   note: string | null;
   archivedAt: string;
   course: { id: string; name: string };
@@ -37,13 +37,8 @@ export type Manifest = {
   calls: { archived: number; missing: number };
   /** The observation issues that cite the case (`pnpm case cite`). */
   observations: number[];
-  /** A Chat's Session rating (1 to 5) and its note; null for a map build or an unrated Chat. Cases from before #486 have neither field. */
-  rating?: number | null;
-  ratingNote?: string | null;
   /** When `/analyze` read the case; null until then. */
   analyzedAt?: string | null;
-  /** A Chat's case: the Chat, and whether the map was rebuilt after its first message. */
-  chat?: { id: string; mapRebuiltAfterFirstMessage: boolean };
 };
 
 /** One archived model call, a line of `calls.jsonl.gz`. */
@@ -187,9 +182,9 @@ function archivedCall(o: Raw, sha: Map<string, string>): ArchivedCall {
 type Common = Pick<
   MapBundleInput,
   "caseId" | "note" | "archivedAt" | "snapshot" | "materials"
-> & { rating?: number | null; ratingNote?: string | null };
+>;
 
-/** The manifest fields both kinds share. */
+/** The manifest fields of a case. */
 function manifestOf(
   input: Common,
   kind: Manifest["kind"],
@@ -229,8 +224,6 @@ function manifestOf(
     cost: Number(calls.reduce((sum, c) => sum + (c.cost ?? 0), 0).toFixed(6)),
     calls: { archived: calls.length, missing },
     observations: [],
-    rating: input.rating ?? null,
-    ratingNote: input.ratingNote ?? null,
     analyzedAt: null,
   };
 }
@@ -255,56 +248,11 @@ export function mapBundle(input: MapBundleInput): {
   };
 }
 
-export type ChatBundleInput = Common & {
-  chat: { id: string };
-  /** The Chat's messages, oldest first, as stored (each reply with its tutor context). */
-  messages: Array<{ created_at: string }>;
-  chunks: Array<{ id: string; markdown: string }>;
-  observations: Raw[];
-};
-
-/**
- * The manifest, `run.json` and `calls.jsonl` of a Chat: the Chat, its
- * messages and its Course's build snapshot, and every model call of the
- * Chat's session. The manifest flags a Chat whose map was rebuilt after its
- * first message.
- */
-export function chatBundle(input: ChatBundleInput): {
-  manifest: Manifest;
-  run: object;
-  calls: ArchivedCall[];
-} {
-  const { snapshot, chat, messages } = input;
-  const sha = new Map(input.materials.map((m) => [m.id, m.sha256]));
-  const parents = new Set(input.observations.map((o) => o.parentObservationId));
-  const calls = input.observations
-    .filter((o) => !parents.has(o.id))
-    .toSorted((a, b) => a.startTime.localeCompare(b.startTime))
-    .map((o) => archivedCall(o, sha));
-  const first = messages[0]?.created_at;
-  const last = messages.at(-1)?.created_at;
-  const built = snapshot.build?.startedAt;
-  return {
-    manifest: {
-      ...manifestOf(input, "chat", calls, 0),
-      // The Chat's own run, which outlives Langfuse's 30 days.
-      run: { startedAt: utc(first), finishedAt: utc(last) },
-      chat: {
-        id: chat.id,
-        mapRebuiltAfterFirstMessage:
-          !!first && !!built && Date.parse(built) > Date.parse(first),
-      },
-    },
-    run: { chat, messages, snapshot, chunks: input.chunks },
-    calls,
-  };
-}
-
 /** The next case id of a kind on a day: `<date>-<kind>-<n>`, after the ones that exist. */
 export function nextCaseId(
   existing: string[],
   date: string,
-  kind: "map" | "chat",
+  kind: "map",
 ): string {
   const prefix = `${date}-${kind}-`;
   const taken = existing

@@ -34,7 +34,7 @@ Where code goes is defined in [Project structure](docs/ARCHITECTURE.md#project-s
 
 Tutoring is being rebuilt from scratch. [docs/tutoring-blueprint.md](docs/tutoring-blueprint.md) says how it behaves, [docs/tutoring-technical-design.md](docs/tutoring-technical-design.md) how it is built. Read both before specifying, building or judging anything a Student learns with: plan, chapters, graph, tasks, feedback, sessions, Mock exam. They win where VISION.md, GLOSSARY.md or an ADR describes tutoring differently. A change to what they decide updates them in the same PR.
 
-The features `chat`, `study` and `priorities`, described in `docs/features/tutoring.md` and `good-tutoring.md`, are the old tutoring, which the rebuild deletes. Design the new one from the two documents above alone.
+[ADR 0037](docs/adr/0037-tutoring-from-chapters-tasks-and-calculated-state.md) records the decision. The old tutoring (Chats, Questions, Attempts, recall bands, the Ranking) is gone: design the new one from the two documents above alone, and do not take code or documents of the old one from git history.
 
 ## Library docs
 

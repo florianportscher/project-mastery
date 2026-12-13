@@ -1,5 +1,7 @@
 # AI cost: the Gateway's free credit in development, metered in production
 
+> Amended by [ADR 0037](0037-tutoring-from-chapters-tasks-and-calculated-state.md): a Chat reply, the `grade_exam` and `close` calls and Chats with attached PDFs are gone. The daily limit stops new writing (`chapter`, `tasks` and the other calls the Student starts); feedback on something already handed in ignores it.
+
 > Local development: the development parts of this ADR are superseded by [ADR 0016](0016-gemini-api-for-local-development.md), which moves the text tasks to the Gemini API free tier. Preview and production are unchanged.
 
 **Context.** There are no users yet, so development should cost close to nothing. AI Gateway gives every team a free monthly credit ($5), with lower rate limits than paid use, but only with a credit card on file. Bring-your-own-key requires the paid tier, and buying credits ends the free credit for good. The Gemini API free tier, which development used before, has no card requirement but far tighter limits (20 requests a day on the larger models), and Google may use its prompts for training and human review. At MiMo V2.6 Flash prices ($0.14 per million input tokens, $0.28 output, when this was decided; Muse Ember, $0.10 and $0.50, replaced it on 2026-11-12, #278) the free credit buys tens of millions of tokens a month. A public deployment must not be drainable by a single Student.

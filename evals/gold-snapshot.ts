@@ -15,8 +15,8 @@ type Parent = { table: string; column: string };
 /**
  * The tables a snapshot holds, in the order they are inserted (parents first).
  * A table with `course_id` is read by it; one without it is read by `parent`.
- * Tables that a Student's activity fills (Chats, attempts, Memory, Problems,
- * mock exams and so on) are left out on purpose.
+ * Tables that a Student's activity fills (sessions, results,
+ * Mock exams and so on) are left out on purpose.
  */
 export const SNAPSHOT_TABLES: { table: string; parent?: Parent }[] = [
   { table: "materials" },

@@ -9,38 +9,37 @@
 
 Built by **Florian Portscher** with a team of Claude Code agents: I decide the product and architecture and review every change, and agents write the code ([how](#how-it-is-built-one-developer-a-team-of-agents)).
 
-![The Course home: what to study today on top, and the course's Topics as a map in the order you need to learn them](docs/screenshots/map.png)
+![The Course map: the course's Topics as a map in the order you need to learn them](docs/screenshots/map.png)
 
 ## What it is for
 
-Students lose much of their study time to organizing: finding what matters in hundreds of slides, guessing what the exam asks, planning. The rest often goes into rereading and cramming, which don't last. What works (testing yourself, reviewing just before you'd forget, solving problems yourself) is hard to keep up alone. Project Mastery does the organizing and keeps you on those methods.
+Students lose much of their study time to organizing: finding what matters in hundreds of slides, guessing what the exam asks, planning. The rest often goes into rereading and cramming, which don't last. What works (testing yourself, solving real tasks, coming back to them just before you'd forget) is hard to keep up alone. Project Mastery does the organizing and keeps you on those methods.
 
-1. **Set up the course:** upload slides, scripts and old exams, and tell the AI about the exam: date, goal, allowed aids.
+1. **Set up the course:** upload slides, scripts and old exams, and tell the AI about the exam: date, goal, how much of it you need, how close it will be to the old ones.
 2. **Get a map:** the AI turns the materials into Topics in the order you need to learn them.
-3. **Study what Today proposes:** the reviews that are due, then the next Topic, sized to the time you have.
-4. **Learn in a Chat:** the tutor asks, grades your answers, and teaches from your own materials, citing the page, when you're stuck. Mock exams show how ready you are.
+3. **Follow the plan:** what the old exams test most comes first, each entry with its reason ("In 4 old exam tasks").
+4. **Read, connect, solve:** a chapter written for you from your own materials, citing the page; an optional graph of how the ideas fit together; then real and exam-like tasks, today and on later days. A Mock exam closes the course.
 
 ## How it works: the knowledge map
 
-Everything rests on one data structure, built once per course and then used in every study session.
+Everything rests on one data structure, built once per course and then used in every session.
 
 ```mermaid
 flowchart LR
   materials[/"Materials<br/>slides, scripts, old exams"/] --> build["Map build<br/>AI, once per course"]
   build --> map[("Knowledge map<br/>Topics → KCs → Prerequisites<br/>+ Exercises, page sources")]
-  map --> tutor["Tutor in a Chat"]
-  tutor -- "each graded answer" --> log[("Attempts log<br/>per KC")]
-  log --> recall["Recall per KC<br/>spaced repetition"]
-  map --> plan
-  recall --> plan["Ranking<br/>what to study next"]
-  plan --> tutor
+  map --> plan["Plan<br/>Priority and order, by code"]
+  brief[/"Brief<br/>date, goal, similarity"/] --> plan
+  plan --> session["Session<br/>chapter, graph, tasks"]
+  session -- "each answer's verdicts" --> results[("Results<br/>per KC")]
+  results --> plan
 ```
 
 - **The map build** reads the materials and extracts _Knowledge components_ (KCs): small things an exam task can test and a student can learn in one sitting. It links them by Prerequisites, attaches the Exercises and old exam tasks that test them, and groups them into Topics. Every KC points back to the pages it came from.
-- **Knowledge tracking** happens per KC. Each graded answer is one row in an attempts log, the only stored learning state. A spaced-repetition model ([FSRS](docs/adr/0027-per-day-scheduling-and-one-ranking.md)) turns it into how well you'll recall each KC on the exam day.
-- **The plan is code, not a prompt.** A pure ranking function weighs the exam date, your goal, how much each KC matters in the exam and your recall, and proposes what to do next. The tutor gets that proposal and teaches freely. Answers are graded against answer keys by a math engine.
+- **The plan is code, not a prompt.** Priority comes from how many old exam tasks test a KC, what the lecturer stresses and what other KCs need it. The same inputs always give the same order, and the app can say why.
+- **Learning state is calculated.** Only what the AI wrote and what you did is stored. Levels and the dates a KC comes back are derived from your results on every read, and answers are checked against answer keys by a math engine ([ADR 0037](docs/adr/0037-tutoring-from-chapters-tasks-and-calculated-state.md)).
 
-Details: [knowledge map](docs/features/knowledge-map.md), [tutoring](docs/features/tutoring.md), [architecture](docs/ARCHITECTURE.md), and the [ADRs](docs/adr/) behind each decision. The stack is Next.js, Supabase (Postgres with Row Level Security, pgvector), the Vercel AI SDK and Vercel Workflow.
+Details: [knowledge map](docs/features/knowledge-map.md), [tutoring blueprint](docs/tutoring-blueprint.md), [technical design](docs/tutoring-technical-design.md), [architecture](docs/ARCHITECTURE.md), and the [ADRs](docs/adr/) behind each decision. The stack is Next.js, Supabase (Postgres with Row Level Security, pgvector), the Vercel AI SDK and Vercel Workflow.
 
 ## How it is built: one developer, a team of agents
 

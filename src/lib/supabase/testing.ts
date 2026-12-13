@@ -17,7 +17,7 @@ import { fakeStorage } from "./testing-storage";
  * with real policies.
  * Real policies are tested with pgTAP (supabase/tests/database/).
  *
- *   const db = fakeSupabase({ tables: { chats: [] }, canAccess: (table, row) => row.owner === me });
+ *   const db = fakeSupabase({ tables: { courses: [] }, canAccess: (table, row) => row.owner === me });
  *   vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db }));
  */
 
@@ -32,7 +32,7 @@ export type FakeSupabaseOptions<Table extends string> = {
    * Foreign keys per table, as `{ column: referenced table }` on its `id`:
    * inserting a row whose referenced row is missing fails with `23503`. A
    * select of the referenced table can embed this one, as
-   * `select("id, chat_messages(parts)")` with `referencedTable` order and
+   * `select("id, materials(name)")` with `referencedTable` order and
    * limit. A select of this table can embed the referenced row, as
    * `select("id, questions!inner(exercise_id)")`, and filter on it, as
    * `eq("questions.session_id", id)`.
@@ -171,14 +171,14 @@ export function fakeSupabase<Table extends string>(
     let offset = 0;
     let uriTooLong = false;
 
-    // Embedded one-to-many resources, such as `chat_messages(parts)`, with
+    // Embedded one-to-many resources, such as `materials(name)`, with
     // their `referencedTable` order and limit.
     const embeds = new Map<
       Table,
       {
         orders: Array<{ column: string; ascending: boolean }>;
         limit: number;
-        /** `chats(count)`: one `{ count }` row, as PostgREST aggregates it. */
+        /** `materials(count)`: one `{ count }` row, as PostgREST aggregates it. */
         count: boolean;
       }
     >();

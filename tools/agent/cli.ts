@@ -110,12 +110,9 @@ Staging (real data; reads, and REST writes for testing; from .env.local, ADR 002
   archive course <courseId> [--note "…"]
                          keep a Course's current map build as a case in the private
                          cases repo and push it (also \`pnpm archive\`; docs/agents/cases.md)
-  archive chat <chatId> [--note "…"]
-                         keep a Chat, its Course's build and its model calls the same way
-  archive runs           archive each closed Chat and finished map build of the
-                         maintainer (STAGING_MAINTAINER_EMAIL) that has no case, with
-                         its Session rating; add "Send to developer" notes to their
-                         cases and set the flags' case id
+  archive runs           archive each finished map build of the maintainer
+                         (STAGING_MAINTAINER_EMAIL) that has no case; add "Send to
+                         developer" notes to their cases and set the flags' case id
   brief                  the /sitting briefing (Goal, Your turn, Since, Due, Inbox) from
                          GitHub, staging and origin/main; syncs one milestone per Now
                          item of ROADMAP.md and marks the time in .git/sitting-last
@@ -123,15 +120,10 @@ Staging (real data; reads, and REST writes for testing; from .env.local, ADR 002
   case list              the archived cases, with their notes and observations
                          (also \`pnpm case\`; reads the cases repo only)
   case show <caseId> [section|calls]
-                         a case as text: a Chat's transcript with each reply's call ids,
-                         or a map build as inspect shows it
-  case scan <caseId>…    Chat cases side by side: one column each, the numbers that
-                         show a regression between app versions
-  case cards <caseId>    a Chat's Questions in order, each with the slides it rests on and
-                         no answers, grades or KC names: the brief for a blind answer
+                         a case as text: a map build as inspect shows it
   case call <caseId> <callId>
                          one archived model call's prompt and answer; --request prints
-                         a chat reply's request as JSON, to edit and replay
+                         its request as JSON, to edit and replay
   case cite <caseId> <issue>…
                          record the observation issues a case shows in its manifest
                          and push the cases repo

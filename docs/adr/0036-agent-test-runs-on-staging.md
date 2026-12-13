@@ -1,5 +1,7 @@
 # Agent test runs on staging
 
+> Amended by [ADR 0037](0037-tutoring-from-chapters-tasks-and-calculated-state.md): a run on staging is a map build or, later, a session; the Study session and Session rating it names are gone.
+
 **Context.** A fix for an observation is checked when the maintainer's next run on staging reaches what the observation describes, and `/analyze` gives it a verdict (#486). Many fixes wait for weeks: the maintainer's runs follow their own studying and leave most targets not reached. Builders cannot check them, since they make no Muse calls and the mock says nothing about tutoring quality ([ADR 0012](0012-ai-observability-and-evals.md)).
 
 **Decision.** An agent uses the staging deployment as its own Student, on Muse, as a shift job (#488). What a maintainer's test run did not reach goes into an **Agent test run** issue; the shift runs `/test-run <issue>` on Sonnet as its own session, last in the shift.

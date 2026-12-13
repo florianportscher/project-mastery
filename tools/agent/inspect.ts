@@ -114,12 +114,12 @@ export type Call = {
   metadata: Record<string, string>;
 };
 
-/** Langfuse's metadata key for the session a call ran in: a Chat's calls have one, the parse and build do not. */
+/** Langfuse's metadata key for the session a call ran in: a session's calls have one, the parse and build do not. */
 const SESSION_KEY = "attributes.langfuse.session.id";
 
 /**
  * Whether a call belongs to the current map build: made from its start to its
- * end (to now while it runs), outside any Chat session.
+ * end (to now while it runs), outside any session.
  */
 export function inBuildWindow(
   call: { startTime: string; metadata?: Record<string, unknown> },
@@ -134,8 +134,7 @@ export function inBuildWindow(
   );
 }
 
-export const UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Reads the Course's snapshot through the read-only staging role. */
 export async function fetchSnapshot(
@@ -330,7 +329,7 @@ const asText = (value: unknown) =>
   typeof value === "string" ? value : JSON.stringify(value, null, 2);
 
 /** An id's first 8 characters, as calls are listed and cited. */
-export const short = (id: string) => id.slice(0, 8);
+const short = (id: string) => id.slice(0, 8);
 
 function describeCall(call: Call): string {
   const seconds = call.endTime

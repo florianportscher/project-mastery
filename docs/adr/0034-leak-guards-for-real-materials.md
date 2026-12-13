@@ -1,5 +1,7 @@
 # Leak guards for real Materials
 
+> Amended by [ADR 0037](0037-tutoring-from-chapters-tasks-and-calculated-state.md): Chats are gone, so what an agent reads is map builds and, later, sessions.
+
 **Context.** The repo is public, and so is every pushed branch, issue, PR and comment. Real Courses on staging hold Materials of other people (lecture slides, scripts), and analysing real map builds and Chats puts their text within reach of agents that commit and write GitHub text (#382).
 
 **Decision.**

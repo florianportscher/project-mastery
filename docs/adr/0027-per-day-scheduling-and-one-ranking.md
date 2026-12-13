@@ -1,6 +1,8 @@
 # Per-day scheduling and one ranking
 
 > Supersedes [ADR 0019](0019-fsrs-replay.md).
+>
+> Superseded by [ADR 0037](0037-tutoring-from-chapters-tasks-and-calculated-state.md): Attempts, recall, the Ranking and Readiness are gone; days still count in the Student's time zone.
 
 **Context.** ADR 0019 replayed each KC's Attempts into an FSRS card, but which Attempts counted hung on sessions: a card waited for its first session to end, each later session's first Attempt was a Review, prequestions and Results retries never counted, and an Easy rating needed the Student's confidence and median answer time. On top sat an exam cap on due dates and a final-week sweep. Each rule was there for one kind of session, and together they made a KC's schedule hard to predict: a KC answered in an open Chat had no card, and the sweep never moved a due date under the cap. The lean rewrite (#248) has one kind of session, so the rules that told sessions apart lost their reason.
 

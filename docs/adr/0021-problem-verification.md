@@ -1,5 +1,7 @@
 # Problem verification
 
+> Amended by [ADR 0037](0037-tutoring-from-chapters-tasks-and-calculated-state.md): the Chat's `grade` tool and the generated Problems are gone; the same check now serves Exercises, the feedback on a Task and Mock grading.
+
 **Context.** The tutor gets generated Problems (#183): variants of the Course's Exercises and new Problems, written by a small model. A Student trusts the numbers in a Problem and its solution, and a small model's arithmetic is not reliable. The model also cannot be its own judge: a second model reading the output would share its blind spots, double the cost of each stored Problem, and give a verdict nothing can check. ADR 0006 keeps AI cost in view, and the Student can flag a bad Problem, but a flag comes after the harm.
 
 **Decision.** Numbers come from code, and a Problem is stored only when code has checked it. No second model judges it.

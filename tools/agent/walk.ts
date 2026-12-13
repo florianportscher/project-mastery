@@ -9,10 +9,8 @@ import { normalizeSnapshot } from "./walk-diff";
 
 type Seed = {
   courseId: string;
-  chatId: string;
   topicId: string;
   materialId: string;
-  mockId: string;
 };
 
 const BUCKET = "course-files";
@@ -46,30 +44,23 @@ async function uploadFile(storagePath: string) {
 
 /**
  * Replaces everything the two test users own with one fixed Course each: a
- * Chat with a message, a Material with its file, a one-KC Knowledge map and a
- * ready Mock exam, as the e2e fixtures store them.
+ * Material with its file and a one-KC Knowledge map, as the e2e fixtures store
+ * them.
  */
 async function seed(owner: string, courseName: string): Promise<Seed> {
   const ids = {
     courseId: randomUUID(),
-    chatId: randomUUID(),
     topicId: randomUUID(),
     materialId: randomUUID(),
-    mockId: randomUUID(),
   };
   const kcId = randomUUID();
   const chunkId = randomUUID();
   const storagePath = `${owner}/${ids.courseId}/${ids.materialId}`;
   await uploadFile(storagePath);
-  const at = "2026-01-05T09:00:00Z";
   const own = `owner, course_id`;
   const vals = `'${owner}', '${ids.courseId}'`;
   await runSql(`
     insert into courses (id, owner, name) values ('${ids.courseId}', '${owner}', '${courseName}');
-    insert into chats (id, owner, course_id, title, created_at, last_message_at)
-      values ('${ids.chatId}', '${owner}', '${ids.courseId}', null, '${at}', '${at}');
-    insert into chat_messages (chat_id, role, parts, created_at)
-      values ('${ids.chatId}', 'user', '[{"type":"text","text":"What makes a rocket accelerate?"}]', '${at}');
     insert into materials (id, owner, course_id, name, media_type, size_bytes, storage_path, parse_status)
       values ('${ids.materialId}', '${owner}', '${ids.courseId}', 'Lecture notes', 'application/pdf', 1000, '${storagePath}', 'parsed');
     insert into kcs (id, ${own}, name, description, origin, position)
@@ -80,10 +71,6 @@ async function seed(owner: string, courseName: string): Promise<Seed> {
     insert into chunks (id, ${own}, material_id, position, page_from, page_to, label, markdown)
       values ('${chunkId}', ${vals}, '${ids.materialId}', 0, 1, 1, 'content', 'Thrust is mass flow times the change in velocity.');
     insert into kc_sources (${own}, kc_id, chunk_id) values (${vals}, '${kcId}', '${chunkId}');
-    insert into mock_exams (id, owner, course_id, status, duration_minutes, predicted_score)
-      values ('${ids.mockId}', '${owner}', '${ids.courseId}', 'ready', 18, 9);
-    insert into mock_items (mock_id, owner, position, exercise_id, prompt, points, predicted_success)
-      values ('${ids.mockId}', '${owner}', 0, null, 'Name the stages of a turbojet.', 6, 0.5);
   `);
   return ids;
 }
@@ -117,8 +104,6 @@ const studentVisits = (s: Seed): Visit[] => [
   { name: "courses", path: "/courses" },
   { name: "course", path: `/courses/${s.courseId}` },
   { name: "brief", path: `/courses/${s.courseId}/brief` },
-  { name: "chat-new", path: `/courses/${s.courseId}/chat` },
-  { name: "chat", path: `/courses/${s.courseId}/chat/${s.chatId}` },
   { name: "map", path: `/courses/${s.courseId}/map` },
   { name: "topic", path: `/courses/${s.courseId}/map/${s.topicId}` },
   { name: "materials", path: `/courses/${s.courseId}/materials` },
@@ -126,7 +111,6 @@ const studentVisits = (s: Seed): Visit[] => [
     name: "material",
     path: `/courses/${s.courseId}/materials/${s.materialId}`,
   },
-  { name: "mock-exam", path: `/courses/${s.courseId}/mock/${s.mockId}` },
   { name: "dev-course", path: `/dev/courses/${s.courseId}` },
   { name: "login", path: "/login" },
   { name: "auth-error", path: "/auth/error" },
@@ -139,10 +123,6 @@ const classmateVisits = (own: Seed, student: Seed): Visit[] => [
   { name: "map", path: `/courses/${own.courseId}/map` },
   { name: "student-course", path: `/courses/${student.courseId}` },
   { name: "student-map", path: `/courses/${student.courseId}/map` },
-  {
-    name: "student-chat",
-    path: `/courses/${student.courseId}/chat/${student.chatId}`,
-  },
 ];
 
 /**
