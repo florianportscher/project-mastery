@@ -132,6 +132,14 @@ One session has one chapter:
 | **5.** solves the chapter's tasks                                |                                                                                       |
 | **6.** sees what they can do alone now, and what comes back when | The next session is prepared: its quick questions and the tasks for what is due first |
 
+**A quick question** is a short multiple-choice question that finds out what the Student already knows about the next KCs and what they build on. For example: "A matrix turns the arrow (1, 0) into (3, 0). What is the eigenvalue?"
+
+- **It uses the task page,** like everything the Student answers: one question in view, with choices in place of the answer field. One choice is always "I don't know".
+- **It only shapes the chapter.** There is no help and no feedback, because the chapter explains it right after. Code checks the choice, and no level moves.
+- **It can be skipped:** by the Student with a rating of their own ("new to me", "seen it before", "I can do this"), and by the app when earlier results already say enough.
+
+**A session runs on four pages:** the plan, the chapter, the graph and the task page. The Summary and the Mock exam stand apart.
+
 The quick questions come first because the chapter depends on them. In the first session there are no earlier tasks, so the chapter follows directly and appears while it is being written.
 
 The Student can stop at any time and goes on at the same place. Whoever wants more starts the next session right away. Whoever arrives with an own question types it on the plan page: the reply comes from the Materials and offers a chapter about it. A photo of an exercise becomes a task.
@@ -171,7 +179,7 @@ The prompt describes the Student, the KCs, the Exercises that test them and what
 | The Student knows part of it                      | Up to 6 KCs, compact                            |
 | The Student can do it, or says so                 | None, only a task. If it goes wrong, 2 to 4 KCs |
 
-A chapter starts with the first KC in the plan and adds those that share a Topic, an Exercise or a Prerequisite with it. The quick questions are multiple choice, code checks them, and they never count as results. The Student can rate themselves instead.
+A chapter starts with the first KC in the plan and adds those that share a Topic, an Exercise or a Prerequisite with it.
 
 ### How it is written
 
@@ -267,17 +275,17 @@ erDiagram
   TASK }o--|{ KC : tests
   EXERCISE |o--o{ TASK : "used for"
   TASK ||--o{ ANSWER : has
-  ANSWER ||--|{ RESULT : gives
+  ANSWER ||--o{ RESULT : gives
   KC ||--o{ RESULT : "known from"
 ```
 
-| Table      | Holds                                                                                                                        |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `chapters` | Its KCs, the quick questions, the text, the text before the last change, the last question with its reply, and how far it is |
-| `graphs`   | One for each Course: boxes, groups, arrows and the last comparison                                                           |
-| `tasks`    | The statement or the Exercise it uses, the steps and the final result                                                        |
-| `answers`  | The text, or what the AI read from the photo, the help used and the feedback                                                 |
-| `results`  | KC, verdict, day, and what went wrong in one line. Only added to                                                             |
+| Table      | Holds                                                                                                                       |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `chapters` | Its KCs, the text, the text before the last change, the last question with its reply, and how far it is                     |
+| `graphs`   | One for each Course: boxes, groups, arrows and the last comparison                                                          |
+| `tasks`    | The statement or the Exercise it uses, the steps and the final result. A quick question is a row here too, with its choices |
+| `answers`  | The text, or what the AI read from the photo, the help used and the feedback                                                |
+| `results`  | KC, verdict, day, and what went wrong in one line. Only added to                                                            |
 
 New fields: the bounds of pictures in what the parse stores, and similarity and the share for the goal in `briefs`.
 
@@ -321,7 +329,7 @@ New fields: the bounds of pictures in what the parse stores, and similarity and 
 | ---------- | -------------------------------------------------------------- | ------------------ |
 | `plan`     | Results, levels, dates, Priority and order. No AI calls        | the map, the Brief |
 | `chapters` | Writing, checking, asking, improving, the Summary, the graph   | `plan`             |
-| `tasks`    | Tasks, help, answers and feedback                              | `plan`, `chapters` |
+| `tasks`    | The task page: quick questions, tasks, help, answers, feedback | `plan`, `chapters` |
 | `session`  | The next step, the plan page and the closing page. No AI calls | all of the above   |
 
 `plan` and `session` can be covered completely by ordinary tests. Writing and checking run as background jobs, like the map build. `ask`, `help`, `graph` and `feedback` run directly.
@@ -337,7 +345,7 @@ Each step becomes one or two specs. The old tutoring stays usable until the last
 | Step | What is built                                                                                  | What you can do then                                    |
 | ---- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | 1    | The bounds of pictures, the two Brief questions, Priority and the plan page                    | Check if the order and the reasons fit your real course |
-| 2    | Quick questions, the chapter with check and fix, the Summary                                   | Read real chapters. The biggest risk is decided here    |
+| 2    | The task page with quick questions only, the chapter with check and fix, the Summary           | Read real chapters. The biggest risk is decided here    |
 | 3    | Asking and improving                                                                           | Ask about a chapter and see it change                   |
 | 4    | Tasks, help, feedback, levels, dates and the session                                           | Study for real, over several days                       |
 | 5    | The graph                                                                                      | Build the big picture chapter by chapter                |

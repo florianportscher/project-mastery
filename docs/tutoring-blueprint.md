@@ -97,7 +97,7 @@ Two to four KCs that belong together are the baseline. The detail a beginner nee
 | has seen it before                 | More KCs, compact: only what is missing or often confused                          |
 | can already do it                  | No chapter, only a task that proves it                                             |
 
-The AI judges this from earlier results and the Brief, and asks one or two quick questions if they say too little. To save time, the Student can rate themselves instead. That is less reliable, but costs little: a rating only shapes the chapter and never counts as a result. The Student can also ask for "shorter" or "more detail" at any time.
+The AI judges this from earlier results and the Brief, and asks one or two quick multiple-choice questions if they say too little. They appear on the same page as the tasks. To save time, the Student can rate themselves instead. That is less reliable, but costs little: a rating only shapes the chapter and never counts as a result. The Student can also ask for "shorter" or "more detail" at any time.
 
 ### What usually helps
 
