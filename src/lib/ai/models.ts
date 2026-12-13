@@ -49,6 +49,14 @@ export const AI_TASKS = {
     override: "AI_MODEL_TOPIC",
   },
   /**
+   * Every call of tutoring: chapters, their check and fix, questions, tasks
+   * and feedback. Its calls tell themselves apart by their trace name.
+   */
+  tutoring: {
+    model: "meta/muse-ember",
+    override: "AI_MODEL_TUTORING",
+  },
+  /**
    * Chunk embeddings for pgvector. Changing the model or its dimensions means
    * re-embedding and a new `chunks.embedding` column size.
    */

@@ -34,6 +34,7 @@ const schema = z
     AI_MODEL_MAP: modelId,
     AI_MODEL_EXERCISE: modelId,
     AI_MODEL_TOPIC: modelId,
+    AI_MODEL_TUTORING: modelId,
     AI_MODEL_EMBED: modelId,
     AI_MODEL_TRANSCRIBE: modelId,
     // Requests per minute the key allows (5 on the free credit): the parse

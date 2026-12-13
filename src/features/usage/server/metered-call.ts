@@ -163,6 +163,43 @@ export async function meteredStream(
 }
 
 /**
+ * A metered `streamText` call that writes free text, read to its end:
+ * `onText` gets the text so far after each piece, for a page that shows it
+ * while it is written. Null when the Daily limit is reached or the
+ * provider's daily quota is used up; an error of the stream is the call's.
+ */
+export async function meteredText(
+  admin: AdminSupabase,
+  scope: CallScope,
+  call: StreamCall,
+  onText?: (text: string) => Promise<void>,
+): Promise<string | null> {
+  const result = await meteredFrame(admin, scope, call, async () => {
+    let streamError: unknown;
+    const stream = streamText({
+      timeout: { totalMs: CALL_TIMEOUT_MS },
+      ...call,
+      onError: ({ error }) => {
+        streamError ??= error;
+      },
+    });
+    let text = "";
+    try {
+      for await (const delta of stream.textStream) {
+        text += delta;
+        await onText?.(text);
+      }
+      const usage = await stream.usage;
+      if (streamError) throw streamError;
+      return { usage, text };
+    } catch (error) {
+      throw streamError ?? error;
+    }
+  });
+  return result && result.text;
+}
+
+/**
  * What to embed: `asDocuments` embeds the values as documents to be
  * searched (chunks), not as search queries.
  */

@@ -13,6 +13,7 @@ export {
 export {
   meteredEmbed,
   meteredStream,
+  meteredText,
   RATE_LIMITED_STEP_RETRIES,
 } from "./server/metered-call";
 export { recordReplyUsage } from "./server/reply-usage";

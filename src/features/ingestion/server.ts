@@ -14,3 +14,5 @@ export {
 export { loadCourseLanguage } from "./server/course-language";
 export { startParse } from "./server/start-parse";
 export { parseMaterial } from "./workflows/parse-material";
+// The chapter check shows the pages it compares with as images.
+export { pageSource } from "./workflows/page-images";

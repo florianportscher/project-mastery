@@ -1,0 +1,130 @@
+// @vitest-environment node
+import { describe, expect, test, vi } from "vitest";
+import { fakeSupabase, type FakeRow } from "@/lib/supabase/testing";
+import type { Supabase } from "@/lib/supabase/types";
+
+vi.mock("server-only", () => ({}));
+
+const { loadSources } = await import("./sources");
+
+/**
+ * The one reader of every tutoring call (#624, rule 4): what the Brief
+ * excludes and the Reserved exams never reach a call.
+ */
+
+const COURSE = "aaaaaaaa-c000-4000-8000-000000000001";
+const material = (id: string, position: number): FakeRow => ({
+  id,
+  course_id: COURSE,
+  name: id,
+  position,
+  parse_status: "parsed",
+});
+const chunk = (id: string, materialId: string, page: number): FakeRow => ({
+  id,
+  course_id: COURSE,
+  material_id: materialId,
+  position: page,
+  page_from: page,
+  page_to: page,
+  markdown: `Text of ${id}.`,
+  heading: null,
+});
+const exercise = (id: string, examId: string | null, position: number) => ({
+  id,
+  course_id: COURSE,
+  question_chunk_id: `q-${id}`,
+  difficulty: 1,
+  final_answers: null,
+  exam_id: examId,
+  position,
+});
+
+function db() {
+  return fakeSupabase({
+    tables: {
+      materials: [
+        material("script", 0),
+        material("excluded", 1),
+        material("exam", 2),
+      ],
+      brief_excluded_materials: [
+        { course_id: COURSE, material_id: "excluded" },
+      ],
+      exams: [
+        { id: "old", course_id: COURSE, confirmed: true, reserved: false },
+        { id: "reserved", course_id: COURSE, confirmed: true, reserved: true },
+      ],
+      chunks: [
+        chunk("c-script", "script", 3),
+        chunk("c-excluded", "excluded", 1),
+        chunk("q-sheet", "script", 4),
+        chunk("q-old", "exam", 1),
+        chunk("q-reserved", "exam", 2),
+        chunk("q-excluded", "excluded", 2),
+      ],
+      material_pages: [
+        {
+          material_id: "script",
+          page_number: 3,
+          units: [{ markdown: "Page 3.", label: "content" }],
+          pictures: null,
+        },
+        {
+          material_id: "excluded",
+          page_number: 1,
+          units: [{ markdown: "Hidden.", label: "content" }],
+          pictures: [],
+        },
+      ],
+      kcs: [
+        {
+          id: "kc",
+          course_id: COURSE,
+          name: "KC",
+          description: ".",
+          origin: "content",
+          position: 0,
+          retired_at: null,
+        },
+      ],
+      kc_sources: [
+        { kc_id: "kc", chunk_id: "c-script", course_id: COURSE },
+        { kc_id: "kc", chunk_id: "c-excluded", course_id: COURSE },
+      ],
+      prerequisite_links: [] as FakeRow[],
+      exercises: [
+        exercise("sheet", null, 0),
+        exercise("old", "old", 1),
+        exercise("reserved", "reserved", 2),
+        exercise("excluded", null, 3),
+      ],
+      exercise_kcs: ["sheet", "old", "reserved", "excluded"].map((id) => ({
+        exercise_id: id,
+        kc_id: "kc",
+        course_id: COURSE,
+      })),
+      exercise_chunks: [] as FakeRow[],
+    },
+  }) as unknown as Supabase;
+}
+
+describe("loadSources", () => {
+  test("leaves out excluded Materials and the Exercises of Reserved exams", async () => {
+    const sources = await loadSources(db(), COURSE, ["kc"]);
+
+    expect(sources.materials).toEqual([
+      { id: "script", short: "M1", name: "script" },
+      { id: "exam", short: "M2", name: "exam" },
+    ]);
+    expect(sources.pages).toEqual([
+      { materialId: "script", page: 3, text: "Page 3.", pictures: [] },
+    ]);
+    expect(
+      sources.exercises.map((e) => [e.id, e.statement, e.oldExam]),
+    ).toEqual([
+      ["sheet", "Text of q-sheet.", false],
+      ["old", "Text of q-old.", true],
+    ]);
+  });
+});
