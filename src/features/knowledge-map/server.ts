@@ -23,3 +23,9 @@ export { MAP_CALL_REPLAYS } from "./ai/replay";
 // The plan reads the stored map and its Topic tree.
 export { loadStoredMap } from "./server/stored-map";
 export { loadTopicTree } from "./server/stored-topics";
+// Tasks compare their final answers with the check of the answer keys.
+export {
+  checkEachAnswer,
+  isReadableAnswer,
+  type AnswerKey,
+} from "./server/answer-check";

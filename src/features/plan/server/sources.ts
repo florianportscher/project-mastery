@@ -5,7 +5,7 @@ import {
   loadChunkSources,
   type PagePicture,
 } from "@/features/ingestion/server";
-import { loadStoredMap } from "@/features/knowledge-map/server";
+import { loadStoredMap, type AnswerKey } from "@/features/knowledge-map/server";
 import { allRows } from "@/lib/supabase/all-rows";
 import { failed } from "@/lib/supabase/failed";
 import { inSlices } from "@/lib/supabase/in-slices";
@@ -30,10 +30,15 @@ type SourcePage = {
 
 type SourceExercise = {
   id: string;
+  /** Every KC it tests, the ones not asked for included. */
   kcIds: string[];
   statement: string;
   /** The printed solution; null without one. */
   solution: string | null;
+  /** Its final results as the map build read them; null without any. */
+  finalAnswers: AnswerKey[] | null;
+  /** The pictures on its pages, any of which may belong to it. */
+  pictures: Array<{ ref: string; description: string }>;
   oldExam: boolean;
 };
 
@@ -135,6 +140,33 @@ export async function loadSources(
       })),
     ),
   );
+  const pagesOf = (chunkIds: readonly string[]) =>
+    chunkIds.flatMap((id) => {
+      const c = chunk.get(id);
+      if (!c) return [];
+      return Array.from({ length: c.pageTo - c.pageFrom + 1 }, (_, i) => ({
+        materialId: c.materialId,
+        page: c.pageFrom + i,
+      }));
+    });
+  const exercisePages = new Map<string, SourcePage>(
+    (
+      await loadPages(
+        supabase,
+        exercises.flatMap((e) => pagesOf(e.questionChunks)),
+      )
+    ).map((page) => [`${page.materialId}#${page.page}`, page] as const),
+  );
+  const picturesOf = (chunkIds: readonly string[]) =>
+    [
+      ...new Set(pagesOf(chunkIds).map((p) => `${p.materialId}#${p.page}`)),
+    ].flatMap((key) =>
+      (exercisePages.get(key)?.pictures ?? []).map((picture, index) => ({
+        ref: `${key}/${index + 1}`,
+        description: picture.description,
+      })),
+    );
+
   const order = new Map(materials.map((m, index) => [m.id, index]));
   return {
     materials,
@@ -148,9 +180,11 @@ export async function loadSources(
       return [
         {
           id: exercise.id,
-          kcIds: exercise.kcs.filter((kc) => wanted.has(kc)),
+          kcIds: exercise.kcs,
           statement,
           solution: textOf(exercise.solutionChunks) || null,
+          finalAnswers: exercise.finalAnswers ?? null,
+          pictures: picturesOf(exercise.questionChunks),
           oldExam: exercise.oldExam === true,
         },
       ];
