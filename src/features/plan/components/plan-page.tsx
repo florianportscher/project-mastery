@@ -26,6 +26,7 @@ export function PlanPage({
   courseMapHref,
   welcome,
   start,
+  levels,
 }: {
   courseName: string;
   plan: Plan;
@@ -37,6 +38,8 @@ export function PlanPage({
   welcome?: ReactNode;
   /** Start, or Continue with an open session, under the header. */
   start?: ReactNode;
+  /** Each KC's level and when it comes back. */
+  levels: Record<string, string>;
 }) {
   if (plan.total === 0 && plan.leftOut.length === 0) {
     return (
@@ -85,7 +88,7 @@ export function PlanPage({
           <ol className="flex flex-col gap-1">
             {entries.map(({ entry, position }) => (
               <li key={entry.kcId} className="flex flex-col gap-1">
-                <EntryRow entry={entry} />
+                <EntryRow entry={entry} level={levels[entry.kcId]} />
                 {plan.goalLine?.after === position + 1 && (
                   <GoalLine {...plan.goalLine} />
                 )}
@@ -121,11 +124,20 @@ export function PlanPage({
   );
 }
 
-function EntryRow({ entry }: { entry: PlanEntry }) {
+function EntryRow({
+  entry,
+  level,
+}: {
+  entry: PlanEntry;
+  level: string | undefined;
+}) {
   return (
     <div className="flex items-baseline justify-between gap-4 rounded-md border px-3 py-2 text-sm">
       <span className="font-medium">{entry.name}</span>
-      <span className="text-muted-foreground">{entry.reason}</span>
+      <span className="text-muted-foreground">
+        {level && <span className="mr-3 font-medium">{level}</span>}
+        {entry.reason}
+      </span>
     </div>
   );
 }

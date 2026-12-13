@@ -35,6 +35,7 @@ export default async function CoursePage({
       examLine={examCountdown(view.examDate, new Date(), timeZone)}
       briefHref={briefPath(courseId)}
       courseMapHref={courseMapPath(courseId)}
+      levels={view.levels}
       start={
         view.plan.entries.length > 0 && (
           <StartButton

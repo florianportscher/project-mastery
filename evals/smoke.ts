@@ -18,6 +18,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { AdminSupabase } from "@/lib/supabase/types";
 import { briefSmoke } from "./smoke/brief";
 import { chapterSmoke } from "./smoke/chapter";
+import { tasksSmoke } from "./smoke/tasks";
 import { dictationSmoke } from "./smoke/dictation";
 import { mapSmoke } from "./smoke/map";
 import { pairSmoke } from "./smoke/pair";
@@ -34,6 +35,7 @@ const CHECKS: SmokeCheck[] = [
   briefSmoke,
   dictationSmoke,
   chapterSmoke,
+  tasksSmoke,
 ];
 
 /**

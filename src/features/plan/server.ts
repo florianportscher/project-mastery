@@ -1,7 +1,7 @@
 // Public API of the plan feature for server code only.
 import "server-only";
 
-export { getPlan } from "./server/queries";
+export { getKcLevels, getPlan } from "./server/queries";
 // Every tutoring call reads the Materials and Exercises through this one.
 export { loadSources, type CourseSources } from "./server/sources";
 // Choosing a task reads the plan's input and every KC's level and date.

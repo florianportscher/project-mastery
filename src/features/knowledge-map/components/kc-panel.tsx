@@ -36,11 +36,14 @@ export function KcPanel({
   kc,
   map,
   details,
+  level,
   onSelect,
 }: {
   kc: KcView;
   map: KnowledgeMapView;
   details: boolean;
+  /** The KC's level and when it comes back, when it has results. */
+  level?: string;
   onSelect: (kcId: string) => void;
 }) {
   return (
@@ -52,6 +55,11 @@ export function KcPanel({
         <div className="text-sm text-muted-foreground">
           <Markdown>{kc.description}</Markdown>
         </div>
+        {level && (
+          <dl className="flex flex-col gap-1">
+            <Fact label="Level">{level}</Fact>
+          </dl>
+        )}
         {details && (
           <dl className="flex flex-col gap-1">
             <Fact label="Origin">{ORIGIN_NAMES[kc.origin]}</Fact>
@@ -68,7 +76,7 @@ function OtherStats({
   kc,
   map,
   onSelect,
-}: Omit<Parameters<typeof KcPanel>[0], "details">) {
+}: Omit<Parameters<typeof KcPanel>[0], "details" | "level">) {
   const kcs = new Map(map.kcs.map((k) => [k.id, k]));
   const needs = map.prerequisites.filter((link) => link.to === kc.id);
   const neededBy = map.prerequisites.filter((link) => link.from === kc.id);

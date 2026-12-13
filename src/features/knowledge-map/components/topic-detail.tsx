@@ -28,6 +28,7 @@ export function TopicDetail({
   topics,
   map,
   details = false,
+  levels = {},
 }: {
   courseId: string;
   topic: MapTopicDetail;
@@ -35,6 +36,8 @@ export function TopicDetail({
   details?: boolean;
   topics: MapTopic[];
   map: KnowledgeMapView;
+  /** Each KC's level and when it comes back, as the page says it. */
+  levels?: Record<string, string>;
 }) {
   const parent = topics.find(({ id }) => id === topic.parentId);
   const children = topics.filter(({ parentId }) => parentId === topic.id);
@@ -97,7 +100,15 @@ export function TopicDetail({
           <Section title="What you'll learn">
             <ol className="list-decimal pl-5">
               {topic.kcs.map((kc) => (
-                <li key={kc.id}>{kc.name}</li>
+                <li key={kc.id}>
+                  {kc.name}
+                  {levels[kc.id] && (
+                    <span className="text-muted-foreground">
+                      {" "}
+                      · {levels[kc.id]}
+                    </span>
+                  )}
+                </li>
               ))}
             </ol>
           </Section>
@@ -151,6 +162,7 @@ export function TopicDetail({
           <KnowledgeMap
             map={restrictMapToTopic(map, topic)}
             details={details}
+            levels={levels}
           />
         </div>
       )}

@@ -96,9 +96,9 @@ test("a Course opens on its plan in order, with the reasons", async ({
   await expect(page.getByText("0 of 3 learned")).toBeVisible();
   const rows = page.locator("section ol > li");
   await expect(rows).toHaveText([
-    /Vectors\s*Needed for Matrices/,
-    /Matrices\s*In 2 old exam tasks/,
-    /Limits\s*In no old exam/,
+    /Vectors\s*New\s*Needed for Matrices/,
+    /Matrices\s*New\s*In 2 old exam tasks/,
+    /Limits\s*New\s*In no old exam/,
   ]);
   await expect(
     page.getByText(/Your goal, about 70% of the exam/),

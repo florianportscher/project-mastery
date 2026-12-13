@@ -31,9 +31,12 @@ import { MapGraph } from "./map-graph";
 export function KnowledgeMap({
   map,
   details = false,
+  levels = {},
 }: {
   map: KnowledgeMapView;
   details?: boolean;
+  /** Each KC's level line, shown in its panel. */
+  levels?: Record<string, string>;
 }) {
   const isWide = !useIsMobile();
   const [settings, saveSettings] = useSavedSettings();
@@ -46,6 +49,7 @@ export function KnowledgeMap({
     id: selectedId,
     map,
     details,
+    levels,
     onSelect: setSelectedId,
   });
   const panel = selected?.panel ?? null;
@@ -126,11 +130,13 @@ function selectedPanel({
   id,
   map,
   details,
+  levels,
   onSelect,
 }: {
   id: string | null;
   map: KnowledgeMapView;
   details: boolean;
+  levels: Record<string, string>;
   onSelect: (id: string) => void;
 }): { label: string; panel: ReactNode } | null {
   if (id === null) return null;
@@ -139,7 +145,13 @@ function selectedPanel({
     return {
       label: kc.name,
       panel: (
-        <KcPanel kc={kc} map={map} details={details} onSelect={onSelect} />
+        <KcPanel
+          kc={kc}
+          map={map}
+          details={details}
+          level={levels[kc.id]}
+          onSelect={onSelect}
+        />
       ),
     };
   }

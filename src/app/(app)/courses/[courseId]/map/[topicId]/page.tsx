@@ -7,6 +7,7 @@ import {
   getKnowledgeMap,
   loadCourseTopics,
 } from "@/features/knowledge-map/server";
+import { getKcLevels } from "@/features/plan/server";
 import { requireUser } from "@/lib/auth/user";
 import { isProductionDeployment } from "@/lib/deployment-env";
 
@@ -23,9 +24,10 @@ export default async function TopicPage({
 }: PageProps<"/courses/[courseId]/map/[topicId]">) {
   const { courseId, topicId } = await params;
   await requireUser(topicPath(courseId, topicId));
-  const [map, topics] = await Promise.all([
+  const [map, topics, levels] = await Promise.all([
     getKnowledgeMap(courseId),
     loadCourseTopics(courseId),
+    getKcLevels(courseId),
   ]);
   const topic = topics.find(({ id }) => id === topicId);
   if (!topic) notFound();
@@ -43,6 +45,7 @@ export default async function TopicPage({
       }}
       topics={topics}
       map={map}
+      levels={levels}
       details={!isProductionDeployment()}
     />
   );
