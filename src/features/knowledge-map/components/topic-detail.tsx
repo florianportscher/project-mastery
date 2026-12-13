@@ -6,55 +6,35 @@ import { topicPath } from "@/features/knowledge-map/domain/map-paths";
 import { restrictMapToTopic } from "@/features/knowledge-map/domain/topic-map";
 import type {
   KnowledgeMapView,
-  MapKcLearning,
-  MapPriorities,
   MapTopic,
   MapTopicDetail,
-  MapTopicStudy,
 } from "@/features/knowledge-map/types";
 import { KnowledgeMap } from "./knowledge-map";
-import { PlanBadges, TopicStudyLine } from "./topic-study";
 
 /**
  * A Topic's page: its name, its central question as subtitle (the Topic it
- * sits in without one), the study line and plan row (the "Study this Topic"
- * button, the plan menu and badges), the Topics inside it, "Builds on" (its
+ * sits in without one), the Topics inside it, "Builds on" (its
  * anchors, each linking to the Topic that holds it, or plain text without
  * one), "What you'll learn" (its own KCs in teaching order), its Reading
  * sections and the Topics before and after it. Below sits the KC graph
  * restricted to its own KCs and anchors. A Topic without KCs of its own
- * shows only its place in the tree and the Topics inside it. `topics` is the whole Topic tree in tree order; `map`,
- * `priorities`, `learning` and `details` are what `KnowledgeMap` takes.
- * `startControl` and `controls` (the plan menu) sit in one row with the
- * plan badges.
+ * shows only its place in the tree and the Topics inside it. `topics` is the
+ * whole Topic tree in tree order; `map` and `details` are what
+ * `KnowledgeMap` takes.
  */
 export function TopicDetail({
   courseId,
   topic,
   topics,
   map,
-  priorities,
-  learning,
   details = false,
-  controls,
-  startControl,
-  study,
-  badges,
 }: {
   courseId: string;
   topic: MapTopicDetail;
-  study?: MapTopicStudy;
-  /** Whether the KC panel shows its other stats and Attempts. */
+  /** Whether the KC panel shows its other stats. */
   details?: boolean;
-  /** The study plan's badges of the Topic, such as "pinned". */
-  badges?: string[];
   topics: MapTopic[];
   map: KnowledgeMapView;
-  priorities: MapPriorities;
-  learning: MapKcLearning;
-  controls?: ReactNode;
-  /** The "Study this Topic" slot, above the pin and skip slot. */
-  startControl?: ReactNode;
 }) {
   const parent = topics.find(({ id }) => id === topic.parentId);
   const children = topics.filter(({ parentId }) => parentId === topic.id);
@@ -73,19 +53,6 @@ export function TopicDetail({
           topic.centralQuestion ?? (parent && `Part of ${parent.name}`)
         }
       />
-      {ownKcs && (
-        <>
-          <div className="max-w-sm">
-            <TopicStudyLine study={study} />
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            {startControl}
-            {controls}
-            <PlanBadges badges={badges} />
-          </div>
-        </>
-      )}
-
       <div className="flex max-w-3xl flex-col gap-4 text-sm">
         {children.length > 0 && (
           <Section title="Topics inside">
@@ -183,8 +150,6 @@ export function TopicDetail({
         <div className="flex h-[36rem] flex-col">
           <KnowledgeMap
             map={restrictMapToTopic(map, topic)}
-            priorities={priorities}
-            learning={learning}
             details={details}
           />
         </div>

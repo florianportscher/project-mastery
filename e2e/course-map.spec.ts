@@ -119,48 +119,4 @@ test("the Course map nests a Topic in its parent, which opens with its own KCs a
       .getByRole("region", { name: "What you'll learn" })
       .getByText("Thrust equation"),
   ).toBeVisible();
-  await expect(page.getByText("0 of 1 learned")).toBeVisible();
-});
-
-test("the Today card names the next Topic, and Let's start. opens a Chat that sends it", async ({
-  page,
-  student,
-  course,
-}) => {
-  await seedTree(student.id, course.id);
-  await page.goto(`/courses/${course.id}/map`);
-
-  const today = page.getByRole("region", { name: "Today" });
-  await expect(today.getByText("Next Topic")).toBeVisible();
-  await expect(today.getByRole("link", { name: "Propulsion" })).toBeVisible();
-  await expect(today).not.toContainText("about");
-  await today.getByRole("link", { name: "Start · 30 min" }).click();
-
-  // The message is sent as the Student, and the Chat gets its own address.
-  await expect(
-    page.getByTestId("message-text").filter({ hasText: "Let's start." }),
-  ).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`/courses/${course.id}/chat/.+`));
-});
-
-test("Study this Topic opens a Chat that sends its message", async ({
-  page,
-  student,
-  course,
-}) => {
-  await seedTree(student.id, course.id);
-  await page.goto(`/courses/${course.id}/map`);
-  await page
-    .getByRole("application", { name: "Course map graph" })
-    .getByRole("link", { name: "Propulsion" })
-    .click();
-  await page.getByRole("radio", { name: "15 min" }).click();
-  await page.getByRole("link", { name: "Study this Topic" }).click();
-
-  await expect(
-    page
-      .getByTestId("message-text")
-      .filter({ hasText: "Let's study Propulsion." }),
-  ).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`/courses/${course.id}/chat/.+`));
 });

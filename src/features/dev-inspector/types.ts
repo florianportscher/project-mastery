@@ -138,7 +138,7 @@ export type DevCall = {
   cost: number | null;
   materialId: string | null;
   unitKey: string | null;
-  /** Whether the call ran in a Chat session rather than the parse or build. */
+  /** Whether the call ran in a session rather than the parse or build. */
   inSession: boolean;
 };
 

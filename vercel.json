@@ -3,10 +3,5 @@
   "git": {
     "deploymentEnabled": { "main": false }
   },
-  "regions": ["fra1"],
-  "functions": {
-    "src/app/api/chat/route.ts": {
-      "supportsCancellation": true
-    }
-  }
+  "regions": ["fra1"]
 }

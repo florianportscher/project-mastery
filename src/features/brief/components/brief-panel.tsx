@@ -55,12 +55,10 @@ function MaterialLinks({
 /**
  * Everything the Brief holds and what follows from it, beside its
  * conversation: the exam facts, the excluded Materials, the old exams, the
- * exam scope, the notes and the Memory (a slot, since the study feature that
- * owns it depends on this one). Empty sections are left out.
+ * exam scope, and the notes. Empty sections are left out.
  */
 export function BriefPanel({
   brief,
-  memory,
 }: {
   brief: Pick<
     BriefWithMessages,
@@ -72,7 +70,6 @@ export function BriefPanel({
     | "examScopes"
     | "reservedExams"
   >;
-  memory: ReactNode;
 }) {
   return (
     <div className="flex flex-col divide-y px-5">
@@ -124,7 +121,6 @@ export function BriefPanel({
           </div>
         </Section>
       )}
-      <Section title="Memory">{memory}</Section>
     </div>
   );
 }

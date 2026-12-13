@@ -7,7 +7,6 @@ export { withLease } from "./domain/parse-state";
 export { getMaterialChunks } from "./server/chunk-queries";
 export {
   loadAdminChunks,
-  loadChunkMaterials,
   loadCourseChunkSpans,
   loadChunkSources,
 } from "./server/course-chunks";

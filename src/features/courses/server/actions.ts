@@ -9,9 +9,11 @@ import {
   createCourseSchema,
   materialIdSchema,
   moveMaterialSchema,
+  openSourceSchema,
   registerMaterialSchema,
   renameCourseSchema,
   renameMaterialSchema,
+  sourceNotFoundMessage,
   uploadIdsSchema,
 } from "@/features/courses/schemas";
 import {
@@ -21,6 +23,7 @@ import {
   updateCourseName,
 } from "@/features/courses/server/course-store";
 import {
+  findMaterialPages,
   findMaterials,
   findStoredFile,
   insertMaterial,
@@ -32,6 +35,7 @@ import {
   signFileUrl,
   updateMaterialName,
 } from "@/features/courses/server/material-store";
+import type { MaterialSource, SourceRequest } from "@/features/courses/types";
 import { startParse } from "@/features/ingestion/server";
 import { getUser } from "@/lib/auth/user";
 import { createClient } from "@/lib/supabase/server";
@@ -84,8 +88,8 @@ export async function renameCourse(input: {
  * Server Action bodies are too small for the file. When it refuses the
  * upload, it removes the file again, so no file stays behind without a
  * Material. It does not revalidate pages: the client refreshes the router
- * when it suits the page, because revalidating would replace a new Chat's page
- * while the Student writes the message.
+ * when it suits the page, because revalidating would replace a page the
+ * Student is typing in.
  */
 export async function registerMaterial(input: {
   materialId: string;
@@ -266,9 +270,8 @@ export async function openMaterial(input: {
 }
 
 /**
- * Deletes one of the Student's Courses for good, with its Chats and
- * Materials. The files go first: when Storage fails, the Course stays, so it
- * never disappears while its files stay behind.
+ * Deletes one of the Student's Courses for good, with its Materials. The files go first: when Storage fails, the
+ * Course stays, so it never disappears while its files stay behind.
  */
 export async function deleteCourse(input: {
   courseId: string;
@@ -293,4 +296,37 @@ export async function deleteCourse(input: {
 
   revalidatePath("/", "layout");
   return { ok: true, data: undefined };
+}
+
+/**
+ * A Material at some pages for the source pane, read as the Student. A
+ * Material of another Course, or another Student's, is not found.
+ */
+export async function openSource(
+  input: { courseId: string } & SourceRequest,
+): Promise<ActionResult<MaterialSource>> {
+  const parsed = parseActionInput(openSourceSchema, input);
+  if (!parsed.ok) return { ok: false, message: sourceNotFoundMessage };
+  if (!(await getUser())) return signedOut;
+
+  const { courseId, materialId, pageFrom, pageTo } = parsed.data;
+  const material = await findMaterialPages(
+    await createClient(),
+    courseId,
+    materialId,
+  );
+  if (!material) return { ok: false, message: sourceNotFoundMessage };
+  const missing =
+    pageTo < pageFrom ||
+    (material.pagesTotal !== null && pageTo > material.pagesTotal);
+  return {
+    ok: true,
+    data: {
+      materialId,
+      materialName: material.name,
+      ...(missing
+        ? { pageFrom: 1, pageTo: 1, pageNotFound: true }
+        : { pageFrom, pageTo }),
+    },
+  };
 }

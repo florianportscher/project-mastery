@@ -19,7 +19,6 @@ const { checkDailyLimit, getDailyUsage, recordAiUsage } =
 
 const STUDENT_A = "11111111-1111-1111-1111-111111111111";
 const STUDENT_B = "22222222-2222-2222-2222-222222222222";
-const CHAT = "33333333-3333-3333-3333-333333333333";
 
 // The fake stamps rows from 2026-01-01T00:00:00Z on, so "today" is that day.
 const NOW = new Date("2026-01-01T12:00:00.000Z");
@@ -48,7 +47,7 @@ const PARSE_CALL = {
 } as const;
 
 describe("usage recorded for an explicit Student id", () => {
-  test("is stored for that Student without a Chat", async () => {
+  test("is stored for that Student", async () => {
     await recordAiUsage(admin, PARSE_CALL, { studentId: STUDENT_A });
 
     expect(rows).toEqual([
@@ -61,7 +60,6 @@ describe("usage recorded for an explicit Student id", () => {
         output_tokens: 200_000,
         cost_usd: 0.8,
         estimated: false,
-        chat_id: null,
       }),
     ]);
   });
@@ -149,21 +147,20 @@ describe("today's usage with amounts", () => {
 });
 
 describe("usage recorded through the Student's session", () => {
-  test("leaves the owner to the database and links the Chat reply", async () => {
+  test("leaves the owner to the database and links the reply", async () => {
     const session = fakeSupabase({
       tables: { ai_usage: rows },
     }) as unknown as SessionSupabase;
 
     await recordAiUsage(session, {
       ...PARSE_CALL,
-      task: "chat",
-      chatId: CHAT,
+      task: "brief",
       replyId: "reply-1",
     });
 
     expect(rows).toHaveLength(1);
     expect(rows[0]).not.toHaveProperty("owner");
-    expect(rows[0]).toMatchObject({ chat_id: CHAT, reply_id: "reply-1" });
+    expect(rows[0]).toMatchObject({ reply_id: "reply-1" });
   });
 
   test("rejects when the insert fails, so the Daily limit never misses a call", async () => {

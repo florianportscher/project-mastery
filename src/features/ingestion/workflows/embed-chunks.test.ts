@@ -80,7 +80,6 @@ describe("the embed step of a parse", () => {
         input_tokens: 5,
         output_tokens: 0,
         estimated: true,
-        chat_id: null,
       },
     ]);
   });
@@ -134,7 +133,6 @@ describe("the embed step of a parse", () => {
       output_tokens: 0,
       cost_usd: 1000,
       estimated: false,
-      chat_id: null,
       created_at: new Date().toISOString(),
     });
 

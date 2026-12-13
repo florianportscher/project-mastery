@@ -65,49 +65,6 @@ export type ExerciseView = {
 };
 
 /**
- * The KC priorities the map page shows, which the page passes in: each KC's
- * level, value and reasons by KC id.
- */
-export type MapPriorities = {
-  kcs: Record<
-    string,
-    {
-      level: "high" | "medium" | "low" | "excluded";
-      value: number;
-      reasons: string[];
-    }
-  >;
-};
-
-export type MapAttempt = {
-  /** An ISO timestamp. */
-  createdAt: string;
-  result: "full" | "partial" | "wrong";
-  help: "none" | "some" | "solution_shown";
-  exerciseId: string | null;
-};
-
-/** A KC's recall band: untaught, or its recall at the end of today. */
-export type MapRecallBand = "new" | "strong" | "fading" | "weak";
-
-/**
- * What the Student has learned of each KC, which the page passes in, by KC
- * id: its recall band, recall today and next review, and its attempts
- * newest first. A KC missing here is new, without attempts.
- */
-export type MapKcLearning = Record<
-  string,
-  {
-    band: MapRecallBand;
-    /** 0 to 1; null without an FSRS card. */
-    recallToday: number | null;
-    /** As YYYY-MM-DD; null without an FSRS card. */
-    nextReview: string | null;
-    attempts: MapAttempt[];
-  }
->;
-
-/**
  * A stored Topic of the Topic tree as the Course map shows it, in tree
  * order: a parent before its children.
  */
@@ -121,28 +78,6 @@ export type MapTopic = {
   /** Its own KCs, in teaching order. */
   kcs: Array<{ id: string; name: string }>;
 };
-
-/**
- * Where the Student stands on a Topic with KCs of its own: how many of its
- * KCs are learned, and its Readiness, 0 to 1 (null without weighted KCs).
- */
-export type MapTopicStudy = {
-  learned: number;
-  total: number;
-  readiness: number | null;
-};
-
-/**
- * Each Topic's `MapTopicStudy`, which the page passes in, by Topic id. A
- * Topic missing here shows none.
- */
-export type MapTopicStudies = Record<string, MapTopicStudy>;
-
-/**
- * The study plan's badges of each Topic, such as "pinned", which the
- * page passes in, by Topic id. A Topic missing here has none.
- */
-export type MapTopicBadges = Record<string, string[]>;
 
 export type MapTopicDetail = MapTopic & {
   /** Prerequisites from outside the Topic. */

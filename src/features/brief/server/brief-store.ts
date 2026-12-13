@@ -430,16 +430,3 @@ async function callAddBriefNote(
   if (error) failed("Saving the note", error);
   return data;
 }
-
-/**
- * `addBriefNote` from outside the Brief, such as a Topic skip's reason.
- * False, changing nothing, when the notes would grow too long or the
- * Course has no Brief yet.
- */
-export async function noteInBrief(
-  supabase: Supabase,
-  courseId: string,
-  text: string,
-): Promise<boolean> {
-  return (await callAddBriefNote(supabase, courseId, text)) === true;
-}

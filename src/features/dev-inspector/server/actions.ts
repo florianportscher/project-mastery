@@ -39,13 +39,12 @@ export async function loadChunkMarkdown(input: {
 }
 
 /**
- * Sends a Chat, or without `chatId` the Course's map build, to the
- * developer with a note. Not found in production, for any account but a
- * developer, and for a Chat or Course that is not theirs.
+ * Sends the Course's map build to the developer with a note. Not found in
+ * production, for any account but a developer, and for a Course that is not
+ * theirs.
  */
 export async function sendToDeveloper(input: {
   courseId: string;
-  chatId?: string;
   /** The `startedAt` of the build the page showed, for a map build flag. */
   buildStartedAt?: string;
   note: string;

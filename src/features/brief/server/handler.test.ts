@@ -298,14 +298,13 @@ describe("the Daily limit", () => {
     db.tables.ai_usage.push({
       id: randomUUID(),
       owner: STUDENT,
-      task: "chat",
+      task: "brief",
       model_id: "meta/muse-ember",
       input_tokens: 0,
       cached_input_tokens: 0,
       output_tokens: 0,
       cost_usd: 1,
       estimated: false,
-      chat_id: null,
       created_at: new Date().toISOString(),
     });
     const model = mockTextModel("Never sent.");

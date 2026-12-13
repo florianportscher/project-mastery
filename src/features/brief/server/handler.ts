@@ -45,7 +45,7 @@ import { flushTraces, withTraceAttributes } from "@/lib/tracing";
 
 /**
  * Handles a Student's message in a Course's Brief and streams the AI's reply,
- * with the reply pieces the Chat handler shares. The stages, in order:
+ * with the reply pieces in `lib/ai/reply.ts`. The stages, in order:
  *
  * 1. require the signed-in Student
  * 2. validate the request: the message and a Course the Student owns

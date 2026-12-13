@@ -76,16 +76,13 @@ export const registerMaterialSchema = uploadIdsSchema.extend({
 export const materialIdSchema = z.object({ materialId: z.uuid() });
 
 /**
- * A Material attached to a Chat message: its id, with its name and type when
- * it was attached. Messages store this reference, never the file.
+ * A Material the Student just uploaded: its id, with its name and type.
  */
-export const materialReferenceSchema = z.object({
-  materialId: z.uuid(),
-  name: z.string().min(1).max(MAX_MATERIAL_NAME_LENGTH),
-  mediaType: z.enum(MATERIAL_MEDIA_TYPES),
-});
-
-export type MaterialReference = z.infer<typeof materialReferenceSchema>;
+export type MaterialReference = {
+  materialId: string;
+  name: string;
+  mediaType: (typeof MATERIAL_MEDIA_TYPES)[number];
+};
 
 export const renameMaterialSchema = materialIdSchema.extend({
   name: materialNameSchema,
@@ -94,3 +91,15 @@ export const renameMaterialSchema = materialIdSchema.extend({
 export const moveMaterialSchema = materialIdSchema.extend({
   direction: z.enum(["up", "down"]),
 });
+
+export const openSourceSchema = z.object({
+  courseId: z.uuid(),
+  materialId: z.uuid(),
+  pageFrom: z.number().int().min(1),
+  pageTo: z.number().int().min(1),
+});
+
+/** What the source pane shows for a source that is missing or not the Course's. */
+export const sourceNotFoundMessage = "This source could not be found.";
+
+export const pageNotFoundMessage = "The cited page wasn't found.";

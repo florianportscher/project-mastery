@@ -8,13 +8,13 @@
  * keeps the system prompt the call had, so a replay shows the model's own
  * variance. It prints the archived and the new answer side by side with the
  * cost, and keeps the result in the case's `replays/` in the cases repo.
- * Map build calls and Chat replies can be replayed, not page reads.
+ * Map build calls can be replayed, not page reads.
  *
  *   pnpm replay <caseId> <callId> --request <file> [--label <text>]
  *
  * sends the request in the file (`pnpm case call <caseId> <callId> --request`
  * prints one to edit) in place of the archived one, with its own system
- * prompt, messages and tools: `--prompt` does not apply. One Chat call at a
+ * prompt, messages and tools: `--prompt` does not apply. One call at a
  * time. The kept record carries the label, with the file gzipped beside it.
  */
 // Must come first: lets this script import features' `server.ts`.
@@ -25,8 +25,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { generateText, jsonSchema, tool, type ToolSet } from "ai";
-import { chatReplySettings } from "@/features/chat/server";
+import { generateText } from "ai";
 import { MAP_CALL_REPLAYS } from "@/features/knowledge-map/server";
 import { costUsd, tokenUsage } from "@/lib/ai/cost";
 import { paceCall } from "@/lib/ai/pacing";
@@ -39,7 +38,6 @@ import {
   offeredData,
   parseRequest,
   ReplayError,
-  toModelMessages,
 } from "./replay-call";
 
 const USAGE =
@@ -79,19 +77,6 @@ function findCall(calls: ArchivedCall[], prefix: string): ArchivedCall {
   );
 }
 
-/** The tools as the call offered them, without `execute`: a tool call ends the step. */
-function archivedTools(tools: ReturnType<typeof archivedPrompt>["tools"]) {
-  return Object.fromEntries(
-    tools.map((t) => [
-      t.name,
-      tool({
-        description: t.description,
-        inputSchema: jsonSchema(t.inputSchema),
-      }),
-    ]),
-  ) as ToolSet;
-}
-
 type Mode = "current" | "archived";
 
 /** What the replay sends for a call, and whether its instructions changed. */
@@ -108,15 +93,9 @@ function replayRequest(call: ArchivedCall, mode: Mode) {
         `The current code cannot build this call from its archived data (${(error as Error).message}).`,
       );
     }
-  } else if (call.traceName === "chat-reply") {
-    request = {
-      ...chatReplySettings(),
-      messages: toModelMessages(prompt.messages),
-      tools: archivedTools(prompt.tools),
-    };
   } else {
     throw new ReplayError(
-      `Replay covers map build calls (${Object.keys(MAP_CALL_REPLAYS).join(", ")}) and chat-reply, not ${call.traceName}.`,
+      `Replay covers map build calls (${Object.keys(MAP_CALL_REPLAYS).join(", ")}), not ${call.traceName}.`,
     );
   }
   const instructionsChanged = request.instructions !== prompt.system;

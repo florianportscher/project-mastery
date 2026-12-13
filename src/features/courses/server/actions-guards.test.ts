@@ -20,12 +20,11 @@ let db = createDb();
 
 function createDb() {
   return fakeSupabase({
-    tables: { courses: [], materials: [], chats: [], chat_messages: [] },
+    tables: { courses: [], materials: [] },
     userId: STUDENT,
     defaults: { materials: () => ({ owner: signedIn }) },
     canAccess: (table, row) =>
-      table === "chat_messages" ||
-      (row.owner === signedIn && !(table === "materials" && materialsDenied)),
+      row.owner === signedIn && !(table === "materials" && materialsDenied),
   });
 }
 
@@ -37,11 +36,7 @@ vi.mock("@/lib/auth/user", () => ({
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db }));
 vi.mock("workflow/api", () => ({ start: vi.fn(async () => ({})) }));
 
-const actions = {
-  ...(await import("./actions")),
-  countMaterialChats: (await import("@/features/chat/server"))
-    .countMaterialChats,
-};
+const actions = await import("./actions");
 
 let courseId: string;
 let materialId: string;
@@ -82,8 +77,6 @@ const calls = {
     actions.renameMaterial({ materialId: ids.materialId, name: "Renamed" }),
   deleteMaterial: (ids: Ids) =>
     actions.deleteMaterial({ materialId: ids.materialId }),
-  countMaterialChats: (ids: Ids) =>
-    actions.countMaterialChats({ materialId: ids.materialId }),
   openMaterial: (ids: Ids) =>
     actions.openMaterial({ materialId: ids.materialId }),
 };
@@ -145,14 +138,6 @@ describe("every Course and Material action", () => {
       expect(snapshot()).toEqual(before);
     },
   );
-
-  test("countMaterialChats counts no Chats for a missing Material", async () => {
-    const result = await actions.countMaterialChats({
-      materialId: randomUUID(),
-    });
-
-    expect(result).toEqual({ ok: true, data: { chatCount: 0 } });
-  });
 });
 
 describe("registerMaterial", () => {

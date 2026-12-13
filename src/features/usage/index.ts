@@ -3,4 +3,4 @@
 export { DailyLimitNotice } from "./components/daily-limit-notice";
 export { DailyLimitRow } from "./components/daily-limit-row";
 export { refreshDailyLimitStatus } from "./server/actions";
-export type { DailyLimitStatus, ReplyUsage } from "./types";
+export type { DailyLimitStatus } from "./types";

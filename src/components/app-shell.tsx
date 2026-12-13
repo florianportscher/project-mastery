@@ -17,7 +17,6 @@ type AppShellProps = {
   homeHref: string;
   /** Shown under the logo, such as navigation links. */
   header: ReactNode;
-  content: ReactNode;
   /** The sidebar's footer, such as the account menu. */
   footer: ReactNode;
   /** Where the page is, in the top bar beside the sidebar toggle. */
@@ -33,7 +32,6 @@ export function AppShell({
   defaultOpen,
   homeHref,
   header,
-  content,
   footer,
   breadcrumb,
   children,
@@ -45,7 +43,7 @@ export function AppShell({
           <SidebarLogoLink href={homeHref} />
           {header}
         </SidebarHeader>
-        <SidebarContent>{content}</SidebarContent>
+        <SidebarContent />
         <SidebarFooter>{footer}</SidebarFooter>
         <SidebarRail />
       </Sidebar>

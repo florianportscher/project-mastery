@@ -5,7 +5,6 @@ import { config } from "./proxy";
 
 test.each([
   ["/courses", true],
-  ["/api/chat", true],
   ["/auth/confirm", true],
   // Vercel Workflow's internal routes break behind the proxy.
   ["/.well-known/workflow/v1/flow", false],

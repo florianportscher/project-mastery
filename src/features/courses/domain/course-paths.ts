@@ -14,7 +14,7 @@ export function materialsPath(courseId: string): string {
 
 /**
  * The chunk view of a parsed Material. With `pages`, the link also names the
- * pages it cites (`?pages=10-11`, or `?pages=10`), which a Chat's source pane
+ * pages it cites (`?pages=10-11`, or `?pages=10`), which the source pane
  * opens.
  */
 export function materialChunksPath(

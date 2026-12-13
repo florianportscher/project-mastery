@@ -56,7 +56,6 @@ export type AiUsageRecord = {
   costUsd?: number;
   /** True when `usage` or `costUsd` is an estimate, as for an aborted call. */
   estimated?: boolean;
-  chatId?: string;
   replyId?: string;
 };
 
@@ -84,7 +83,6 @@ export async function recordAiUsage(
     usage,
     costUsd: cost,
     estimated = false,
-    chatId,
     replyId,
   }: AiUsageRecord,
   { studentId }: StudentScope = {},
@@ -100,7 +98,6 @@ export async function recordAiUsage(
     output_tokens: usage.outputTokens,
     cost_usd: cost ?? costUsd(modelId, usage),
     estimated,
-    chat_id: chatId ?? null,
     reply_id: replyId ?? null,
   });
   if (error) failed("Recording AI usage", error);

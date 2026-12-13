@@ -23,12 +23,7 @@ const brief: Props["brief"] = {
 };
 
 const renderPanel = (overrides: { brief?: Partial<Props["brief"]> } = {}) =>
-  render(
-    <BriefPanel
-      brief={{ ...brief, ...overrides.brief }}
-      memory={<p>Memory slot</p>}
-    />,
-  );
+  render(<BriefPanel brief={{ ...brief, ...overrides.brief }} />);
 
 test("shows the reserved exams as a row of the exam facts, marks the taken ones, or None once answered", () => {
   const { unmount } = renderPanel({
@@ -66,7 +61,6 @@ describe("BriefPanel", () => {
     }
     expect(screen.queryByText("None")).toBeNull();
     expect(screen.queryByText("Scope confirmed")).toBeNull();
-    expect(screen.getByText("Memory slot")).toBeVisible();
   });
 
   test("shows the values that are set, with the aids in one row", () => {

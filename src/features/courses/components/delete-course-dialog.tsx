@@ -10,22 +10,12 @@ type DeleteCourseDialogProps = {
   onOpenChange: (open: boolean) => void;
 };
 
-function deletedWith({
-  name,
-  chatCount,
-  materialCount,
-}: CourseWithCounts): string {
-  const contents = [
-    counted(chatCount, "chat", "chats"),
-    counted(materialCount, "material", "materials"),
-  ].filter(Boolean);
-  const along = contents.length > 0 ? ` and its ${contents.join(" and ")}` : "";
+function deletedWith({ name, materialCount }: CourseWithCounts): string {
+  const along =
+    materialCount > 0
+      ? ` and its ${materialCount} ${materialCount === 1 ? "material" : "materials"}`
+      : "";
   return `“${name}”${along} will be deleted for good. This cannot be undone.`;
-}
-
-function counted(count: number, one: string, many: string): string {
-  if (count === 0) return "";
-  return `${count} ${count === 1 ? one : many}`;
 }
 
 export function DeleteCourseDialog({

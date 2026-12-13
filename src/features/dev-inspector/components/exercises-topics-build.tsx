@@ -117,7 +117,7 @@ export function TopicsSection({
   );
 }
 
-/** The models of the build's calls (its start to its end, outside Chats), comma-separated. */
+/** The models of the build's calls (its start to its end, outside sessions), comma-separated. */
 function modelsOf(calls: DevCalls, build: Snapshot["build"]): string {
   if (calls.status !== "ok" || !build) return "–";
   const from = Date.parse(build.startedAt);

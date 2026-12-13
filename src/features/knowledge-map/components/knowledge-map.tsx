@@ -11,16 +11,9 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import type { FocusDepth } from "@/features/knowledge-map/domain/focus";
-import { legendEntries } from "@/features/knowledge-map/domain/encodings";
-import { BAND_NAMES } from "@/features/knowledge-map/domain/kc-labels";
 import { useSavedSettings } from "@/features/knowledge-map/hooks/use-saved-settings";
-import type {
-  KnowledgeMapView,
-  MapKcLearning,
-  MapPriorities,
-} from "@/features/knowledge-map/types";
+import type { KnowledgeMapView } from "@/features/knowledge-map/types";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { EncodingControls, Legend } from "./encoding-controls";
 import { ExercisePanel } from "./exercise-panel";
 import { FocusDepthMenu } from "./focus-depth";
 import { KcPanel } from "./kc-panel";
@@ -30,27 +23,21 @@ import { MapGraph } from "./map-graph";
 /**
  * A Knowledge map's KC graph, read-only, with its legend, focus, encoding
  * and layer controls, filling the space it gets. Clicking a KC opens every
- * stat about it beside the graph, or in a Sheet below `md`: its learning
- * from `learning`, its Priority from `priorities` and, for a KC in
- * `leftOut`, the `leftOutBadge`. The selected node is focused on the graph,
+ * stat about it beside the graph, or in a Sheet below `md`: its stats The selected node is focused on the graph,
  * as far as the focus depth reaches; Esc or a click on the empty canvas
  * clears it. A selection stays while its node exists. `details` shows a
- * KC's other stats and Attempts: outside production only.
+ * KC's other stats: outside production only.
  */
 export function KnowledgeMap({
   map,
-  priorities,
-  learning,
   details = false,
 }: {
   map: KnowledgeMapView;
-  priorities: MapPriorities;
-  learning: MapKcLearning;
   details?: boolean;
 }) {
   const isWide = !useIsMobile();
   const [settings, saveSettings] = useSavedSettings();
-  const { layers, colorBy, sizeByPriority } = settings;
+  const { layers } = settings;
   const [depth, setDepth] = useState<FocusDepth>("neighbours");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const clear = () => setSelectedId(null);
@@ -58,8 +45,6 @@ export function KnowledgeMap({
   const selected = selectedPanel({
     id: selectedId,
     map,
-    learning,
-    priorities,
     details,
     onSelect: setSelectedId,
   });
@@ -70,20 +55,9 @@ export function KnowledgeMap({
     <>
       <div className="flex min-h-96 flex-1 gap-4">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <Legend entries={legendEntries(colorBy, BAND_NAMES)} />
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
             <div className="flex shrink-0 flex-wrap gap-2">
               <FocusDepthMenu depth={depth} onChange={setDepth} />
-              <EncodingControls
-                colorBy={colorBy}
-                sizeByPriority={sizeByPriority}
-                onColorBy={(next) =>
-                  saveSettings({ ...settings, colorBy: next })
-                }
-                onSizeByPriority={(on) =>
-                  saveSettings({ ...settings, sizeByPriority: on })
-                }
-              />
               <LayerToggles
                 layers={layers}
                 onChange={(next) => saveSettings({ ...settings, layers: next })}
@@ -93,11 +67,7 @@ export function KnowledgeMap({
           <div className="min-h-0 flex-1">
             <MapGraph
               map={map}
-              learning={learning}
-              priorities={priorities}
               layers={layers}
-              colorBy={colorBy}
-              sizeByPriority={sizeByPriority}
               selectedId={selected ? selectedId : null}
               depth={depth}
               onSelect={setSelectedId}
@@ -155,15 +125,11 @@ export function KnowledgeMap({
 function selectedPanel({
   id,
   map,
-  learning,
-  priorities,
   details,
   onSelect,
 }: {
   id: string | null;
   map: KnowledgeMapView;
-  learning: MapKcLearning;
-  priorities: MapPriorities;
   details: boolean;
   onSelect: (id: string) => void;
 }): { label: string; panel: ReactNode } | null {
@@ -173,14 +139,7 @@ function selectedPanel({
     return {
       label: kc.name,
       panel: (
-        <KcPanel
-          kc={kc}
-          map={map}
-          learning={learning}
-          priorities={priorities}
-          details={details}
-          onSelect={onSelect}
-        />
+        <KcPanel kc={kc} map={map} details={details} onSelect={onSelect} />
       ),
     };
   }
@@ -192,7 +151,6 @@ function selectedPanel({
         <ExercisePanel
           exercise={exercise}
           kcs={new Map(map.kcs.map((k) => [k.id, k]))}
-          learning={learning}
           onSelect={onSelect}
         />
       ),

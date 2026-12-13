@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   title: "Not found",
 };
 
-/** Any unknown page, and a Course, Chat or Material the Student can't see. */
+/** Any unknown page, and a Course or Material the Student can't see. */
 export default function NotFound() {
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-16">

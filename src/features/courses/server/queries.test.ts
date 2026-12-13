@@ -11,8 +11,8 @@ let db = createDb();
 
 function createDb() {
   return fakeSupabase({
-    tables: { courses: [], materials: [], chats: [], briefs: [] } as Record<
-      "courses" | "materials" | "chats" | "briefs",
+    tables: { courses: [], materials: [], briefs: [] } as Record<
+      "courses" | "materials" | "briefs",
       FakeRow[]
     >,
     userId: STUDENT,
@@ -20,7 +20,6 @@ function createDb() {
     foreignKeys: {
       briefs: { course_id: "courses" },
       materials: { course_id: "courses" },
-      chats: { course_id: "courses" },
     },
     canAccess: (_table, row) => row.owner === signedIn,
   });
@@ -66,8 +65,6 @@ describe("getCourseList", () => {
     seedCourse(CLASSMATE, "Thermodynamics", "2026-04-01T00:00:00Z");
     seedMaterial(STUDENT, recent);
     seedMaterial(STUDENT, recent, "Lecture 2");
-    db.tables.chats.push({ id: randomUUID(), owner: STUDENT, course_id: old });
-
     db.tables.briefs.push({
       course_id: old,
       owner: STUDENT,
@@ -78,14 +75,12 @@ describe("getCourseList", () => {
       {
         id: recent,
         name: "Statistics",
-        chatCount: 0,
         materialCount: 2,
         examDate: null,
       },
       {
         id: old,
         name: "Analysis",
-        chatCount: 1,
         materialCount: 0,
         examDate: "2026-12-15",
       },

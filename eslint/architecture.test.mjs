@@ -64,13 +64,13 @@ const cases = {
     },
     {
       name: "a feature imports another feature through its public API",
-      file: "src/features/chat/components/example.tsx",
+      file: "src/features/courses/components/example.tsx",
       code: 'export { LoginForms } from "@/features/auth";',
       expected: [],
     },
     {
       name: "a feature cannot reach into another feature's internals",
-      file: "src/features/chat/domain/example.ts",
+      file: "src/features/courses/domain/example.ts",
       code: 'export { signInSchema } from "@/features/auth/schemas";',
       expected: ["boundaries/dependencies"],
     },
@@ -186,13 +186,13 @@ const cases = {
     },
     {
       name: "model providers stay in lib/ai",
-      file: "src/features/chat/ai/example.ts",
+      file: "src/features/courses/ai/example.ts",
       code: 'export { google } from "@ai-sdk/google";',
       expected: ["boundaries/dependencies"],
     },
     {
       name: "tracing packages stay in lib/tracing",
-      file: "src/features/chat/server/example.ts",
+      file: "src/features/courses/server/example.ts",
       code: 'import "server-only";\nexport { observe } from "@langfuse/tracing";',
       expected: ["boundaries/dependencies"],
     },
@@ -216,7 +216,7 @@ const cases = {
     },
     {
       name: "the AI SDK React hooks are allowed in features",
-      file: "src/features/chat/components/example.tsx",
+      file: "src/features/courses/components/example.tsx",
       code: 'export { useChat } from "@ai-sdk/react";',
       expected: [],
     },
@@ -324,31 +324,31 @@ const cases = {
   "Server Action checks": [
     {
       name: "a Server Action checks the user first, then validates its input",
-      file: "src/features/chat/server/actions.ts",
+      file: "src/features/courses/server/actions.ts",
       code: '"use server";\nexport async function act(input: unknown) {\n  const parsed = parseActionInput(schema, input);\n  if (!(await getUser())) return null;\n  return parsed;\n}',
       expected: [],
     },
     {
       name: "a Server Action that never checks the user",
-      file: "src/features/chat/server/actions.ts",
+      file: "src/features/courses/server/actions.ts",
       code: '"use server";\nexport async function act() {\n  return load();\n}',
       expected: ["project/server-action-auth"],
     },
     {
       name: "a Server Action that awaits other work before the user check",
-      file: "src/features/chat/server/actions.ts",
+      file: "src/features/courses/server/actions.ts",
       code: '"use server";\nexport const act = async () => {\n  const db = await createClient();\n  await requireUser();\n  return db;\n};',
       expected: ["project/server-action-auth"],
     },
     {
       name: "a Server Action exported in an export list",
-      file: "src/features/chat/server/actions.ts",
+      file: "src/features/courses/server/actions.ts",
       code: '"use server";\nasync function act() {\n  return load();\n}\nexport { act };',
       expected: ["project/server-action-auth"],
     },
     {
       name: "awaits inside nested functions do not count as the first await",
-      file: "src/features/chat/server/actions.ts",
+      file: "src/features/courses/server/actions.ts",
       code: '"use server";\nexport async function act() {\n  const later = async () => {\n    await load();\n  };\n  await requireUser();\n  return later;\n}',
       expected: [],
     },
@@ -360,7 +360,7 @@ const cases = {
     },
     {
       name: "a Server Action that uses its input without validating it",
-      file: "src/features/chat/server/actions.ts",
+      file: "src/features/courses/server/actions.ts",
       code: '"use server";\nexport async function act(input: { id: string }) {\n  await getUser();\n  return input.id;\n}',
       expected: ["project/server-action-validation"],
     },

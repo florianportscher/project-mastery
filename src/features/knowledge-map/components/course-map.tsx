@@ -9,8 +9,6 @@ import { Button } from "@/components/ui/button";
 import type {
   KnowledgeMapView,
   MapTopic,
-  MapTopicBadges,
-  MapTopicStudies,
 } from "@/features/knowledge-map/types";
 import { BuildPanel } from "./build-panel";
 import { CourseMapGraph } from "./course-map-graph";
@@ -18,13 +16,8 @@ import { BuildButton, useBuildPolling } from "./map-build-controls";
 import { MapNotice } from "./map-notice";
 
 /**
- * A Course's home, the Course map: the Course name over one status line
- * (`statusLine`, a slot, since the study feature that owns it depends on
- * this one) and at most one `MapNotice`, the Today card (`today`, a slot
- * too), then its Topic tree as a graph of nested boxes filling the rest of
- * the page, each with how many of its skills are learned (from
- * `topicStudies`) and its plan badges from `topicBadges`, which the page
- * passes in since the study feature computes them. The first build's
+ * A Course's home, the Course map: the Course name over at most one `MapNotice`, then its Topic tree as a
+ * graph of nested boxes filling the rest of the page. The first build's
  * panel replaces the graph while it runs. The page refreshes itself while a
  * build runs. The Update map controls and the check report live on the
  * Materials tab.
@@ -34,10 +27,7 @@ export function CourseMap({
   materialsHref,
   map,
   topics,
-  topicStudies,
-  topicBadges,
-  statusLine,
-  today,
+  welcome,
 }: {
   courseName: string;
   /** The Materials tab, linked to when nothing is parsed to build from. */
@@ -45,12 +35,8 @@ export function CourseMap({
   map: KnowledgeMapView;
   /** The Topic tree in tree order; empty before a build stored Topics. */
   topics: MapTopic[];
-  topicStudies: MapTopicStudies;
-  topicBadges: MapTopicBadges;
-  /** The study feature's status line, shown under the title. */
-  statusLine: ReactNode;
-  /** The study feature's Today card, shown above the graph. */
-  today?: ReactNode;
+  /** The demo account's welcome, shown above the graph. */
+  welcome?: ReactNode;
 }) {
   const { kcs } = map;
   const building = map.build?.status === "building";
@@ -81,7 +67,6 @@ export function CourseMap({
     <div className="flex min-h-0 w-full flex-1 flex-col gap-6 px-4 pt-8 pb-4 sm:px-6">
       <div className="flex flex-col gap-3">
         <PageHeader title={courseName} />
-        <div className="text-sm text-muted-foreground">{statusLine}</div>
         {!showsBuildPanel && (
           <MapNotice
             courseId={map.courseId}
@@ -136,14 +121,9 @@ export function CourseMap({
         </div>
       ) : (
         <>
-          <div className="flex shrink-0 flex-col gap-6">{today}</div>
+          <div className="flex shrink-0 flex-col gap-6">{welcome}</div>
           <div className="min-h-96 flex-1">
-            <CourseMapGraph
-              map={map}
-              topics={topics}
-              topicStudies={topicStudies}
-              topicBadges={topicBadges}
-            />
+            <CourseMapGraph map={map} topics={topics} />
           </div>
         </>
       )}

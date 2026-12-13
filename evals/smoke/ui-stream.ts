@@ -9,7 +9,7 @@ export type StreamedCall = {
 };
 
 /**
- * Reads the body of an AI SDK UI message stream, as the Brief and Chat
+ * Reads the body of an AI SDK UI message stream, as the Brief
  * handlers return it: the reply's text, each step's text apart, its tool
  * calls in order, and the errors the stream reported.
  */

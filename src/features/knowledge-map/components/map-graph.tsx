@@ -10,13 +10,6 @@ import { CopyIcon, type LucideIcon, PencilLineIcon } from "lucide-react";
 import { useMemo } from "react";
 import { Markdown } from "@/components/markdown";
 import {
-  type ColorBy,
-  kcColor,
-  priorityFractions,
-  sizeScale,
-} from "@/features/knowledge-map/domain/encodings";
-import {
-  BAND_NAMES,
   type CheckBadgeKind,
   checkBadges,
   DIFFICULTY_NAMES,
@@ -40,9 +33,6 @@ import type {
   ExerciseView,
   KcView,
   KnowledgeMapView,
-  MapKcLearning,
-  MapPriorities,
-  MapRecallBand,
 } from "@/features/knowledge-map/types";
 import { cn } from "@/lib/utils";
 import { FlowCanvas, Handles } from "./flow-canvas";
@@ -51,24 +41,13 @@ const BADGE_ICONS: Record<CheckBadgeKind, LucideIcon> = {
   duplicate: CopyIcon,
 };
 
-const BAND_MARKERS: Record<MapRecallBand, string> = {
-  new: "border border-muted-foreground bg-transparent",
-  weak: "bg-destructive",
-  fading: "bg-warning",
-  strong: "bg-success",
-};
-
 /**
  * `related`: highlighted by the focus without being the selected node.
  */
 type KcNodeData = {
   kc: KcView;
-  band: MapRecallBand;
   selected: boolean;
   related: boolean;
-  color: string;
-  /** The factor the visual shrinks by; the layout box stays fixed. */
-  scale: number;
   badges: Array<{ kind: CheckBadgeKind; label: string }>;
 };
 type ExerciseNodeData = {
@@ -80,7 +59,7 @@ type KcNode = Node<KcNodeData, "kc">;
 type ExerciseNode = Node<ExerciseNodeData, "exercise">;
 
 function KcNodeView({ data }: NodeProps<KcNode>) {
-  const { kc, band, selected, related, color, scale, badges } = data;
+  const { kc, selected, related, badges } = data;
   return (
     <>
       <Handles />
@@ -88,13 +67,8 @@ function KcNodeView({ data }: NodeProps<KcNode>) {
         type="button"
         aria-label={kc.name}
         aria-pressed={selected}
-        style={{
-          borderLeftColor: color,
-          backgroundColor: `color-mix(in oklch, ${color} 12%, var(--card))`,
-          ...(scale !== 1 && { transform: `scale(${scale})` }),
-        }}
         className={cn(
-          "relative flex size-full items-start gap-2 rounded-lg border border-l-4 bg-card px-3 py-2 text-left text-sm shadow-xs transition-colors hover:border-ring",
+          "relative flex size-full items-start gap-2 rounded-lg border bg-card px-3 py-2 text-left text-sm shadow-xs transition-colors hover:border-ring",
           related && "border-brand",
           selected && "border-brand ring-2 ring-brand/40",
         )}
@@ -120,14 +94,6 @@ function KcNodeView({ data }: NodeProps<KcNode>) {
         <span className="line-clamp-3 min-w-0 flex-1 font-medium">
           <Markdown>{kc.name}</Markdown>
         </span>
-        <span
-          title={BAND_NAMES[band]}
-          aria-label={`Recall: ${BAND_NAMES[band]}`}
-          className={cn(
-            "mt-1 size-2.5 shrink-0 rounded-full",
-            BAND_MARKERS[band],
-          )}
-        />
       </button>
     </>
   );
@@ -212,22 +178,14 @@ function flowEdge(edge: MapGraphEdge, focus: Focus | null): Edge {
  */
 export function MapGraph({
   map,
-  learning,
-  priorities,
   layers,
-  colorBy,
-  sizeByPriority,
   selectedId,
   depth,
   onSelect,
   onClear,
 }: {
   map: KnowledgeMapView;
-  learning: MapKcLearning;
-  priorities: MapPriorities;
   layers: MapLayers;
-  colorBy: ColorBy;
-  sizeByPriority: boolean;
   selectedId: string | null;
   depth: FocusDepth;
   onSelect: (id: string) => void;
@@ -241,7 +199,6 @@ export function MapGraph({
     const layouts = laidOut ? nodeLayouts(laidOut) : new Map<string, never>();
     const kcs = new Map(map.kcs.map((kc) => [kc.id, kc]));
     const exercises = new Map(map.exercises.map((e) => [e.id, e]));
-    const fractions = priorityFractions(priorities.kcs);
     const placed: Array<{ node: MapGraphNode; layout: NodeLayout }> = [];
     const shown = new Set<string>();
     for (const node of graph.nodes) {
@@ -286,35 +243,20 @@ export function MapGraph({
         };
       }
       const kc = kcs.get(node.id)!;
-      const band = learning[node.id]?.band ?? "new";
-      const fraction = fractions.get(node.id);
       return {
         ...common,
         type: "kc",
         data: {
           kc,
-          band,
           selected,
           related,
-          color: kcColor(colorBy, { band, fraction }),
-          scale: sizeByPriority && fractions.size > 0 ? sizeScale(fraction) : 1,
           badges: checkBadges(map.checkReport, kc.name),
         },
       };
     });
     const edges = visible.map((edge) => flowEdge(edge, focus));
     return { nodes, edges };
-  }, [
-    graph,
-    laidOut,
-    map,
-    learning,
-    priorities,
-    colorBy,
-    sizeByPriority,
-    selectedId,
-    depth,
-  ]);
+  }, [graph, laidOut, map, selectedId, depth]);
 
   return (
     <FlowCanvas

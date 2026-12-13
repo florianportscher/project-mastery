@@ -10,11 +10,7 @@ import {
   openBrief,
 } from "@/features/brief/server/brief-store";
 import { loadExamScopes } from "@/features/brief/server/exam-scopes";
-import type {
-  BriefFields,
-  BriefWithMessages,
-  ExamFacts,
-} from "@/features/brief/types";
+import type { BriefWithMessages, ExamFacts } from "@/features/brief/types";
 import { materialChunksPath } from "@/features/courses/server";
 import { getUser, requireUser } from "@/lib/auth/user";
 import { failed } from "@/lib/supabase/failed";
@@ -112,42 +108,6 @@ export async function getExamFacts(
   return {
     examDate: data?.exam_date ?? null,
     goal: (data?.goal ?? null) as ExamFacts["goal"],
-  };
-}
-
-/** The Brief's notes, read with `supabase`; null when empty or without a Brief. */
-export async function getBriefNotes(
-  supabase: Supabase,
-  courseId: string,
-): Promise<string | null> {
-  const { data, error } = await supabase
-    .from("briefs")
-    .select("notes")
-    .eq("course_id", courseId)
-    .maybeSingle();
-  if (error) failed("Loading the Brief's notes", error);
-  return data?.notes?.trim() ? data.notes : null;
-}
-
-/**
- * The Brief's answers on the exam's aids, read with `supabase`, a Student's
- * session client or the admin client; each null when not answered or
- * without a Brief.
- */
-export async function getExamAids(
-  supabase: Supabase,
-  courseId: string,
-): Promise<Pick<BriefFields, "openBook" | "formulaSheet" | "calculator">> {
-  const { data, error } = await supabase
-    .from("briefs")
-    .select("open_book, formula_sheet, calculator")
-    .eq("course_id", courseId)
-    .maybeSingle();
-  if (error) failed("Loading the exam's aids", error);
-  return {
-    openBook: data?.open_book ?? null,
-    formulaSheet: data?.formula_sheet ?? null,
-    calculator: data?.calculator ?? null,
   };
 }
 

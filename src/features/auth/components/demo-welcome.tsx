@@ -59,12 +59,10 @@ export function DemoWelcome({
   courseName,
   materialsHref,
   briefHref,
-  chatHref,
 }: {
   courseName: string;
   materialsHref: string;
   briefHref: string;
-  chatHref: string;
 }) {
   const closed = useSyncExternalStore(subscribe, readClosed, () => false);
   if (closed) return null;
@@ -94,9 +92,8 @@ export function DemoWelcome({
           Project Mastery is an AI tutor for university exams: you upload your
           course in <Section href={materialsHref}>Materials</Section>, tell the
           AI about the exam in the <Section href={briefHref}>Brief</Section>{" "}
-          (both under Setup in the sidebar), see what to learn on this{" "}
-          <Section>Home</Section> page, and start a{" "}
-          <Section href={chatHref}>New chat</Section> to be tutored. Each part:
+          (both under Setup in the sidebar), and see what the course teaches on
+          this <Section>Home</Section> page. Each part:
         </p>
         <ul className="flex list-disc flex-col gap-1.5 pl-5">
           <li>
@@ -108,26 +105,17 @@ export function DemoWelcome({
           <li>
             <Section href={briefHref}>Brief</Section>: a short conversation
             where you tell the AI about your exam: its date, your goal and what
-            the lecturer stresses. The study plan follows from it.
+            the lecturer stresses.
           </li>
           <li>
             <Section>Home</Section>, this page: everything the course teaches,
             as Topics in the order you need to learn them. Click a box to see
-            what it&apos;s made of and the pages it comes from. The{" "}
-            <Section>Today</Section> card says what to study now.
-          </li>
-          <li>
-            <Section href={chatHref}>New chat</Section>: a tutoring session. You
-            don&apos;t pick what to study: the tutor takes the reviews that are
-            due and then the next Topic, quizzes you, grades your answers and
-            explains from your materials when you&apos;re stuck. The Chat listed
-            under Chats is an example.
+            what it&apos;s made of and the pages it comes from.
           </li>
         </ul>
         <p>
-          The sample course is {courseName}. Everything is at 0% because the
-          demo student has barely started, and the app runs on free AI models,
-          so replies can take a minute.
+          The sample course is {courseName}. The app runs on free AI models, so
+          replies can take a minute.
         </p>
       </CardContent>
     </Card>

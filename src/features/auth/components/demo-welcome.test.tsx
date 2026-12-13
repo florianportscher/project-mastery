@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, test } from "vitest";
 import { DemoWelcome } from "./demo-welcome";
 
-const links = { briefHref: "/b", chatHref: "/c" };
+const links = { briefHref: "/b" };
 
 beforeEach(() => {
   localStorage.clear();
@@ -22,7 +22,6 @@ describe("DemoWelcome", () => {
     for (const [name, href] of [
       ["Materials", "/m"],
       ["Brief", "/b"],
-      ["New chat", "/c"],
     ]) {
       for (const link of screen.getAllByRole("link", { name })) {
         expect(link).toHaveAttribute("href", href);

@@ -136,11 +136,7 @@ const renderTopic = (detail: MapTopicDetail) =>
       topic={detail}
       topics={topics}
       map={map}
-      priorities={{ kcs: {} }}
-      learning={{}}
-      study={{ learned: 2, total: 3, readiness: 0.91 }}
-      badges={["pinned", "skipped"]}
-      controls={<button type="button">Pin</button>}
+      details={false}
     />,
   );
 
@@ -171,7 +167,7 @@ describe("TopicDetail", () => {
     ).toHaveAttribute("href", "/courses/c1/map/t2");
   });
 
-  test("a parent without KCs of its own shows no state, question or KC graph", () => {
+  test("a parent without KCs of its own shows no question or KC graph", () => {
     renderTopic({
       ...basics,
       centralQuestion: null,
@@ -182,21 +178,7 @@ describe("TopicDetail", () => {
     expect(
       screen.queryByRole("region", { name: "What you'll learn" }),
     ).toBeNull();
-    expect(screen.queryByRole("button", { name: "Pin" })).toBeNull();
     expect(screen.getByRole("region", { name: "Topics inside" })).toBeVisible();
-  });
-
-  test("shows the plan badges and the pin and skip controls", () => {
-    renderTopic(topic);
-    expect(screen.getByLabelText("Plan")).toHaveTextContent("pinned");
-    expect(screen.getByLabelText("Plan")).toHaveTextContent("skipped");
-    expect(screen.getByRole("button", { name: "Pin" })).toBeInTheDocument();
-  });
-
-  test("shows how many of its items are learned, without Readiness", () => {
-    renderTopic(topic);
-    expect(screen.getByText("2 of 3 learned")).toBeInTheDocument();
-    expect(screen.queryByText(/Readiness/)).toBeNull();
   });
 
   test("links an anchor to its Topic and shows one in no Topic as text", () => {

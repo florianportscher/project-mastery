@@ -6,13 +6,6 @@ import { SettingsProvider, UserMenu } from "@/features/auth";
 import { getDisplayName } from "@/features/auth/server";
 import { briefPath } from "@/features/brief";
 import {
-  ChatList,
-  ChatListProvider,
-  ChatTitle,
-  newChatPath,
-} from "@/features/chat";
-import { getChatList } from "@/features/chat/server";
-import {
   COURSE_LIST_PATH,
   CourseSwitcher,
   SetupLink,
@@ -32,8 +25,8 @@ import { isSidebarOpen } from "@/lib/sidebar-state";
 
 /**
  * Shell inside a Course: the sidebar shows the Course switcher, Home (the
- * Course map), for a developer outside production the developer view, the
- * Course's Chats with a `+` for a new one, and Setup above the account menu;
+ * Course map), for a developer outside production the developer view,
+ * and Setup above the account menu;
  * the top bar shows where in the Course the page is. An unknown or another Student's
  * Course is not found.
  *
@@ -51,7 +44,6 @@ export default async function CourseLayout({
     displayName,
     course,
     courses,
-    chats,
     topicNames,
     developer,
     cookieStore,
@@ -60,7 +52,6 @@ export default async function CourseLayout({
     getDisplayName(),
     getCourse(courseId),
     getCourseList(),
-    getChatList(courseId),
     getTopicNames(courseId),
     isDeveloper(),
     cookies(),
@@ -73,73 +64,51 @@ export default async function CourseLayout({
 
   return (
     <SettingsProvider email={user.email} displayName={displayName}>
-      <ChatListProvider courseId={courseId} chats={chats}>
-        <AppShell
-          defaultOpen={isSidebarOpen(cookieStore)}
-          homeHref={COURSE_LIST_PATH}
-          header={
-            <>
-              <CourseSwitcher course={course} courses={courses} />
-              <CourseMapLink courseId={course.id} />
-              {developer && <DevLink courseId={course.id} />}
-            </>
-          }
-          content={<ChatList />}
-          breadcrumb={
-            <PathBreadcrumb
-              sections={[
-                {
-                  path: newChatPath(course.id),
-                  label: "New chat",
-                  exact: true,
-                  parents: [courseCrumb],
-                },
-                {
-                  path: newChatPath(course.id),
-                  label: <ChatTitle />,
-                  parents: [courseCrumb],
-                },
-                {
-                  path: materialsPath(course.id),
-                  label: "Materials",
-                  parents: [courseCrumb, setupCrumb],
-                  href: materialsPath(course.id),
-                },
-                {
-                  path: briefPath(course.id),
-                  label: "Brief",
-                  parents: [courseCrumb, setupCrumb],
-                },
-                // `mockExamPath` takes a Mock exam's id; this is its parent.
-                {
-                  path: `/courses/${course.id}/mock`,
-                  label: "Mock exam",
-                  parents: [courseCrumb],
-                },
-                {
-                  path: courseMapPath(course.id),
-                  label: course.name,
-                  href: courseMapPath(course.id),
-                  detail: (
-                    <TopicTitle courseId={course.id} topics={topicNames} />
-                  ),
-                },
-              ]}
+      <AppShell
+        defaultOpen={isSidebarOpen(cookieStore)}
+        homeHref={COURSE_LIST_PATH}
+        header={
+          <>
+            <CourseSwitcher course={course} courses={courses} />
+            <CourseMapLink courseId={course.id} />
+            {developer && <DevLink courseId={course.id} />}
+          </>
+        }
+        breadcrumb={
+          <PathBreadcrumb
+            sections={[
+              {
+                path: materialsPath(course.id),
+                label: "Materials",
+                parents: [courseCrumb, setupCrumb],
+                href: materialsPath(course.id),
+              },
+              {
+                path: briefPath(course.id),
+                label: "Brief",
+                parents: [courseCrumb, setupCrumb],
+              },
+              {
+                path: courseMapPath(course.id),
+                label: course.name,
+                href: courseMapPath(course.id),
+                detail: <TopicTitle courseId={course.id} topics={topicNames} />,
+              },
+            ]}
+          />
+        }
+        footer={
+          <>
+            <SetupLink
+              href={materialsPath(course.id)}
+              paths={[materialsPath(course.id), briefPath(course.id)]}
             />
-          }
-          footer={
-            <>
-              <SetupLink
-                href={materialsPath(course.id)}
-                paths={[materialsPath(course.id), briefPath(course.id)]}
-              />
-              <UserMenu />
-            </>
-          }
-        >
-          {children}
-        </AppShell>
-      </ChatListProvider>
+            <UserMenu />
+          </>
+        }
+      >
+        {children}
+      </AppShell>
     </SettingsProvider>
   );
 }

@@ -9,7 +9,7 @@ import {
   toModelMessages,
 } from "./replay-call";
 
-// A Chat reply's second step, as Langfuse archived it: the system prompt,
+// A call's second step, as Langfuse archived it: the system prompt,
 // the Student's message, a tool call with its result, and the tools offered.
 const chatInput = JSON.stringify({
   messages: [

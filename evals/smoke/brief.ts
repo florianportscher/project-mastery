@@ -1,4 +1,3 @@
-import { loadKcPriorities } from "@/features/priorities/server";
 import { signInAsUser } from "@/lib/supabase/admin";
 import type { Supabase } from "@/lib/supabase/types";
 import { EXAM_TITLE, seedSmallCourse } from "./brief-course";
@@ -34,13 +33,13 @@ async function send(
 /**
  * Four scripted messages in a new Course's Brief, through the real handler.
  * Checks plumbing only: every message got a reply without a handler error,
- * the Brief row exists, and every KC reads a Priority. What the AI chose to
+ * the Brief row exists. What the AI chose to
  * store is judged by the maintainer, not here.
  */
 export const briefSmoke: SmokeCheck = {
   name: "brief",
   usage:
-    "pnpm smoke brief (four scripted messages in a seeded Course's Brief; replies, Brief row, Priorities)",
+    "pnpm smoke brief (four scripted messages in a seeded Course's Brief; replies, Brief row)",
   // One recorded call per reply, with slack for retries.
   maxCalls: 12,
   async run({ supabase, studentId }) {
@@ -63,8 +62,6 @@ export const briefSmoke: SmokeCheck = {
       .eq("course_id", courseId)
       .maybeSingle();
     if (brief.error) throw new Error(brief.error.message);
-    const priorities = await loadKcPriorities(client, courseId);
-    const kcs = seeded.chapter2Kcs;
     return [
       result(
         "every message got a reply without a handler error",
@@ -74,11 +71,6 @@ export const briefSmoke: SmokeCheck = {
         `${replies.filter((reply) => reply.text.trim() === "").length} empty, ${replies.flatMap((reply) => reply.errors).join("; ")}`,
       ),
       result("the Course has a Brief", brief.data !== null),
-      result(
-        "every KC has a Priority",
-        kcs.every((id) => typeof priorities[id] === "number"),
-        JSON.stringify(kcs.map((id) => priorities[id])),
-      ),
     ];
   },
 };

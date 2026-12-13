@@ -8,7 +8,7 @@ let nextStartAt = 0;
  * start 60 / AI_RPM seconds apart, so the rate limit of the free credit
  * (5 requests per minute) is not met. Unset, it returns at once. Calls that
  * ask together are given consecutive slots. The pace holds within one
- * server instance; a limit met anyway, such as from a Chat or a second
+ * server instance; a limit met anyway, such as from a second
  * workflow on the same key, stays with the wait after a rate limit. It
  * returns the milliseconds waited, so a caller can take them off the call's
  * time limit.

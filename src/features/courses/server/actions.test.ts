@@ -15,23 +15,18 @@ let db = createDb();
  */
 function createDb() {
   return fakeSupabase({
-    tables: { courses: [], materials: [], chats: [], chat_messages: [] },
+    tables: { courses: [], materials: [] },
     userId: signedIn ?? undefined,
     defaults: {
       courses: () => ({ owner: signedIn }),
       materials: () => ({ owner: signedIn }),
     },
     canAccess: (table, row, tables) =>
-      table === "chat_messages"
-        ? tables.chats.some(
-            (chat) => chat.id === row.chat_id && chat.owner === signedIn,
-          )
-        : row.owner === signedIn &&
-          (table !== "materials" ||
-            tables.courses.some(
-              (course) =>
-                course.id === row.course_id && course.owner === signedIn,
-            )),
+      row.owner === signedIn &&
+      (table !== "materials" ||
+        tables.courses.some(
+          (course) => course.id === row.course_id && course.owner === signedIn,
+        )),
   });
 }
 
@@ -46,12 +41,12 @@ const startWorkflow = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 vi.mock("workflow/api", () => ({ start: startWorkflow }));
 const { parseMaterial } = await import("@/features/ingestion/server");
 
-const { countMaterialChats } = await import("@/features/chat/server");
 const {
   createCourse,
   deleteCourse,
   deleteMaterial,
   openMaterial,
+  openSource,
   registerMaterial,
   renameCourse,
   renameMaterial,
@@ -569,59 +564,54 @@ describe("openMaterial", () => {
   });
 });
 
-describe("countMaterialChats", () => {
-  /** A Chat of `owner` whose messages attach these Materials, one each. */
-  function seedChatAttaching(owner: string, materialIds: string[]) {
-    const chatId = randomUUID();
-    db.tables.chats.push({ id: chatId, owner });
-    for (const materialId of [...materialIds, null]) {
-      db.tables.chat_messages.push({
-        id: randomUUID(),
-        chat_id: chatId,
-        role: "user",
-        parts: [
-          { type: "text", text: "Look at this" },
-          ...(materialId
-            ? [
-                {
-                  type: "data-material",
-                  data: { materialId, name: "Lecture 1", mediaType: PDF },
-                },
-              ]
-            : []),
-        ],
-      });
-    }
-    return chatId;
-  }
+describe("openSource", () => {
+  const request = (
+    courseId: string,
+    materialId: string,
+    pageFrom: number,
+    pageTo: number,
+  ) => ({ courseId, materialId, pageFrom, pageTo });
 
-  test("counts the Chats whose messages attach the Material, each once", async () => {
+  test("opens a Material of the Student at the pages", async () => {
     const courseId = seedCourse(STUDENT, "Analysis");
     const material = seedMaterial(STUDENT, courseId);
-    const other = seedMaterial(STUDENT, courseId, "Lecture 2");
-    seedChatAttaching(STUDENT, [material.id, material.id]);
-    seedChatAttaching(STUDENT, [other.id, material.id]);
-    seedChatAttaching(STUDENT, [other.id]);
+    db.tables.materials[0]!.pages_total = 10;
 
-    const result = await countMaterialChats({ materialId: material.id });
+    const result = await openSource(request(courseId, material.id, 3, 5));
 
-    expect(result).toEqual({ ok: true, data: { chatCount: 2 } });
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        materialId: material.id,
+        materialName: "Lecture 1",
+        pageFrom: 3,
+        pageTo: 5,
+      },
+    });
   });
 
-  test("is zero for a Material attached nowhere", async () => {
-    const material = seedMaterial(STUDENT, seedCourse(STUDENT, "Analysis"));
+  test("falls back to page 1 for pages the Material lacks", async () => {
+    const courseId = seedCourse(STUDENT, "Analysis");
+    const material = seedMaterial(STUDENT, courseId);
+    db.tables.materials[0]!.pages_total = 10;
 
-    const result = await countMaterialChats({ materialId: material.id });
+    const result = await openSource(request(courseId, material.id, 99, 99));
 
-    expect(result).toEqual({ ok: true, data: { chatCount: 0 } });
+    expect(result).toMatchObject({
+      ok: true,
+      data: { pageFrom: 1, pageTo: 1, pageNotFound: true },
+    });
   });
 
-  test("never counts another Student's Chats", async () => {
-    const material = seedMaterial(STUDENT, seedCourse(STUDENT, "Analysis"));
-    seedChatAttaching(CLASSMATE, [material.id]);
+  test("does not find another Student's Material", async () => {
+    const courseId = seedCourse(CLASSMATE, "Analysis");
+    const material = seedMaterial(CLASSMATE, courseId);
 
-    const result = await countMaterialChats({ materialId: material.id });
+    const result = await openSource(request(courseId, material.id, 1, 1));
 
-    expect(result).toEqual({ ok: true, data: { chatCount: 0 } });
+    expect(result).toEqual({
+      ok: false,
+      message: "This source could not be found.",
+    });
   });
 });

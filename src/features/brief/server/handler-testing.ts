@@ -218,7 +218,6 @@ function createDb() {
       ai_usage: () => ({
         owner: signedIn,
         estimated: false,
-        chat_id: null,
         created_at: new Date().toISOString(),
       }),
     },

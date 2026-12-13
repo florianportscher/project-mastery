@@ -16,8 +16,7 @@ import { useIsWide } from "@/hooks/use-is-wide";
 /**
  * The Brief page's layout: the conversation with the data panel beside it on
  * wide screens, and below `lg` the panel in a Sheet behind a "Brief data"
- * button. The panel is mounted in one place at a time, so a Memory edit in
- * progress is not duplicated. Closing the Sheet unmounts it, with any draft.
+ * button. The panel is mounted in one place at a time.
  */
 export function BriefLayout({
   conversation,

@@ -26,47 +26,47 @@ beforeEach(() => {
 describe("modelIdFor", () => {
   test("uses the configured model for a task", () => {
     vi.stubEnv("AI_GATEWAY_API_KEY", "test-key");
-    vi.stubEnv("AI_MODEL_CHAT", undefined);
+    vi.stubEnv("AI_MODEL_MAP", undefined);
 
-    expect(modelIdFor("chat")).toBe(AI_TASKS.chat.model);
+    expect(modelIdFor("map")).toBe(AI_TASKS.map.model);
   });
 
   test("lets an environment variable override a task's model", () => {
     vi.stubEnv("AI_GATEWAY_API_KEY", "test-key");
-    vi.stubEnv("AI_MODEL_CHAT", "google/gemini-3.8-flash");
+    vi.stubEnv("AI_MODEL_MAP", "google/gemini-3.8-flash");
 
-    expect(modelIdFor("chat")).toBe("google/gemini-3.8-flash");
+    expect(modelIdFor("map")).toBe("google/gemini-3.8-flash");
   });
 
   test("rejects an override that is not a gateway model id", () => {
     vi.stubEnv("AI_GATEWAY_API_KEY", "test-key");
-    vi.stubEnv("AI_MODEL_CHAT", "gpt");
+    vi.stubEnv("AI_MODEL_MAP", "gpt");
 
-    expect(() => modelIdFor("chat")).toThrow(/AI_MODEL_CHAT/);
+    expect(() => modelIdFor("map")).toThrow(/AI_MODEL_MAP/);
   });
 
   test("treats an empty override as unset", () => {
     vi.stubEnv("AI_GATEWAY_API_KEY", "test-key");
-    vi.stubEnv("AI_MODEL_CHAT", "");
+    vi.stubEnv("AI_MODEL_MAP", "");
 
-    expect(modelIdFor("chat")).toBe(AI_TASKS.chat.model);
+    expect(modelIdFor("map")).toBe(AI_TASKS.map.model);
   });
 
   test.each([" google/gemini-3.8-flash", "google/gemini-3.8-flash x"])(
     "rejects an override with junk around the id: %j",
     (id) => {
       vi.stubEnv("AI_GATEWAY_API_KEY", "test-key");
-      vi.stubEnv("AI_MODEL_CHAT", id);
+      vi.stubEnv("AI_MODEL_MAP", id);
 
-      expect(() => modelIdFor("chat")).toThrow(/AI_MODEL_CHAT/);
+      expect(() => modelIdFor("map")).toThrow(/AI_MODEL_MAP/);
     },
   );
 
   test("rejects an override without a price, since every call is priced", () => {
     vi.stubEnv("AI_GATEWAY_API_KEY", "test-key");
-    vi.stubEnv("AI_MODEL_CHAT", "acme/unpriced");
+    vi.stubEnv("AI_MODEL_MAP", "acme/unpriced");
 
-    expect(() => modelIdFor("chat")).toThrow(/acme\/unpriced.*price/);
+    expect(() => modelIdFor("map")).toThrow(/acme\/unpriced.*price/);
   });
 
   test("requires an AI Gateway key outside Vercel", () => {
@@ -75,14 +75,14 @@ describe("modelIdFor", () => {
     vi.stubEnv("VERCEL_OIDC_TOKEN", undefined);
     vi.stubEnv("VERCEL", undefined);
 
-    expect(() => modelIdFor("chat")).toThrow(/AI_GATEWAY_API_KEY/);
+    expect(() => modelIdFor("map")).toThrow(/AI_GATEWAY_API_KEY/);
   });
 
   test("accepts OIDC on Vercel without a key", () => {
     vi.stubEnv("AI_GATEWAY_API_KEY", undefined);
     vi.stubEnv("VERCEL", "1");
 
-    expect(() => modelIdFor("chat")).not.toThrow();
+    expect(() => modelIdFor("map")).not.toThrow();
   });
 });
 
@@ -91,7 +91,7 @@ describe("AI_PROVIDER=google", () => {
     vi.stubEnv("AI_PROVIDER", "google");
     vi.stubEnv("AI_GATEWAY_API_KEY", "test-key");
 
-    expect(() => modelIdFor("chat")).toThrow(/AI_PROVIDER/);
+    expect(() => modelIdFor("map")).toThrow(/AI_PROVIDER/);
   });
 });
 
@@ -112,9 +112,9 @@ function stubGoogleKey(key: string | undefined) {
 describe("Gemini API for local development (ADR 0016)", () => {
   test("sends google ids to the Gemini API and every other id to the gateway", () => {
     stubGoogleKey("test-google-key");
-    vi.stubEnv("AI_MODEL_CHAT", "google/gemini-3.5-flash-lite");
+    vi.stubEnv("AI_MODEL_MAP", "google/gemini-3.5-flash-lite");
 
-    expect(aiTask("chat").model).toBe("google/gemini-3.5-flash-lite");
+    expect(aiTask("map").model).toBe("google/gemini-3.5-flash-lite");
     const router = globalThis.AI_SDK_DEFAULT_PROVIDER;
     expect(router).toBeDefined();
     const gemini = router!.languageModel("google/gemini-3.5-flash-lite");
@@ -139,24 +139,24 @@ describe("Gemini API for local development (ADR 0016)", () => {
 
   test("needs the key for a google id", () => {
     stubGoogleKey(undefined);
-    vi.stubEnv("AI_MODEL_CHAT", "google/gemini-3.5-flash-lite");
+    vi.stubEnv("AI_MODEL_MAP", "google/gemini-3.5-flash-lite");
 
-    expect(() => aiTask("chat")).toThrow(/GOOGLE_GENERATIVE_AI_API_KEY/);
+    expect(() => aiTask("map")).toThrow(/GOOGLE_GENERATIVE_AI_API_KEY/);
   });
 
   test("mock mode answers google ids without the key", () => {
     stubGoogleKey(undefined);
     vi.stubEnv("AI_PROVIDER", "mock");
-    vi.stubEnv("AI_MODEL_CHAT", "google/gemini-3.5-flash-lite");
+    vi.stubEnv("AI_MODEL_MAP", "google/gemini-3.5-flash-lite");
 
-    expect(aiTask("chat").model).toBe("google/gemini-3.5-flash-lite");
+    expect(aiTask("map").model).toBe("google/gemini-3.5-flash-lite");
   });
 
   test("is refused on Vercel, where deployments use the gateway", () => {
     stubGoogleKey("test-google-key");
     vi.stubEnv("VERCEL", "1");
 
-    expect(() => modelIdFor("chat")).toThrow(/Gemini API key/);
+    expect(() => modelIdFor("map")).toThrow(/Gemini API key/);
   });
 });
 
@@ -164,37 +164,40 @@ describe("gateway routing", () => {
   test("tags every call with its task", () => {
     vi.stubEnv("AI_GATEWAY_API_KEY", "test-key");
 
-    expect(aiTask("title").providerOptions.gateway).toEqual({
-      tags: ["task:title"],
+    expect(aiTask("topic").providerOptions.gateway).toEqual({
+      tags: ["task:topic"],
     });
-    expect(aiTask("chat").providerOptions.gateway).toEqual({
-      tags: ["task:chat"],
+    expect(aiTask("map").providerOptions.gateway).toEqual({
+      tags: ["task:map"],
     });
   });
 
   test("tasks that share a model reach their own mock", async () => {
     useMockModels({
-      chat: mockTextModel("Chat reply."),
-      title: mockTextModel("A title"),
+      map: mockTextModel("Map reply."),
+      topic: mockTextModel("A title"),
     });
 
-    const chat = await generateText({ ...aiTask("chat"), prompt: "Hi" });
-    const title = await generateText({ ...aiTask("title"), prompt: "Hi" });
+    const mapResult = await generateText({ ...aiTask("map"), prompt: "Hi" });
+    const topicResult = await generateText({
+      ...aiTask("topic"),
+      prompt: "Hi",
+    });
 
-    expect(chat.text).toBe("Chat reply.");
-    expect(title.text).toBe("A title");
+    expect(mapResult.text).toBe("Map reply.");
+    expect(topicResult.text).toBe("A title");
     await expect(
       generateText({ ...aiTask("brief"), prompt: "Hi" }),
     ).rejects.toThrow(/No mock model for task "brief"/);
   });
 });
 
-describe("title task", () => {
+describe("topic task", () => {
   test("uses the cheapest model", () => {
     vi.stubEnv("AI_GATEWAY_API_KEY", "test-key");
-    vi.stubEnv("AI_MODEL_TITLE", undefined);
+    vi.stubEnv("AI_MODEL_TOPIC", undefined);
 
-    expect(aiTask("title").model).toBe("meta/muse-ember");
+    expect(aiTask("topic").model).toBe("meta/muse-ember");
   });
 });
 
@@ -252,13 +255,13 @@ describe("aiTask", () => {
   test("configures retries, Gateway tags and telemetry", () => {
     vi.stubEnv("AI_GATEWAY_API_KEY", "test-key");
 
-    expect(aiTask("chat")).toEqual({
-      model: AI_TASKS.chat.model,
+    expect(aiTask("map")).toEqual({
+      model: AI_TASKS.map.model,
       maxRetries: 3,
       providerOptions: {
-        gateway: { tags: ["task:chat"] },
+        gateway: { tags: ["task:map"] },
       },
-      telemetry: { functionId: "chat" },
+      telemetry: { functionId: "map" },
     });
     expect(aiTask("embed").providerOptions.gateway).toEqual({
       tags: ["task:embed"],

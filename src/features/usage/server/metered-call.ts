@@ -251,7 +251,7 @@ export async function meteredEmbed(
 /**
  * A call that ran into CALL_TIMEOUT_MS is a failed answer: its usage, which
  * the provider never reports, is recorded as estimated from what was sent,
- * as for a stopped Chat reply, and it becomes a `CallTimeoutError`. Any
+ * as for a stopped reply, and it becomes a `CallTimeoutError`. Any
  * other error is returned as it is.
  */
 async function timedOutAsFailed(

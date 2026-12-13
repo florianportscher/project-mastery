@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { adminClient, expect, seedCourse, test } from "./fixtures";
 
-/** The pages inside a Course, apart from the Chat (see chat.spec.ts). */
+/** The pages inside a Course. */
 const coursePages = [
   ["Brief", (courseId: string) => `/courses/${courseId}/brief`],
   ["Map", (courseId: string) => `/courses/${courseId}/map`],

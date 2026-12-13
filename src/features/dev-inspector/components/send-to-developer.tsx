@@ -18,18 +18,16 @@ import { MAX_FLAG_NOTE_LENGTH } from "@/features/dev-inspector/schemas";
 import { sendToDeveloper } from "@/features/dev-inspector/server/actions";
 
 /**
- * Marks a Chat (`chatId`) or a Course's map build (none) as gone wrong, with
+ * Marks a Course's map build as gone wrong, with
  * an optional note. Reads "Sent" once sent. Shown to developers only: the
  * caller decides.
  */
 export function SendToDeveloper({
   courseId,
-  chatId,
   buildStartedAt,
   sent: initiallySent,
 }: {
   courseId: string;
-  chatId?: string;
   /** The `startedAt` of the build the page shows, for a map build flag. */
   buildStartedAt?: string;
   sent: boolean;
@@ -55,7 +53,6 @@ export function SendToDeveloper({
         {/* Mounted per opening, so the note starts empty. */}
         <FlagForm
           courseId={courseId}
-          chatId={chatId}
           buildStartedAt={buildStartedAt}
           onSent={() => {
             setSent(true);
@@ -69,12 +66,10 @@ export function SendToDeveloper({
 
 function FlagForm({
   courseId,
-  chatId,
   buildStartedAt,
   onSent,
 }: {
   courseId: string;
-  chatId?: string;
   buildStartedAt?: string;
   onSent: () => void;
 }) {
@@ -88,7 +83,6 @@ function FlagForm({
     startTransition(async () => {
       const result = await sendToDeveloper({
         courseId,
-        chatId,
         buildStartedAt,
         note,
       });

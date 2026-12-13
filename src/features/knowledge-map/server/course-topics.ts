@@ -70,34 +70,3 @@ export async function loadCourseTopics(
     ),
   }));
 }
-
-/**
- * The Course's Reading sections as they are cut now, by Topic id, each
- * Topic's in order. On a Student's session client, Row Level Security
- * leaves another Student's Course empty.
- */
-export async function loadReadingSections(
-  supabase: Supabase,
-  courseId: string,
-): Promise<Map<string, ReadingSection[]>> {
-  const topics = await loadCourseTopics(courseId, supabase);
-  return new Map(topics.map((topic) => [topic.id, topic.readingSections]));
-}
-
-/**
- * One Reading section of the Course as it is cut now, or null when no
- * Topic has a section with this id. On a Student's session client, Row
- * Level Security leaves out another Student's Course.
- */
-export async function findReadingSection(
-  supabase: Supabase,
-  courseId: string,
-  sectionId: string,
-): Promise<ReadingSection | null> {
-  const sections = await loadReadingSections(supabase, courseId);
-  for (const topicSections of sections.values()) {
-    const section = topicSections.find(({ id }) => id === sectionId);
-    if (section) return section;
-  }
-  return null;
-}

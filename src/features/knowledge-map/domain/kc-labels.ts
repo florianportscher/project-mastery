@@ -1,34 +1,10 @@
-import type {
-  CheckReportView,
-  KcView,
-  MapAttempt,
-  MapRecallBand,
-} from "@/features/knowledge-map/types";
+import type { CheckReportView, KcView } from "@/features/knowledge-map/types";
 
 /** How the map page names a KC's facts. */
 
 export const ORIGIN_NAMES: Record<KcView["origin"], string> = {
   content: "Taught by the materials",
   exercise: "Needed by an exercise the materials don't teach",
-};
-
-export const RESULT_NAMES: Record<MapAttempt["result"], string> = {
-  full: "Full",
-  partial: "Partial",
-  wrong: "Wrong",
-};
-
-export const HELP_NAMES: Record<MapAttempt["help"], string> = {
-  none: "no help",
-  some: "some help",
-  solution_shown: "solution shown",
-};
-
-export const BAND_NAMES: Record<MapRecallBand, string> = {
-  new: "New",
-  strong: "Strong",
-  fading: "Fading",
-  weak: "Weak",
 };
 
 export const DIFFICULTY_NAMES: Record<1 | 2 | 3, string> = {
