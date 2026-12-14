@@ -41,8 +41,16 @@ export type BriefWithMessages = {
   notesUpdatedAt: string | null;
   /** The Materials the exam excludes, oldest first, with their chunk page. */
   excludedMaterials: Array<{ id: string; name: string; href: string }>;
-  /** The exams the Student confirmed as old exams, in Course order. */
-  oldExams: Array<{ id: string; name: string }>;
+  /** The exams the build found, in Course order, with the Student's answers. */
+  foundExams: Array<{
+    id: string;
+    name: string;
+    /** The answer: an old exam or not; null before they answered. */
+    old: boolean | null;
+    reserved: boolean;
+    /** Whether a submitted Mock exam sat it. */
+    taken: boolean;
+  }>;
   /** The exam scopes, each with its Topic's name. */
   examScopes: Array<{
     name: string;

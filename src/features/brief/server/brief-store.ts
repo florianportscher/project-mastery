@@ -31,7 +31,6 @@ import {
   type BriefContext,
   type BriefExam,
   type BriefMaterial,
-  type OldExam,
 } from "@/features/brief/domain/intake";
 import { loadExamScopes } from "@/features/brief/server/exam-scopes";
 import { loadExcludedMaterialIds } from "@/features/brief/server/excluded-materials";
@@ -253,7 +252,7 @@ async function loadMaterials(supabase: Supabase, courseId: string) {
   return data;
 }
 
-async function loadFoundExams(
+export async function loadFoundExams(
   supabase: Supabase,
   courseId: string,
 ): Promise<BriefExam[]> {
@@ -348,17 +347,6 @@ export async function loadContext(
     examScopes,
     adminTexts: distinctAdminTexts(adminChunks),
   };
-}
-
-/**
- * The Course's old exams (`confirmedExams`), read with `supabase`, a
- * Student's session client.
- */
-export async function loadOldExams(
-  supabase: Supabase,
-  courseId: string,
-): Promise<OldExam[]> {
-  return confirmedExams(await loadFoundExams(supabase, courseId));
 }
 
 export type BriefFieldsUpdate = Pick<
