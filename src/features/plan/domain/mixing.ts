@@ -62,8 +62,43 @@ export function mixDueKcs(input: MixInput): string[][] {
   return groups;
 }
 
+/** A chapter's tasks test at most this many KCs each. */
+const KCS_PER_CHAPTER_TASK = 2;
+
+/**
+ * A chapter's KCs as tasks, in their order: each with the next KC that
+ * belongs to it (as in `mixDueKcs`), at most two each and `most` tasks.
+ * What doesn't fit stays untested and comes back as `untestedDue` says.
+ */
+export function groupChapterKcs(
+  input: Pick<PlanInput, "kcs" | "prerequisites" | "exercises">,
+  kcIds: readonly string[],
+  most: number,
+): string[][] {
+  const related = relations(input);
+  const groups: string[][] = [];
+  const used = new Set<string>();
+  for (const seed of kcIds) {
+    if (groups.length >= most) break;
+    if (used.has(seed)) continue;
+    const group = [seed];
+    used.add(seed);
+    for (const id of kcIds) {
+      if (group.length === KCS_PER_CHAPTER_TASK) break;
+      if (!used.has(id) && related.get(seed)?.has(id)) {
+        group.push(id);
+        used.add(id);
+      }
+    }
+    groups.push(group);
+  }
+  return groups;
+}
+
 /** For each KC, those it shares an Exercise, a Topic or a Prerequisite with. */
-function relations(input: MixInput): Map<string, Set<string>> {
+function relations(
+  input: Pick<PlanInput, "kcs" | "prerequisites" | "exercises">,
+): Map<string, Set<string>> {
   const related = new Map<string, Set<string>>();
   const link = (ids: readonly string[]) => {
     for (const a of ids)

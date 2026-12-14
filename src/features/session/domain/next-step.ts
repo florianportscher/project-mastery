@@ -5,8 +5,10 @@ import {
   type ChapterKcsInput,
 } from "@/features/chapters";
 import {
+  groupChapterKcs,
   mixDueKcs,
   stateOf,
+  untestedDue,
   type KcState,
   type PlanInput,
   type Verdict,
@@ -62,6 +64,8 @@ export type CourseFacts = Pick<
   states: ReadonlyMap<string, KcState>;
   /** The chapter each KC is taught in. */
   chapterOf: ReadonlyMap<string, string>;
+  /** The day each KC's chapter was read, for the KCs of a read chapter. */
+  readOn: ReadonlyMap<string, string>;
   /** KCs with a verdict on the day asked about. */
   judgedToday: ReadonlySet<string>;
 };
@@ -74,15 +78,24 @@ export type SessionFacts = {
     finished: boolean;
     /** What the Student said instead of answering the last quick questions. */
     selfRating: "new" | "seen" | "can_do" | null;
+    /** The Student pressed on from the chapter to its tasks. */
+    chapterRead: boolean;
   };
   quick: readonly QuickFact[];
   chapter: { id: string; kcIds: readonly string[] } | null;
   tasks: readonly TaskFact[];
   course: CourseFacts;
-  /** The Student pressed on from the chapter to its tasks. */
-  readChapter: boolean;
   /** The Course's last preparation. */
-  preparation: "idle" | "preparing" | "failed";
+  preparation: Preparation;
+};
+
+/**
+ * The Course's last preparation. `need`: what it prepares, or what it
+ * failed on; null when unknown, as after a workflow that could not start.
+ */
+export type Preparation = {
+  status: "idle" | "preparing" | "failed";
+  need: Need | null;
 };
 
 export type Step =
@@ -91,7 +104,7 @@ export type Step =
   | { kind: "task"; taskId: string; passage: string | null }
   | { kind: "chapter"; chapterId: string }
   | { kind: "preparing"; what: "quick" | "tasks" | "chapter" }
-  /** The preparation failed: the page offers Try again. */
+  /** The preparation failed on what this step waits for: the page offers Try again. */
   | { kind: "failed" }
   | { kind: "end" };
 
@@ -99,17 +112,38 @@ export type Step =
 export type Need =
   | { kind: "quick"; next: string[]; basics: string[] }
   | { kind: "chapter"; kcIds: string[] }
-  | { kind: "tasks"; groups: string[][]; earlier: boolean }
+  | {
+      kind: "tasks";
+      groups: string[][];
+      earlier: boolean;
+      /** The KCs whose group of one is a short question on the spot that needed help. */
+      short?: string[];
+    }
   /** The steps and solution of an own task, which was stored as sent. */
   | { kind: "own"; taskId: string };
 
+/** The step, and the needs: the first is what a preparing step waits for. */
 export type NextStep = { step: Step; needs: Need[] };
+
+/**
+ * Whether two needs are the same thing to prepare, whatever their KCs: the
+ * groups of tasks are calculated, so they can change between two reads.
+ */
+function sameNeed(a: Need, b: Need): boolean {
+  if (a.kind === "own" && b.kind === "own") return a.taskId === b.taskId;
+  if (a.kind === "tasks" && b.kind === "tasks") return a.earlier === b.earlier;
+  return a.kind === b.kind;
+}
 
 const settled = (task: TaskFact) => task.settledOn !== null;
 const byCreation = <T extends { createdAt: string }>(items: readonly T[]) =>
   items.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt));
 
-/** The next step of a session, and what has to be prepared for the steps ahead. */
+/**
+ * The next step of a session, and what has to be prepared for the steps
+ * ahead. A failed preparation is the step only when it failed on what the
+ * step waits for; one that failed on a later step's need is tried again.
+ */
 export function nextStep(facts: SessionFacts): NextStep {
   if (facts.session.finished) return { step: { kind: "end" }, needs: [] };
   const earlier = earlierPart(facts);
@@ -117,17 +151,14 @@ export function nextStep(facts: SessionFacts): NextStep {
   const ownTasks = byCreation(facts.tasks).filter(
     (task) => task.kind === "own" && !settled(task),
   );
-  const needs: Need[] = [
-    ...ownTasks.flatMap((task): Need[] =>
-      task.ready ? [] : [{ kind: "own", taskId: task.id }],
-    ),
-    ...learn.needs,
-    ...earlier.needs,
-  ];
-  const waitOrFail = (step: Step | null): Step | null =>
-    step?.kind === "preparing" && facts.preparation === "failed"
-      ? { kind: "failed" }
-      : step;
+  const result = (step: Step, needs: Need[]): NextStep => {
+    const { status, need } = facts.preparation;
+    const failedHere =
+      step.kind === "preparing" &&
+      status === "failed" &&
+      (need === null || (needs[0] !== undefined && sameNeed(need, needs[0])));
+    return { step: failedHere ? { kind: "failed" } : step, needs };
+  };
 
   // An own task opens once its steps are prepared: judging needs them.
   const own = ownTasks[0];
@@ -135,41 +166,55 @@ export function nextStep(facts: SessionFacts): NextStep {
     const step: Step = own.ready
       ? { kind: "task", taskId: own.id, passage: null }
       : { kind: "preparing", what: "tasks" };
-    return { step: waitOrFail(step)!, needs };
+    return result(step, [
+      ...ownTasks.flatMap((task): Need[] =>
+        task.ready ? [] : [{ kind: "own", taskId: task.id }],
+      ),
+      ...learn.needs,
+      ...earlier.needs,
+    ]);
   }
   const laterDay = facts.session.startedOn < facts.today;
   const quickFirst =
     !laterDay &&
     (learn.step?.kind === "quick" ||
       (learn.step?.kind === "preparing" && learn.step.what === "quick"));
-  const order = quickFirst
-    ? [learn.step, earlier.step]
-    : [earlier.step, learn.step];
-  const step = order.find((s) => s !== null) ?? { kind: "end" as const };
-  return { step: waitOrFail(step)!, needs };
+  const [first, second] = quickFirst ? [learn, earlier] : [earlier, learn];
+  // The needs of the part whose step it is come first.
+  const [part, other] =
+    first.step || !second.step ? [first, second] : [second, first];
+  return result(part.step ?? { kind: "end" }, [...part.needs, ...other.needs]);
 }
 
 type Part = { step: Step | null; needs: Need[] };
 
 /**
- * The tasks from earlier days: what is due today, and what has a chapter
- * and needs another look, mixed, at most five a day. A KC judged today, or
- * one this session teaches, waits. A task prepared ahead waits for its day.
+ * The tasks from earlier days, at most five a day: first one short question
+ * for each KC that needed help, then what is due today, what has a chapter
+ * and went wrong, and what a chapter taught but no task tested (from the
+ * day after it was read), mixed. A KC judged today, or one this session
+ * teaches, waits. A task prepared ahead waits for its day.
  */
 function earlierPart(facts: SessionFacts): Part {
   const { course, today } = facts;
   const teaching = new Set(facts.chapter?.kcIds ?? []);
+  const untested = untestedDue(course.states, course.readOn);
   const waits = (kcId: string) =>
-    course.judgedToday.has(kcId) || teaching.has(kcId);
-  const anotherLook = (kcId: string) =>
-    stateOf(course.states, kcId).followUp !== null &&
-    course.chapterOf.has(kcId);
+    course.judgedToday.has(kcId) ||
+    teaching.has(kcId) ||
+    stateOf(course.states, kcId).untestable;
+  const short = (kcId: string) =>
+    !waits(kcId) && stateOf(course.states, kcId).followUp === "short";
+  // Due today whatever its date.
+  const alsoDue = (kcId: string) =>
+    (stateOf(course.states, kcId).followUp === "again" &&
+      course.chapterOf.has(kcId)) ||
+    (untested.get(kcId) ?? "9999-12-31") <= today;
   const dueToday = (kcId: string) => {
-    const state = stateOf(course.states, kcId);
+    const { due } = stateOf(course.states, kcId);
     return (
       !waits(kcId) &&
-      !state.untestable &&
-      ((state.due !== null && state.due <= today) || anotherLook(kcId))
+      ((due !== null && due <= today) || short(kcId) || alsoDue(kcId))
     );
   };
   const tasks = byCreation(facts.tasks).filter((task) => task.earlier);
@@ -180,19 +225,34 @@ function earlierPart(facts: SessionFacts): Part {
   const room = Math.max(0, EARLIER_TASKS - doneToday - open.length);
 
   const covered = new Set(open.flatMap((task) => task.kcIds));
-  const groups = mixDueKcs({
+  const kcIds = course.entries.map((entry) => entry.kcId);
+  const shortKcs = kcIds.filter(short);
+  const mixed = mixDueKcs({
     ...course,
     today,
-    order: course.entries.filter((entry) => !waits(entry.kcId)),
-    alsoDue: new Set(
-      course.entries.map((e) => e.kcId).filter((id) => anotherLook(id)),
+    order: course.entries.filter(
+      (entry) => !waits(entry.kcId) && !short(entry.kcId),
     ),
-  })
+    alsoDue: new Set(kcIds.filter(alsoDue)),
+  });
+  const groups = [...shortKcs.map((id) => [id]), ...mixed]
     .map((group) => group.filter((id) => !covered.has(id)))
     .filter((group) => group.length > 0)
     .slice(0, room);
+  const shortGroups = groups.flatMap((group) =>
+    group.length === 1 && shortKcs.includes(group[0]!) ? group : [],
+  );
   const needs: Need[] =
-    groups.length > 0 ? [{ kind: "tasks", groups, earlier: true }] : [];
+    groups.length > 0
+      ? [
+          {
+            kind: "tasks",
+            groups,
+            earlier: true,
+            ...(shortGroups.length > 0 && { short: shortGroups }),
+          },
+        ]
+      : [];
 
   const first = open[0];
   if (first) {
@@ -214,8 +274,9 @@ function learnPart(facts: SessionFacts): Part {
 
 /**
  * The chapter, then its tasks until every KC of it has a verdict other
- * than open, at most four. The chapter stays the step until the Student
- * presses on or begins one of its tasks.
+ * than open, at most four of one or two KCs that belong together; what
+ * doesn't fit comes back on a later day as untested. The chapter stays the
+ * step until the Student presses on or begins one of its tasks.
  */
 function chapterPart(
   facts: SessionFacts,
@@ -236,15 +297,15 @@ function chapterPart(
   const open = tasks.filter((task) => !settled(task));
   const covered = new Set(open.flatMap((task) => task.kcIds));
   const missing = chapter.kcIds.filter((id) => !judged(id) && !covered.has(id));
-  const room = CHAPTER_TASKS - tasks.length;
-  const groups =
-    missing.length > 0 && room > 0
-      ? chunks(missing, Math.ceil(missing.length / room))
-      : [];
+  const groups = groupChapterKcs(
+    facts.course,
+    missing,
+    CHAPTER_TASKS - tasks.length,
+  );
   const needs: Need[] =
     groups.length > 0 ? [{ kind: "tasks", groups, earlier: false }] : [];
 
-  if (!facts.readChapter && !tasks.some((task) => task.begun))
+  if (!facts.session.chapterRead && !tasks.some((task) => task.begun))
     return { step: { kind: "chapter", chapterId: chapter.id }, needs };
   const first = open[0];
   if (first)
@@ -334,10 +395,42 @@ function chapterKcsInput(course: CourseFacts): ChapterKcsInput {
   };
 }
 
-/** `items` in runs of `size`, in order. */
-function chunks<T>(items: readonly T[], size: number): T[][] {
-  const runs: T[][] = [];
-  for (let i = 0; i < items.length; i += size)
-    runs.push(items.slice(i, i + size));
-  return runs;
+/** Where a task stands among its part of the session. */
+export type TaskProgress = {
+  /** The task's place, from 1. */
+  index: number;
+  /** Never below `index`: the groups still to be prepared can change it. */
+  total: number;
+  /** Nothing follows once this task is settled. */
+  last: boolean;
+};
+
+/**
+ * "Task 2 of 4": the tasks of the part the task belongs to (earlier days,
+ * or this chapter) plus the groups still to be prepared for it. Null for a
+ * task the Student brought themselves, which has no part.
+ */
+export function taskProgress(
+  facts: SessionFacts,
+  taskId: string,
+): TaskProgress | null {
+  const task = facts.tasks.find((t) => t.id === taskId);
+  if (!task || task.kind === "own") return null;
+  const part = byCreation(
+    facts.tasks.filter((t) => t.kind !== "own" && t.earlier === task.earlier),
+  );
+  const next = nextStep(facts);
+  const ahead = next.needs.reduce(
+    (sum, need) =>
+      need.kind === "tasks" && need.earlier === task.earlier
+        ? sum + need.groups.length
+        : sum,
+    0,
+  );
+  const index = part.findIndex((t) => t.id === taskId) + 1;
+  return {
+    index,
+    total: Math.max(index, part.length + ahead),
+    last: next.step.kind === "end",
+  };
 }

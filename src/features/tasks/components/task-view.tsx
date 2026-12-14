@@ -41,10 +41,16 @@ const VERDICTS: Record<string, string> = {
 export function TaskView({
   courseId,
   planHref,
+  sessionHref,
+  progress,
   task,
 }: {
   courseId: string;
   planHref: string;
+  /** Where the session goes on after this task. */
+  sessionHref: string;
+  /** Null for a task outside the open session. */
+  progress: { index: number; total: number; last: boolean } | null;
   task: TaskPage;
 }) {
   const router = useRouter();
@@ -76,6 +82,11 @@ export function TaskView({
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6">
       <header className="flex flex-col gap-2">
+        {progress && (
+          <p className="text-xs font-medium">
+            Task {progress.index} of {progress.total}
+          </p>
+        )}
         <p className="text-xs text-muted-foreground">{task.origin}</p>
         <article aria-label="Task" className="text-sm">
           <Markdown>{task.statement}</Markdown>
@@ -317,6 +328,13 @@ export function TaskView({
               onClick={() => run(() => openSolution(ids))}
             >
               Show the solution
+            </Button>
+          )}
+          {progress && (
+            <Button asChild>
+              <Link href={sessionHref}>
+                {progress.last ? "Finish the session" : "Next task"}
+              </Link>
             </Button>
           )}
           <Button asChild variant="outline">

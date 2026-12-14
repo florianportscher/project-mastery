@@ -423,4 +423,32 @@ describe("what a task says", () => {
       { statement: "Ein Stab ist 2,5 m lang.", solution: "Länge: 2,5 m." },
     ]);
   });
+
+  test("a KC that needed help gets one short question on that spot", async () => {
+    db.tables.tasks.push({ id: "old", session_id: "old-session", steps: [] });
+    db.tables.answers.push({ id: "old-answer", task_id: "old" });
+    db.tables.results.push({
+      answer_id: "old-answer",
+      course_id: COURSE,
+      kc_id: KC,
+      verdict: "with_help",
+      disputed: false,
+      mistake: "Took p for the chance that H0 is true.",
+      created_at: "2026-12-12T10:00:00Z",
+    });
+    const seen = useTaskModels([[newTask]], ["11/1024"]);
+    await prepareTasks({
+      sessionId: SESSION,
+      groups: [[KC]],
+      earlier: true,
+      short: [KC],
+    });
+
+    expect(seen[0]!.prompt).toContain("one short question");
+    expect(seen[0]!.prompt).toContain("Took p for the chance that H0 is true.");
+    expect(db.tables.tasks.at(-1)).toMatchObject({
+      kind: "short",
+      earlier: true,
+    });
+  });
 });

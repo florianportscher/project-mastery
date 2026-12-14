@@ -18,18 +18,32 @@ export type PreparationRequest = {
   today: string;
 };
 
-/** The first thing the open session's next steps need; null when nothing. */
+/**
+ * The first thing the open session's next steps need, stored as the need
+ * being written; null when nothing. `waited`: the step waits for it.
+ */
 export async function findNeed(
   request: PreparationRequest,
-): Promise<{ sessionId: string; need: Need } | null> {
+): Promise<{ sessionId: string; need: Need; waited: boolean } | null> {
   "use step";
   const supabase = createAdminClient();
   const session = await loadOpenSessionRow(supabase, request.courseId);
   if (!session) return null;
   const facts = await loadSessionFacts(supabase, session, request.today);
   // The preparation that runs is this one: what it lacks is its work.
-  const need = nextStep({ ...facts, preparation: "preparing" }).needs[0];
-  return need ? { sessionId: session.id, need } : null;
+  const { step, needs } = nextStep({
+    ...facts,
+    preparation: { status: "preparing", need: null },
+  });
+  const need = needs[0];
+  if (!need) return null;
+  const { error } = await supabase
+    .from("session_preparations")
+    .update({ need, stage: "writing" })
+    .eq("course_id", request.courseId)
+    .eq("status", "preparing");
+  if (error) failed("Storing the need being prepared", error);
+  return { sessionId: session.id, need, waited: step.kind === "preparing" };
 }
 
 async function loadOwner(sessionId: string) {
@@ -97,19 +111,33 @@ export async function startTasks(
   return start(prepareTasks, [
     need.kind === "own"
       ? { sessionId, groups: [], ownTaskId: need.taskId }
-      : { sessionId, groups: need.groups, earlier: need.earlier },
+      : {
+          sessionId,
+          groups: need.groups,
+          earlier: need.earlier,
+          short: need.short,
+        },
   ]);
 }
 
-/** Ends the Course's preparation as done or failed. */
+/**
+ * Ends the Course's preparation as done, or as failed on `need` (null when
+ * unknown), which keeps the stage it failed in.
+ */
 export async function endPreparation(
   courseId: string,
   status: "done" | "failed",
+  need: Need | null = null,
 ): Promise<void> {
   "use step";
   const { error } = await createAdminClient()
     .from("session_preparations")
-    .update({ status, finished_at: new Date().toISOString() })
+    .update({
+      status,
+      finished_at: new Date().toISOString(),
+      need,
+      ...(status === "done" && { stage: null }),
+    })
     .eq("course_id", courseId)
     .eq("status", "preparing");
   if (error) failed("Ending the preparation", error);

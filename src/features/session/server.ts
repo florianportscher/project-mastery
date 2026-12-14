@@ -8,4 +8,7 @@ export {
   getSessionQuestions,
   hasAnsweredTask,
   getSessionStep,
+  getTaskProgress,
+  getPreparationStage,
 } from "./server/queries";
+export { goOnToTasks } from "./server/actions";

@@ -35,7 +35,14 @@ type NewJob = JobBase & {
 /** An exercise the Student sent as a photo, as read from it. */
 type OwnJob = JobBase & { kind: "own"; statement: string };
 
-export type TasksJob = ExerciseJob | NewJob | OwnJob;
+/** One short question on the spot where a KC needed help last time. */
+type ShortJob = JobBase & {
+  kind: "short";
+  /** The mistake made there, or what the step that was hinted had to show. */
+  about: string;
+};
+
+export type TasksJob = ExerciseJob | NewJob | OwnJob | ShortJob;
 
 export type TasksInput = {
   /** The Course language, an English name such as German. */
@@ -146,6 +153,8 @@ A new task (kind "new"):
 - For what has to be known by heart (definitions, names, facts, rules), write about five short questions as one task, numbered, and set short; one step for each question.
 - If the KCs can't be tested in writing at all, because they need speaking, a lab or a device, say why in untestable and leave the rest empty.
 
+One short question (kind "short"): last time the Student needed help at one spot of this KC, named under "The spot that needed help" (the mistake they made, or what the step they got a hint for had to show). Ask one short question on exactly that spot, answered in a line or two, as for a new task: in the Course language, solvable as written, in a new situation rather than the old task again. It has exactly one step, without a part, and no other questions.
+
 ${PROGRAM_RULES} In a new task's statement, and in every solution and step, write every number, vector or matrix, given or computed, as a placeholder {{variable}} of the program, which code replaces with its value: write "the air leaves at {{exit_velocity}}", never the number or the unit yourself. Write no {{ for anything else.
 
 If a job says why its last draft was not used, fix that.
@@ -163,6 +172,7 @@ const JOB_TITLE = {
   exercise: "a real Exercise",
   new: "a new task",
   own: "the Student's own exercise",
+  short: "one short question",
 };
 
 function jobText(job: TasksJob, number: number): string {
@@ -170,7 +180,9 @@ function jobText(job: TasksJob, number: number): string {
     `## Job ${number}: ${JOB_TITLE[job.kind]}`,
     `KCs: ${job.kcs.join(", ")}`,
   ];
-  if (job.kind === "own") {
+  if (job.kind === "short") {
+    lines.push(`### The spot that needed help\n\n${job.about}`);
+  } else if (job.kind === "own") {
     lines.push(`### The Student's exercise\n\n${job.statement}`);
   } else if (job.kind === "exercise") {
     lines.push(`### The Exercise\n\n${job.statement}`);

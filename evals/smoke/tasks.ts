@@ -15,16 +15,18 @@ const DAY = "2026-12-14";
 /**
  * Two tasks on the seeded gold map, an Exercise as printed and another one,
  * prepared in one workflow; a second preparation; an answer with its
- * feedback and correction, a hint, and an own question. Checks plumbing
+ * feedback and correction, a hint, an own question, and a short question
+ * about a given mistake. Checks plumbing
  * only: the rows have their shape, every call has a cost and the second
  * preparation makes none.
  * What the tasks and the feedback say is judged by the maintainer.
  */
 export const tasksSmoke: SmokeCheck = {
   name: "tasks",
-  usage: `pnpm smoke tasks (an Exercise and a new task, an answer with its correction, a hint and an own question on the seeded ${GOLD_SLUG} map)`,
-  // The own question adds a search and an `own-start` call.
-  maxCalls: 12,
+  usage: `pnpm smoke tasks (an Exercise and a new task, an answer with its correction, a hint, an own question and a short question on the seeded ${GOLD_SLUG} map)`,
+  // The own question adds a search and an `own-start` call, the short
+  // question a `tasks` and a `solve` call.
+  maxCalls: 14,
   async run({ supabase, studentId }) {
     const courseId = await seedSnapshot(
       supabase,
@@ -71,9 +73,9 @@ export const tasksSmoke: SmokeCheck = {
         .order("position"),
     );
 
-    const other = kcs.find((kc) => !taught.includes(kc.id));
-    if (!exerciseId || !other)
-      throw new Error("The gold map has no Exercise and a second KC.");
+    const [other, helped] = kcs.filter((kc) => !taught.includes(kc.id));
+    if (!exerciseId || !other || !helped)
+      throw new Error("The gold map has no Exercise and two more KCs.");
 
     const owned = { owner: studentId, course_id: courseId };
     const session = row(
@@ -117,6 +119,9 @@ export const tasksSmoke: SmokeCheck = {
       sessionId: session.id,
       groups: [taught, [other.id]],
     };
+    await prepareTasks(request);
+    // A group the provider refused (overload) stays unprepared; this run
+    // prepares it, so the count below sees only the idempotent run.
     await prepareTasks(request);
     const before = await callCount();
     await prepareTasks(request);
@@ -170,6 +175,54 @@ export const tasksSmoke: SmokeCheck = {
       client,
       { studentId, courseId },
       `What is ${kcName}?`,
+    );
+
+    // A task where the Student needed help on a third KC, then its short question.
+    const helpedTask = row(
+      await supabase
+        .from("tasks")
+        .insert({
+          ...owned,
+          session_id: session.id,
+          earlier: true,
+          kind: "new",
+          statement: "An earlier task.",
+          steps: [{ kcId: helped.id, shows: "The definition.", part: null }],
+        })
+        .select("id")
+        .single(),
+    );
+    const helpedAnswer = row(
+      await supabase
+        .from("answers")
+        .insert({ ...owned, task_id: helpedTask.id, text: "With a hint." })
+        .select("id")
+        .single(),
+    );
+    fail(
+      (
+        await supabase.from("results").insert({
+          ...owned,
+          answer_id: helpedAnswer.id,
+          kc_id: helped.id,
+          verdict: "with_help",
+          day: DAY,
+          mistake: "Mixed up the condition with its conclusion.",
+        })
+      ).error,
+    );
+    await prepareTasks({
+      sessionId: session.id,
+      groups: [[helped.id]],
+      earlier: true,
+      short: [helped.id],
+    });
+    const shortTasks = rows(
+      await supabase
+        .from("tasks")
+        .select("steps, task_kcs(kc_id)")
+        .eq("session_id", session.id)
+        .eq("kind", "short"),
     );
 
     const answers = rows(
@@ -226,6 +279,16 @@ export const tasksSmoke: SmokeCheck = {
         "an own question gets a reply and its KCs",
         own.kind === "reply" && own.reply.trim() !== "",
         own.kind === "reply" ? `${own.kcIds.length} KCs` : own.kind,
+      ),
+      result(
+        "a short question about a given mistake is stored with one step",
+        shortTasks.length === 1 &&
+          Array.isArray(shortTasks[0]!.steps) &&
+          shortTasks[0]!.steps.length === 1 &&
+          shortTasks[0]!.task_kcs[0]?.kc_id === helped.id,
+        `${shortTasks.length} short tasks, ${
+          Array.isArray(shortTasks[0]?.steps) ? shortTasks[0].steps.length : 0
+        } steps`,
       ),
       result(
         "every call has a cost",
