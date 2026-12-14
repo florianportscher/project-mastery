@@ -75,11 +75,16 @@ describe("an own question", () => {
     chapters.askOwnQuestion.mockResolvedValue({
       kind: "reply",
       reply: "See [p. 3](m#3).",
+      materials: [{ id: "m", name: "Notes" }],
       kcIds: [KC],
     });
     expect(await askOwn({ courseId: COURSE, question: "Why?" })).toEqual({
       ok: true,
-      data: { reply: "See [p. 3](m#3).", kcIds: [KC] },
+      data: {
+        reply: "See [p. 3](m#3).",
+        materials: [{ id: "m", name: "Notes" }],
+        kcIds: [KC],
+      },
     });
   });
 

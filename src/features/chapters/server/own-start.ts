@@ -5,6 +5,7 @@ import {
   type OwnStartInput,
   type OwnStartOutput,
 } from "@/features/chapters/ai/own-start";
+import { displayText } from "@/features/chapters/domain/display-text";
 import { toStoredReferences } from "@/features/chapters/domain/references";
 import { pagesLabel } from "@/features/courses/server";
 import { loadCourseLanguage } from "@/features/ingestion/server";
@@ -23,8 +24,13 @@ import type { Supabase } from "@/lib/supabase/types";
  */
 
 export type OwnStartOutcome =
-  /** The reply, its page links stored with the Material's id. */
-  | { kind: "reply"; reply: string; kcIds: string[] }
+  /** The reply as the page shows it, with the Materials its links point to. */
+  | {
+      kind: "reply";
+      reply: string;
+      materials: Array<{ id: string; name: string }>;
+      kcIds: string[];
+    }
   | { kind: "exercise"; statement: string; kcIds: string[] }
   | { kind: "daily-limit" }
   | { kind: "failed" };
@@ -62,7 +68,12 @@ export async function askOwnQuestion(
   if (outcome.kind !== "answer") return outcome;
   return {
     kind: "reply",
-    reply: toStoredReferences(outcome.output.reply.trim(), found.materials),
+    reply: displayText({
+      text: toStoredReferences(outcome.output.reply.trim(), found.materials),
+      previousText: null,
+      materialIds: new Set(found.materials.map((m) => m.id)),
+    }),
+    materials: found.materials.map(({ id, name }) => ({ id, name })),
     kcIds: outcome.kcIds,
   };
 }

@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import { ChapterView, chapterPath } from "@/features/chapters";
 import { getChapter } from "@/features/chapters/server";
 import { WithSourcePane } from "@/features/courses";
+import { SendToDeveloper } from "@/features/dev-inspector";
+import { isDeveloper } from "@/features/dev-inspector/server";
+import { sessionOf } from "@/features/session/server";
 import { requireUser } from "@/lib/auth/user";
 
 export const metadata: Metadata = {
@@ -16,10 +19,22 @@ export default async function ChapterPage({
   await requireUser(chapterPath(courseId, chapterId));
   const chapter = await getChapter(courseId, chapterId);
   if (!chapter) notFound();
+  const sessionId = (await isDeveloper())
+    ? await sessionOf(courseId, { chapterId })
+    : null;
   return (
     <WithSourcePane courseId={courseId}>
       <div className="min-w-0 flex-1 overflow-y-auto">
         <ChapterView courseId={courseId} chapter={chapter} />
+        {sessionId && (
+          <div className="px-4 pb-6">
+            <SendToDeveloper
+              courseId={courseId}
+              sessionId={sessionId}
+              sent={false}
+            />
+          </div>
+        )}
       </div>
     </WithSourcePane>
   );

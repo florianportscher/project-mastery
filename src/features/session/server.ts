@@ -3,6 +3,8 @@ import "server-only";
 
 export {
   getOpenSession,
+  getSessionEnd,
+  sessionOf,
   getSessionQuestions,
   getSessionStep,
 } from "./server/queries";

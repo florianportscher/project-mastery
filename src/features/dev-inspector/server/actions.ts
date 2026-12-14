@@ -45,6 +45,8 @@ export async function loadChunkMarkdown(input: {
  */
 export async function sendToDeveloper(input: {
   courseId: string;
+  /** Flags this session instead of the map build. */
+  sessionId?: string;
   /** The `startedAt` of the build the page showed, for a map build flag. */
   buildStartedAt?: string;
   note: string;

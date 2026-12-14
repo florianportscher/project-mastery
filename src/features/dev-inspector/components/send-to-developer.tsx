@@ -24,10 +24,13 @@ import { sendToDeveloper } from "@/features/dev-inspector/server/actions";
  */
 export function SendToDeveloper({
   courseId,
+  sessionId,
   buildStartedAt,
   sent: initiallySent,
 }: {
   courseId: string;
+  /** The session the page belongs to, for a session flag. */
+  sessionId?: string;
   /** The `startedAt` of the build the page shows, for a map build flag. */
   buildStartedAt?: string;
   sent: boolean;
@@ -53,6 +56,7 @@ export function SendToDeveloper({
         {/* Mounted per opening, so the note starts empty. */}
         <FlagForm
           courseId={courseId}
+          sessionId={sessionId}
           buildStartedAt={buildStartedAt}
           onSent={() => {
             setSent(true);
@@ -66,10 +70,12 @@ export function SendToDeveloper({
 
 function FlagForm({
   courseId,
+  sessionId,
   buildStartedAt,
   onSent,
 }: {
   courseId: string;
+  sessionId?: string;
   buildStartedAt?: string;
   onSent: () => void;
 }) {
@@ -83,6 +89,7 @@ function FlagForm({
     startTransition(async () => {
       const result = await sendToDeveloper({
         courseId,
+        sessionId,
         buildStartedAt,
         note,
       });

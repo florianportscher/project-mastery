@@ -27,6 +27,7 @@ export function PlanPage({
   welcome,
   start,
   levels,
+  own,
 }: {
   courseName: string;
   plan: Plan;
@@ -40,6 +41,8 @@ export function PlanPage({
   start?: ReactNode;
   /** Each KC's level and when it comes back. */
   levels: Record<string, string>;
+  /** The own question and photo, under the plan. */
+  own?: ReactNode;
 }) {
   if (plan.total === 0 && plan.leftOut.length === 0) {
     return (
@@ -120,6 +123,7 @@ export function PlanPage({
           </ul>
         </section>
       )}
+      {own}
     </div>
   );
 }

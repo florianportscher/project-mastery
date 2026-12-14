@@ -2,3 +2,6 @@
 // Server-only exports live in `server.ts`.
 export { TaskView } from "./components/task-view";
 export { taskPath } from "./domain/task-paths";
+// The plan page sends a photo of an exercise with the same field.
+export { PhotoField } from "./components/photo-field";
+export { usePhotos } from "./hooks/use-photos";

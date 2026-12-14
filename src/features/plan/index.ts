@@ -6,5 +6,6 @@ export { planPath } from "./domain/plan-paths";
 // The session's next step reads the plan, the levels and the mixing.
 export { buildPlan } from "./domain/plan";
 export { mixDueKcs } from "./domain/mixing";
+export { levelLine } from "./domain/level-line";
 export { stateOf, type KcState, type Verdict } from "./domain/levels";
 export type { PlanInput } from "./domain/priority";

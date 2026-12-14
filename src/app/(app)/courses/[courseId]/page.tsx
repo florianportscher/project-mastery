@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { briefPath } from "@/features/brief";
-import { examCountdown } from "@/features/courses";
+import { WithSourcePane, examCountdown } from "@/features/courses";
 import { getCourse } from "@/features/courses/server";
 import { courseMapPath } from "@/features/knowledge-map";
 import { PlanPage, planPath } from "@/features/plan";
 import { getPlan } from "@/features/plan/server";
-import { StartButton, sessionPath } from "@/features/session";
+import { OwnStart, StartButton, sessionPath } from "@/features/session";
 import { getOpenSession } from "@/features/session/server";
 import { requireUser } from "@/lib/auth/user";
 import { getTimeZone } from "@/lib/time-zone-server";
@@ -19,7 +19,7 @@ export default async function CoursePage({
   params,
 }: PageProps<"/courses/[courseId]">) {
   const { courseId } = await params;
-  await requireUser(planPath(courseId));
+  const user = await requireUser(planPath(courseId));
   const [course, view, timeZone, session] = await Promise.all([
     getCourse(courseId),
     getPlan(courseId),
@@ -29,21 +29,26 @@ export default async function CoursePage({
   if (!course || !view) notFound();
 
   return (
-    <PlanPage
-      courseName={course.name}
-      plan={view.plan}
-      examLine={examCountdown(view.examDate, new Date(), timeZone)}
-      briefHref={briefPath(courseId)}
-      courseMapHref={courseMapPath(courseId)}
-      levels={view.levels}
-      start={
-        view.plan.entries.length > 0 && (
-          <StartButton
-            courseId={courseId}
-            sessionHref={session ? sessionPath(courseId) : null}
-          />
-        )
-      }
-    />
+    <WithSourcePane courseId={courseId}>
+      <div className="min-w-0 flex-1 overflow-y-auto">
+        <PlanPage
+          courseName={course.name}
+          plan={view.plan}
+          examLine={examCountdown(view.examDate, new Date(), timeZone)}
+          briefHref={briefPath(courseId)}
+          courseMapHref={courseMapPath(courseId)}
+          levels={view.levels}
+          start={
+            view.plan.entries.length > 0 && (
+              <StartButton
+                courseId={courseId}
+                sessionHref={session?.begun ? sessionPath(courseId) : null}
+              />
+            )
+          }
+          own={<OwnStart courseId={courseId} owner={user.id} />}
+        />
+      </div>
+    </WithSourcePane>
   );
 }

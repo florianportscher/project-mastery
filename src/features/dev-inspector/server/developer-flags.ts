@@ -44,11 +44,31 @@ export async function isBuildFlagged(
 export async function addFlag(input: {
   owner: string;
   courseId: string;
+  /** Flags this session of the Course instead of its map build. */
+  sessionId?: string;
   buildStartedAt?: string;
   note: string;
 }): Promise<"stored" | "not-found" | "build-changed"> {
   const supabase = await createClient();
-  const { owner, courseId, buildStartedAt, note } = input;
+  const { owner, courseId, sessionId, buildStartedAt, note } = input;
+  if (sessionId) {
+    const session = await supabase
+      .from("sessions")
+      .select("id")
+      .eq("id", sessionId)
+      .eq("course_id", courseId)
+      .maybeSingle();
+    if (session.error) failed("Reading the session", session.error);
+    if (!session.data) return "not-found";
+    const flagged = await supabase.from("developer_flags").insert({
+      owner,
+      course_id: courseId,
+      session_id: sessionId,
+      note,
+    });
+    if (flagged.error) failed("Storing the flag", flagged.error);
+    return "stored";
+  }
   const { data, error: readError } = await supabase
     .from("knowledge_map_builds")
     .select("app_commit, started_at")

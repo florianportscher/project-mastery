@@ -51,6 +51,13 @@ const photoSchema = z.object({
   photos: z.array(z.string().min(1).max(500)).min(1).max(4),
 });
 
+/** The reply to an own question, as the page shows it. */
+export type OwnReply = {
+  reply: string;
+  materials: Array<{ id: string; name: string }>;
+  kcIds: string[];
+};
+
 const today = async () => localDay(new Date(), await getTimeZone());
 
 /**
@@ -145,7 +152,7 @@ export async function retryPreparation(
  */
 export async function askOwn(
   input: z.input<typeof questionSchema>,
-): Promise<ActionResult<{ reply: string; kcIds: string[] }>> {
+): Promise<ActionResult<OwnReply>> {
   const parsed = parseActionInput(questionSchema, input);
   if (!parsed.ok) return parsed;
   const user = await getUser();
@@ -157,7 +164,14 @@ export async function askOwn(
     question,
   );
   if (outcome.kind === "reply")
-    return { ok: true, data: { reply: outcome.reply, kcIds: outcome.kcIds } };
+    return {
+      ok: true,
+      data: {
+        reply: outcome.reply,
+        materials: outcome.materials,
+        kcIds: outcome.kcIds,
+      },
+    };
   return {
     ok: false,
     message:
@@ -231,4 +245,33 @@ export async function sendExercise(
   // The session page opens the task once its steps are prepared.
   await goOn(supabase, courseId, await today(), { retry: true });
   redirect(sessionPath(courseId));
+}
+
+const ratingSchema = z.object({
+  courseId: z.uuid(),
+  sessionId: z.uuid(),
+  rating: z.number().int().min(1).max(5),
+  note: z.string().trim().max(500),
+});
+
+/** Rates a session from 1 to 5 with a short note, on its closing page. */
+export async function rateSession(
+  input: z.input<typeof ratingSchema>,
+): Promise<ActionResult> {
+  const parsed = parseActionInput(ratingSchema, input);
+  if (!parsed.ok) return parsed;
+  if (!(await getUser())) return signedOut;
+  const { courseId, sessionId, rating, note } = parsed.data;
+  const rated = await (
+    await createClient()
+  )
+    .from("sessions")
+    .update({ rating, rating_note: note === "" ? null : note })
+    .eq("id", sessionId)
+    .eq("course_id", courseId)
+    .select("id");
+  if (rated.error) failed("Storing the rating", rated.error);
+  if (rated.data.length === 0)
+    return { ok: false, message: "This session was not found." };
+  return { ok: true, data: undefined };
 }

@@ -1,10 +1,20 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { chapterPath } from "@/features/chapters";
+import { isDeveloper } from "@/features/dev-inspector/server";
+import { SendToDeveloper } from "@/features/dev-inspector";
 import { planPath } from "@/features/plan";
-import { Preparing, QuickQuestions, sessionPath } from "@/features/session";
-import { getSessionQuestions, getSessionStep } from "@/features/session/server";
+import {
+  Preparing,
+  QuickQuestions,
+  SessionEnd,
+  sessionPath,
+} from "@/features/session";
+import {
+  getSessionEnd,
+  getSessionQuestions,
+  getSessionStep,
+} from "@/features/session/server";
 import { taskPath } from "@/features/tasks";
 import { requireUser } from "@/lib/auth/user";
 
@@ -41,14 +51,29 @@ export default async function SessionPage({
       return <Preparing courseId={courseId} what={step.what} />;
     case "failed":
       return <Preparing courseId={courseId} what={null} />;
-    case "end":
+    case "end": {
+      const [end, developer] = await Promise.all([
+        getSessionEnd(courseId, at.sessionId),
+        isDeveloper(),
+      ]);
+      if (!end) notFound();
       return (
-        <div className="flex flex-col items-start gap-2">
-          <p>This session is done.</p>
-          <Link href={planPath(courseId)} className="underline">
-            Back to the plan
-          </Link>
-        </div>
+        <SessionEnd
+          courseId={courseId}
+          sessionId={at.sessionId}
+          end={end}
+          planHref={planPath(courseId)}
+          developer={
+            developer && (
+              <SendToDeveloper
+                courseId={courseId}
+                sessionId={at.sessionId}
+                sent={false}
+              />
+            )
+          }
+        />
       );
+    }
   }
 }
