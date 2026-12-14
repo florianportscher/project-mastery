@@ -120,6 +120,9 @@ export const tasksSmoke: SmokeCheck = {
       groups: [taught, [other.id]],
     };
     await prepareTasks(request);
+    // A group the provider refused (overload) stays unprepared; this run
+    // prepares it, so the count below sees only the idempotent run.
+    await prepareTasks(request);
     const before = await callCount();
     await prepareTasks(request);
     const after = await callCount();
