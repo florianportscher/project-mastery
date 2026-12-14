@@ -41,7 +41,8 @@ test("a Student starts a chapter, asks, undoes and finds it in the Summary", asy
   const scrolled = () =>
     chapter.evaluate((el) => {
       const box = el.closest(".overflow-y-auto");
-      return box ? box.scrollTop : -1;
+      if (!box) throw new Error("no scroll container around the chapter");
+      return box.scrollTop;
     });
   await chapter.evaluate((el) => {
     const range = document.createRange();
