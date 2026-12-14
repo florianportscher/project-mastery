@@ -15,6 +15,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 import {
+  type ArchivedCall,
   type ArchivedMaterial,
   type Manifest,
   mapBundle,
@@ -29,9 +30,14 @@ import {
   type Flag,
   flagTarget,
   runsToArchive,
+  type SessionFlag,
+  sessionCaseOf,
+  sessionFlagPlan,
 } from "./archive-runs";
 import { AgentError } from "./config";
 import { fetchSnapshot, noKeys, observations, type Raw } from "./inspect";
+import { fetchSessionSnapshot } from "./session-fetch";
+import { sessionBundle } from "./session-bundle";
 import { queryStaging, stagingEnv, writeStaging } from "./staging";
 
 /**
@@ -221,7 +227,7 @@ async function allObservations(filter: object, env: Env): Promise<Raw[]> {
 const git = (dir: string, args: string[]) =>
   execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: "pipe" });
 
-type Bundle = ReturnType<typeof mapBundle>;
+type Bundle = { manifest: Manifest; run: object; calls: ArchivedCall[] };
 
 /**
  * Checks the cases repo, reads what `collect` needs, then writes the bundle
@@ -229,7 +235,7 @@ type Bundle = ReturnType<typeof mapBundle>;
  * returns the case id with the bundle's files and sizes.
  */
 async function archiveCase(
-  kind: "map",
+  kind: "map" | "session",
   env: Env,
   collect: (dirs: { materials: string }) => Promise<{
     courseName: string;
@@ -342,6 +348,51 @@ function courseCase(courseId: string, note: string | null, env: Env) {
   });
 }
 
+/** Archives a session as a case. */
+async function archiveSession(
+  sessionId: string,
+  note: string | null,
+  env: Env = process.env,
+): Promise<string> {
+  return (await sessionCase(sessionId, note, env)).report;
+}
+
+function sessionCase(sessionId: string, note: string | null, env: Env) {
+  return archiveCase("session", env, async (dirs) => {
+    const snapshot = await fetchSessionSnapshot(sessionId, (query) =>
+      allRows(query, env),
+    );
+    const materials = await copyMaterials(
+      snapshot.course.id,
+      dirs.materials,
+      env,
+    );
+    const observations = await allObservations(
+      {
+        type: "stringObject",
+        column: "metadata",
+        key: "courseId",
+        operator: "=",
+        value: snapshot.course.id,
+      },
+      env,
+    );
+    return {
+      courseName: snapshot.course.name,
+      materials: materials.length,
+      assemble: (caseId, archivedAt) =>
+        sessionBundle({
+          caseId,
+          note,
+          archivedAt,
+          snapshot,
+          materials,
+          observations,
+        }),
+    };
+  });
+}
+
 /** The maintainer's account on staging: `STAGING_MAINTAINER_EMAIL`'s user id. */
 export async function maintainerId(email: string, env: Env): Promise<string> {
   const { url, secretKey } = stagingEnv(env);
@@ -378,6 +429,7 @@ function archivedRuns(env: Env): ArchivedRun[] {
         caseId: id,
         kind: m.kind,
         courseId: m.course.id,
+        sessionId: m.session?.id ?? null,
         startedAt: m.run.startedAt,
         finishedAt: m.run.finishedAt,
       },
@@ -432,7 +484,7 @@ function appendCaseNote(caseId: string, flagNote: string, env: Env): void {
 /** Adds each unmarked flag's note to its case and marks the flag. One line per flag. */
 async function noteFlags(env: Env): Promise<string[]> {
   const flags = await allRows<Flag>(
-    "developer_flags?case_id=is.null&chat_id=is.null&select=id,course_id,note,started_at,finished_at&order=created_at",
+    "developer_flags?case_id=is.null&chat_id=is.null&session_id=is.null&select=id,course_id,note,started_at,finished_at&order=created_at",
     env,
   );
   const cases = archivedRuns(env);
@@ -456,6 +508,50 @@ async function noteFlags(env: Env): Promise<string[]> {
         env,
       );
       lines.push(`${label}: note added to case ${todo.caseId}`);
+    } catch (error) {
+      lines.push(
+        `${label}: failed, ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+  return lines;
+}
+
+/**
+ * Archives each session a flag names that has no case, then adds each unmarked
+ * flag's note to its session's case and marks the flag. `run` archives one
+ * and reports it. One line per flag.
+ */
+async function noteSessionFlags(
+  env: Env,
+  run: (
+    label: string,
+    archiveOne: () => Promise<{ caseId: string; calls: number }>,
+  ) => Promise<void>,
+): Promise<string[]> {
+  const flags = await allRows<SessionFlag>(
+    "developer_flags?case_id=is.null&session_id=not.is.null&select=id,course_id,session_id,note&order=created_at",
+    env,
+  );
+  for (const sessionId of sessionFlagPlan(flags, archivedRuns(env)).toArchive)
+    await run(`session ${sessionId}`, () => sessionCase(sessionId, null, env));
+  const cases = archivedRuns(env);
+  const lines: string[] = [];
+  for (const flag of flags) {
+    const label = `flag on session ${flag.session_id}`;
+    const caseId = sessionCaseOf(flag, cases);
+    if (!caseId) {
+      lines.push(`${label}: waits, no case keeps it`);
+      continue;
+    }
+    try {
+      if (flag.note.trim()) appendCaseNote(caseId, flag.note, env);
+      await writeStaging(
+        `PATCH developer_flags?id=eq.${flag.id}`,
+        JSON.stringify({ case_id: caseId }),
+        env,
+      );
+      lines.push(`${label}: note added to case ${caseId}`);
     } catch (error) {
       lines.push(
         `${label}: failed, ${error instanceof Error ? error.message : String(error)}`,
@@ -500,12 +596,13 @@ async function archiveRuns(env: Env): Promise<string> {
     await run(`build of Course ${courseId}`, () =>
       courseCase(courseId, null, env),
     );
+  lines.push(...(await noteSessionFlags(env, run)));
   lines.push(...(await noteFlags(env)));
   return lines.length ? lines.join("\n") : "no runs waiting";
 }
 
 const USAGE =
-  'Usage: pnpm archive course <courseId> [--note "…"] | pnpm archive runs';
+  'Usage: pnpm archive course <courseId> [--note "…"] | session <sessionId> [--note "…"] | runs';
 
 /** `pnpm archive course <courseId> [--note "…"]`, `pnpm archive runs`. */
 export async function archive(
@@ -522,5 +619,6 @@ export async function archive(
   if (!id) throw new AgentError(USAGE);
   const note = values.note ?? null;
   if (kind === "course") return archiveCourse(id, note, env);
+  if (kind === "session") return archiveSession(id, note, env);
   throw new AgentError(USAGE);
 }

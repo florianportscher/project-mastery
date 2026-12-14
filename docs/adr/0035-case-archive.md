@@ -1,6 +1,6 @@
 # Case archive
 
-> Amended by [ADR 0037](0037-tutoring-from-chapters-tasks-and-calculated-state.md): Chat cases are gone: `pnpm archive chat`, `case scan`, `case cards`, `case trace`, the `chat-reply` replay and the Session rating in the manifest were removed with the Chat. A case is a map build; sessions get their own cases again with the session slices of #624.
+> Amended by [ADR 0037](0037-tutoring-from-chapters-tasks-and-calculated-state.md): Chat cases are gone: `pnpm archive chat`, `case scan`, `case cards`, `case trace`, the `chat-reply` replay and the Session rating in the manifest were removed with the Chat. A case is a map build or a session: `pnpm archive session <sessionId>` keeps a session with its chapter, tasks, answers, results and model calls (photos excepted), `case scan`, `trace` and `cards` read it, and `pnpm replay` sends its calls again from the archive (#628).
 
 **Context.** Map builds and Chats on staging are analysed to find what the prompts get wrong, but the evidence does not last: `staging-reset-map` or a deleted Course removes the build, Langfuse keeps model calls for 30 days on the free plan, and nothing recorded which app version made a build. Two analyses of one Course confused runs from different commits. What is kept comes from real course Materials, so it must stay out of the public repo.
 

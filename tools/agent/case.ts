@@ -10,6 +10,13 @@ import {
   partsOf,
 } from "./case-call";
 import { AgentError } from "./config";
+import type { SessionSnapshot } from "./session-bundle";
+import {
+  cardsSession,
+  scanSession,
+  showSession,
+  traceSession,
+} from "./session-view";
 import {
   type Call,
   flagLines,
@@ -125,6 +132,27 @@ function callDetail(c: ArchivedCall): string[] {
   ];
 }
 
+/** A session case's snapshot; refuses a map case. */
+function sessionOf(run: Record<string, unknown>): SessionSnapshot {
+  if (!run.session)
+    throw new AgentError("This case is a map build, not a session.");
+  return run.session as SessionSnapshot;
+}
+
+/** `scan`, `trace` and `cards` of a session case. */
+function readSession(
+  what: "scan" | "trace" | "cards",
+  caseId: string,
+  html: boolean,
+  env: Env,
+): string {
+  const { run, calls } = loadCase(caseId, env);
+  const snapshot = sessionOf(run);
+  if (what === "scan") return scanSession(snapshot, calls).join("\n");
+  if (what === "trace") return traceSession(snapshot, calls, html);
+  return cardsSession(snapshot);
+}
+
 function list(env: Env): string {
   const root = casesRoot(env);
   if (!existsSync(root)) return `No cases in ${root}.`;
@@ -143,6 +171,12 @@ function list(env: Env): string {
 function show(caseId: string, section: string | undefined, env: Env): string {
   const { manifest, run, calls } = loadCase(caseId, env);
   const header = headerLines(manifest);
+  if (manifest.kind === "session")
+    return [
+      ...header,
+      "",
+      showSession(sessionOf(run), calls, section === "full"),
+    ].join("\n");
   if (section === "calls")
     return [
       ...header,
@@ -212,7 +246,7 @@ function markAnalyzed(caseId: string, env: Env): string {
 }
 
 const USAGE =
-  "Usage: pnpm case list | show <caseId> [section|calls] | call <caseId> <callId> [--request] | cite <caseId> <issue>… | analyzed <caseId>";
+  "Usage: pnpm case list | show <caseId> [section|calls|full] | scan <caseId> | trace <caseId> [--html] | cards <caseId> | call <caseId> <callId> [--request] | cite <caseId> <issue>… | analyzed <caseId>";
 
 export function caseCommand(
   args: string[],
@@ -224,6 +258,8 @@ export function caseCommand(
   if (what === "cite" && caseId && more)
     return cite(caseId, args.slice(2), env);
   if (what === "analyzed" && caseId) return markAnalyzed(caseId, env);
+  if ((what === "scan" || what === "trace" || what === "cards") && caseId)
+    return readSession(what, caseId, args.includes("--html"), env);
   if (what === "call" && caseId && more) {
     const asRequest = args.includes("--request");
     const found = loadCase(caseId, env).calls.filter((c) =>

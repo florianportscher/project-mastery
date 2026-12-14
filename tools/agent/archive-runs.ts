@@ -13,8 +13,10 @@ export type Build = {
 /** What an archived case says about the run it keeps. */
 export type ArchivedRun = {
   caseId: string;
-  kind: "map";
+  kind: "map" | "session";
   courseId: string;
+  /** The session of a `session` case. */
+  sessionId?: string | null;
   startedAt: string | null;
   finishedAt: string | null;
 };
@@ -73,6 +75,38 @@ export function flagTarget(
       };
 }
 
+/** A row of `developer_flags` on a session. */
+export type SessionFlag = {
+  id: string;
+  course_id: string | null;
+  session_id: string;
+  note: string;
+};
+
+/**
+ * What `archive runs` does for flags on sessions: the ids of the sessions to
+ * archive (flagged, no case yet, each once), and where each flag's note goes.
+ */
+export function sessionFlagPlan(
+  flags: SessionFlag[],
+  cases: ArchivedRun[],
+): { toArchive: string[] } {
+  const kept = (id: string) =>
+    cases.some((c) => c.kind === "session" && c.sessionId === id);
+  return {
+    toArchive: [
+      ...new Set(
+        flags.filter((f) => !kept(f.session_id)).map((f) => f.session_id),
+      ),
+    ],
+  };
+}
+
+/** The case that keeps a flagged session, if there is one. */
+export const sessionCaseOf = (flag: SessionFlag, cases: ArchivedRun[]) =>
+  cases.find((c) => c.kind === "session" && c.sessionId === flag.session_id)
+    ?.caseId;
+
 /**
  * The line `archive runs` adds for a case it wrote without a model call, which
  * cannot be replayed or analysed: the calls never existed, are older than what
@@ -83,7 +117,7 @@ export function noCallsLine(caseId: string, archivedCalls: number) {
 }
 
 /** A case id as `nextCaseId` makes it, e.g. 2026-11-29-map-1. */
-export const CASE_ID = /^\d{4}-\d{2}-\d{2}-map-\d+$/;
+export const CASE_ID = /^\d{4}-\d{2}-\d{2}-(map|session)-\d+$/;
 
 const MAX_NOTE = 1000;
 

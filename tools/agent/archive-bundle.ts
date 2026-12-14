@@ -17,7 +17,7 @@ export type ArchivedMaterial = {
 
 export type Manifest = {
   caseId: string;
-  kind: "map";
+  kind: "map" | "session";
   note: string | null;
   archivedAt: string;
   course: { id: string; name: string };
@@ -30,7 +30,10 @@ export type Manifest = {
       language: string | null;
     }>;
   };
+  /** A map build's or a session's start and end. */
   run: { startedAt: string | null; finishedAt: string | null };
+  /** The session a `session` case keeps. */
+  session?: { id: string };
   appCommits: string[];
   models: string[];
   cost: number;
@@ -77,7 +80,7 @@ export type MapBundleInput = {
   observations: Raw[];
 };
 
-const utc = (time: string | null | undefined) =>
+export const utc = (time: string | null | undefined) =>
   time ? new Date(time).toISOString() : null;
 
 const PAGE_LABEL = /^Page (\d+)$/;
@@ -158,7 +161,7 @@ const distinct = (values: Array<string | null | undefined>) =>
   [...new Set(values.filter((v): v is string => !!v))].toSorted();
 
 /** One Langfuse observation as an archived call, its page images named by Material sha256. */
-function archivedCall(o: Raw, sha: Map<string, string>): ArchivedCall {
+export function archivedCall(o: Raw, sha: Map<string, string>): ArchivedCall {
   const call = toCall(o);
   const materialId = o.metadata?.materialId;
   const material =
@@ -179,25 +182,25 @@ function archivedCall(o: Raw, sha: Map<string, string>): ArchivedCall {
   };
 }
 
-type Common = Pick<
-  MapBundleInput,
-  "caseId" | "note" | "archivedAt" | "snapshot" | "materials"
->;
+type Common = Pick<MapBundleInput, "caseId" | "note" | "archivedAt"> & {
+  course: { id: string; name: string };
+  run: Manifest["run"];
+  materials: ArchivedMaterial[];
+};
 
 /** The manifest fields of a case. */
-function manifestOf(
+export function manifestOf(
   input: Common,
   kind: Manifest["kind"],
   calls: ArchivedCall[],
   missing: number,
 ): Manifest {
-  const { snapshot } = input;
   return {
     caseId: input.caseId,
     kind,
     note: input.note,
     archivedAt: input.archivedAt,
-    course: { id: snapshot.course.id, name: snapshot.course.name },
+    course: input.course,
     shape: {
       materials: input.materials.map((m) => ({
         id: m.id,
@@ -207,10 +210,7 @@ function manifestOf(
         language: m.language,
       })),
     },
-    run: {
-      startedAt: utc(snapshot.build?.startedAt),
-      finishedAt: utc(snapshot.build?.finishedAt),
-    },
+    run: input.run,
     appCommits: distinct(
       calls.map((c) => c.metadata.appCommit as string | undefined),
     ),
@@ -242,7 +242,19 @@ export function mapBundle(input: MapBundleInput): {
     new Set(input.materials.map((m) => m.id)),
   ).map((o) => archivedCall(o, sha));
   return {
-    manifest: manifestOf(input, "map", calls, missingCalls(snapshot, calls)),
+    manifest: manifestOf(
+      {
+        ...input,
+        course: { id: snapshot.course.id, name: snapshot.course.name },
+        run: {
+          startedAt: utc(snapshot.build?.startedAt),
+          finishedAt: utc(snapshot.build?.finishedAt),
+        },
+      },
+      "map",
+      calls,
+      missingCalls(snapshot, calls),
+    ),
     run: { snapshot, chunks: input.chunks },
     calls,
   };
@@ -252,7 +264,7 @@ export function mapBundle(input: MapBundleInput): {
 export function nextCaseId(
   existing: string[],
   date: string,
-  kind: "map",
+  kind: "map" | "session",
 ): string {
   const prefix = `${date}-${kind}-`;
   const taken = existing

@@ -110,17 +110,27 @@ Staging (real data; reads, and REST writes for testing; from .env.local, ADR 002
   archive course <courseId> [--note "…"]
                          keep a Course's current map build as a case in the private
                          cases repo and push it (also \`pnpm archive\`; docs/agents/cases.md)
+  archive session <sessionId> [--note "…"]
+                         keep a session with its chapter, tasks, answers, results and
+                         model calls as a case (photos are not kept)
   archive runs           archive each finished map build of the maintainer
-                         (STAGING_MAINTAINER_EMAIL) that has no case; add "Send to
-                         developer" notes to their cases and set the flags' case id
+                         (STAGING_MAINTAINER_EMAIL) and each session flagged with
+                         "Send to developer" that has no case; add the notes to their
+                         cases and set the flags' case id
   brief                  the /sitting briefing (Goal, Your turn, Since, Due, Inbox) from
                          GitHub, staging and origin/main; syncs one milestone per Now
                          item of ROADMAP.md and marks the time in .git/sitting-last
                          (also tools/sitting/brief.sh)
   case list              the archived cases, with their notes and observations
                          (also \`pnpm case\`; reads the cases repo only)
-  case show <caseId> [section|calls]
-                         a case as text: a map build as inspect shows it
+  case show <caseId> [section|calls|full]
+                         a case as text: a map build as inspect shows it, a session
+                         with its chapter, tasks, answers and calls
+  case scan <caseId>     the spots of a session worth a look
+  case trace <caseId> [--html]
+                         a session's events and calls in order
+  case cards <caseId>    a session's chapter and tasks without solutions, for the
+                         blind-student agent
   case call <caseId> <callId>
                          one archived model call's prompt and answer; --request prints
                          its request as JSON, to edit and replay
