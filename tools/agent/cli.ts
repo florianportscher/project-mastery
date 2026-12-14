@@ -83,7 +83,8 @@ Diagnostics
   routes                 the app's routes
 
 Walk (replaces the test users' data with seeded data; needs the app on the mock AI)
-  walk <dir>             open every page as student, the main pages as classmate; write one normalized text snapshot each
+  walk <dir> [--shots]   open every page as student, the main pages as classmate; write one normalized text snapshot each;
+                         --shots also saves each student page at 1280x800 and 390x844, light and dark, in <dir>/shots
   walk diff <a> <b>      \`same: N pages\` when two walks match, else each changed page's diff
 
 Data
@@ -433,8 +434,11 @@ async function run(
           throw new AgentError("Usage: agent walk diff <dirA> <dirB>");
         return diffWalks(path.resolve(args[1]), path.resolve(args[2]));
       }
-      if (!args[0]) throw new AgentError("Usage: agent walk <dir>");
-      return walk(path.resolve(args[0]), await requireDevServer(true), login);
+      const dir = args.find((arg) => !arg.startsWith("--"));
+      if (!dir) throw new AgentError("Usage: agent walk <dir> [--shots]");
+      return walk(path.resolve(dir), await requireDevServer(true), login, {
+        shots: args.includes("--shots"),
+      });
     }
     case "users":
       return Object.entries(PERSONAS)

@@ -23,13 +23,15 @@ export function StartButton({
 
   if (sessionHref)
     return (
-      <Button asChild className="self-start">
+      <Button asChild size="lg" className="w-full px-6 sm:w-auto sm:self-start">
         <Link href={sessionHref}>Continue</Link>
       </Button>
     );
   return (
-    <div className="flex flex-col items-start gap-2">
+    <div className="flex flex-col gap-2 sm:items-start">
       <Button
+        size="lg"
+        className="w-full px-6 sm:w-auto"
         disabled={pending}
         onClick={() =>
           startTransition(async () => {

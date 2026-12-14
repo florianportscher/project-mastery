@@ -1,6 +1,8 @@
 import {
   computePriorities,
+  countedFrom,
   leftOutKcIds,
+  type Counted,
   type KcPriority,
   type PlanInput,
 } from "@/features/plan/domain/priority";
@@ -30,6 +32,8 @@ export type Plan = {
   total: number;
   /** Null when there is nothing to draw it on. */
   goalLine: GoalLine | null;
+  /** What the Priorities were counted from. */
+  counted: Counted;
 };
 
 const GOAL_SHARE = { pass: 70, good_grade: 90, master_everything: 100 };
@@ -87,6 +91,7 @@ export function buildPlan(input: PlanInput): Plan {
     learned: entries.filter((entry) => entry.learned).length,
     total: entries.length,
     goalLine: goalLine(input, entries, before),
+    counted: countedFrom(input),
   };
 }
 

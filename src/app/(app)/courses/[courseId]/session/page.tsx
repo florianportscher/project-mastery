@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { PageFrame } from "@/components/page-frame";
 import { GraphOffer, chapterPath, graphPath } from "@/features/chapters";
 import { getGraphPage } from "@/features/chapters/server";
 import { isDeveloper } from "@/features/dev-inspector/server";
@@ -73,14 +74,20 @@ export default async function SessionPage({
       );
     case "preparing":
       return (
-        <Preparing
-          courseId={courseId}
-          what={step.what}
-          stage={await getPreparationStage(courseId)}
-        />
+        <PageFrame>
+          <Preparing
+            courseId={courseId}
+            what={step.what}
+            stage={await getPreparationStage(courseId)}
+          />
+        </PageFrame>
       );
     case "failed":
-      return <Preparing courseId={courseId} what={null} stage={null} />;
+      return (
+        <PageFrame>
+          <Preparing courseId={courseId} what={null} stage={null} />
+        </PageFrame>
+      );
     case "end": {
       const [end, developer] = await Promise.all([
         getSessionEnd(courseId, at.sessionId),
