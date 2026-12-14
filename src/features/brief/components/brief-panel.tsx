@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Markdown } from "@/components/markdown";
 import { aidNames, aidsText } from "@/lib/exam-aids";
+import { ExamSwitches } from "@/features/brief/components/exam-switches";
 import { goalLabel } from "@/features/brief/domain/goal-label";
 import type { BriefFields, BriefWithMessages } from "@/features/brief/types";
 
@@ -66,7 +67,8 @@ export function BriefPanel({
     | "notes"
     | "notesUpdatedAt"
     | "excludedMaterials"
-    | "oldExams"
+    | "courseId"
+    | "foundExams"
     | "examScopes"
     | "reservedExams"
   >;
@@ -82,18 +84,13 @@ export function BriefPanel({
           <MaterialLinks materials={brief.excludedMaterials} />
         </Section>
       )}
-      {brief.oldExams.length > 0 && (
+      {brief.foundExams.length > 0 && (
         <Section title="Old exams">
-          <ul className="flex flex-col gap-1 text-sm">
-            {brief.oldExams.map((exam) => (
-              <li key={exam.id}>{exam.name}</li>
-            ))}
-          </ul>
-          {brief.fields.similarity && (
-            <p className="text-sm text-muted-foreground">
-              This exam: {SIMILARITY[brief.fields.similarity]}
-            </p>
-          )}
+          <ExamSwitches
+            courseId={brief.courseId}
+            exams={brief.foundExams}
+            similarity={brief.fields.similarity}
+          />
         </Section>
       )}
       {brief.examScopes.length > 0 && (
@@ -129,12 +126,6 @@ export function BriefPanel({
     </div>
   );
 }
-
-const SIMILARITY = {
-  same: "almost the same",
-  similar: "similar",
-  rough: "only roughly alike",
-} as const;
 
 function ExamFacts({
   fields,

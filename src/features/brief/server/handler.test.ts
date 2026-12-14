@@ -144,7 +144,7 @@ describe("the tools", () => {
                 openBook: false,
                 formulaSheet: null,
                 calculator: true,
-                excludedMaterialIds: [OLD_EXAM, "not-a-material"],
+                excludedMaterialIds: ["M1"],
                 scopeConfirmed: true,
               },
             },
@@ -187,9 +187,9 @@ describe("the tools", () => {
     useMockModels({
       brief: mockToolModel(
         [
-          [note("First."), exclude([OLD_EXAM])],
+          [note("First."), exclude(["M1"])],
           [note("Second.")],
-          [exclude([LECTURE])],
+          [exclude(["M2"])],
         ],
         "Ok.",
       ),
@@ -258,8 +258,8 @@ describe("the tools", () => {
     const prompt = JSON.stringify(model.doStreamCalls[0]!.prompt);
     expect(prompt).toContain("exam date: 2026-12-03");
     expect(prompt).toContain("goal: not answered");
-    expect(prompt).toContain(`\\"Old exam 2024\\" (id ${OLD_EXAM}): excluded`);
-    expect(prompt).toContain(`\\"Lecture 1\\" (id ${LECTURE})`);
+    expect(prompt).toContain(`M1 \\"Old exam 2024\\": excluded`);
+    expect(prompt).toContain(`M2 \\"Lecture 1\\"`);
   });
 });
 

@@ -57,6 +57,8 @@ export type AdminText = {
 export type BriefContext = {
   fields: BriefFields;
   notes: string | null;
+  /** Whether the Knowledge map is built; found exams exist only then. */
+  mapBuilt: boolean;
   /** The Course's Materials, oldest upload first. */
   materials: BriefMaterial[];
   /** Every exam the build found, in Course order, with the Student's answer. */

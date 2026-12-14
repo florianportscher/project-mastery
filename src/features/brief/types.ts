@@ -23,7 +23,10 @@ type BriefMessageMetadata = {
   modelId?: string;
 };
 
-export type BriefUIMessage = UIMessage<BriefMessageMetadata>;
+/** The reply tells the page it waits: `busy` is a transient data part. */
+type BriefDataParts = { busy: Record<string, never> };
+
+export type BriefUIMessage = UIMessage<BriefMessageMetadata, BriefDataParts>;
 
 /** What the study plan reads of a Brief; each null until answered. */
 export type ExamFacts = Pick<BriefFields, "examDate" | "goal">;
@@ -38,8 +41,16 @@ export type BriefWithMessages = {
   notesUpdatedAt: string | null;
   /** The Materials the exam excludes, oldest first, with their chunk page. */
   excludedMaterials: Array<{ id: string; name: string; href: string }>;
-  /** The exams the Student confirmed as old exams, in Course order. */
-  oldExams: Array<{ id: string; name: string }>;
+  /** The exams the build found, in Course order, with the Student's answers. */
+  foundExams: Array<{
+    id: string;
+    name: string;
+    /** The answer: an old exam or not; null before they answered. */
+    old: boolean | null;
+    reserved: boolean;
+    /** Whether a submitted Mock exam sat it. */
+    taken: boolean;
+  }>;
   /** The exam scopes, each with its Topic's name. */
   examScopes: Array<{
     name: string;

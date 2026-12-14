@@ -1,7 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
-import { describe, expect, test } from "vitest";
-import { BriefPanel } from "./brief-panel";
+import { describe, expect, test, vi } from "vitest";
+
+vi.mock("@/features/brief/server/actions", () => ({ setExam: vi.fn() }));
+const { BriefPanel } = await import("./brief-panel");
 
 type Props = ComponentProps<typeof BriefPanel>;
 
@@ -19,7 +21,8 @@ const brief: Props["brief"] = {
   notes: null,
   notesUpdatedAt: null,
   excludedMaterials: [],
-  oldExams: [],
+  courseId: "c",
+  foundExams: [],
   examScopes: [],
   reservedExams: null,
 };
@@ -136,7 +139,15 @@ describe("BriefPanel", () => {
   test("names the old exams and shows each exam scope with the Student's words", () => {
     renderPanel({
       brief: {
-        oldExams: [{ id: "x2", name: "Klausur 2024" }],
+        foundExams: [
+          {
+            id: "x2",
+            name: "Klausur 2024",
+            old: true,
+            reserved: false,
+            taken: false,
+          },
+        ],
         examScopes: [
           {
             name: "Eigenvalues",
@@ -155,5 +166,28 @@ describe("BriefPanel", () => {
     expect(
       screen.getByRole("region", { name: "Exam scope" }),
     ).toHaveTextContent("Excluded: Eigenvalues · “Chapter 7 is not examined”");
+  });
+});
+
+test("the exam switches call the action, and Keep waits for Old exam", async () => {
+  const { setExam } = await import("@/features/brief/server/actions");
+  vi.mocked(setExam).mockResolvedValue({ ok: true, data: undefined });
+  renderPanel({
+    brief: {
+      foundExams: [
+        { id: "x1", name: "WS 23", old: false, reserved: false, taken: false },
+        { id: "x2", name: "SS 24", old: true, reserved: false, taken: false },
+      ],
+    },
+  });
+  const [keepFirst, keepSecond] = screen.getAllByRole("switch", {
+    name: "Keep for the Mock exam",
+  });
+  expect(keepFirst).toBeDisabled();
+  fireEvent.click(keepSecond!);
+  expect(setExam).toHaveBeenCalledWith({
+    courseId: "c",
+    examId: "x2",
+    reserved: true,
   });
 });

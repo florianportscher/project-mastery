@@ -14,13 +14,19 @@ import { gatewayRateLimitWaitMs } from "@/lib/ai/rate-limit";
 
 type ReplyPart = { type: string; text?: unknown };
 
-/** A message's text as the Student reads it. */
+/**
+ * A message's text as the Student reads it: its text parts, one after the
+ * other, each its own paragraph, so that two steps' sentences never run
+ * together.
+ */
 export function messageText(parts: readonly ReplyPart[]): string {
   return parts
     .flatMap((part) =>
-      part.type === "text" && typeof part.text === "string" ? [part.text] : [],
+      part.type === "text" && typeof part.text === "string" && part.text !== ""
+        ? [part.text]
+        : [],
     )
-    .join("");
+    .join("\n\n");
 }
 
 /**

@@ -28,6 +28,7 @@ export function PlanPage({
   start,
   levels,
   own,
+  notice,
 }: {
   courseName: string;
   plan: Plan;
@@ -43,12 +44,15 @@ export function PlanPage({
   levels: Record<string, string>;
   /** The own question and photo, under the plan. */
   own?: ReactNode;
+  /** What waits for an answer, such as exams found, under the header. */
+  notice?: ReactNode;
 }) {
   if (plan.total === 0 && plan.leftOut.length === 0) {
     return (
       <div className="flex flex-col gap-6">
         {welcome}
         <PageHeader title={courseName} />
+        {notice}
         <EmptyState
           icon={<ListChecksIcon className="size-6" />}
           title="No plan yet"
@@ -84,6 +88,7 @@ export function PlanPage({
           </>
         }
       />
+      {notice}
       {start}
       {groups.map(({ priority, entries }) => (
         <section key={priority} className="flex flex-col gap-2">

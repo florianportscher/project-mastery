@@ -224,7 +224,15 @@ describe("getBrief", () => {
           href: materialChunksPath(COURSE, LATER),
         },
       ],
-      oldExams: [{ id: "klausur", name: "Klausur 2023" }],
+      foundExams: expect.arrayContaining([
+        {
+          id: "klausur",
+          name: "Klausur 2023",
+          old: true,
+          reserved: true,
+          taken: false,
+        },
+      ]),
       reservedExams: [{ name: "Klausur 2023", taken: false }],
       examScopes: [
         {

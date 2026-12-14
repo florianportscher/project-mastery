@@ -39,13 +39,13 @@ export const saveBriefInputSchema = z.object({
     .array(z.string())
     .nullish()
     .describe(
-      "The ids of every Material the exam does not cover. Replaces the stored set; [] includes all.",
+      "The references (M1, M2 …) of every Material the exam does not cover. Replaces the stored set; [] includes all.",
     ),
   examIds: z
     .array(z.string())
     .nullish()
     .describe(
-      "The ids of every found exam that is an old exam, as the Student said. Replaces the stored set; [] when none is.",
+      "The references (E1, E2 …) of every found exam that is an old exam, as the Student said. Only once the exams are listed. Replaces the stored set; [] when none is.",
     ),
   scopeConfirmed: z
     .boolean()
@@ -57,7 +57,7 @@ export const saveBriefInputSchema = z.object({
     .array(z.string())
     .nullish()
     .describe(
-      "The ids of the old exams the Student keeps unseen for their final Mock exams. Replaces the stored set; [] when they keep none.",
+      "The references (E1 …) of the old exams the Student keeps unseen for their final Mock exams. Replaces the stored set; [] when they keep none.",
     ),
   courseLanguage: z
     .string()
@@ -90,7 +90,7 @@ const setExamScopeInputSchema = z.object({
   topicId: z
     .string()
     .describe(
-      "The Topic's id. A Topic's scope covers the Topics inside it, unless one has its own.",
+      "The Topic's reference (T1, T2 …). A Topic's scope covers the Topics inside it, unless one has its own.",
     ),
   scope: z
     .enum(["excluded", "emphasized"])

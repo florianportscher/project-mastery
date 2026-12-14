@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DemoWelcome } from "@/features/auth";
 import { isDemoUser } from "@/features/auth/server";
-import { briefPath } from "@/features/brief";
+import { ExamsFoundNotice, briefPath } from "@/features/brief";
+import { getUnansweredExamCount } from "@/features/brief/server";
 import {
   WithSourcePane,
   examCountdown,
@@ -34,6 +35,7 @@ export default async function CoursePage({
     isDemoUser(),
   ]);
   if (!course || !view) notFound();
+  const unanswered = await getUnansweredExamCount(courseId);
 
   return (
     <WithSourcePane courseId={courseId}>
@@ -62,6 +64,7 @@ export default async function CoursePage({
               />
             )
           }
+          notice={<ExamsFoundNotice courseId={courseId} count={unanswered} />}
           own={<OwnStart courseId={courseId} owner={user.id} />}
         />
       </div>

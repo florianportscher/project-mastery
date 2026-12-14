@@ -2,13 +2,15 @@ import "server-only";
 import { z } from "zod";
 import { briefPath } from "@/features/brief/domain/brief-paths";
 import { isIntakeDone, type OldExam } from "@/features/brief/domain/intake";
+import { confirmedExams } from "@/features/brief/domain/old-exams";
 import {
   loadBrief,
   loadFields,
-  loadOldExams,
+  loadFoundExams,
   loadTopics,
   openBrief,
 } from "@/features/brief/server/brief-store";
+import { countUnansweredExams } from "@/features/brief/server/exam-answers";
 import { loadExamScopes } from "@/features/brief/server/exam-scopes";
 import type { BriefWithMessages, ExamFacts } from "@/features/brief/types";
 import { materialChunksPath } from "@/features/courses/server";
@@ -38,13 +40,13 @@ export async function getBrief(
 }
 
 async function loadPanelData(supabase: Supabase, courseId: string) {
-  const [brief, excluded, exams, topics, scopes, reserved] = await Promise.all([
+  const [brief, excluded, found, topics, scopes, reserved] = await Promise.all([
     loadBrief(supabase, courseId),
     supabase
       .from("brief_excluded_materials")
       .select("material_id, materials(id, name, created_at)")
       .eq("course_id", courseId),
-    loadOldExams(supabase, courseId),
+    loadFoundExams(supabase, courseId),
     loadTopics(supabase, courseId),
     loadExamScopes(supabase, courseId),
     loadReservedExams(supabase, courseId),
@@ -64,12 +66,22 @@ async function loadPanelData(supabase: Supabase, courseId: string) {
     notes: brief.notes,
     notesUpdatedAt: brief.notesUpdatedAt,
     excludedMaterials,
-    oldExams: exams,
+    foundExams: found.map(({ id, name, confirmed, reserved: kept }) => ({
+      id,
+      name,
+      old: confirmed,
+      reserved: kept,
+      taken: reserved.some((r) => r.id === id && r.taken),
+    })),
     examScopes: scopes.flatMap(({ topicId, scope, words }) => {
       const topic = topics.find(({ id }) => id === topicId);
       return topic ? [{ name: topic.name, scope, words }] : [];
     }),
-    reservedExams: reservedExamList(exams, brief.reservedAnswered, reserved),
+    reservedExams: reservedExamList(
+      confirmedExams(found),
+      brief.reservedAnswered,
+      reserved,
+    ),
   };
 }
 
@@ -165,4 +177,16 @@ export async function getIntakeDone(courseId: string): Promise<boolean> {
   if (!z.uuid().safeParse(courseId).success) return false;
   if (!(await getUser())) return false;
   return isIntakeDone(await loadFields(await createClient(), courseId));
+}
+
+/**
+ * How many exams the build found that the signed-in Student has not
+ * answered (old exam or not) in the Course's Brief; 0 for a malformed id.
+ */
+export async function getUnansweredExamCount(
+  courseId: string,
+): Promise<number> {
+  if (!z.uuid().safeParse(courseId).success) return 0;
+  await requireUser(briefPath(courseId));
+  return countUnansweredExams(await createClient(), courseId);
 }

@@ -122,6 +122,10 @@ function createDb() {
       ] as FakeRow[],
       exam_scopes: [],
       chunks: [],
+      // The map is built; a test of the state before it empties this table.
+      knowledge_map_builds: [
+        { course_id: COURSE, owner: STUDENT, status: "built" },
+      ] as FakeRow[],
     },
     primaryKeys: {
       briefs: ["course_id"],

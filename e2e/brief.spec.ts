@@ -43,7 +43,7 @@ test.describe("signed in", () => {
     await expect(log.getByText(REPLY_END)).toBeVisible(REPLY_DONE);
   });
 
-  test("asks whether an exam the build found is an old exam", async ({
+  test("asks whether an exam the build found is an old exam, and the panel answers it", async ({
     page,
     student,
     course,
@@ -81,9 +81,31 @@ test.describe("signed in", () => {
     await expect(log.getByText(/looks like an old exam/)).toHaveCount(1);
 
     const panel = await openBriefData(page);
-    // The panel leaves an empty section out.
-    await expect(panel.getByRole("region", { name: "Old exams" })).toHaveCount(
-      0,
-    );
+    const examSection = panel.getByRole("region", { name: "Old exams" });
+    await expect(examSection).toBeVisible();
+
+    // The Plan and the Mock exam page ask about the exam until it is answered.
+    const notice = "1 exam found. Is it an old exam?";
+    await page.goto(`/courses/${course.id}`);
+    await expect(page.getByText(notice)).toBeVisible();
+    await page.goto(`/courses/${course.id}/mock-exam`);
+    await expect(page.getByText(notice)).toBeVisible();
+
+    // Switch it on without the AI: both pages follow.
+    await page.goto(`/courses/${course.id}/brief`);
+    const section = (await openBriefData(page)).getByRole("region", {
+      name: "Old exams",
+    });
+    const keep = section.getByRole("switch", {
+      name: "Keep for the Mock exam",
+    });
+    await expect(keep).toBeDisabled();
+    await section.getByRole("switch", { name: "Old exam" }).check();
+    await expect(keep).toBeEnabled();
+    await keep.check();
+    await expect(keep).toBeChecked();
+    await page.goto(`/courses/${course.id}/mock-exam`);
+    await expect(page.getByText(notice)).toHaveCount(0);
+    await expect(page.getByText("Klausur 2024")).toBeVisible();
   });
 });

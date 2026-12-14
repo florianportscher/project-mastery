@@ -6,7 +6,6 @@ import { mockTextModel, mockToolModel, useMockModels } from "@/lib/ai/testing";
 import type { Supabase } from "@/lib/supabase/types";
 import {
   INTEGRALS,
-  TOPIC,
   COURSE,
   EXAM_2024,
   KLAUSUR_2023,
@@ -70,7 +69,7 @@ describe("the old-exam question", () => {
     db.tables.exams.push(exam(later, "Probeklausur 3", 2));
     useMockModels({
       brief: mockToolModel(
-        [[{ toolName: "saveBrief", input: { examIds: [KLAUSUR_2023] } }]],
+        [[{ toolName: "saveBrief", input: { examIds: ["E2"] } }]],
         "Noted.",
       ),
     });
@@ -99,7 +98,7 @@ describe("setExamScope", () => {
         [
           {
             toolName: "setExamScope",
-            input: { topicId: INTEGRALS, scope: "excluded", words },
+            input: { topicId: "T1", scope: "excluded", words },
           },
         ],
       ],
@@ -140,7 +139,7 @@ describe("setExamScope", () => {
         [
           {
             toolName: "setExamScope",
-            input: { topicId: "nope", scope: null },
+            input: { topicId: "T9", scope: null },
           },
         ],
       ],
@@ -151,7 +150,7 @@ describe("setExamScope", () => {
     await send({ courseId: COURSE, message: userMessage("Hi") });
 
     expect(JSON.stringify(model.doStreamCalls.at(-1)!.prompt)).toContain(
-      "nope is no Topic of the Course",
+      "Not saved: T9 is no Topic reference",
     );
   });
 });
@@ -173,7 +172,5 @@ test("the context lists each admin text once, with where it first appears", asyn
   expect(prompt).toContain("Lecture 1 p. 3");
   expect(prompt).toContain("Lecture 1 p. 5");
   // The Topic tree, nested.
-  expect(prompt).toContain(
-    `- \\"Integrals\\" (id ${INTEGRALS})\\n  - \\"Substitution\\" (id ${TOPIC})`,
-  );
+  expect(prompt).toContain(`- T1 \\"Integrals\\"\\n  - T2 \\"Substitution\\"`);
 });

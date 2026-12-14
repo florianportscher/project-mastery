@@ -35,7 +35,7 @@ const brief: BriefWithMessages = {
   notes: null,
   notesUpdatedAt: null,
   excludedMaterials: [],
-  oldExams: [],
+  foundExams: [],
   examScopes: [],
   reservedExams: null,
 };

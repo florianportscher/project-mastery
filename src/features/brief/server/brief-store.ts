@@ -31,7 +31,6 @@ import {
   type BriefContext,
   type BriefExam,
   type BriefMaterial,
-  type OldExam,
 } from "@/features/brief/domain/intake";
 import { loadExamScopes } from "@/features/brief/server/exam-scopes";
 import { loadExcludedMaterialIds } from "@/features/brief/server/excluded-materials";
@@ -253,7 +252,7 @@ async function loadMaterials(supabase: Supabase, courseId: string) {
   return data;
 }
 
-async function loadFoundExams(
+export async function loadFoundExams(
   supabase: Supabase,
   courseId: string,
 ): Promise<BriefExam[]> {
@@ -309,6 +308,7 @@ export async function loadContext(
     examScopes,
     adminChunks,
     language,
+    build,
   ] = await Promise.all([
     loadBrief(supabase, courseId),
     loadMaterials(supabase, courseId),
@@ -318,8 +318,14 @@ export async function loadContext(
     loadExamScopes(supabase, courseId),
     loadAdminChunks(supabase, courseId),
     loadCourseLanguage(supabase, courseId),
+    supabase
+      .from("knowledge_map_builds")
+      .select("status, finished_at")
+      .eq("course_id", courseId)
+      .maybeSingle(),
   ]);
   if (!brief) return null;
+  if (build.error) failed("Loading the build", build.error);
   const briefMaterials: BriefMaterial[] = materials.map(({ id, name }) => ({
     id,
     name,
@@ -328,6 +334,8 @@ export async function loadContext(
   return {
     fields: brief.fields,
     notes: brief.notes,
+    // `finished_at` stays set while a rebuild runs or fails.
+    mapBuilt: build.data?.status === "built" || build.data?.finished_at != null,
     reservedExam: {
       answered: brief.reservedAnswered,
       examIds: foundExams.filter((exam) => exam.reserved).map(({ id }) => id),
@@ -340,17 +348,6 @@ export async function loadContext(
     examScopes,
     adminTexts: distinctAdminTexts(adminChunks),
   };
-}
-
-/**
- * The Course's old exams (`confirmedExams`), read with `supabase`, a
- * Student's session client.
- */
-export async function loadOldExams(
-  supabase: Supabase,
-  courseId: string,
-): Promise<OldExam[]> {
-  return confirmedExams(await loadFoundExams(supabase, courseId));
 }
 
 export type BriefFieldsUpdate = Pick<
