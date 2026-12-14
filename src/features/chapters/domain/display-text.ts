@@ -6,7 +6,8 @@ import {
 
 /**
  * A stored chapter as the page shows it: what points to a deleted Material
- * is gone, the words changed since the text before carry `<mark>`, and the
+ * is gone, the sentences changed since the text before carry `<mark>`, the
+ * `[added]` marker becomes a link to `ADDED_URL`, and the
  * references become links the page's renderers recognise
  * (`https://source.local/<material>/<page>[/<picture>]`), because the
  * Markdown renderer blocks a link that is no URL.
@@ -14,6 +15,11 @@ import {
 
 /** The host of the links a chapter's references become. */
 const SOURCE_HOST = "https://source.local";
+
+/** The link the `[added]` marker becomes; the page draws it as a small mark. */
+export const ADDED_URL = "https://added.local/";
+
+const ADDED = /[ \t]*\[added\]/g;
 
 const REFERENCE =
   /(!?\[(?:[^\]\\]|\\.)*\])\(([A-Za-z0-9-]+)#(\d+(?:\/\d+)?)\)/g;
@@ -112,7 +118,9 @@ export function displayText({
     previousText === null
       ? present
       : withMarks(withoutMissingMaterials(previousText, materialIds), present);
-  return marked.replaceAll(REFERENCE, `$1(${SOURCE_HOST}/$2/$3)`);
+  return marked
+    .replaceAll(REFERENCE, `$1(${SOURCE_HOST}/$2/$3)`)
+    .replaceAll(ADDED, `[†](${ADDED_URL})`);
 }
 
 /** A fenced `svg` block of the text, or the text around such blocks. */

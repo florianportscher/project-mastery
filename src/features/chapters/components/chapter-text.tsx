@@ -3,8 +3,15 @@
 import { Fragment, useMemo } from "react";
 import type { Components } from "streamdown";
 import { Markdown } from "@/components/markdown";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { MaterialPicture, useSourcePane } from "@/features/courses";
 import {
+  ADDED_URL,
   parseSourceUrl,
   textParts,
 } from "@/features/chapters/domain/display-text";
@@ -36,6 +43,25 @@ export function ChapterText({
   const components = useMemo<Components>(
     () => ({
       a: ({ href, children }) => {
+        if (href === ADDED_URL)
+          return (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="Not from your Materials"
+                    className="mx-0.5 cursor-help align-super text-xs text-muted-foreground"
+                  >
+                    {children}
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  Not from your Materials: added to explain the idea.
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          );
         const source = parseSourceUrl(href);
         if (!source)
           return (

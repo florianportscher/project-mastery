@@ -170,7 +170,7 @@ The prompt describes the Student, the KCs, the Exercises that test them and what
 
 1. It teaches all its KCs, in the Course language and with the terms and notation of the Materials. It speaks to the Student informally where the language has such a form ("du", "tu").
 2. Where something comes from the Materials, a link to the page stands next to it.
-3. A fact that the pages don't contain is marked as added, and what looks wrong in the Materials is marked too. Explanations and examples that follow from the pages need no mark.
+3. A fact that the pages don't contain is marked as added (the stored `[added]` shows as a small mark that explains itself on hover or tap), and what looks wrong in the Materials is marked too. Explanations and examples that follow from the pages need no mark.
 4. A question stands in the open text, and only its answer is folded away.
 
 ### How much goes into it
@@ -197,7 +197,7 @@ That is all: no second check and no further round. The check uses the same model
 One call answers the question and, if the text was unclear or missing something, returns the better text for that spot. Both arrive within a few seconds.
 
 - **The rest stays as it is.** Code numbers the paragraphs for the call, the AI says which ones it replaces, and code swaps only those.
-- **Only the last change is kept.** Its new words are lightly marked, and a back button undoes it. With the next change, the old marks disappear. Nothing older is stored.
+- **Only the last change is kept.** Its new or rewritten sentences are lightly marked, and a back button undoes it. With the next change, the old marks disappear. Nothing older is stored.
 - **A changed spot isn't checked again.** It is short, and the call has the pages' text in front of it.
 - **"Shorter" and "more detail"** rewrite the marked part. If nothing is marked, the whole chapter is written again, with its check.
 - **After a wrong answer,** the same call improves the spot in the background, with the mistake as the question.

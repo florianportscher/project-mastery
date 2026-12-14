@@ -9,9 +9,9 @@ import {
 const MATERIAL = "aaaaaaaa-0000-4000-8000-0000000000a1";
 
 describe("withMarks", () => {
-  test("marks the words that changed, line by line", () => {
-    expect(withMarks("One two three.", "One 2 three.")).toBe(
-      "One <mark>2</mark> three.",
+  test("marks the sentences that changed, line by line", () => {
+    expect(withMarks("One two. Same.", "One 2. Same.")).toBe(
+      "<mark>One 2.</mark> Same.",
     );
   });
 
@@ -43,6 +43,21 @@ describe("displayText", () => {
     expect(shown).toContain("and p. 5.");
     expect(shown).not.toContain("Plot");
     expect(shown).toContain(`![Fig](https://source.local/${MATERIAL}/4/2)`);
+  });
+});
+
+describe("displayText added marker", () => {
+  const shown = (text: string) =>
+    displayText({ text, previousText: null, materialIds: new Set() });
+
+  test("becomes a link, also next to punctuation and inside a fold", () => {
+    expect(shown("A rule. [added] Next.")).toBe(
+      "A rule.[†](https://added.local/) Next.",
+    );
+    expect(shown("A rule [added].")).toBe("A rule[†](https://added.local/).");
+    expect(
+      shown("> <details>\n>\n> The fact [added]\n>\n> </details>"),
+    ).toContain("The fact[†](https://added.local/)");
   });
 });
 

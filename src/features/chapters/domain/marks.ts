@@ -1,20 +1,29 @@
 /**
- * The marks of a chapter's last change: the words of its text that differ
- * from the text before. Words are split at white space, which stays with the
- * word before it.
+ * The marks of a chapter's last change: the sentences of its text that differ
+ * from the text before. A sentence ends at . ! or ? before white space, and
+ * at a line end; the white space stays with the sentence before it. A
+ * rewritten sentence is marked whole, an unchanged one, a heading too, not.
  */
 
-/** A run of the text, marked when its words are new. */
+/** A run of the text, marked when its sentences are new. */
 export type MarkedRun = { text: string; changed: boolean };
 
-/** Above this many word pairs, the whole differing middle is marked. */
+/** Above this many sentence pairs, the whole differing middle is marked. */
 const MOST_PAIRS = 4_000_000;
 
-const words = (text: string) => text.match(/\S+\s*|\s+/g) ?? [];
+/** A text as its sentences, line by line. */
+function sentences(text: string): string[] {
+  return text
+    .split(/(?<=\n)/)
+    .flatMap(
+      (line) => line.match(/[\s\S]*?(?:[.!?]["')\]]*(?:\s+|$)|$)/g) ?? [],
+    )
+    .filter((sentence) => sentence !== "");
+}
 
 export function markedRuns(before: string, text: string): MarkedRun[] {
-  const old = words(before);
-  const now = words(text);
+  const old = sentences(before);
+  const now = sentences(text);
   const same = (a: string, b: string) => a.trimEnd() === b.trimEnd();
 
   let start = 0;
@@ -50,7 +59,7 @@ export function markedRuns(before: string, text: string): MarkedRun[] {
   return runs;
 }
 
-/** For each word of `now`, whether it is in a longest common run with `old`. */
+/** For each sentence of `now`, whether it is in a longest common run with `old`. */
 function kept(
   old: readonly string[],
   now: readonly string[],

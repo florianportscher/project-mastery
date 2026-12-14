@@ -37,9 +37,27 @@ test("a Student starts a chapter, asks, undoes and finds it in the Summary", asy
   const chapter = page.getByRole("article", { name: "Chapter" });
   const written = await chapter.innerText();
 
+  // Marking a passage offers to ask about it, and asking leaves the text where it is.
+  const scrolled = () =>
+    chapter.evaluate((el) => {
+      const box = el.closest(".overflow-y-auto");
+      return box ? box.scrollTop : -1;
+    });
+  await chapter.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el.querySelector("p, h1, h2, h3")!);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    el.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+  });
+  const before = await scrolled();
+  await page.getByRole("button", { name: "Ask about this" }).click();
+  await expect(page.getByText("Marked:")).toBeVisible();
   await page.getByLabel("Your question").fill("Why?");
-  await page.getByRole("button", { name: "Ask" }).click();
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(page.getByRole("region", { name: "Reply" })).toBeVisible();
+  expect(await scrolled()).toBe(before);
   // The mock fix replaced the first paragraph, which Undo brings back.
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(chapter).toContainText("Mock reply to");
