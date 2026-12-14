@@ -51,8 +51,8 @@ function Section({ href, children }: { href?: string; children: string }) {
 }
 
 /**
- * The demo account's welcome on the Course map: what the app is, how to use
- * it section by section, and what the sample Course is. A visitor can close
+ * The demo account's welcome on the Plan page: what the app is, how to use
+ * it part by part, and what the sample Course is. A visitor can close
  * it; it stays closed in that browser. Real Students never see it.
  */
 export function DemoWelcome({
@@ -90,27 +90,39 @@ export function DemoWelcome({
       <CardContent className="flex flex-col gap-3 px-4 text-sm text-muted-foreground">
         <p>
           Project Mastery is an AI tutor for university exams: you upload your
-          course in <Section href={materialsHref}>Materials</Section>, tell the
-          AI about the exam in the <Section href={briefHref}>Brief</Section>{" "}
-          (both under Setup in the sidebar), and see what the course teaches on
-          this <Section>Home</Section> page. Each part:
+          course in <Section href={materialsHref}>Materials</Section> and tell
+          the AI about the exam in the <Section href={briefHref}>Brief</Section>{" "}
+          (both under Setup in the sidebar). The AI then writes what you need to
+          learn, in the order the exam asks for it. Each part:
         </p>
         <ul className="flex list-disc flex-col gap-1.5 pl-5">
           <li>
-            <Section href={materialsHref}>Materials</Section>: the files of the
-            course, such as slides, lecture notes and old exams. Here it&apos;s
-            one lecture script that an AI wrote for this demo. After you change
-            them, Update map lives here too.
+            <Section>Plan</Section>, this page: what to learn first and why.
+            Press Start to answer a few quick questions, read a chapter written
+            for you, ask about any passage and solve tasks, one of them on paper
+            with a photo.
           </li>
           <li>
-            <Section href={briefHref}>Brief</Section>: a short conversation
-            where you tell the AI about your exam: its date, your goal and what
-            the lecturer stresses.
+            <Section>Summary</Section>: the chapters you have read, in one
+            place.
           </li>
           <li>
-            <Section>Home</Section>, this page: everything the course teaches,
-            as Topics in the order you need to learn them. Click a box to see
-            what it&apos;s made of and the pages it comes from.
+            <Section>Graph</Section>: connect the ideas you learned in one graph
+            that grows with the Course.
+          </li>
+          <li>
+            <Section>Course map</Section>: everything the course teaches, as
+            Topics, with the level you reached in each idea.
+          </li>
+          <li>
+            <Section>Mock exam</Section>: sit an old exam on a clock and read
+            the feedback after.
+          </li>
+          <li>
+            <Section href={materialsHref}>Materials</Section> and{" "}
+            <Section href={briefHref}>Brief</Section>: the files of the course
+            (here one lecture script that an AI wrote for this demo) and the
+            short conversation about your exam.
           </li>
         </ul>
         <p>

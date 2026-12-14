@@ -17,7 +17,7 @@ describe("Markdown", () => {
 
   test("renders a value from the placeholders as math, not as dollars", () => {
     // The text fillPlaceholders writes for a small and a large value
-    // (src/features/study/domain/placeholders.test.ts holds the same line).
+    // (src/features/tasks/domain/placeholders.test.ts holds the same line).
     const { container } = render(
       <Markdown>
         {String.raw`$1.602 \times 10^{-19}$ C $6.022 \times 10^{23}$ 1235`}

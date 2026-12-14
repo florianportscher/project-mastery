@@ -1,8 +1,5 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { DemoWelcome } from "@/features/auth";
-import { isDemoUser } from "@/features/auth/server";
-import { briefPath } from "@/features/brief";
 import { materialsPath } from "@/features/courses";
 import { getCourse } from "@/features/courses/server";
 import { CourseMap, courseMapPath } from "@/features/knowledge-map";
@@ -21,11 +18,10 @@ export default async function CourseMapPage({
 }: PageProps<"/courses/[courseId]/map">) {
   const { courseId } = await params;
   await requireUser(courseMapPath(courseId));
-  const [course, map, topics, demo] = await Promise.all([
+  const [course, map, topics] = await Promise.all([
     getCourse(courseId),
     getKnowledgeMap(courseId),
     loadCourseTopics(courseId),
-    isDemoUser(),
   ]);
   if (!course) notFound();
 
@@ -42,15 +38,6 @@ export default async function CourseMapPage({
         centralQuestion,
         kcs,
       }))}
-      welcome={
-        demo && (
-          <DemoWelcome
-            courseName={course.name}
-            materialsHref={materialsPath(courseId)}
-            briefHref={briefPath(courseId)}
-          />
-        )
-      }
     />
   );
 }

@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { DemoWelcome } from "@/features/auth";
+import { isDemoUser } from "@/features/auth/server";
 import { briefPath } from "@/features/brief";
-import { WithSourcePane, examCountdown } from "@/features/courses";
+import {
+  WithSourcePane,
+  examCountdown,
+  materialsPath,
+} from "@/features/courses";
 import { getCourse } from "@/features/courses/server";
 import { courseMapPath } from "@/features/knowledge-map";
 import { PlanPage, planPath } from "@/features/plan";
@@ -20,11 +26,12 @@ export default async function CoursePage({
 }: PageProps<"/courses/[courseId]">) {
   const { courseId } = await params;
   const user = await requireUser(planPath(courseId));
-  const [course, view, timeZone, session] = await Promise.all([
+  const [course, view, timeZone, session, demo] = await Promise.all([
     getCourse(courseId),
     getPlan(courseId),
     getTimeZone(),
     getOpenSession(courseId),
+    isDemoUser(),
   ]);
   if (!course || !view) notFound();
 
@@ -38,6 +45,15 @@ export default async function CoursePage({
           briefHref={briefPath(courseId)}
           courseMapHref={courseMapPath(courseId)}
           levels={view.levels}
+          welcome={
+            demo && (
+              <DemoWelcome
+                courseName={course.name}
+                materialsHref={materialsPath(courseId)}
+                briefHref={briefPath(courseId)}
+              />
+            )
+          }
           start={
             view.plan.entries.length > 0 && (
               <StartButton

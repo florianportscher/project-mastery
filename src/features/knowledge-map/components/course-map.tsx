@@ -2,7 +2,6 @@
 
 import { WaypointsIcon } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -27,7 +26,6 @@ export function CourseMap({
   materialsHref,
   map,
   topics,
-  welcome,
 }: {
   courseName: string;
   /** The Materials tab, linked to when nothing is parsed to build from. */
@@ -35,8 +33,6 @@ export function CourseMap({
   map: KnowledgeMapView;
   /** The Topic tree in tree order; empty before a build stored Topics. */
   topics: MapTopic[];
-  /** The demo account's welcome, shown above the graph. */
-  welcome?: ReactNode;
 }) {
   const { kcs } = map;
   const building = map.build?.status === "building";
@@ -120,12 +116,9 @@ export function CourseMap({
           />
         </div>
       ) : (
-        <>
-          <div className="flex shrink-0 flex-col gap-6">{welcome}</div>
-          <div className="min-h-96 flex-1">
-            <CourseMapGraph map={map} topics={topics} />
-          </div>
-        </>
+        <div className="min-h-96 flex-1">
+          <CourseMapGraph map={map} topics={topics} />
+        </div>
       )}
     </div>
   );
