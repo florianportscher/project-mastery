@@ -21,6 +21,7 @@ import { chapterSmoke } from "./smoke/chapter";
 import { tasksSmoke } from "./smoke/tasks";
 import { dictationSmoke } from "./smoke/dictation";
 import { graphSmoke } from "./smoke/graph";
+import { mockSmoke } from "./smoke/mock";
 import { mapSmoke } from "./smoke/map";
 import { pairSmoke } from "./smoke/pair";
 import { parseSmoke } from "./smoke/parse";
@@ -38,6 +39,7 @@ const CHECKS: SmokeCheck[] = [
   chapterSmoke,
   tasksSmoke,
   graphSmoke,
+  mockSmoke,
 ];
 
 /**

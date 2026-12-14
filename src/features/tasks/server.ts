@@ -16,3 +16,7 @@ export {
   startMockExam,
 } from "./server/exam-runs";
 export { listMockExams, loadExamRun } from "./server/exam-queries";
+export { getMockExamList, getMockExamRunPage } from "./server/exam-page";
+// The `mock` smoke check runs the workflows without the runtime.
+export { gradeExamRun } from "./workflows/exam-clock";
+export { prepareExamRun } from "./workflows/prepare-exam";

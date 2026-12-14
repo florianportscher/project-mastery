@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/auth/user";
 import { MATERIALS_BUCKET } from "@/lib/supabase/buckets";
 import { failed } from "@/lib/supabase/failed";
 import { createClient } from "@/lib/supabase/server";
+import type { Supabase } from "@/lib/supabase/types";
 
 type PictureBox = { left: number; top: number; right: number; bottom: number };
 
@@ -69,6 +70,38 @@ const picturesSchema = z
 
 const REF = /^([A-Za-z0-9-]+)#(\d+)\/(\d+)$/;
 
+/** A task's pictures with their boxes on the page, from their references. */
+export async function resolvePictures(
+  supabase: Supabase,
+  pictureRefs: string[],
+): Promise<TaskPage["pictures"]> {
+  const refs = pictureRefs.flatMap((ref) => {
+    const m = REF.exec(ref);
+    return m
+      ? [{ materialId: m[1]!, page: Number(m[2]), picture: Number(m[3]) }]
+      : [];
+  });
+  if (refs.length === 0) return [];
+  const stored = await supabase
+    .from("material_pages")
+    .select("material_id, page_number, pictures")
+    .in("material_id", [...new Set(refs.map((r) => r.materialId))])
+    .in("page_number", [...new Set(refs.map((r) => r.page))]);
+  if (stored.error) failed("Loading the pictures", stored.error);
+  return refs.map((ref) => {
+    const row = stored.data.find(
+      (r) => r.material_id === ref.materialId && r.page_number === ref.page,
+    );
+    const picture = picturesSchema.parse(row?.pictures)?.[ref.picture - 1];
+    return {
+      materialId: ref.materialId,
+      page: ref.page,
+      box: picture?.box ?? null,
+      description: picture?.description ?? "A picture of the page",
+    };
+  });
+}
+
 /**
  * A task of the signed-in Student with their answer so far, for its page.
  * Null when the task is unknown, another Student's, of another Course or a
@@ -89,20 +122,8 @@ export async function getTaskPage(
   if (!task || task.courseId !== courseId) return null;
   const answer = task.answer;
 
-  const refs = task.pictures.flatMap((ref) => {
-    const m = REF.exec(ref);
-    return m
-      ? [{ materialId: m[1]!, page: Number(m[2]), picture: Number(m[3]) }]
-      : [];
-  });
-  const [stored, meta, signed, results] = await Promise.all([
-    refs.length > 0
-      ? supabase
-          .from("material_pages")
-          .select("material_id, page_number, pictures")
-          .in("material_id", [...new Set(refs.map((r) => r.materialId))])
-          .in("page_number", [...new Set(refs.map((r) => r.page))])
-      : null,
+  const [pictures, meta, signed, results] = await Promise.all([
+    resolvePictures(supabase, task.pictures),
     supabase
       .from("tasks")
       .select(
@@ -123,7 +144,6 @@ export async function getTaskPage(
           .order("created_at")
       : null,
   ]);
-  if (stored?.error) failed("Loading the pictures", stored.error);
   if (meta.error) failed("Loading the task", meta.error);
   if (signed?.error) failed("Loading the photos", signed.error);
   if (results?.error) failed("Loading the verdicts", results.error);
@@ -135,19 +155,6 @@ export async function getTaskPage(
       : meta.data.kind === "own"
         ? "Your exercise"
         : "Written by the AI";
-
-  const pictures = refs.map((ref) => {
-    const row = stored?.data.find(
-      (r) => r.material_id === ref.materialId && r.page_number === ref.page,
-    );
-    const picture = picturesSchema.parse(row?.pictures)?.[ref.picture - 1];
-    return {
-      materialId: ref.materialId,
-      page: ref.page,
-      box: picture?.box ?? null,
-      description: picture?.description ?? "A picture of the page",
-    };
-  });
 
   const shown = answer?.help.some((entry) => entry.kind === "solution");
   return {

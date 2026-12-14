@@ -27,6 +27,7 @@ import {
   summaryPath,
 } from "@/features/chapters";
 import { PlanLink, planPath } from "@/features/plan";
+import { MockExamLink, mockExamPath } from "@/features/tasks";
 import { getUser } from "@/lib/auth/user";
 import { isSidebarOpen } from "@/lib/sidebar-state";
 
@@ -79,6 +80,7 @@ export default async function CourseLayout({
             <PlanLink courseId={course.id} />
             <SummaryLink courseId={course.id} />
             <GraphLink courseId={course.id} />
+            <MockExamLink courseId={course.id} />
             <CourseMapLink courseId={course.id} />
             {developer && <DevLink courseId={course.id} />}
           </>
@@ -116,6 +118,11 @@ export default async function CourseLayout({
               {
                 path: graphPath(course.id),
                 label: "Graph",
+                parents: [courseCrumb],
+              },
+              {
+                path: mockExamPath(course.id),
+                label: "Mock exam",
                 parents: [courseCrumb],
               },
               {

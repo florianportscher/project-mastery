@@ -133,6 +133,7 @@ type ExamRunTask = {
 type ExamRun = {
   id: string;
   courseId: string;
+  examId: string;
   examName: string;
   minutes: number;
   prepared: boolean;
@@ -167,7 +168,7 @@ export async function loadExamRun(
   const { data: run, error } = await supabase
     .from("exam_runs")
     .select(
-      "id, course_id, minutes, prepared_at, preparation_failed, started_at, handed_in_at, graded_at, exams(name)",
+      "id, course_id, exam_id, minutes, prepared_at, preparation_failed, started_at, handed_in_at, graded_at, exams(name)",
     )
     .eq("id", runId)
     .maybeSingle();
@@ -189,6 +190,7 @@ export async function loadExamRun(
   return {
     id: run.id,
     courseId: run.course_id,
+    examId: run.exam_id,
     examName: run.exams?.name ?? "",
     minutes: run.minutes,
     prepared: run.prepared_at !== null,
