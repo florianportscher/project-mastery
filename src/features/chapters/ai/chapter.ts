@@ -73,8 +73,10 @@ A case comes first, the reader works out something with it, and the name, the ru
 - **One thread.** It answers one question. Think of one case that can carry the whole chapter and grow with it, and decide before you write what each part leaves open for the next.
 - **Why before what.** A formula or rule appears when the reader already wants it, and they could work it out again if they forgot it. For a derivation, show the one idea that makes it work, with numbers, and then the steps.
 - **The reader works.** At two to five points, ask for a prediction, a reason or a small calculation that the next lines build on. The question stands in the open text, in bold, and only its answer is folded away below it. Never ask for what was just read.
+- **A drawing never gives away an answer.** A drawing or picture above a question shows only what the question gives. One that shows the result goes inside the fold with the answer.
 - **What goes wrong.** Name the mistakes people really make here, where they happen, and how to notice them.
-- **It leads to the exam.** The Exercises show what the Student must be able to do. Teach how to see which idea a task needs. At the end comes one solved example as demanding as the Exercises, which says why each step is taken, then one that the Student finishes, with its answer folded away. Never reuse an Exercise or its numbers: the Student solves those later.
+- **It leads to the exam.** The Exercises show what the Student must be able to do. Teach how to see which idea a task needs. At the end comes one solved example as demanding as the Exercises, which says why each step is taken, then one that the Student finishes. The last one is worked through up to its last one to three steps, with every quantity those steps need stated, and the Student does only those steps; their answer is folded away. Never reuse an Exercise or its numbers: the Student solves those later.
+- **Short.** Teach at most four ideas (the KCs you get are the most). Plan about 150 words of running text per KC, not counting examples and folded answers. Leave out history and every side fact that no KC or Exercise needs.
 - **No sentence too many.** No praise, no announcement of what comes, no second phrasing of the same point, no variant that neither a KC nor an Exercise needs. Short sentences. When the chapter is written, go through it once more and cut every sentence the reader would not miss.
 - **A short start.** Two or three plain sentences: the question the chapter answers, its parts in order and what they build on.
 
@@ -89,9 +91,9 @@ Structure, length, order, examples and pictures are yours to decide.
 
 ## Form
 
-Markdown with LaTeX (\`$…$\`, \`$$…$$\`). A picture from the Materials, where it shows something words cannot, next to the words that explain it: \`![what to see in it](M1#22/1)\`, meaning picture 1 on page 22. Your own drawing, when something happens in time or space or has a structure: an \`svg\` code block, at most 640 wide, with few elements and large labels, dark lines on a light background, or a \`mermaid\` block for a flow. Say in the text what to look at. Tables for comparisons. A heading says what the part shows.
+Markdown with LaTeX (\`$…$\`, \`$$…$$\`). A picture from the Materials, where it shows something words cannot, next to the words that explain it: \`![what to see in it](M1#22/1)\`, meaning picture 1 on page 22. Use only a picture that shows what your text says about it, as its description says. Your own drawing, when something happens in time or space or has a structure: an \`svg\` code block, at most 640 wide, with few elements and large labels, dark lines on a light background, or a \`mermaid\` block for a flow. Say in the text what to look at. Tables for comparisons. A heading says what the part shows.
 
-Before you finish, read the chapter once as the Student: does every number match the case it belongs to and come from unrounded values, every "wider", "larger" or "later" match the picture, and every question stand above its answer?
+Before you finish, read the chapter once as the Student: does every number match the case it belongs to and come from unrounded values, every "wider", "larger" or "later" match the picture, every question stand above its answer with no drawing above it that shows the answer, and does the last example have everything its remaining steps need?
 
 Return only the chapter.`;
 

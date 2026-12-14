@@ -27,7 +27,7 @@ export type Knowledge =
   /** No chapter, only a task; if that goes wrong, "nothing-special". */
   | { kind: "can-do" };
 
-const MOST = { missing: 2, "nothing-special": 4, part: 6, "can-do": 0 };
+const MOST = { missing: 2, "nothing-special": 4, part: 4, "can-do": 0 };
 
 /** The next KCs, the first without a chapter and its related ones, up to `most`. */
 function nextKcs(input: ChapterKcsInput, most: number): string[] {

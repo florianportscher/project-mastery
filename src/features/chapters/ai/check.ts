@@ -56,7 +56,7 @@ Go through the chapter from the first paragraph to the last, tables, folded answ
 - **direction:** every statement that something is larger, smaller, more, less, earlier, later, wider, higher, left or right, or that it rises or falls when something else changes. Try it with two simple numbers or read it off the picture, then compare.
 - **consequence:** every "because", "therefore", "only if", and every "whoever does X gets Y". Follow it through with an example.
 - **page:** every statement linked to a page. Compare it with the image.
-- **fit:** every place where a number, name or case differs from what an earlier paragraph said, a text describes a drawing that does not show it, or a question has no answer.
+- **fit:** every place where a number, name or case differs from what an earlier paragraph said, a text describes a drawing that does not show it, or a question has no answer. Also: a drawing or picture outside a fold that shows the answer of a question below it; a picture from the Materials that, compared with its page image, does not show what the text says about it; and a last example that has no solved part, or lacks a quantity that its remaining steps need.
 
 Skip what only names or announces something.
 

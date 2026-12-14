@@ -179,7 +179,7 @@ The prompt describes the Student, the KCs, the Exercises that test them and what
 | ------------------------------------------------- | ----------------------------------------------- |
 | A direct Prerequisite is missing                  | 1 or 2 KCs, with the missing basics first       |
 | Nothing special                                   | 2 to 4 KCs                                      |
-| The Student knows part of it                      | Up to 6 KCs, compact                            |
+| The Student knows part of it                      | Up to 4 KCs, compact                            |
 | The Student can do it, or says so                 | None, only a task. If it goes wrong, 2 to 4 KCs |
 
 A chapter starts with the first KC in the plan and adds those that share a Topic, an Exercise or a Prerequisite with it.
