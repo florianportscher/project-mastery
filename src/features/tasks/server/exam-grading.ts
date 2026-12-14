@@ -21,9 +21,9 @@ const UNREADABLE = "The photo could not be read.";
 
 /**
  * Judges one answered task of a handed-in run and stores its verdicts on
- * the run's day. A photo that can't be read leaves every step open. `failed` when the call
- * failed, so the task shows Try again; `closed` when there is nothing to
- * judge.
+ * the run's day. A photo that can't be read leaves every step open.
+ * `failed` when the call failed, so the task shows Try again; `closed` when
+ * there is nothing to judge.
  */
 export async function judgeExamAnswer(
   supabase: Supabase,

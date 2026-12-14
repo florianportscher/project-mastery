@@ -125,8 +125,6 @@ describe("judgementOf", () => {
     expect(judgementOf([flaw("missing"), flaw("wrong")])).toBe("wrong");
   });
 
-  // Flaws as a fair examiner lists them: the four cases from the test of
-  // #634, one essay and one proof. Only the technical term is a slip.
   test.each<[string, Flaw[], StepJudgement]>([
     [
       "an area below the axis counted as positive",
