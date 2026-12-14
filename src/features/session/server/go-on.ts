@@ -31,8 +31,8 @@ export async function goOn(
   const open = await loadOpenSessionRow(supabase, courseId);
   if (!open) return null;
   const session =
-    readChapter && open.chapter_id && !open.chapter_read_at
-      ? await markChapterRead(supabase, open)
+    readChapter && open.chapter_id && !open.chapter_read_on
+      ? await markChapterRead(supabase, open, today)
       : open;
   const facts = await loadSessionFacts(supabase, session, today);
   const next = nextStep(facts);
@@ -48,15 +48,15 @@ export async function goOn(
 async function markChapterRead(
   supabase: Supabase,
   session: SessionRow,
+  today: string,
 ): Promise<SessionRow> {
-  const chapterReadAt = new Date().toISOString();
   const { error } = await supabase
     .from("sessions")
-    .update({ chapter_read_at: chapterReadAt })
+    .update({ chapter_read_on: today })
     .eq("id", session.id)
-    .is("chapter_read_at", null);
+    .is("chapter_read_on", null);
   if (error) failed("Storing that the chapter was read", error);
-  return { ...session, chapter_read_at: chapterReadAt };
+  return { ...session, chapter_read_on: today };
 }
 
 /**

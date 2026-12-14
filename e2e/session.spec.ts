@@ -59,21 +59,20 @@ test("a Student goes through a session from the chapter to its end", async ({
   await page.reload();
   const main = page.getByRole("link", { name: /Next task|Finish the session/ });
   await main.click();
-  await expect(page).toHaveURL(/\/tasks\/|\/session/);
 
-  // Work through the rest until the closing page.
+  // Work through the rest until the closing page: each round waits for the
+  // next task or the closing heading, however long its preparation takes.
   const closing = page.getByRole("heading", { name: "This session is done" });
-  for (let round = 0; round < 6 && !(await closing.isVisible()); round += 1) {
-    const answer = page.getByRole("textbox", { name: "Your answer" });
-    if (await answer.isVisible()) {
-      await answer.fill("(4, 6)");
-      await page.getByRole("button", { name: "Hand in" }).click();
-      await page
-        .getByRole("link", { name: /Next task|Finish the session/ })
-        .click();
-    }
-    await page.waitForTimeout(500);
+  const answer = page.getByRole("textbox", { name: "Your answer" });
+  for (let round = 0; round < 6; round += 1) {
+    await expect(closing.or(answer)).toBeVisible({ timeout: 60_000 });
+    if (await closing.isVisible()) break;
+    await answer.fill("(4, 6)");
+    await page.getByRole("button", { name: "Hand in" }).click();
+    await page
+      .getByRole("link", { name: /Next task|Finish the session/ })
+      .click();
   }
   await expect(closing).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole("heading", { name: "With help" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Alone" })).toBeVisible();
 });

@@ -5,8 +5,7 @@ import { getChapter } from "@/features/chapters/server";
 import { WithSourcePane } from "@/features/courses";
 import { SendToDeveloper } from "@/features/dev-inspector";
 import { isDeveloper } from "@/features/dev-inspector/server";
-import { goOnToTasks } from "@/features/session/server";
-import { sessionOf } from "@/features/session/server";
+import { goOnToTasks, sessionOf } from "@/features/session/server";
 import { requireUser } from "@/lib/auth/user";
 
 export const metadata: Metadata = {

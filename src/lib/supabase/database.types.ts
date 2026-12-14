@@ -2298,7 +2298,7 @@ export type Database = {
       sessions: {
         Row: {
           chapter_id: string | null;
-          chapter_read_at: string | null;
+          chapter_read_on: string | null;
           course_id: string;
           finished_at: string | null;
           id: string;
@@ -2313,7 +2313,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           chapter_id?: string | null;
-          chapter_read_at?: string | null;
+          chapter_read_on?: string | null;
           course_id: string;
           finished_at?: string | null;
           id?: string;
@@ -2327,7 +2327,7 @@ export type Database = {
         };
         Update: {
           chapter_id?: string | null;
-          chapter_read_at?: string | null;
+          chapter_read_on?: string | null;
           course_id?: string;
           finished_at?: string | null;
           id?: string;

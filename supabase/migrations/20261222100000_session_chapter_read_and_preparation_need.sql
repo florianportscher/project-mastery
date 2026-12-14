@@ -4,10 +4,10 @@
 -- belongs to. Only columns are added; the existing policies cover them.
 
 alter table public.sessions
-  -- When the Student pressed on from the chapter to its tasks; null before.
-  add column chapter_read_at timestamptz;
+  -- The Student's local day on which they pressed on from the chapter to its tasks; null before.
+  add column chapter_read_on date;
 
-grant update (chapter_read_at) on table public.sessions to authenticated;
+grant update (chapter_read_on) on table public.sessions to authenticated;
 
 alter table public.session_preparations
   -- The need being prepared, or the one a failed preparation failed on, as

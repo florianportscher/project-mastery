@@ -20,11 +20,11 @@ export type SessionRow = {
   started_on: string;
   finished_at: string | null;
   self_rating: string | null;
-  chapter_read_at: string | null;
+  chapter_read_on: string | null;
 };
 
 const SESSION_COLUMNS =
-  "id, owner, course_id, chapter_id, started_on, finished_at, self_rating, chapter_read_at";
+  "id, owner, course_id, chapter_id, started_on, finished_at, self_rating, chapter_read_on";
 
 /** The Course's open session; null when none is open. */
 export async function loadOpenSessionRow(
@@ -66,17 +66,17 @@ async function loadCourseFacts(
       .eq("disputed", false),
     supabase
       .from("sessions")
-      .select("chapter_id, started_on")
+      .select("chapter_id, chapter_read_on")
       .eq("course_id", courseId)
-      .not("chapter_read_at", "is", null),
+      .not("chapter_read_on", "is", null),
   ]);
   if (taught.error) failed("Loading the taught KCs", taught.error);
   if (judged.error) failed("Loading today's verdicts", judged.error);
   if (read.error) failed("Loading the read chapters", read.error);
-  // A chapter counts as read on its session's day.
+  // A chapter counts as read on the day the Student pressed on from it.
   const readDay = new Map(
     read.data.flatMap((row) =>
-      row.chapter_id ? [[row.chapter_id, row.started_on] as const] : [],
+      row.chapter_id ? [[row.chapter_id, row.chapter_read_on] as const] : [],
     ),
   );
   const readOn = new Map<string, string>();
@@ -168,7 +168,7 @@ export async function loadSessionFacts(
       startedOn: session.started_on,
       finished: session.finished_at !== null,
       selfRating: session.self_rating as SessionFacts["session"]["selfRating"],
-      chapterRead: session.chapter_read_at !== null,
+      chapterRead: session.chapter_read_on !== null,
     },
     quick: quick.data.map((task) => {
       const answer = task.answers[0];

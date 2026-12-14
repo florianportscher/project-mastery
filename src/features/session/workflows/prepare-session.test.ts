@@ -63,7 +63,7 @@ function createDb(results: FakeRow[] = []) {
           finished_at: null,
           self_rating: null,
           question: null,
-          chapter_read_at: null,
+          chapter_read_on: null,
         },
       ],
       tasks: [] as FakeRow[],
@@ -204,7 +204,7 @@ describe("prepareSession", () => {
     });
 
     // Go on to the tasks: now the step waits for them, and they come.
-    db.tables.sessions[0]!.chapter_read_at = "2026-12-13T10:00:00Z";
+    db.tables.sessions[0]!.chapter_read_on = "2026-12-13";
     db.tables.session_preparations[0]!.status = "preparing";
     start.mockImplementation(async () => {
       db.tables.tasks.push({
@@ -235,7 +235,7 @@ describe("prepareSession", () => {
     });
     Object.assign(db.tables.sessions[0]!, {
       chapter_id: "ch",
-      chapter_read_at: "2026-12-13T10:00:00Z",
+      chapter_read_on: "2026-12-13",
     });
     start.mockResolvedValue({ returnValue: Promise.resolve(false) });
     await prepare();
