@@ -43,6 +43,14 @@ const judgementSchema = z.array(
     kcId: z.string(),
     judgement: z.enum(["right", "slip", "wrong", "open"]),
     reason: z.string(),
+    flaws: z
+      .array(
+        z.object({
+          kind: z.enum(["small", "wrong", "missing"]),
+          what: z.string(),
+        }),
+      )
+      .optional(),
   }),
 );
 const helpListSchema = z.array(
@@ -298,6 +306,7 @@ export async function settle(
     first: answer.judgement,
     corrected: answer.corrected,
     givenAway,
+    unsure: Boolean(task.unsure),
   });
   const { error } = await supabase.from("results").insert(
     verdicts.map((v) => ({

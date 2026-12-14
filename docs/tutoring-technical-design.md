@@ -84,13 +84,13 @@ The Student's estimate from the Brief draws a line in the plan: "Your goal, abou
 
 Every KC in an answer gets one verdict. Only what went wrong comes back, not the whole task.
 
-| Verdict       | For example                                                               | Level                                              | What comes back                                                 |
-| ------------- | ------------------------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------- |
-| **Right**     |                                                                           | Up, as drawn below                                 | The KC, at its next date                                        |
-| **Slip**      | A typo, a small calculation error, a minor fact left out                  | Up as well. The feedback names it                  | The same as for right                                           |
-| **With help** | The idea was there, but it took a hint or a correction after the feedback | New becomes With help, others stay                 | In the next session, one short question about exactly that spot |
-| **Wrong**     | The idea is missing or mixed up, even after the feedback                  | One down, but never below With help. New stays New | In the next session, this KC, after its passage was improved    |
-| **Open**      | Not reached, or the AI is unsure                                          | Stays                                              | Nothing extra                                                   |
+| Verdict       | For example                                                                                                      | Level                                              | What comes back                                                 |
+| ------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------- |
+| **Right**     |                                                                                                                  | Up, as drawn below                                 | The KC, at its next date                                        |
+| **Slip**      | Only a typo, a small calculation error, a minor fact left out                                                    | Up as well. The feedback names it                  | The same as for right                                           |
+| **With help** | The idea was there, but it took a hint or a correction after the feedback                                        | New becomes With help, others stay                 | In the next session, one short question about exactly that spot |
+| **Wrong**     | A wrong idea, direction or sign, or a needed part of the calculation left out, even after the feedback           | One down, but never below With help. New stays New | In the next session, this KC, after its passage was improved    |
+| **Open**      | Something asked for is missing, not reached, or the AI is unsure of its own solution (then every KC of the task) | Stays                                              | Nothing extra                                                   |
 
 The other KCs of the same task keep their own verdicts. When the short question is answered, the KC goes on with the gap it had before.
 
@@ -249,16 +249,16 @@ Nothing is written in advance, so the help fits what the Student has done so far
 The Student types, or takes a photo. On a computer, a QR code opens the task on their phone, where they have to be signed in.
 
 1. **The AI writes down what it read.** The Student sees it next to their photo and can correct it, and then the answer is judged again.
-2. **It judges each step,** and code compares the final result where it can.
+2. **It lists the flaws of each step,** each as small, wrong or missing, before it writes the reason, and code compares the final result where it can.
 3. **The Student sees** what is right, the first mistake and why it is one, but not the solution. They can correct it once, and then the solution can be opened.
-4. **Code turns the steps into one verdict per KC.**
+4. **Code judges each step from its flaws and turns the steps into one verdict per KC.** No flaw is right, only small ones a slip, any wrong one wrong, otherwise a missing one open. When code finds every final result right, a wrong step becomes a slip; an open one stays open.
 
 **It judges like a fair examiner:**
 
-- The idea counts, not the wording. What would cost at most a small deduction in the exam is a slip.
-- Only what the task asked for can be missing.
-- Another correct way is right, and a follow-on mistake doesn't count.
-- If it hesitates between two verdicts, it takes the milder one.
+- The idea counts, not the wording.
+- Only what the task asked for can be missing, and something asked for that is missing is never small.
+- Another correct way is right, and a follow-on mistake is no flaw.
+- In doubt between small and wrong, it takes small.
 
 The button "That's not right" takes a verdict out of the count.
 

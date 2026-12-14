@@ -51,15 +51,3 @@ export function taskResult(
   if (good === steps.length) return "right";
   return good === 0 ? "wrong" : "partly";
 }
-
-/**
- * The judgement that counts for a task whose two solutions still differ:
- * the AI may be wrong about it, so a step it judged wrong stays open.
- */
-export function unsureJudgement(
-  judgement: readonly JudgedStep[],
-): JudgedStep[] {
-  return judgement.map((line) =>
-    line.judgement === "wrong" ? { ...line, judgement: "open" } : line,
-  );
-}

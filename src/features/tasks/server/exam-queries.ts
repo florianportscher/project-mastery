@@ -164,6 +164,14 @@ const judgementSchema = z.array(
     kcId: z.string(),
     judgement: z.enum(["right", "slip", "wrong", "open"]),
     reason: z.string(),
+    flaws: z
+      .array(
+        z.object({
+          kind: z.enum(["small", "wrong", "missing"]),
+          what: z.string(),
+        }),
+      )
+      .optional(),
   }),
 );
 

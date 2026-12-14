@@ -1,9 +1,29 @@
 /**
- * From the judgement of each step to one verdict per KC, in code.
- * The `feedback` call judges the steps; these functions decide what counts.
+ * From the flaws of each step to one verdict per KC, in code.
+ * The `feedback` call lists the flaws of each step; these functions decide
+ * what counts.
  */
 
 export type StepJudgement = "right" | "slip" | "wrong" | "open";
+
+/**
+ * A flaw the `feedback` call found in a step: `small` is a typo, a small
+ * calculation error or a minor fact left out; `wrong` a wrong idea,
+ * direction or sign, or a needed part of the calculation left out;
+ * `missing` something the task asked for that isn't there, or a step the
+ * answer doesn't reach.
+ */
+export type Flaw = { kind: "small" | "wrong" | "missing"; what: string };
+
+/**
+ * A step's judgement from its flaws: right without any, a slip with only
+ * small ones, wrong with any wrong one, else open.
+ */
+export function judgementOf(flaws: readonly Flaw[]): StepJudgement {
+  if (flaws.some((flaw) => flaw.kind === "wrong")) return "wrong";
+  if (flaws.some((flaw) => flaw.kind === "missing")) return "open";
+  return flaws.length > 0 ? "slip" : "right";
+}
 
 /**
  * A step of a task's solution: its KC, what an answer must show and the
@@ -25,6 +45,8 @@ export type JudgedStep = {
   kcId: string;
   judgement: StepJudgement;
   reason: string;
+  /** What the judgement follows from; absent on judgements stored before. */
+  flaws?: Flaw[];
 };
 
 type KcVerdict = "right" | "slip" | "with_help" | "wrong" | "open";
@@ -43,7 +65,7 @@ const MISTAKE_LENGTH = 500;
 /**
  * When code found every final answer right, the steps that lead to it can't
  * be wrong: a step the call judged wrong becomes a slip, named but counted
- * as right.
+ * as right. An open step stays open: what is missing stays missing.
  */
 export function liftWhenFinalRight(
   judgement: readonly JudgedStep[],
@@ -95,6 +117,14 @@ function stepOutcome(
   };
 }
 
+type VerdictInput = {
+  kcIds: readonly string[];
+  steps: readonly TaskStep[];
+  first: readonly JudgedStep[] | null;
+  corrected: readonly JudgedStep[] | null;
+  givenAway: ReadonlySet<number>;
+};
+
 /**
  * One verdict per KC of a task: the worst of its steps after the
  * correction. Right or slip only after a correction, after a hint for that
@@ -102,15 +132,24 @@ function stepOutcome(
  * wrong, and a KC without a judged step is open. A Prerequisite the last
  * judgement found used correctly on the way is right, unless the task
  * tests it itself. `givenAway` holds the indexes of the steps help gave
- * away; without any judgement, the task was never handed in.
+ * away; without any judgement, the task was never handed in. When the AI
+ * is unsure of the task's solution, every KC is open, right ones too: its
+ * judgement can't raise a level.
  */
-export function kcVerdicts(input: {
-  kcIds: readonly string[];
-  steps: readonly TaskStep[];
-  first: readonly JudgedStep[] | null;
-  corrected: readonly JudgedStep[] | null;
-  givenAway: ReadonlySet<number>;
-}): KcResult[] {
+export function kcVerdicts(
+  input: VerdictInput & { unsure?: boolean },
+): KcResult[] {
+  const results = judgedVerdicts(input);
+  return input.unsure
+    ? results.map((r): KcResult => ({
+        kcId: r.kcId,
+        verdict: "open",
+        mistake: null,
+      }))
+    : results;
+}
+
+function judgedVerdicts(input: VerdictInput): KcResult[] {
   const { kcIds, steps, first, corrected, givenAway } = input;
   const outcomes = steps.map((step, i) => ({
     kcId: step.kcId,

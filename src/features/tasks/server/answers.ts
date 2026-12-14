@@ -8,6 +8,7 @@ import {
   type Photo,
 } from "@/features/tasks/ai/feedback";
 import {
+  judgementOf,
   liftWhenFinalRight,
   needsCorrection,
   type JudgedStep,
@@ -132,8 +133,12 @@ export async function judge(
           {
             step: i,
             kcId: step.kcId,
-            judgement: line.judgement,
+            judgement: judgementOf(line.flaws),
             reason: line.reason.trim(),
+            flaws: line.flaws.map((flaw) => ({
+              kind: flaw.kind,
+              what: flaw.what.trim(),
+            })),
           },
         ]
       : [];
