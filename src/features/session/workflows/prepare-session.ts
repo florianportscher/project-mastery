@@ -14,7 +14,7 @@ const MOST_FILLS = 8;
 
 /**
  * Prepares what the open session of a Course needs for its next steps
- * (#628): its quick questions, its chapter, the chapter's tasks or the tasks
+ *: its quick questions, its chapter, the chapter's tasks or the tasks
  * from earlier days, one need after the other, until nothing is missing.
  * It only fills gaps, so a run with nothing to do makes no call. A need
  * still missing after two tries fails the preparation, and the page offers

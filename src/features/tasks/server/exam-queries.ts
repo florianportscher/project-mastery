@@ -10,7 +10,7 @@ import type { JudgedStep, TaskStep } from "@/features/tasks/domain/verdicts";
 import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
 
-/** What the Mock exam pages (#630) read, on the Student's session client. */
+/** What the Mock exam pages read, on the Student's session client. */
 
 type MockExamChoice = {
   id: string;

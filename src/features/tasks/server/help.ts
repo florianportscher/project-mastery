@@ -13,7 +13,7 @@ import { meteredStream } from "@/features/usage/server";
 import type { Supabase } from "@/lib/supabase/types";
 
 /**
- * Help while solving a task (#627): hints and side questions with the `help`
+ * Help while solving a task: hints and side questions with the `help`
  * call, which keeps to the Daily limit, and the solution, which is never
  * refused. The steps they give away count as With help.
  */
@@ -34,7 +34,7 @@ export async function showSolution(
   day: string,
 ): Promise<{ solution: string } | null> {
   const task = await loadTask(supabase, taskId);
-  if (!task) return null;
+  if (!task || task.examRunId) return null;
   const answer = await ensureAnswer(supabase, task);
   const last = answer.corrected ?? answer.judgement ?? [];
   const solved = (i: number) =>
@@ -69,7 +69,8 @@ export async function askForHelp(
   request: { question: string | null; answer: string },
 ): Promise<HelpOutcome> {
   const task = await loadTask(supabase, taskId);
-  if (!task) return { kind: "closed" };
+  // A Mock exam gives no help.
+  if (!task || task.examRunId) return { kind: "closed" };
   const answer = await ensureAnswer(supabase, task);
   const context = await loadContext(supabase, task);
   const question = request.question?.trim() || null;

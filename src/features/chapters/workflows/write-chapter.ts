@@ -10,7 +10,7 @@ import {
 const MAX_FIX_RUNS = 3;
 
 /**
- * Writes a chapter, checks it once and fixes it once (#626): `chapter`
+ * Writes a chapter, checks it once and fixes it once: `chapter`
  * writes the text while the page shows it, `check` and the form check find
  * mistakes, and `fix` corrects the paragraphs they name. Nothing wrong
  * skips the fix. With a `wish`, it writes the whole chapter again, shorter

@@ -1,5 +1,5 @@
 /**
- * From the judgement of each step to one verdict per KC (#627), in code.
+ * From the judgement of each step to one verdict per KC, in code.
  * The `feedback` call judges the steps; these functions decide what counts.
  */
 

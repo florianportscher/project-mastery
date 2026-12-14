@@ -1,6 +1,7 @@
 import "server-only";
 import { start } from "workflow/api";
 import { takesAnswers } from "@/features/tasks/domain/exam";
+import { schedulePhotoExpiry } from "@/features/tasks/server/photo-expiry";
 import {
   deleteJudgedPhotos,
   judgeExamAnswer,
@@ -19,7 +20,7 @@ import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
 
 /**
- * What the Student does with a Mock exam (#630), on their session client:
+ * What the Student does with a Mock exam, on their session client:
  * prepare one, start it, save answers while the clock runs, hand it in, and
  * try a failed feedback again. Row Level Security keeps it to their own.
  */
@@ -95,8 +96,13 @@ export async function startMockExam(
   try {
     await start(runExamClock, [runId]);
   } catch (error) {
-    // The page still hands it in at zero.
+    // Without its clock the run would never be handed in once the page closes.
     console.error("Starting the Mock exam's clock failed:", error);
+    await supabase
+      .from("exam_runs")
+      .update({ started_at: null, started_on: null })
+      .eq("id", runId);
+    return false;
   }
   return true;
 }
@@ -139,6 +145,9 @@ export async function saveExamAnswer(
     text: request.text,
     photos: request.photos,
   });
+  // Saved again on every change: one deletion per answer is enough.
+  if (answer.photos.length === 0)
+    await schedulePhotoExpiry(answer.id, request.photos);
   return true;
 }
 

@@ -12,7 +12,7 @@ import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
 
 /**
- * The feedback on a handed-in Mock exam (#630), on the admin client in its
+ * The feedback on a handed-in Mock exam, on the admin client in its
  * workflow or on the Student's session client for Try again. Each answered
  * task gets one `feedback` call past the Daily limit, no correction and no
  * help: its verdicts count at once.

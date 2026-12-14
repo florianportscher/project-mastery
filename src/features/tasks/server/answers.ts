@@ -1,5 +1,6 @@
 import "server-only";
 import { checkEachAnswer } from "@/features/knowledge-map/server";
+import { schedulePhotoExpiry } from "@/features/tasks/server/photo-expiry";
 import {
   feedbackSchema,
   feedbackSettings,
@@ -13,6 +14,7 @@ import {
 } from "@/features/tasks/domain/verdicts";
 import {
   callScope,
+  claimJudgement,
   ensureAnswer,
   loadContext,
   loadTask,
@@ -27,7 +29,7 @@ import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
 
 /**
- * Handing in an answer (#627): the `feedback` call on what the Student
+ * Handing in an answer: the `feedback` call on what the Student
  * typed or photographed, one correction, and one verdict per KC once the
  * answer is settled. Feedback ignores the Daily limit, since the answer is
  * already handed in.
@@ -165,20 +167,23 @@ export async function handInAnswer(
   request: { text: string | null; photos: string[]; day: string },
 ): Promise<JudgeOutcome> {
   const task = await loadTask(supabase, taskId);
-  if (!task || task.answer?.judgement || task.answer?.settled)
+  if (!task || task.examRunId || task.answer?.judgement || task.answer?.settled)
     return { kind: "closed" };
   const answer = await ensureAnswer(supabase, task);
   await updateAnswer(supabase, answer.id, {
     text: request.text,
     photos: request.photos,
   });
+  await schedulePhotoExpiry(answer.id, request.photos);
   const judged = await judge(supabase, task, { ...request, earlier: null });
   if (!judged) return { kind: "failed" };
   if (!judged.readable) return { kind: "unreadable" };
-  await updateAnswer(supabase, answer.id, {
+  const won = await claimJudgement(supabase, answer.id, "judgement", {
     read: judged.read,
     judgement: judged.judgement,
   });
+  // Another request judged it first.
+  if (!won) return { kind: "closed" };
   if (needsCorrection(task.steps, judged.judgement)) {
     return { kind: "judged", settled: false };
   }
@@ -206,7 +211,13 @@ export async function correctAnswer(
 ): Promise<JudgeOutcome> {
   const task = await loadTask(supabase, taskId);
   const answer = task?.answer;
-  if (!task || !answer?.judgement || answer.corrected || answer.settled)
+  if (
+    !task ||
+    task.examRunId ||
+    !answer?.judgement ||
+    answer.corrected ||
+    answer.settled
+  )
     return { kind: "closed" };
   const judged = await judge(supabase, task, {
     ...request,
@@ -216,11 +227,14 @@ export async function correctAnswer(
   if (!judged.readable) return { kind: "unreadable" };
   const correction =
     [request.text?.trim(), judged.read].filter(Boolean).join("\n\n") || null;
-  await updateAnswer(supabase, answer.id, {
+  const won = await claimJudgement(supabase, answer.id, "corrected_judgement", {
     photos: [...answer.photos, ...request.photos],
     correction,
     corrected_judgement: judged.judgement,
   });
+  // Another request corrected it first.
+  if (!won) return { kind: "closed" };
+  await schedulePhotoExpiry(answer.id, request.photos);
   await settle(
     supabase,
     task,
@@ -242,7 +256,7 @@ export async function judgeReadAgain(
 ): Promise<JudgeOutcome> {
   const task = await loadTask(supabase, taskId);
   const answer = task?.answer;
-  if (!task || !answer?.judgement || !request.read.trim())
+  if (!task || task.examRunId || !answer?.judgement || !request.read.trim())
     return { kind: "closed" };
   const correcting = answer.corrected !== null;
   const judged = await judge(supabase, task, {
@@ -294,7 +308,7 @@ export async function settleAnswer(
   day: string,
 ): Promise<void> {
   const task = await loadTask(supabase, taskId);
-  if (!task?.answer || task.answer.settled) return;
+  if (!task?.answer || task.examRunId || task.answer.settled) return;
   if (!task.answer.judgement && task.answer.help.length === 0) return;
   await settle(supabase, task, task.answer, day);
 }

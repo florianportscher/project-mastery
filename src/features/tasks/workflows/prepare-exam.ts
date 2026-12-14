@@ -13,7 +13,7 @@ import {
 const BATCH = 4;
 
 /**
- * Prepares a Mock exam (#630): one task per Exercise of the old exam, in
+ * Prepares a Mock exam: one task per Exercise of the old exam, in
  * printed order. `tasks` drafts the steps of each, and `solve` works out
  * the ones whose solution isn't printed; if the two final answers differ,
  * both run once more. An Exercise whose solutions still differ, or whose

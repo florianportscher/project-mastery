@@ -28,7 +28,7 @@ import type { Json } from "@/lib/supabase/database.types";
 import type { Supabase } from "@/lib/supabase/types";
 
 /**
- * The Student's graph of a Course (#629): reading it as the page shows it,
+ * The Student's graph of a Course: reading it as the page shows it,
  * saving it as a whole with a version number, and Compare, which runs the
  * `graph` call on what is new since the last comparison. Each runs on the
  * Student's session client.

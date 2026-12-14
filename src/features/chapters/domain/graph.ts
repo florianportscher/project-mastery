@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * The Student's concept graph of a Course (#629): a box for each KC they
+ * The Student's concept graph of a Course: a box for each KC they
  * placed, named groups, arrows with what they mean, and the last comparison
  * with the Materials. It is read and written as a whole. The AI never edits
  * it: a comparison only marks what it looked at.

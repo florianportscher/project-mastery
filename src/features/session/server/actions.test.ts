@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { fakeSupabase, type FakeRow } from "@/lib/supabase/testing";
 
 /**
- * Starting with something of one's own (#628): the reply to a question, a
+ * Starting with something of one's own: the reply to a question, a
  * chapter about it, and a photo of an exercise that opens as a task. The
  * `own-start`, `ask` and chapter calls are stubbed.
  */

@@ -173,12 +173,13 @@ function AnswerField({
     const save = async () => {
       pending.current = null;
       savedKey.current = key;
+      const [saved, savedPaths] = JSON.parse(key) as [string, string[]];
       const result = await saveAnswer({
         courseId,
         runId,
         taskId: task.id,
-        text,
-        photos: paths,
+        text: saved,
+        photos: savedPaths,
       });
       setStatus(result.ok ? "Saved" : result.message);
       if (!result.ok) router.refresh();
@@ -186,9 +187,7 @@ function AnswerField({
     pending.current = save;
     const timer = setTimeout(() => void save(), SAVE_MS);
     return () => clearTimeout(timer);
-    // `paths` and `key` change together.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, courseId, runId, task.id, router]);
 
   useEffect(() => {
     register(async () => {

@@ -153,7 +153,7 @@ describe("searchSources", () => {
   });
 });
 
-describe("a Reserved exam and its Mock exam (#630)", () => {
+describe("a Reserved exam and its Mock exam", () => {
   const run = (handedIn: string | null): FakeRow => ({
     id: "run",
     course_id: COURSE,

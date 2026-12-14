@@ -7,7 +7,7 @@ import { fakeSupabase, type FakeRow } from "@/lib/supabase/testing";
 import { markAdminClient, type Supabase } from "@/lib/supabase/types";
 
 /**
- * A Mock exam (#630) in-process: prepared, sat, handed in and graded on the
+ * A Mock exam in-process: prepared, sat, handed in and graded on the
  * fake tables, with a mock `tutoring` model. `start` runs a workflow at
  * once; the clock's sleep waits until the test lets it go.
  */

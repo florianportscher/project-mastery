@@ -22,7 +22,7 @@ import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
 
 /**
- * Asking about a chapter and improving it (#626): the `ask` call answers
+ * Asking about a chapter and improving it: the `ask` call answers
  * and swaps only the paragraphs it returns, Shorter and More detail of the
  * whole chapter write it again, and Undo swaps the text with the one before.
  * Only the last change is kept. Each runs on the Student's session client,

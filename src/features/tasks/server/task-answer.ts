@@ -9,12 +9,13 @@ import {
   type TaskStep,
 } from "@/features/tasks/domain/verdicts";
 import type { Json } from "@/lib/supabase/database.types";
+import { UNIQUE_VIOLATION } from "@/lib/supabase/error-codes";
 import { failed } from "@/lib/supabase/failed";
 import { isAdminClient, type Supabase } from "@/lib/supabase/types";
 
 /**
  * A task of the Student with its answer, as the answering functions read
- * and store it (#627). Everything runs on the Student's session client, so
+ * and store it. Everything runs on the Student's session client, so
  * Row Level Security keeps it to their own tasks. An answer is settled once
  * its verdicts are in `results`.
  */
@@ -150,19 +151,34 @@ export async function ensureAnswer(
     .insert({ course_id: task.courseId, task_id: task.id })
     .select("id")
     .single();
+  if (error?.code === UNIQUE_VIOLATION) {
+    // Another request made it first: both share it.
+    const there = await supabase
+      .from("answers")
+      .select("id")
+      .eq("task_id", task.id)
+      .single();
+    if (there.error) failed("Loading the answer", there.error);
+    return { ...EMPTY_ANSWER, id: there.data.id };
+  }
   if (error) failed("Storing the answer", error);
   return {
+    ...EMPTY_ANSWER,
     id: data.id,
-    text: null,
-    photos: [],
-    read: null,
-    help: [],
-    judgement: null,
-    correction: null,
-    corrected: null,
-    settled: false,
   };
 }
+
+const EMPTY_ANSWER: AnswerRow = {
+  id: "",
+  text: null,
+  photos: [],
+  read: null,
+  help: [],
+  judgement: null,
+  correction: null,
+  corrected: null,
+  settled: false,
+};
 
 export async function updateAnswer(
   supabase: Supabase,
@@ -182,6 +198,26 @@ export async function updateAnswer(
     .update(fields)
     .eq("id", answerId);
   if (error) failed("Storing the answer", error);
+}
+
+/**
+ * Stores a judgement only if the answer has none in `column` yet; of two
+ * requests at once, one wins. False for the other, which stores nothing.
+ */
+export async function claimJudgement(
+  supabase: Supabase,
+  answerId: string,
+  column: "judgement" | "corrected_judgement",
+  fields: Parameters<typeof updateAnswer>[2],
+): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("answers")
+    .update(fields)
+    .eq("id", answerId)
+    .is(column, null)
+    .select("id");
+  if (error) failed("Storing the answer", error);
+  return data.length > 0;
 }
 
 export const callScope = (task: TaskRow, traceName: string) => ({

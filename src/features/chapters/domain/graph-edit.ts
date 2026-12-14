@@ -1,7 +1,7 @@
 import type { GraphEdit } from "@/features/chapters/domain/graph";
 
 /**
- * What the Student does in the graph editor (#629), as pure steps on the
+ * What the Student does in the graph editor, as pure steps on the
  * graph they see: each returns the new graph and leaves the old one alone.
  * A box in a group has its position relative to the group.
  */

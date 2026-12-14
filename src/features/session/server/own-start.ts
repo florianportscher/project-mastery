@@ -7,7 +7,7 @@ import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
 
 /**
- * A session that starts with the Student's own question or exercise (#628),
+ * A session that starts with the Student's own question or exercise,
  * on their session client.
  */
 

@@ -1,7 +1,7 @@
 import type { JudgedStep, TaskStep } from "@/features/tasks/domain/verdicts";
 
 /**
- * The rules of a Mock exam (#630) in code: its clock, whether an exam is
+ * The rules of a Mock exam in code: its clock, whether an exam is
  * still unseen, and the result of each task.
  */
 

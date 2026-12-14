@@ -12,7 +12,7 @@ import { failed } from "@/lib/supabase/failed";
 import type { AdminSupabase } from "@/lib/supabase/types";
 
 /**
- * The steps of a Mock exam's workflows (#630): its tasks prepared from the
+ * The steps of a Mock exam's workflows: its tasks prepared from the
  * exam's Exercises, the hand-in by the clock, and the feedback.
  */
 

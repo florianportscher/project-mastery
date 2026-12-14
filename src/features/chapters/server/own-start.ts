@@ -16,7 +16,7 @@ import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
 
 /**
- * Starting with something of their own (#628): the `own-start` call answers
+ * Starting with something of their own: the `own-start` call answers
  * the Student's question from the passages a search finds in their
  * Materials, or reads an exercise from their photo, and names the KCs it
  * is about. Runs on the Student's session client while they wait; nothing

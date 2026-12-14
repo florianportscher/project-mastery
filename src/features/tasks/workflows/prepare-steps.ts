@@ -53,7 +53,7 @@ export type PrepareRequest = {
   sessionId: string;
   /** Up to four groups of KCs, one task each: a chapter's KCs or a mixed group. */
   groups: string[][];
-  /** The groups come from earlier days (#628). */
+  /** The groups come from earlier days. */
   earlier?: boolean;
   /** An own task of the session, stored as sent, whose steps are still missing. */
   ownTaskId?: string;

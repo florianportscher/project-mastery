@@ -25,7 +25,7 @@ export async function loadSession(
   return data;
 }
 
-/** Who tasks are prepared for: a session, or a Mock exam (#630). */
+/** Who tasks are prepared for: a session, or a Mock exam. */
 export type Holder = { sessionId: string } | { examRunId: string };
 
 type HolderRow = {

@@ -192,6 +192,44 @@ describe("answering a task", () => {
     ]);
   });
 
+  test("two hand-ins at once store one verdict per KC", async () => {
+    const right = feedback([
+      ["right", "Good."],
+      ["right", "Good."],
+    ]);
+    useAnswers([right, right]);
+    // The unique index makes both requests share one answer.
+    db.tables.answers.push({
+      id: "ans-1",
+      course_id: COURSE,
+      task_id: TASK,
+      owner: STUDENT,
+      text: null,
+      photos: [],
+      read: null,
+      help: [],
+      judgement: null,
+      correction: null,
+      corrected_judgement: null,
+      created_at: "2026-12-13T08:00:00Z",
+    });
+    const request = { text: "x = 3", photos: [], day: DAY };
+    const outcomes = await Promise.all([
+      handInAnswer(client(), TASK, request),
+      handInAnswer(client(), TASK, request),
+    ]);
+    expect(outcomes.map((o) => o.kind).sort()).toEqual(["closed", "judged"]);
+    expect(db.tables.results).toHaveLength(2);
+  });
+
+  test("a Mock exam task takes no hand-in through the session", async () => {
+    db.tables.tasks[0]!.exam_run_id = "run-1";
+    expect(
+      await handInAnswer(client(), TASK, { text: "x", photos: [], day: DAY }),
+    ).toEqual({ kind: "closed" });
+    expect(await showSolution(client(), TASK, DAY)).toBeNull();
+  });
+
   test("an unreadable photo gives no judgement", async () => {
     const path = `${STUDENT}/${COURSE}/photo-1.jpg`;
     db.files.seed("course-files", path, {

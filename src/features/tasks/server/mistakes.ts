@@ -7,7 +7,7 @@ import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
 
 /**
- * After a wrong verdict (#627), the passage of its chapter is improved.
+ * After a wrong verdict, the passage of its chapter is improved.
  */
 
 /** Leave this many calls a minute free for what a Student waits for. */

@@ -9,7 +9,7 @@ import {
 } from "@/features/tasks/workflows/exam-steps";
 
 /**
- * The clock of a started Mock exam (#630): it sleeps until a minute after
+ * The clock of a started Mock exam: it sleeps until a minute after
  * zero and hands in what is stored, unless the Student did. Only the hand-in
  * that wins starts the feedback, so it counts once.
  */

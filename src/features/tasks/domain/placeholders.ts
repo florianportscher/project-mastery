@@ -1,5 +1,5 @@
 /**
- * The numbers of a task the AI writes (#183, #627): its statement, steps and solution name
+ * The numbers of a task the AI writes (#183): its statement, steps and solution name
  * every number as a `{{variable}}` of its program, and code fills each in
  * from the program's values, so no number comes from the model's arithmetic.
  */

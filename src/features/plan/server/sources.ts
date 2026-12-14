@@ -71,7 +71,7 @@ const storedPicturesSchema = z
   .catch(null);
 
 /**
- * The unseen exams of a Course (#630): Reserved exams without a handed-in
+ * The unseen exams of a Course: Reserved exams without a handed-in
  * Mock exam. Once one is handed in, it is read like any old exam.
  */
 async function loadHiddenExamIds(

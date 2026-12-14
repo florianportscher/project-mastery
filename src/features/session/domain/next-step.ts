@@ -13,7 +13,7 @@ import {
 } from "@/features/plan";
 
 /**
- * What comes next in a session (#628), calculated from what is stored on
+ * What comes next in a session, calculated from what is stored on
  * every read: quick questions, up to five tasks from earlier days, the
  * chapter, its tasks, the end. On a later day the tasks due by then come
  * first. Nothing about the position is stored.

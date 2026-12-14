@@ -14,13 +14,13 @@ import {
 const MOST_ROUNDS = 3;
 
 /**
- * Prepares up to four tasks of a session (#627): picks a real Exercise or a
+ * Prepares up to four tasks of a session: picks a real Exercise or a
  * new task for each group of KCs, drafts all of them with one `tasks`
  * call, and has `solve` work out each one whose solution isn't printed
  * without seeing it. Code compares the two final answers. If they differ,
  * both calls run once more; if they still differ, a new task is dropped and
  * an Exercise waits while the next one that fits is used. The Student's own
- * exercise (#628) is kept with its second draft. A group an open task of
+ * exercise is kept with its second draft. A group an open task of
  * the session already covers is skipped, so preparing again makes no call.
  * A failed `tasks` call or the Daily limit ends it; what was stored stays.
  * False when it ended so.
