@@ -4,6 +4,7 @@ import "server-only";
 export { getKcLevels, getPlan } from "./server/queries";
 // Every tutoring call reads the Materials and Exercises through this one.
 export {
+  loadExamSources,
   loadSources,
   searchSources,
   type CourseSources,

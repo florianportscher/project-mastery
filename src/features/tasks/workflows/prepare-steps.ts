@@ -1,5 +1,4 @@
 import "server-only";
-import { RetryableError } from "workflow";
 import { loadCourseLanguage } from "@/features/ingestion/server";
 import {
   checkEachAnswer,
@@ -36,7 +35,13 @@ import {
 import { paceCall } from "@/lib/ai/pacing";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { failed } from "@/lib/supabase/failed";
-import type { AdminSupabase } from "@/lib/supabase/types";
+import {
+  call,
+  callScope,
+  loadHolder,
+  loadSession,
+  type Holder,
+} from "@/features/tasks/workflows/prepare-holder";
 
 /** Calls a Student doesn't wait for leave this many of each minute free. */
 const LEFT_FREE = 2;
@@ -91,49 +96,6 @@ export type Draft =
       untestable: string | null;
     }
   | { ok: false; error: string };
-
-type Session = {
-  id: string;
-  owner: string;
-  course_id: string;
-  started_on: string;
-};
-
-async function loadSession(
-  supabase: AdminSupabase,
-  sessionId: string,
-): Promise<Session> {
-  const { data, error } = await supabase
-    .from("sessions")
-    .select("id, owner, course_id, started_on")
-    .eq("id", sessionId)
-    .single();
-  if (error) failed("Loading the session", error);
-  return data;
-}
-
-const callScope = (session: Session, traceName: string) => ({
-  studentId: session.owner,
-  task: "tutoring" as const,
-  traceName,
-  metadata: { courseId: session.course_id, sessionId: session.id },
-});
-
-/**
- * A call's answer; null when it failed, timed out, gave no valid answer
- * or met the Daily limit. The rate limit's retry is the step's.
- */
-async function call<T>(name: string, run: () => Promise<T | null>) {
-  try {
-    return await run();
-  } catch (error) {
-    if (RetryableError.is(error)) throw error;
-    console.warn(
-      `The ${name} call failed: ${error instanceof Error ? error.message : String(error)}`,
-    );
-    return null;
-  }
-}
 
 /**
  * A job for each group that no open task of the session covers yet, with
@@ -240,20 +202,22 @@ chooseJobs.maxRetries = RATE_LIMITED_STEP_RETRIES;
  * a job the call left out, or whose program failed, gets an error.
  */
 export async function draftTasks(
-  sessionId: string,
+  holder: Holder,
   jobs: readonly Job[],
 ): Promise<Draft[] | null> {
   "use step";
   const supabase = createAdminClient();
-  const session = await loadSession(supabase, sessionId);
+  const session = await loadHolder(supabase, holder);
   const allKcIds = [...new Set(jobs.flatMap((job) => job.kcIds))];
   const [sources, language, kcRows, earlier] = await Promise.all([
-    loadSources(supabase, session.course_id, allKcIds),
-    loadCourseLanguage(supabase, session.course_id),
+    loadSources(supabase, session.courseId, allKcIds, {
+      mockExamId: session.mockExamId,
+    }),
+    loadCourseLanguage(supabase, session.courseId),
     supabase
       .from("kcs")
       .select("id, name, description")
-      .eq("course_id", session.course_id)
+      .eq("course_id", session.courseId)
       .in("id", allKcIds),
     Promise.all(jobs.map((job) => earlierTasks(supabase, job.kcIds))),
   ]);
@@ -434,13 +398,13 @@ export type Compared = { agreed: true } | { agreed: false; problem: string };
  * code can't compare is not.
  */
 export async function solveDraft(
-  sessionId: string,
+  holder: Holder,
   draft: Extract<Draft, { ok: true }>,
 ): Promise<Compared> {
   "use step";
   const supabase = createAdminClient();
-  const session = await loadSession(supabase, sessionId);
-  const language = await loadCourseLanguage(supabase, session.course_id);
+  const session = await loadHolder(supabase, holder);
+  const language = await loadCourseLanguage(supabase, session.courseId);
   const keys = draft.finalAnswers;
 
   await paceCall(LEFT_FREE);

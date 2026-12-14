@@ -10,7 +10,7 @@ import {
 } from "@/features/tasks/domain/verdicts";
 import type { Json } from "@/lib/supabase/database.types";
 import { failed } from "@/lib/supabase/failed";
-import type { Supabase } from "@/lib/supabase/types";
+import { isAdminClient, type Supabase } from "@/lib/supabase/types";
 
 /**
  * A task of the Student with its answer, as the answering functions read
@@ -66,6 +66,10 @@ export type TaskRow = {
   owner: string;
   courseId: string;
   sessionId: string | null;
+  /** The Mock exam it belongs to; null for a session's task. */
+  examRunId: string | null;
+  /** Why the AI is unsure of its solution; null when it is sure. */
+  unsure: string | null;
   statement: string;
   pictures: string[];
   steps: TaskStep[];
@@ -85,7 +89,7 @@ export async function loadTask(
   const { data, error } = await supabase
     .from("tasks")
     .select(
-      "id, owner, course_id, session_id, kind, statement, pictures, steps, solution, final_answers, task_kcs(kc_id), answers(id, text, photos, read, help, judgement, correction, corrected_judgement, created_at)",
+      "id, owner, course_id, session_id, exam_run_id, unsure, kind, statement, pictures, steps, solution, final_answers, task_kcs(kc_id), answers(id, text, photos, read, help, judgement, correction, corrected_judgement, created_at)",
     )
     .eq("id", taskId)
     .maybeSingle();
@@ -123,6 +127,8 @@ export async function loadTask(
     owner: data.owner,
     courseId: data.course_id,
     sessionId: data.session_id,
+    examRunId: data.exam_run_id,
+    unsure: data.unsure,
     statement: data.statement,
     pictures: z.array(z.string()).parse(asList(data.pictures)),
     steps: stepsSchema.parse(asList(data.steps)),
@@ -186,6 +192,7 @@ export const callScope = (task: TaskRow, traceName: string) => ({
     courseId: task.courseId,
     taskId: task.id,
     ...(task.sessionId ? { sessionId: task.sessionId } : {}),
+    ...(task.examRunId ? { examRunId: task.examRunId } : {}),
   },
 });
 
@@ -231,7 +238,10 @@ export async function loadContext(supabase: Supabase, task: TaskRow) {
   };
 }
 
-/** Stores one verdict per KC of a settled answer, on the Student's day. */
+/**
+ * Stores one verdict per KC of a settled answer, on the Student's day. The
+ * admin client names the owner, which the session client's default sets.
+ */
 export async function settle(
   supabase: Supabase,
   task: TaskRow,
@@ -248,6 +258,7 @@ export async function settle(
   });
   const { error } = await supabase.from("results").insert(
     verdicts.map((v) => ({
+      ...(isAdminClient(supabase) ? { owner: task.owner } : {}),
       course_id: task.courseId,
       answer_id: answer.id,
       kc_id: v.kcId,

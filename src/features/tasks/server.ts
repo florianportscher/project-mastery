@@ -7,3 +7,12 @@ export { writeQuickQuestions } from "./server/quick-questions";
 export { askForHelp } from "./server/help";
 export { correctAnswer, handInAnswer } from "./server/answers";
 export { prepareTasks } from "./workflows/prepare-tasks";
+// The Mock exam (#630): preparing, sitting, handing in and its feedback.
+export {
+  handInMockExam,
+  prepareMockExam,
+  retryExamFeedback,
+  saveExamAnswer,
+  startMockExam,
+} from "./server/exam-runs";
+export { listMockExams, loadExamRun } from "./server/exam-queries";

@@ -10,7 +10,8 @@ vi.mock("@/features/usage/server", async (original) => ({
   meteredEmbed: async () => [[0.1, 0.2]],
 }));
 
-const { loadSources, searchSources } = await import("./sources");
+const { loadExamSources, loadSources, searchSources } =
+  await import("./sources");
 
 /**
  * The one reader of every tutoring call (#624, rule 4): what the Brief
@@ -45,9 +46,10 @@ const exercise = (id: string, examId: string | null, position: number) => ({
   position,
 });
 
-function db() {
+function db(examRuns: FakeRow[] = []) {
   return fakeSupabase({
     tables: {
+      exam_runs: examRuns,
       materials: [
         material("script", 0),
         material("excluded", 1),
@@ -148,5 +150,34 @@ describe("searchSources", () => {
       "Text of q-sheet.",
       "Text of q-old.",
     ]);
+  });
+});
+
+describe("a Reserved exam and its Mock exam (#630)", () => {
+  const run = (handedIn: string | null): FakeRow => ({
+    id: "run",
+    course_id: COURSE,
+    exam_id: "reserved",
+    handed_in_at: handedIn,
+  });
+  const ids = async (runs: FakeRow[]) =>
+    (await loadSources(db(runs), COURSE, ["kc"])).exercises.map((e) => e.id);
+
+  test("stays unseen while its run is not handed in, and is read like any old exam after", async () => {
+    expect(await ids([run(null)])).toEqual(["sheet", "old"]);
+    expect(await ids([run("2026-12-14T10:00:00Z")])).toEqual([
+      "sheet",
+      "old",
+      "reserved",
+    ]);
+  });
+
+  test("only the preparation of its Mock exam reads it while unseen", async () => {
+    const exam = await loadExamSources(db(), COURSE, "reserved");
+
+    expect(exam.exercises.map((e) => [e.id, e.statement])).toEqual([
+      ["reserved", "Text of q-reserved."],
+    ]);
+    expect(exam.pages.map((p) => p.text)).toEqual(["Page 3."]);
   });
 });

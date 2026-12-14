@@ -812,6 +812,74 @@ export type Database = {
           },
         ];
       };
+      exam_runs: {
+        Row: {
+          course_id: string;
+          created_at: string;
+          exam_id: string;
+          graded_at: string | null;
+          handed_in_at: string | null;
+          id: string;
+          minutes: number;
+          owner: string;
+          preparation_failed: boolean;
+          prepared_at: string | null;
+          started_at: string | null;
+          started_on: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          course_id: string;
+          created_at?: string;
+          exam_id: string;
+          graded_at?: string | null;
+          handed_in_at?: string | null;
+          id?: string;
+          minutes: number;
+          owner?: string;
+          preparation_failed?: boolean;
+          prepared_at?: string | null;
+          started_at?: string | null;
+          started_on?: string | null;
+        };
+        Update: {
+          course_id?: string;
+          created_at?: string;
+          exam_id?: string;
+          graded_at?: string | null;
+          handed_in_at?: string | null;
+          id?: string;
+          minutes?: number;
+          owner?: string;
+          preparation_failed?: boolean;
+          prepared_at?: string | null;
+          started_at?: string | null;
+          started_on?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "exam_runs_course_id_fkey";
+            columns: ["course_id"];
+            isOneToOne: false;
+            referencedRelation: "courses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "exam_runs_exam_id_fkey";
+            columns: ["exam_id"];
+            isOneToOne: false;
+            referencedRelation: "exams";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "exam_runs_owner_fkey";
+            columns: ["owner"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       exam_scopes: {
         Row: {
           course_id: string;
@@ -2419,6 +2487,7 @@ export type Database = {
           course_id: string;
           created_at: string;
           earlier: boolean;
+          exam_run_id: string | null;
           exercise_id: string | null;
           final_answers: Json | null;
           id: string;
@@ -2429,6 +2498,7 @@ export type Database = {
           solution: string | null;
           statement: string;
           steps: Json | null;
+          unsure: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -2437,6 +2507,7 @@ export type Database = {
           course_id: string;
           created_at?: string;
           earlier?: boolean;
+          exam_run_id?: string | null;
           exercise_id?: string | null;
           final_answers?: Json | null;
           id?: string;
@@ -2447,6 +2518,7 @@ export type Database = {
           solution?: string | null;
           statement: string;
           steps?: Json | null;
+          unsure?: string | null;
         };
         Update: {
           choices?: Json | null;
@@ -2454,6 +2526,7 @@ export type Database = {
           course_id?: string;
           created_at?: string;
           earlier?: boolean;
+          exam_run_id?: string | null;
           exercise_id?: string | null;
           final_answers?: Json | null;
           id?: string;
@@ -2464,6 +2537,7 @@ export type Database = {
           solution?: string | null;
           statement?: string;
           steps?: Json | null;
+          unsure?: string | null;
         };
         Relationships: [
           {
@@ -2471,6 +2545,13 @@ export type Database = {
             columns: ["course_id"];
             isOneToOne: false;
             referencedRelation: "courses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "tasks_exam_run_id_fkey";
+            columns: ["exam_run_id"];
+            isOneToOne: false;
+            referencedRelation: "exam_runs";
             referencedColumns: ["id"];
           },
           {

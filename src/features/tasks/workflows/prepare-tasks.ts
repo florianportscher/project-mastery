@@ -30,7 +30,7 @@ export async function prepareTasks(request: PrepareRequest): Promise<boolean> {
   const waiting: string[] = [];
   let jobs = await chooseJobs(request, waiting);
   for (let round = 0; round < MOST_ROUNDS && jobs.length > 0; round += 1) {
-    const drafts = await draftTasks(request.sessionId, jobs);
+    const drafts = await draftTasks({ sessionId: request.sessionId }, jobs);
     if (!drafts) return false;
     const next: Job[] = [];
     const rechoose: string[][] = [];
@@ -38,7 +38,10 @@ export async function prepareTasks(request: PrepareRequest): Promise<boolean> {
       const draft = drafts[index]!;
       let problem = draft.ok ? null : draft.error;
       if (draft.ok && draft.compare) {
-        const compared = await solveDraft(request.sessionId, draft);
+        const compared = await solveDraft(
+          { sessionId: request.sessionId },
+          draft,
+        );
         if (!compared.agreed) problem = compared.problem;
       }
       // The Student's own exercise can't be replaced: its second draft stays.

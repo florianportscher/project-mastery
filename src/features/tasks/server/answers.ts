@@ -72,7 +72,7 @@ const judgementText = (task: TaskRow, judgement: readonly JudgedStep[]) =>
  * lifted when code finds every final answer right, and the Prerequisites
  * used. Null when the call failed.
  */
-async function judge(
+export async function judge(
   supabase: Supabase,
   task: TaskRow,
   answer: {

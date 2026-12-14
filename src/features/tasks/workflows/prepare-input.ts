@@ -6,7 +6,10 @@ import type { AdminSupabase } from "@/lib/supabase/types";
 /** How many earlier tasks on the same KCs the `tasks` call sees. */
 const EARLIER_TASKS = 2;
 
-/** The last tasks on any of the KCs, newest first. */
+/**
+ * The last tasks on any of the KCs, newest first. Only a session's tasks count;
+ * Mock exam tasks are left out: an unseen exam reaches no other call (#624, rule 4).
+ */
 export async function earlierTasks(
   supabase: AdminSupabase,
   kcIds: readonly string[],
@@ -21,6 +24,7 @@ export async function earlierTasks(
     .select("statement")
     .in("id", [...new Set(links.data.map((link) => link.task_id))])
     .neq("kind", "quick")
+    .not("session_id", "is", null)
     .order("created_at", { ascending: false })
     .limit(EARLIER_TASKS);
   if (tasks.error) failed("Loading the earlier tasks", tasks.error);

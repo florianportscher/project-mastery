@@ -15,7 +15,7 @@ import type { Supabase } from "@/lib/supabase/types";
 /**
  * The one way every tutoring call reaches the Materials and Exercises
  * (#624, rule 4): it leaves out the Materials the Brief excludes and the
- * Exercises of Reserved exams.
+ * Exercises of unseen exams: Reserved ones without a handed-in Mock exam.
  */
 
 /** A Material a call may cite, by its short name for the call. */
@@ -71,24 +71,14 @@ const storedPicturesSchema = z
   .catch(null);
 
 /**
- * The Materials, pages and Exercises of `kcIds` in a Course, read on the
- * admin client or a Student's session client.
+ * The unseen exams of a Course (#630): Reserved exams without a handed-in
+ * Mock exam. Once one is handed in, it is read like any old exam.
  */
-export async function loadSources(
+async function loadHiddenExamIds(
   supabase: Supabase,
   courseId: string,
-  kcIds: readonly string[],
-): Promise<CourseSources> {
-  const [map, excludedIds, materialRows, reservedRows] = await Promise.all([
-    loadStoredMap(supabase, courseId),
-    loadExcludedMaterialIds(supabase, courseId),
-    supabase
-      .from("materials")
-      .select("id, name")
-      .eq("course_id", courseId)
-      .eq("parse_status", "parsed")
-      .order("position")
-      .order("id"),
+): Promise<Set<string>> {
+  const [reserved, handedIn] = await Promise.all([
     allRows("Loading the Reserved exams", (from, to) =>
       supabase
         .from("exams")
@@ -98,8 +88,68 @@ export async function loadSources(
         .order("id")
         .range(from, to),
     ),
+    allRows("Loading the handed-in Mock exams", (from, to) =>
+      supabase
+        .from("exam_runs")
+        .select("exam_id")
+        .eq("course_id", courseId)
+        .not("handed_in_at", "is", null)
+        .order("id")
+        .range(from, to),
+    ),
+  ]);
+  const seen = new Set(handedIn.map((run) => run.exam_id));
+  return new Set(reserved.map((e) => e.id).filter((id) => !seen.has(id)));
+}
+
+/**
+ * The Materials, pages and Exercises of `kcIds` in a Course, read on the
+ * admin client or a Student's session client.
+ */
+export async function loadSources(
+  supabase: Supabase,
+  courseId: string,
+  kcIds: readonly string[],
+  options: {
+    /** The exam of a Mock exam being prepared, read even while unseen. */
+    mockExamId?: string;
+  } = {},
+): Promise<CourseSources> {
+  return readSources(supabase, courseId, { kcIds, ...options });
+}
+
+/**
+ * The Exercises of one old exam in printed order, with the Materials and the
+ * pages of their KCs: only the preparation of its Mock exam asks for it
+ * (#624, rule 4), so an unseen exam is read too.
+ */
+export async function loadExamSources(
+  supabase: Supabase,
+  courseId: string,
+  examId: string,
+): Promise<CourseSources> {
+  return readSources(supabase, courseId, { examId, mockExamId: examId });
+}
+
+async function readSources(
+  supabase: Supabase,
+  courseId: string,
+  scope: { kcIds?: readonly string[]; examId?: string; mockExamId?: string },
+): Promise<CourseSources> {
+  const [map, excludedIds, materialRows, hidden] = await Promise.all([
+    loadStoredMap(supabase, courseId),
+    loadExcludedMaterialIds(supabase, courseId),
+    supabase
+      .from("materials")
+      .select("id, name")
+      .eq("course_id", courseId)
+      .eq("parse_status", "parsed")
+      .order("position")
+      .order("id"),
+    loadHiddenExamIds(supabase, courseId),
   ]);
   if (materialRows.error) failed("Loading the Materials", materialRows.error);
+  if (scope.mockExamId) hidden.delete(scope.mockExamId);
   const excluded = new Set(excludedIds);
   const materials = materialRows.data
     .filter((material) => !excluded.has(material.id))
@@ -109,13 +159,18 @@ export async function loadSources(
       name: material.name,
     }));
   const allowed = new Set(materials.map((material) => material.id));
-  const reserved = new Set(reservedRows.map((exam) => exam.id));
-  const wanted = new Set(kcIds);
+  const wanted = new Set(
+    scope.kcIds ??
+      map.exercises
+        .filter((exercise) => exercise.examId === scope.examId)
+        .flatMap((exercise) => exercise.kcs),
+  );
 
-  const exercises = map.exercises.filter(
-    (exercise) =>
-      exercise.kcs.some((kc) => wanted.has(kc)) &&
-      !reserved.has(exercise.examId ?? ""),
+  const exercises = map.exercises.filter((exercise) =>
+    scope.examId
+      ? exercise.examId === scope.examId
+      : exercise.kcs.some((kc) => wanted.has(kc)) &&
+        !hidden.has(exercise.examId ?? ""),
   );
   const chunks = await loadChunkSources(supabase, [
     ...map.kcs.filter((kc) => wanted.has(kc.id)).flatMap((kc) => kc.sources),
@@ -212,7 +267,7 @@ export async function searchSources(
   courseId: string,
   query: string,
 ): Promise<{ materials: SourceMaterial[]; passages: FoundPassage[] }> {
-  const [map, excludedIds, materialRows, reservedRows] = await Promise.all([
+  const [map, excludedIds, materialRows, hidden] = await Promise.all([
     loadStoredMap(supabase, courseId),
     loadExcludedMaterialIds(supabase, courseId),
     supabase
@@ -222,15 +277,9 @@ export async function searchSources(
       .eq("parse_status", "parsed")
       .order("position")
       .order("id"),
-    supabase
-      .from("exams")
-      .select("id")
-      .eq("course_id", courseId)
-      .eq("reserved", true),
+    loadHiddenExamIds(supabase, courseId),
   ]);
   if (materialRows.error) failed("Loading the Materials", materialRows.error);
-  if (reservedRows.error)
-    failed("Loading the Reserved exams", reservedRows.error);
   const excluded = new Set(excludedIds);
   const materials = materialRows.data
     .filter((material) => !excluded.has(material.id))
@@ -240,10 +289,9 @@ export async function searchSources(
       name: material.name,
     }));
   const allowed = new Set(materials.map((material) => material.id));
-  const reserved = new Set(reservedRows.data.map((exam) => exam.id));
   const reservedChunks = new Set(
     map.exercises
-      .filter((exercise) => reserved.has(exercise.examId ?? ""))
+      .filter((exercise) => hidden.has(exercise.examId ?? ""))
       .flatMap((e) => [...e.questionChunks, ...e.solutionChunks]),
   );
   const found = await searchChunks(supabase, courseId, query, reservedChunks);
