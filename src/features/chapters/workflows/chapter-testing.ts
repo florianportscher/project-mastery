@@ -14,7 +14,7 @@ export const STUDENT = "11111111-1111-1111-1111-111111111111";
 export const COURSE = "aaaaaaaa-c000-4000-8000-000000000001";
 export const MATERIAL = "aaaaaaaa-0000-4000-8000-000000000001";
 export const CHAPTER = "eeeeeeee-0000-4000-8000-000000000001";
-const KC = "cccccccc-0000-4000-8000-000000000001";
+export const KC = "cccccccc-0000-4000-8000-000000000001";
 
 export function createChapterDb() {
   const db = fakeSupabase({
@@ -123,21 +123,30 @@ export function createChapterDb() {
           previous_text: null,
           version: 0,
           status: "writing",
+          created_at: "2026-12-14T09:00:00Z",
         },
       ],
       chapter_kcs: [
         { chapter_id: CHAPTER, course_id: COURSE, kc_id: KC, position: 0 },
       ],
+      graphs: [] as FakeRow[],
+      topics: [] as FakeRow[],
+      topic_kcs: [] as FakeRow[],
       sessions: [] as FakeRow[],
       tasks: [] as FakeRow[],
       answers: [] as FakeRow[],
       ai_usage: [] as FakeRow[],
     },
     foreignKeys: {
-      chapter_kcs: { kc_id: "kcs" },
+      chapter_kcs: { kc_id: "kcs", chapter_id: "chapters" },
       answers: { task_id: "tasks" },
+      topic_kcs: { topic_id: "topics" },
     },
-    defaults: { ai_usage: () => ({ created_at: new Date().toISOString() }) },
+    primaryKeys: { graphs: ["course_id"] },
+    defaults: {
+      ai_usage: () => ({ created_at: new Date().toISOString() }),
+      graphs: () => ({ owner: STUDENT, comparison: null }),
+    },
   });
   db.files.seed(MATERIALS_BUCKET, `${STUDENT}/${COURSE}/${MATERIAL}`, {
     body: new Uint8Array([1, 2, 3]),
@@ -168,6 +177,7 @@ export type ChapterCalls = {
   check?: CheckClaim[] | Error;
   fix?: Array<{ number: number; text: string }>;
   ask?: { reply: string; paragraphs: Array<{ number: number; text: string }> };
+  graph?: unknown;
 };
 
 const structured = (value: unknown) => mockTextModel(JSON.stringify(value));
@@ -192,6 +202,12 @@ export function chapterModels(calls: ChapterCalls) {
     if (system.startsWith("A Student reads a chapter")) {
       const ask = calls.ask ?? { reply: "Because.", paragraphs: [] };
       return ["ask", structured(ask)] as const;
+    }
+    if (system.startsWith("A Student builds a concept graph")) {
+      return [
+        "graph",
+        structured(calls.graph ?? { wrong: [], missing: [] }),
+      ] as const;
     }
     return ["fix", structured({ paragraphs: calls.fix ?? [] })] as const;
   };

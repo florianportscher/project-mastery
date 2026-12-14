@@ -1091,6 +1091,55 @@ export type Database = {
           },
         ];
       };
+      graphs: {
+        Row: {
+          arrows: NonNullable<Json>;
+          boxes: NonNullable<Json>;
+          comparison: Json | null;
+          course_id: string;
+          groups: NonNullable<Json>;
+          owner: string;
+          updated_at: string;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          arrows?: NonNullable<Json>;
+          boxes?: NonNullable<Json>;
+          comparison?: Json | null;
+          course_id: string;
+          groups?: NonNullable<Json>;
+          owner?: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Update: {
+          arrows?: NonNullable<Json>;
+          boxes?: NonNullable<Json>;
+          comparison?: Json | null;
+          course_id?: string;
+          groups?: NonNullable<Json>;
+          owner?: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "graphs_course_id_fkey";
+            columns: ["course_id"];
+            isOneToOne: true;
+            referencedRelation: "courses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "graphs_owner_fkey";
+            columns: ["owner"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       kc_sources: {
         Row: {
           chunk_id: string;
