@@ -4,7 +4,7 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
 import {
   type MapSettings,
   parseSettings,
-} from "@/features/knowledge-map/domain/encodings";
+} from "@/features/knowledge-map/domain/map-settings";
 
 const KEY = "knowledge-map-settings";
 
@@ -31,7 +31,7 @@ function subscribe(listener: () => void) {
 }
 
 /**
- * The graph's toggles and encodings, kept in `localStorage`: the defaults on
+ * The graph's toggles, kept in `localStorage`: the defaults on
  * the server and for a missing, invalid or unreadable value. The first
  * render matches the server's, then the saved values apply. Where storage
  * can't be written, the settings last until the page closes.

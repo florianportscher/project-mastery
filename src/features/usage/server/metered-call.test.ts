@@ -20,7 +20,7 @@ import {
 
 vi.mock("server-only", () => ({}));
 
-const { meteredEmbed, meteredGenerate, meteredStream } =
+const { meteredEmbed, meteredGenerate, meteredStream, meteredText } =
   await import("./metered-call");
 
 const STUDENT = "11111111-1111-1111-1111-111111111111";
@@ -214,6 +214,25 @@ describe("meteredStream and the Daily limit", () => {
     const past = reachedLimit();
     expect(await stream(past.admin, "ignore")).not.toBeNull();
     expect(past.db.tables.ai_usage).toHaveLength(2);
+  });
+});
+
+describe("meteredText", () => {
+  test("hands on the text as it comes and records the usage", async () => {
+    useMockModels({ tutoring: mockTextModel("One two three.") });
+    const { db, admin } = adminWith();
+    const seen: string[] = [];
+    const text = await meteredText(
+      admin,
+      { ...scope, task: "tutoring" },
+      { ...aiTask("tutoring"), prompt: "Write." },
+      async (sofar) => {
+        seen.push(sofar);
+      },
+    );
+    expect(text).toBe("One two three.");
+    expect(seen).toEqual(["One ", "One two ", "One two three."]);
+    expect(db.tables.ai_usage).toHaveLength(1);
   });
 });
 

@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { getDocumentProxy } from "unpdf";
-import { parseMaterial } from "@/features/ingestion/server";
+import {
+  isValidBox,
+  parseMaterial,
+  type PagePicture,
+} from "@/features/ingestion/server";
 import { MATERIALS_BUCKET } from "@/lib/supabase/buckets";
 import { result, type SmokeCheck, type SmokeResult } from "./smoke-check";
 
@@ -179,7 +183,7 @@ async function checkParse(
       .single(),
     supabase
       .from("material_pages")
-      .select("page_number, skipped, units")
+      .select("page_number, skipped, units, pictures")
       .eq("material_id", materialId)
       .order("page_number"),
     supabase
@@ -231,6 +235,25 @@ async function checkParse(
   );
   console.info(`  Chunks: ${labels.join(", ")}`);
 
+  const badPictures = rows
+    .filter(
+      (page) =>
+        page.skipped === null &&
+        !(
+          Array.isArray(page.pictures) &&
+          (page.pictures as PagePicture[]).every((p) => isValidBox(p.box))
+        ),
+    )
+    .map((page) => page.page_number);
+  for (const page of rows) {
+    const pictures = (page.pictures ?? []) as PagePicture[];
+    for (const { description, box } of pictures) {
+      console.info(
+        `  p${page.page_number} picture ${JSON.stringify(box)}: ${description}`,
+      );
+    }
+  }
+
   const outOfRange = chunkRows.filter(
     (c) => c.page_from < 1 || c.page_to > total || c.page_from > c.page_to,
   );
@@ -260,6 +283,11 @@ async function checkParse(
     result(
       "every non-admin chunk is embedded, no admin chunk is",
       chunkRows.every((c) => (c.label === "admin") === (c.embedding === null)),
+    ),
+    result(
+      "every page read has a picture list, and every box in it is valid",
+      badPictures.length === 0,
+      badPictures.length ? `pages ${badPictures.join(", ")}` : undefined,
     ),
   ];
 }

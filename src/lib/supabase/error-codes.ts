@@ -8,6 +8,3 @@ export const FOREIGN_KEY_VIOLATION = "23503";
 
 /** Row Level Security or a grant refuses the write. */
 export const INSUFFICIENT_PRIVILEGE = "42501";
-
-/** A function that refuses its caller's request by raising this state. */
-export const OBJECT_NOT_IN_PREREQUISITE_STATE = "55000";

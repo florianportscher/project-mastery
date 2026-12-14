@@ -8,66 +8,19 @@ import type { ZodType } from "zod";
 import { gatewayRateLimitWaitMs } from "@/lib/ai/rate-limit";
 
 /**
- * Pieces every streamed reply shares, in a Chat and in the Brief: the text of
+ * Pieces every streamed reply shares, in the Brief: the text of
  * a message and the error the Student sees when a reply fails.
  */
 
-type ReplyPart = {
-  type: string;
-  text?: unknown;
-  state?: unknown;
-  input?: unknown;
-};
+type ReplyPart = { type: string; text?: unknown };
 
-/**
- * What the Student reads above a Question card, per part of a message: the
- * `leadIn` of an `ask` call, also while the call streams in. "" for any
- * other part, and for a failed call that a later `ask` retries, as the retry
- * brings its own. A failed call without a retry keeps its lead-in, which can
- * hold the feedback on an answer already graded.
- */
-export function leadInTexts(parts: readonly ReplyPart[]): string[] {
-  return parts.map((part, index) => {
-    if (part.type !== "tool-ask") return "";
-    const retried =
-      part.state === "output-error" &&
-      parts.slice(index + 1).some(({ type }) => type === "tool-ask");
-    if (retried) return "";
-    const input = part.input as { leadIn?: unknown } | null | undefined;
-    return typeof input?.leadIn === "string" ? input.leadIn : "";
-  });
-}
-
-/** A message's text as the Student reads it, lead-ins included. */
+/** A message's text as the Student reads it. */
 export function messageText(parts: readonly ReplyPart[]): string {
-  const leadIns = leadInTexts(parts);
-  let text = "";
-  for (const [index, part] of parts.entries()) {
-    if (part.type === "text" && typeof part.text === "string") {
-      text += part.text;
-      continue;
-    }
-    const leadIn = leadIns[index] ?? "";
-    if (leadIn !== "") text = text === "" ? leadIn : `${text}\n\n${leadIn}`;
-  }
-  return text;
-}
-
-/**
- * A stored message's text parts and lead-ins, each on its own, in order;
- * none for parts that are no array.
- */
-export function textPieces(parts: unknown): string[] {
-  if (!Array.isArray(parts)) return [];
-  const stored = parts as ReplyPart[];
-  const leadIns = leadInTexts(stored);
-  return stored.flatMap((part, index) => {
-    if (part.type === "text" && typeof part.text === "string") {
-      return [part.text];
-    }
-    const leadIn = leadIns[index] ?? "";
-    return leadIn === "" ? [] : [leadIn];
-  });
+  return parts
+    .flatMap((part) =>
+      part.type === "text" && typeof part.text === "string" ? [part.text] : [],
+    )
+    .join("");
 }
 
 /**

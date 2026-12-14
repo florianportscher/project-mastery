@@ -140,7 +140,7 @@ test("the sidebar's Setup leads to the Materials tab", async ({
   page,
   course,
 }) => {
-  await page.goto(course.chatPath);
+  await page.goto(`/courses/${course.id}/map`);
 
   const toggle = page.getByRole("button", { name: "Toggle Sidebar" });
   if (test.info().project.name === "mobile") await toggle.click();

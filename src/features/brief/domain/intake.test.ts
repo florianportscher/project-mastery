@@ -8,6 +8,8 @@ const complete: BriefFields = {
   openBook: false,
   formulaSheet: false,
   calculator: true,
+  similarity: "similar",
+  goalShare: 50,
   scopeConfirmed: true,
 };
 
@@ -28,6 +30,8 @@ describe("isIntakeDone", () => {
         openBook: null,
         formulaSheet: null,
         calculator: null,
+        similarity: null,
+        goalShare: null,
         scopeConfirmed: true,
       }),
     ).toBe(true);

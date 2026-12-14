@@ -254,7 +254,7 @@ function renderBrief(b: Brief): string[] {
                 (r) => `${r.rating} ${r.at.slice(5, 10)} ${cut(r.course, 20)}`,
               )
               .join(" · ")
-          : "no rated Study session yet"
+          : "no rated Session yet"
     }`,
     `  observations  ${openObservations(b.observations)}`,
     ...b.changes.map((c) => `  ${c}`),

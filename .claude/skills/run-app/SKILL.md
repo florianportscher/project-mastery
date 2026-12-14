@@ -31,9 +31,9 @@ If `up` reports "permission denied … docker.sock", this shell is not in the `d
 $ pnpm -s agent open /courses
 http://localhost:3000/courses
 - link "Project Mastery" [ref=e3]
-- navigation "Chats" [ref=e4]
-  - StaticText "Chats"
-  - StaticText "No chats yet."
+- navigation "Courses" [ref=e4]
+  - StaticText "Courses"
+  - StaticText "No courses yet."
 - button "Account menu" [expanded=false, ref=e9]
 - main
   - button "Toggle Sidebar" [ref=e6]

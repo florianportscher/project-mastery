@@ -19,29 +19,22 @@ import { useGraphLayout } from "@/features/knowledge-map/hooks/use-graph-layout"
 import type {
   KnowledgeMapView,
   MapTopic,
-  MapTopicBadges,
-  MapTopicStudies,
-  MapTopicStudy,
 } from "@/features/knowledge-map/types";
-import { PlanBadges, TopicStudyLine } from "./topic-study";
 import { FlowCanvas, Handles } from "./flow-canvas";
 
 type TopicNodeData = {
   topic: MapTopic;
   href: string;
-  study?: MapTopicStudy;
-  badges: string[];
 };
 type BoxNodeData = { topic: MapTopic; href: string };
 type TopicNode = Node<TopicNodeData, "topic">;
 type BoxNode = Node<BoxNodeData, "box">;
 
 /**
- * A Topic: its name, central question and how many of its skills are
- * learned, opening the Topic page.
+ * A Topic: its name, central question, opening the Topic page.
  */
 function TopicNodeView({ data }: NodeProps<TopicNode>) {
-  const { topic, href, study, badges } = data;
+  const { topic, href } = data;
   return (
     <>
       <Handles />
@@ -55,14 +48,9 @@ function TopicNodeView({ data }: NodeProps<TopicNode>) {
         <div className="line-clamp-2 font-medium">
           <Markdown>{topic.name}</Markdown>
         </div>
-        <div
-          className={`${badges.length > 0 ? "line-clamp-1" : "line-clamp-2"} text-xs text-muted-foreground`}
-        >
+        <div className="line-clamp-2 text-xs text-muted-foreground">
           <Markdown>{topic.centralQuestion ?? ""}</Markdown>
         </div>
-        <div className="mt-auto" />
-        <PlanBadges badges={badges} />
-        <TopicStudyLine study={study} />
       </Link>
     </>
   );
@@ -108,13 +96,9 @@ const nodeTypes = { topic: TopicNodeView, box: BoxNodeView };
 export function CourseMapGraph({
   map,
   topics,
-  topicStudies,
-  topicBadges,
 }: {
   map: KnowledgeMapView;
   topics: MapTopic[];
-  topicStudies: MapTopicStudies;
-  topicBadges: MapTopicBadges;
 }) {
   const graph = useMemo(() => buildTopicGraph(topics, map), [topics, map]);
   const elkGraph = useMemo(() => toElkTopicGraph(graph), [graph]);
@@ -157,8 +141,6 @@ export function CourseMapGraph({
               data: {
                 topic: node.topic,
                 href: topicPath(map.courseId, node.id),
-                study: topicStudies[node.id],
-                badges: topicBadges[node.id] ?? [],
               },
             },
       );
@@ -171,7 +153,7 @@ export function CourseMapGraph({
         markerEnd: { type: MarkerType.ArrowClosed },
       }));
     return { nodes, edges };
-  }, [graph, laidOut, map.courseId, topicStudies, topicBadges]);
+  }, [graph, laidOut, map.courseId]);
 
   return (
     <FlowCanvas

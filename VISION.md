@@ -43,7 +43,7 @@ Every session serves two purposes: **encoding** a new idea, so the student under
 3. **The exam is the goal; lasting knowledge is how we get there.** The methods that hold up in the exam are the ones that last. The plan always fits the time that is left: with weeks to go it builds and spaces, with days to go it sorts by exam relevance × weakest mastery.
 4. **Grounded in the course.** The uploaded materials are the primary source, cited down to the slide or page. Questions that go deeper or beyond them are welcome and get answered, clearly marked as going beyond the course.
 5. **A tutor, not a supervisor.** The AI recommends what to do next. The student stays in control and can skip, reorder or redirect, and the plan adapts strongly to them.
-6. **Honest, not paternalistic.** Solutions are not locked away. The AI encourages the student's own attempt first and helps step by step. If the student takes shortcuts, the app makes it visible that no learning happened. Readiness is shown as evidence, what the student has solved alone, until enough real exam results exist to back a forecast.
+6. **Honest, not paternalistic.** Solutions are not locked away. The AI encourages the student's own attempt first and helps step by step. If the student takes shortcuts, the app makes it visible that no learning happened. Progress is shown as evidence, what the student has solved alone, and the app promises no grade.
 7. **The reward is understanding.** Learning is fun when it works. Motivation comes from the moment a confusing topic becomes clear and the student finds they can now do it, from knowledge that stays, and from progress made visible. Points and streaks for their own sake are not the goal.
 8. **Zero bureaucracy for the student.** Everything that isn't learning is the AI's job: finding content, analyzing old exams, planning, scheduling reviews. The app speaks the student's words and never asks them to learn its own.
 9. **The app helps the student show up.** The student sets when they study. The app reminds them at those times, keeps sessions short with a clear end, and makes starting easy.
@@ -87,5 +87,5 @@ Project Mastery should be cheap to run and light enough to use every day.
 
 **Later**
 
-- The readiness estimate matches real results.
+- What the app shows a student can do alone matches real exam results.
 - Grades improve.

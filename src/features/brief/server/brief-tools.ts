@@ -91,6 +91,8 @@ export function briefToolActions(
         askedExamIds: asked,
         language: given(input.courseLanguage)?.trim() || null,
         reservedExamIds: reserved.kept,
+        similarity: given(input.similarity) ?? null,
+        goalShare: given(input.goalShare) ?? null,
       });
       const ignored = [
         excluded.unknown.length > 0 &&

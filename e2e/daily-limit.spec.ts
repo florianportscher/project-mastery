@@ -16,27 +16,27 @@ async function expectNoDollarAmounts(page: Page) {
   await expect(page.locator("body")).not.toContainText(/USD|dollar/i);
 }
 
-test("below 80% of the Daily limit the Chat shows no notice", async ({
+test("below 80% of the Daily limit the Brief shows no notice", async ({
   page,
   student,
   course,
 }) => {
   await seedAiSpend(student, 0.5);
 
-  await page.goto(course.chatPath);
+  await page.goto(course.briefPath);
 
   await expect(messageInput(page)).toBeEditable();
   await expect(page.getByText(WARNING)).toHaveCount(0);
 });
 
-test("from 80% of the Daily limit the Chat shows a notice and keeps the input open", async ({
+test("from 80% of the Daily limit the Brief shows a notice and keeps the input open", async ({
   page,
   student,
   course,
 }) => {
   await seedAiSpend(student, 0.85);
 
-  await page.goto(course.chatPath);
+  await page.goto(course.briefPath);
 
   await expect(page.getByText(WARNING)).toBeVisible();
   await expect(messageInput(page)).toBeEditable();
@@ -54,7 +54,7 @@ test.describe("at the Daily limit", () => {
   }) => {
     await seedAiSpend(student, 1);
 
-    await page.goto(course.chatPath);
+    await page.goto(course.briefPath);
 
     await expect(
       page.getByText(
@@ -72,7 +72,7 @@ test.describe("at the Daily limit", () => {
     course,
   }) => {
     await seedAiSpend(student, 0.999996);
-    await page.goto(course.chatPath);
+    await page.goto(course.briefPath);
     await expect(page.getByText(WARNING)).toBeVisible();
 
     await messageInput(page).fill("One last question");

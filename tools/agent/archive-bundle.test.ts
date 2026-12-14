@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chatBundle, mapBundle, nextCaseId } from "./archive-bundle";
+import { mapBundle, nextCaseId } from "./archive-bundle";
 import type { Raw, Snapshot } from "./inspect";
 
 const MATERIAL = "m1";
@@ -89,8 +89,8 @@ const bundle = mapBundle({
     call("extract", "2026-11-22T17:28:00Z", {
       unitKey: `${MATERIAL}/content/0`,
     }),
-    call("chat-reply", "2026-11-22T17:30:00Z", {
-      "attributes.langfuse.session.id": "chat1",
+    call("other-session", "2026-11-22T17:30:00Z", {
+      "attributes.langfuse.session.id": "session1",
     }),
     call("old-build", "2026-11-21T12:00:00Z", {
       unitKey: `${MATERIAL}/content/0`,
@@ -99,7 +99,7 @@ const bundle = mapBundle({
 });
 
 describe("mapBundle", () => {
-  it("keeps the parse and the current build's calls, oldest first, without Chat calls", () => {
+  it("keeps the parse and the current build's calls, oldest first, without calls of a session", () => {
     expect(bundle.calls.map((c) => c.id)).toEqual(["parse", "extract"]);
   });
 
@@ -140,108 +140,15 @@ describe("mapBundle", () => {
   });
 });
 
-describe("chatBundle", () => {
-  const chat = (firstMessage: string) =>
-    chatBundle({
-      caseId: "2026-11-23-chat-1",
-      note: null,
-      archivedAt: "2026-11-23T18:00:00.000Z",
-      snapshot,
-      chat: { id: "chat1" },
-      messages: [
-        { created_at: firstMessage },
-        { created_at: "2026-11-22T18:00:00Z" },
-      ],
-      chunks: [{ id: "k1", markdown: "# Heading" }],
-      materials: [],
-      observations: [
-        call("late", "2026-11-22T18:00:02Z", {}),
-        call("early", "2026-11-22T18:00:01Z", {}),
-      ],
-    });
-
-  it("keeps the Chat, its messages and the Course's build, calls oldest first", () => {
-    const { manifest, run, calls } = chat("2026-11-22T17:00:00Z");
-    expect(calls.map((c) => c.id)).toEqual(["early", "late"]);
-    expect(run).toMatchObject({
-      chat: { id: "chat1" },
-      messages: [{}, {}],
-      chunks: [{ id: "k1", markdown: "# Heading" }],
-      snapshot: { course: { id: "c1" } },
-    });
-    expect(manifest).toMatchObject({
-      kind: "chat",
-      chat: { id: "chat1" },
-      calls: { archived: 2, missing: 0 },
-    });
-  });
-
-  it("runs from the first to the last message and lists each model once", () => {
-    const { manifest } = chatBundle({
-      caseId: "2026-11-23-chat-1",
-      note: null,
-      archivedAt: "2026-11-23T18:00:00.000Z",
-      snapshot,
-      chat: { id: "chat1" },
-      messages: [
-        { created_at: "2026-11-22T17:00:00Z" },
-        { created_at: "2026-11-22T18:00:00Z" },
-      ],
-      chunks: [],
-      materials: [],
-      observations: [
-        call("a", "2026-11-22T18:00:01Z", {
-          "attributes.gen_ai.request.model": "meta/muse-ember",
-        }),
-        call("b", "2026-11-22T18:00:02Z", {}),
-      ],
-    });
-    expect(manifest.run).toEqual({
-      startedAt: "2026-11-22T17:00:00.000Z",
-      finishedAt: "2026-11-22T18:00:00.000Z",
-    });
-    expect(manifest.models).toEqual(["meta/muse-ember", "muse-ember-1.0"]);
-  });
-
-  it("has no run without messages", () => {
-    const { manifest } = chatBundle({
-      caseId: "c",
-      note: null,
-      archivedAt: "2026-11-23T18:00:00.000Z",
-      snapshot,
-      chat: { id: "chat1" },
-      messages: [],
-      chunks: [],
-      materials: [],
-      observations: [],
-    });
-    expect(manifest.run).toEqual({ startedAt: null, finishedAt: null });
-  });
-
-  it("flags a Chat whose map was rebuilt after its first message", () => {
-    expect(chat("2026-11-22T17:00:00Z").manifest.chat).toMatchObject({
-      mapRebuiltAfterFirstMessage: true,
-    });
-    expect(chat("2026-11-22T18:00:00Z").manifest.chat).toMatchObject({
-      mapRebuiltAfterFirstMessage: false,
-    });
-  });
-});
-
 describe("nextCaseId", () => {
   it("counts on from the day's cases of the same kind", () => {
     expect(
       nextCaseId(
-        [
-          "2026-11-23-map-1",
-          "2026-11-23-map-2",
-          "2026-11-23-chat-5",
-          "2026-11-22-map-9",
-        ],
+        ["2026-11-23-map-1", "2026-11-23-map-2", "2026-11-22-map-9"],
         "2026-11-23",
         "map",
       ),
     ).toBe("2026-11-23-map-3");
-    expect(nextCaseId([], "2026-11-23", "chat")).toBe("2026-11-23-chat-1");
+    expect(nextCaseId([], "2026-11-24", "map")).toBe("2026-11-24-map-1");
   });
 });

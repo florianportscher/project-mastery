@@ -70,6 +70,77 @@ export type Database = {
           },
         ];
       };
+      answers: {
+        Row: {
+          choice: number | null;
+          corrected_judgement: Json | null;
+          correction: string | null;
+          course_id: string;
+          created_at: string;
+          help: Json | null;
+          id: string;
+          judgement: Json | null;
+          owner: string;
+          photos: Json | null;
+          read: string | null;
+          task_id: string;
+          text: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          choice?: number | null;
+          corrected_judgement?: Json | null;
+          correction?: string | null;
+          course_id: string;
+          created_at?: string;
+          help?: Json | null;
+          id?: string;
+          judgement?: Json | null;
+          owner?: string;
+          photos?: Json | null;
+          read?: string | null;
+          task_id: string;
+          text?: string | null;
+        };
+        Update: {
+          choice?: number | null;
+          corrected_judgement?: Json | null;
+          correction?: string | null;
+          course_id?: string;
+          created_at?: string;
+          help?: Json | null;
+          id?: string;
+          judgement?: Json | null;
+          owner?: string;
+          photos?: Json | null;
+          read?: string | null;
+          task_id?: string;
+          text?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "answers_course_id_fkey";
+            columns: ["course_id"];
+            isOneToOne: false;
+            referencedRelation: "courses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "answers_owner_fkey";
+            columns: ["owner"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "answers_task_id_fkey";
+            columns: ["task_id"];
+            isOneToOne: false;
+            referencedRelation: "tasks";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       attempts: {
         Row: {
           check: string | null;
@@ -231,12 +302,14 @@ export type Database = {
           exam_date: string | null;
           formula_sheet: boolean | null;
           goal: string | null;
+          goal_share: number | null;
           notes: string | null;
           notes_updated_at: string | null;
           open_book: boolean | null;
           owner: string;
           reserved_exam_answered: boolean;
           scope_confirmed: boolean;
+          similarity: string | null;
           updated_at: string;
         };
         ComputedFields: never;
@@ -247,12 +320,14 @@ export type Database = {
           exam_date?: string | null;
           formula_sheet?: boolean | null;
           goal?: string | null;
+          goal_share?: number | null;
           notes?: string | null;
           notes_updated_at?: string | null;
           open_book?: boolean | null;
           owner?: string;
           reserved_exam_answered?: boolean;
           scope_confirmed?: boolean;
+          similarity?: string | null;
           updated_at?: string;
         };
         Update: {
@@ -262,12 +337,14 @@ export type Database = {
           exam_date?: string | null;
           formula_sheet?: boolean | null;
           goal?: string | null;
+          goal_share?: number | null;
           notes?: string | null;
           notes_updated_at?: string | null;
           open_book?: boolean | null;
           owner?: string;
           reserved_exam_answered?: boolean;
           scope_confirmed?: boolean;
+          similarity?: string | null;
           updated_at?: string;
         };
         Relationships: [
@@ -280,6 +357,111 @@ export type Database = {
           },
           {
             foreignKeyName: "briefs_owner_fkey";
+            columns: ["owner"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      chapter_kcs: {
+        Row: {
+          chapter_id: string;
+          course_id: string;
+          kc_id: string;
+          owner: string;
+          position: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          chapter_id: string;
+          course_id: string;
+          kc_id: string;
+          owner?: string;
+          position: number;
+        };
+        Update: {
+          chapter_id?: string;
+          course_id?: string;
+          kc_id?: string;
+          owner?: string;
+          position?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "chapter_kcs_chapter_id_course_id_fkey";
+            columns: ["chapter_id", "course_id"];
+            isOneToOne: false;
+            referencedRelation: "chapters";
+            referencedColumns: ["id", "course_id"];
+          },
+          {
+            foreignKeyName: "chapter_kcs_kc_id_fkey";
+            columns: ["kc_id"];
+            isOneToOne: false;
+            referencedRelation: "kcs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "chapter_kcs_owner_fkey";
+            columns: ["owner"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      chapters: {
+        Row: {
+          course_id: string;
+          created_at: string;
+          id: string;
+          owner: string;
+          previous_text: string | null;
+          question: string | null;
+          reply: string | null;
+          status: string;
+          text: string;
+          updated_at: string;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          course_id: string;
+          created_at?: string;
+          id?: string;
+          owner?: string;
+          previous_text?: string | null;
+          question?: string | null;
+          reply?: string | null;
+          status?: string;
+          text?: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Update: {
+          course_id?: string;
+          created_at?: string;
+          id?: string;
+          owner?: string;
+          previous_text?: string | null;
+          question?: string | null;
+          reply?: string | null;
+          status?: string;
+          text?: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "chapters_course_id_fkey";
+            columns: ["course_id"];
+            isOneToOne: false;
+            referencedRelation: "courses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "chapters_owner_fkey";
             columns: ["owner"];
             isOneToOne: false;
             referencedRelation: "profiles";
@@ -502,6 +684,7 @@ export type Database = {
           id: string;
           note: string;
           owner: string;
+          session_id: string | null;
           started_at: string | null;
         };
         ComputedFields: never;
@@ -515,6 +698,7 @@ export type Database = {
           id?: string;
           note?: string;
           owner: string;
+          session_id?: string | null;
           started_at?: string | null;
         };
         Update: {
@@ -527,6 +711,7 @@ export type Database = {
           id?: string;
           note?: string;
           owner?: string;
+          session_id?: string | null;
           started_at?: string | null;
         };
         Relationships: [
@@ -549,6 +734,13 @@ export type Database = {
             columns: ["owner"];
             isOneToOne: false;
             referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "developer_flags_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: false;
+            referencedRelation: "sessions";
             referencedColumns: ["id"];
           },
         ];
@@ -613,6 +805,74 @@ export type Database = {
           },
           {
             foreignKeyName: "exam_results_owner_fkey";
+            columns: ["owner"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      exam_runs: {
+        Row: {
+          course_id: string;
+          created_at: string;
+          exam_id: string;
+          graded_at: string | null;
+          handed_in_at: string | null;
+          id: string;
+          minutes: number;
+          owner: string;
+          preparation_failed: boolean;
+          prepared_at: string | null;
+          started_at: string | null;
+          started_on: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          course_id: string;
+          created_at?: string;
+          exam_id: string;
+          graded_at?: string | null;
+          handed_in_at?: string | null;
+          id?: string;
+          minutes: number;
+          owner?: string;
+          preparation_failed?: boolean;
+          prepared_at?: string | null;
+          started_at?: string | null;
+          started_on?: string | null;
+        };
+        Update: {
+          course_id?: string;
+          created_at?: string;
+          exam_id?: string;
+          graded_at?: string | null;
+          handed_in_at?: string | null;
+          id?: string;
+          minutes?: number;
+          owner?: string;
+          preparation_failed?: boolean;
+          prepared_at?: string | null;
+          started_at?: string | null;
+          started_on?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "exam_runs_course_id_fkey";
+            columns: ["course_id"];
+            isOneToOne: false;
+            referencedRelation: "courses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "exam_runs_exam_id_fkey";
+            columns: ["exam_id"];
+            isOneToOne: false;
+            referencedRelation: "exams";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "exam_runs_owner_fkey";
             columns: ["owner"];
             isOneToOne: false;
             referencedRelation: "profiles";
@@ -899,6 +1159,55 @@ export type Database = {
           },
         ];
       };
+      graphs: {
+        Row: {
+          arrows: NonNullable<Json>;
+          boxes: NonNullable<Json>;
+          comparison: Json | null;
+          course_id: string;
+          groups: NonNullable<Json>;
+          owner: string;
+          updated_at: string;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          arrows?: NonNullable<Json>;
+          boxes?: NonNullable<Json>;
+          comparison?: Json | null;
+          course_id: string;
+          groups?: NonNullable<Json>;
+          owner?: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Update: {
+          arrows?: NonNullable<Json>;
+          boxes?: NonNullable<Json>;
+          comparison?: Json | null;
+          course_id?: string;
+          groups?: NonNullable<Json>;
+          owner?: string;
+          updated_at?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "graphs_course_id_fkey";
+            columns: ["course_id"];
+            isOneToOne: true;
+            referencedRelation: "courses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "graphs_owner_fkey";
+            columns: ["owner"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       kc_sources: {
         Row: {
           chunk_id: string;
@@ -1084,6 +1393,7 @@ export type Database = {
           notes: string | null;
           owner: string;
           page_number: number;
+          pictures: Json | null;
           skipped: string | null;
           units: NonNullable<Json>;
         };
@@ -1096,6 +1406,7 @@ export type Database = {
           notes?: string | null;
           owner: string;
           page_number: number;
+          pictures?: Json | null;
           skipped?: string | null;
           units: NonNullable<Json>;
         };
@@ -1107,6 +1418,7 @@ export type Database = {
           notes?: string | null;
           owner?: string;
           page_number?: number;
+          pictures?: Json | null;
           skipped?: string | null;
           units?: NonNullable<Json>;
         };
@@ -1875,6 +2187,173 @@ export type Database = {
           },
         ];
       };
+      results: {
+        Row: {
+          answer_id: string;
+          course_id: string;
+          created_at: string;
+          day: string;
+          disputed: boolean;
+          id: string;
+          kc_id: string;
+          mistake: string | null;
+          owner: string;
+          verdict: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          answer_id: string;
+          course_id: string;
+          created_at?: string;
+          day: string;
+          disputed?: boolean;
+          id?: string;
+          kc_id: string;
+          mistake?: string | null;
+          owner?: string;
+          verdict: string;
+        };
+        Update: {
+          answer_id?: string;
+          course_id?: string;
+          created_at?: string;
+          day?: string;
+          disputed?: boolean;
+          id?: string;
+          kc_id?: string;
+          mistake?: string | null;
+          owner?: string;
+          verdict?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "results_answer_id_course_id_fkey";
+            columns: ["answer_id", "course_id"];
+            isOneToOne: false;
+            referencedRelation: "answers";
+            referencedColumns: ["id", "course_id"];
+          },
+          {
+            foreignKeyName: "results_kc_id_fkey";
+            columns: ["kc_id"];
+            isOneToOne: false;
+            referencedRelation: "kcs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "results_owner_fkey";
+            columns: ["owner"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      session_preparations: {
+        Row: {
+          course_id: string;
+          finished_at: string | null;
+          owner: string;
+          started_at: string;
+          status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          course_id: string;
+          finished_at?: string | null;
+          owner: string;
+          started_at?: string;
+          status: string;
+        };
+        Update: {
+          course_id?: string;
+          finished_at?: string | null;
+          owner?: string;
+          started_at?: string;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "session_preparations_course_id_fkey";
+            columns: ["course_id"];
+            isOneToOne: true;
+            referencedRelation: "courses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "session_preparations_owner_fkey";
+            columns: ["owner"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      sessions: {
+        Row: {
+          chapter_id: string | null;
+          course_id: string;
+          finished_at: string | null;
+          id: string;
+          owner: string;
+          question: string | null;
+          rating: number | null;
+          rating_note: string | null;
+          self_rating: string | null;
+          started_at: string;
+          started_on: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          chapter_id?: string | null;
+          course_id: string;
+          finished_at?: string | null;
+          id?: string;
+          owner?: string;
+          question?: string | null;
+          rating?: number | null;
+          rating_note?: string | null;
+          self_rating?: string | null;
+          started_at?: string;
+          started_on: string;
+        };
+        Update: {
+          chapter_id?: string | null;
+          course_id?: string;
+          finished_at?: string | null;
+          id?: string;
+          owner?: string;
+          question?: string | null;
+          rating?: number | null;
+          rating_note?: string | null;
+          self_rating?: string | null;
+          started_at?: string;
+          started_on?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "sessions_chapter_id_fkey";
+            columns: ["chapter_id"];
+            isOneToOne: false;
+            referencedRelation: "chapters";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "sessions_course_id_fkey";
+            columns: ["course_id"];
+            isOneToOne: false;
+            referencedRelation: "courses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "sessions_owner_fkey";
+            columns: ["owner"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       study_sessions: {
         Row: {
           chat_id: string | null;
@@ -1946,6 +2425,154 @@ export type Database = {
             columns: ["owner"];
             isOneToOne: false;
             referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      task_kcs: {
+        Row: {
+          course_id: string;
+          kc_id: string;
+          owner: string;
+          task_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          course_id: string;
+          kc_id: string;
+          owner?: string;
+          task_id: string;
+        };
+        Update: {
+          course_id?: string;
+          kc_id?: string;
+          owner?: string;
+          task_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "task_kcs_course_id_fkey";
+            columns: ["course_id"];
+            isOneToOne: false;
+            referencedRelation: "courses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "task_kcs_kc_id_fkey";
+            columns: ["kc_id"];
+            isOneToOne: false;
+            referencedRelation: "kcs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "task_kcs_owner_fkey";
+            columns: ["owner"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "task_kcs_task_id_fkey";
+            columns: ["task_id"];
+            isOneToOne: false;
+            referencedRelation: "tasks";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      tasks: {
+        Row: {
+          choices: Json | null;
+          correct_choice: number | null;
+          course_id: string;
+          created_at: string;
+          earlier: boolean;
+          exam_run_id: string | null;
+          exercise_id: string | null;
+          final_answers: Json | null;
+          id: string;
+          kind: string;
+          owner: string;
+          pictures: Json | null;
+          session_id: string | null;
+          solution: string | null;
+          statement: string;
+          steps: Json | null;
+          unsure: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          choices?: Json | null;
+          correct_choice?: number | null;
+          course_id: string;
+          created_at?: string;
+          earlier?: boolean;
+          exam_run_id?: string | null;
+          exercise_id?: string | null;
+          final_answers?: Json | null;
+          id?: string;
+          kind: string;
+          owner?: string;
+          pictures?: Json | null;
+          session_id?: string | null;
+          solution?: string | null;
+          statement: string;
+          steps?: Json | null;
+          unsure?: string | null;
+        };
+        Update: {
+          choices?: Json | null;
+          correct_choice?: number | null;
+          course_id?: string;
+          created_at?: string;
+          earlier?: boolean;
+          exam_run_id?: string | null;
+          exercise_id?: string | null;
+          final_answers?: Json | null;
+          id?: string;
+          kind?: string;
+          owner?: string;
+          pictures?: Json | null;
+          session_id?: string | null;
+          solution?: string | null;
+          statement?: string;
+          steps?: Json | null;
+          unsure?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tasks_course_id_fkey";
+            columns: ["course_id"];
+            isOneToOne: false;
+            referencedRelation: "courses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "tasks_exam_run_id_fkey";
+            columns: ["exam_run_id"];
+            isOneToOne: false;
+            referencedRelation: "exam_runs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "tasks_exercise_id_fkey";
+            columns: ["exercise_id"];
+            isOneToOne: false;
+            referencedRelation: "exercises";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "tasks_owner_fkey";
+            columns: ["owner"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "tasks_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: false;
+            referencedRelation: "sessions";
             referencedColumns: ["id"];
           },
         ];
@@ -2271,6 +2898,10 @@ export type Database = {
         Args: { p_course_id: string; p_topic_id?: string };
         Returns: boolean;
       };
+      queue_session_preparation: {
+        Args: { course_id: string };
+        Returns: boolean;
+      };
       record_knowledge_map_build_start_failure: {
         Args: { course_id: string };
         Returns: boolean;
@@ -2281,6 +2912,10 @@ export type Database = {
       };
       record_question_move: {
         Args: { p_kind: string; p_position: number; p_question_id: string };
+        Returns: boolean;
+      };
+      record_session_preparation_start_failure: {
+        Args: { course_id: string };
         Returns: boolean;
       };
       release_mock_exam: { Args: { p_mock_id: string }; Returns: boolean };
@@ -2299,7 +2934,9 @@ export type Database = {
           exam_ids?: string[];
           excluded_material_ids?: string[];
           fields?: Json;
+          goal_share?: number;
           reserved_exam_ids?: string[];
+          similarity?: string;
         };
         Returns: boolean;
       };

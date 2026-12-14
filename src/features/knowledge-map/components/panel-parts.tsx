@@ -5,9 +5,6 @@ import { Markdown } from "@/components/markdown";
 
 /** The pieces the map page's detail panels share. */
 
-const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
-export const formatDate = (iso: string) => dateFormat.format(new Date(iso));
-
 export function Section({
   title,
   children,

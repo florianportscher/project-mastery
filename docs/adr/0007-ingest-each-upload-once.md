@@ -1,5 +1,7 @@
 # Ingestion: process every upload once
 
+> Amended by [ADR 0037](0037-tutoring-from-chapters-tasks-and-calculated-state.md): the Chat that sent an attached Material as a file is gone; the Student reads a Material in its own pages.
+
 > The pairing pass at the end of the parse (below) is superseded by [ADR 0032](0032-exercises-as-whole-tasks-and-exams-as-records.md): a grouping call in the map build makes Exercises as whole tasks, and the parse makes no exercise call.
 >
 > The Outline call and the cutting of chunks at Chapter starts (below) are superseded by [ADR 0033](0033-topics-from-kcs-and-parse-without-outline.md): the parse makes no Outline, and chunks carry their heading.

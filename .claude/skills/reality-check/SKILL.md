@@ -16,7 +16,7 @@ You test the product and its plan against evidence, from the side of a student p
 2. **Evidence.** Done when each source below is read for the window:
    - **Merged PRs**, titles only: `gh pr list --state merged --search "merged:><start>" --limit 200 --json number,title`. Sort each by its title into _serves a Now item_ (name the item), _harness_ (agents, tooling, CI, docs for agents) or _other_.
    - **Open issues**, titles and labels: `gh issue list --state open --limit 200`.
-   - **Usage and AI spend** on staging, read with `pnpm -s agent staging-sql` ([ADR 0025](../../../docs/adr/0025-staging-for-agent-review.md)): Students active in the window, Courses, Study sessions and Attempts created, and `sum(cost_usd)` of `ai_usage` by task. Counts only: no names, emails or message texts leave the database.
+   - **Usage and AI spend** on staging, read with `pnpm -s agent staging-sql` ([ADR 0025](../../../docs/adr/0025-staging-for-agent-review.md)): Students active in the window, Courses, Sessions and results created, and `sum(cost_usd)` of `ai_usage` by task. Counts only: no names, emails or message texts leave the database.
    - **Last check's changes**: for each change the last report applied, how it went in this window.
    - **Alternatives**: for each bet that names an alternative a student has (another app, a general chatbot, a tutor, the course's own material), what that alternative shipped since the last check. At most ten web searches in the run.
 

@@ -1,15 +1,9 @@
 // Public API of the brief feature for server code only.
 import "server-only";
 
-export { noteInBrief } from "./server/brief-store";
 export { handleBriefRequest, respondInBrief } from "./server/handler";
+export { getBrief, getIntakeDone } from "./server/queries";
+// The plan reads the Brief's facts and what it leaves out.
+export { loadBrief } from "./server/brief-store";
 export { loadExamScopes } from "./server/exam-scopes";
 export { loadExcludedMaterialIds } from "./server/excluded-materials";
-export {
-  getBrief,
-  getBriefNotes,
-  getExamAids,
-  getExamFacts,
-  getIntakeDone,
-  getReservedExams,
-} from "./server/queries";

@@ -55,12 +55,10 @@ function MaterialLinks({
 /**
  * Everything the Brief holds and what follows from it, beside its
  * conversation: the exam facts, the excluded Materials, the old exams, the
- * exam scope, the notes and the Memory (a slot, since the study feature that
- * owns it depends on this one). Empty sections are left out.
+ * exam scope, and the notes. Empty sections are left out.
  */
 export function BriefPanel({
   brief,
-  memory,
 }: {
   brief: Pick<
     BriefWithMessages,
@@ -72,7 +70,6 @@ export function BriefPanel({
     | "examScopes"
     | "reservedExams"
   >;
-  memory: ReactNode;
 }) {
   return (
     <div className="flex flex-col divide-y px-5">
@@ -92,6 +89,11 @@ export function BriefPanel({
               <li key={exam.id}>{exam.name}</li>
             ))}
           </ul>
+          {brief.fields.similarity && (
+            <p className="text-sm text-muted-foreground">
+              This exam: {SIMILARITY[brief.fields.similarity]}
+            </p>
+          )}
         </Section>
       )}
       {brief.examScopes.length > 0 && (
@@ -124,10 +126,15 @@ export function BriefPanel({
           </div>
         </Section>
       )}
-      <Section title="Memory">{memory}</Section>
     </div>
   );
 }
+
+const SIMILARITY = {
+  same: "almost the same",
+  similar: "similar",
+  rough: "only roughly alike",
+} as const;
 
 function ExamFacts({
   fields,
@@ -142,7 +149,13 @@ function ExamFacts({
       fields.examDate &&
         dayFormat.format(new Date(`${fields.examDate}T00:00Z`)),
     ],
-    ["Goal", fields.goal && goalLabel(fields.goal)],
+    [
+      "Goal",
+      fields.goal &&
+        (fields.goalShare === null
+          ? goalLabel(fields.goal)
+          : `${goalLabel(fields.goal)}, about ${fields.goalShare}% of the exam`),
+    ],
     [
       "Aids",
       fields.openBook === null &&

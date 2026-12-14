@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { countMaterialChats } from "@/features/chat/server";
 import { Materials, materialsPath } from "@/features/courses";
 import { getCourse, getMaterialList } from "@/features/courses/server";
 import { isDeveloper } from "@/features/dev-inspector/server";
@@ -32,7 +31,6 @@ export default async function MaterialsPage({
       courseId={course.id}
       developer={developer}
       materials={materials}
-      countMaterialChats={countMaterialChats}
       status={
         <MapBuildState map={map} checkDetails={!isProductionDeployment()} />
       }

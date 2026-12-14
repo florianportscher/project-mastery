@@ -9,10 +9,10 @@ export const callDetailSchema = z.object({
 
 export const MAX_FLAG_NOTE_LENGTH = 1000;
 
-/** What Send to developer sends: a Chat of a Course, or (no `chatId`) its map build. */
+/** What Send to developer sends: a Course's map build, or one of its sessions. */
 export const sendFlagSchema = z.object({
   courseId: z.uuid(),
-  chatId: z.uuid().optional(),
+  sessionId: z.uuid().optional(),
   buildStartedAt: z.string().max(40).optional(),
   note: z.string().trim().max(MAX_FLAG_NOTE_LENGTH),
 });

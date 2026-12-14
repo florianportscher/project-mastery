@@ -163,6 +163,7 @@ export const unit = (overrides: Record<string, unknown>) => ({
 type CannedBatch = {
   units: unknown;
   skippedPages?: unknown;
+  pictures?: unknown;
   language?: string;
   notes?: string;
 };
@@ -223,6 +224,7 @@ export function pageModel(batches: CannedBatch[]) {
         language: "English",
         notes: "",
         skippedPages: [],
+        pictures: [],
         units: [],
         ...batches[prompts.length - 1],
       };

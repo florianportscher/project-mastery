@@ -6,15 +6,9 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
-import type {
-  KcView,
-  KnowledgeMapView,
-  MapKcLearning,
-} from "@/features/knowledge-map/types";
+import type { KcView, KnowledgeMapView } from "@/features/knowledge-map/types";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }) }));
-// The study feature's index also exports its Memory card's server action.
-vi.mock("server-only", () => ({}));
 vi.mock("@/features/knowledge-map/server/actions", () => ({
   startKnowledgeMapBuild: vi.fn(),
 }));
@@ -100,87 +94,37 @@ const map: KnowledgeMapView = {
   needsUpdate: false,
 };
 
-const renderMap = (learning: MapKcLearning = {}, details = true) =>
-  render(
-    <KnowledgeMap
-      map={map}
-      priorities={{
-        kcs: {
-          k2: { level: "high", value: 0.8, reasons: ["Exam"] },
-        },
-      }}
-      learning={learning}
-      details={details}
-    />,
-  );
-
-const nozzlesLearning: MapKcLearning = {
-  k2: {
-    band: "strong",
-    recallToday: 0.934,
-    nextReview: "2026-10-20",
-    attempts: [
-      {
-        createdAt: "2026-10-15T10:00:00Z",
-        result: "full",
-        help: "some",
-        exerciseId: null,
-      },
-    ],
-  },
-};
+const renderMap = (details = true) =>
+  render(<KnowledgeMap map={map} details={details} />);
 
 test("clicking a KC node opens its panel", async () => {
-  renderMap(nozzlesLearning);
+  renderMap();
   fireEvent.click(await screen.findByRole("button", { name: "Nozzles" }));
 
   const panel = screen.getByRole("complementary", { name: "Nozzles" });
   const section = (name: string) => within(panel).getByRole("region", { name });
   expect(section("Overview")).toHaveTextContent("About Nozzles.");
-  expect(section("Learning")).toHaveTextContent("RecallStrong");
-  expect(section("Learning")).toHaveTextContent("Recall today93%");
-  expect(section("Learning")).toHaveTextContent("Next review");
-  expect(section("Learning")).toHaveTextContent("Fullsome help");
-  expect(section("Priority")).toHaveTextContent("0.80");
+  expect(section("Links")).toHaveTextContent("Momentum");
 
   // A Prerequisite in the panel selects that KC.
   fireEvent.click(
     within(section("Links")).getAllByRole("button", { name: "Momentum" })[0]!,
   );
   expect(section("Overview")).toHaveTextContent("About Momentum.");
-  expect(section("Priority")).toHaveTextContent("No Priority yet.");
   expect(section("Links")).toHaveTextContent("Nozzles");
 });
 
-test("in production the KC panel shows only the band, recall today and next review", async () => {
-  renderMap(nozzlesLearning, false);
+test("in production the KC panel shows only what the KC is", async () => {
+  renderMap(false);
   fireEvent.click(await screen.findByRole("button", { name: "Nozzles" }));
 
   const panel = screen.getByRole("complementary", { name: "Nozzles" });
-  const learning = within(panel).getByRole("region", { name: "Learning" });
-  expect(learning).toHaveTextContent("Recall today93%");
-  expect(learning).toHaveTextContent("Next review");
-  expect(within(panel).queryByRole("list", { name: "Attempts" })).toBeNull();
-  expect(within(panel).queryByRole("region", { name: "Priority" })).toBeNull();
+  expect(within(panel).getByRole("region", { name: "Overview" })).toBeVisible();
   expect(within(panel).queryByRole("region", { name: "Links" })).toBeNull();
 });
 
 test("an Exercise node shows its difficulty and opens its panel", async () => {
-  renderMap({
-    k2: {
-      band: "weak",
-      recallToday: null,
-      nextReview: null,
-      attempts: [
-        {
-          createdAt: "2026-10-15T10:00:00Z",
-          result: "wrong",
-          help: "none",
-          exerciseId: "e1",
-        },
-      ],
-    },
-  });
+  renderMap();
   const node = await screen.findByRole("button", { name: "Ex. 7.2b" });
   expect(node).toHaveTextContent("Hard");
   fireEvent.click(node);
@@ -189,7 +133,6 @@ test("an Exercise node shows its difficulty and opens its panel", async () => {
   const section = (name: string) => within(panel).getByRole("region", { name });
   expect(section("Question")).toHaveTextContent("Find the exit speed.");
   expect(section("Solution")).toHaveTextContent("Show the solution");
-  expect(section("Attempts")).toHaveTextContent("Wrongno helpNozzles");
 
   // A KC it tests selects that KC.
   fireEvent.click(
@@ -198,7 +141,7 @@ test("an Exercise node shows its difficulty and opens its panel", async () => {
   const kcPanel = screen.getByRole("complementary", { name: "Nozzles" });
   expect(
     within(kcPanel).getByRole("region", { name: "Exercises" }),
-  ).toHaveTextContent("Ex. 7.2battempted");
+  ).toHaveTextContent("Ex. 7.2b");
 });
 
 const faded = (name: string) =>
@@ -246,7 +189,7 @@ const withDuplicate = {
 };
 
 const renderWith = (view: KnowledgeMapView) =>
-  render(<KnowledgeMap map={view} priorities={{ kcs: {} }} learning={{}} />);
+  render(<KnowledgeMap map={view} />);
 
 test("a KC node shows its check-report badges", async () => {
   renderWith(withDuplicate);
@@ -258,30 +201,21 @@ test("a KC node shows its check-report badges", async () => {
 });
 
 describe("saved settings", () => {
-  const legend = () => screen.getByRole("list", { name: "Legend" });
-
-  test("a legend for the default colouring, then the saved one", async () => {
-    localStorage.clear();
-    const first = renderWith(withDuplicate);
-    await screen.findByRole("button", { name: "Nozzles" });
-    expect(legend()).toHaveTextContent("Fading");
-    first.unmount();
-
+  test("the saved layers apply", async () => {
     localStorage.setItem(
       "knowledge-map-settings",
-      JSON.stringify({ colorBy: "priority", layers: { exercises: false } }),
+      JSON.stringify({ layers: { exercises: false } }),
     );
     renderWith(withDuplicate);
     await screen.findByRole("button", { name: "Nozzles" });
-    expect(legend()).toHaveTextContent("Highest");
     expect(screen.queryByRole("button", { name: "Ex. 7.2b" })).toBeNull();
+    localStorage.clear();
   });
 
   test("an invalid saved value falls back to the defaults", async () => {
     localStorage.setItem("knowledge-map-settings", "{broken");
     renderWith(withDuplicate);
     await screen.findByRole("button", { name: "Nozzles" });
-    expect(legend()).toHaveTextContent("Fading");
     expect(screen.getByRole("button", { name: "Ex. 7.2b" })).toBeVisible();
     localStorage.clear();
   });

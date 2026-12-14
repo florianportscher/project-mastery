@@ -1,16 +1,12 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
-import type { ComponentProps } from "react";
 import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import type { BuildProgress } from "@/features/knowledge-map/schemas";
 import type {
   KnowledgeMapView,
   MapTopic,
 } from "@/features/knowledge-map/types";
-import { CourseStatusLine } from "@/features/study";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }) }));
-// The study feature's index also exports its Memory card's server action.
-vi.mock("server-only", () => ({}));
 vi.mock("@/features/knowledge-map/server/actions", () => ({
   startKnowledgeMapBuild: vi.fn(),
 }));
@@ -97,36 +93,15 @@ const topics: MapTopic[] = [
   },
 ];
 
-const plan: ComponentProps<typeof CourseStatusLine>["state"] = {
-  examDate: "2026-12-03",
-  progress: { learned: 34, total: 120, daysIn: 12, daysLeft: 30 },
-  lastMockPercent: 62,
-};
-
-const renderMap = (
-  view: KnowledgeMapView,
-  mapTopics: MapTopic[],
-  progressPlan = plan,
-) =>
+const renderMap = (view: KnowledgeMapView, mapTopics: MapTopic[]) =>
   render(
     <CourseMap
       courseName="Rockets"
       materialsHref="/materials"
       map={view}
       topics={mapTopics}
-      topicStudies={{ t1: { learned: 1, total: 3, readiness: 0.624 } }}
-      topicBadges={{ t2: ["pinned"] }}
-      statusLine={<CourseStatusLine state={progressPlan} briefHref="/brief" />}
     />,
   );
-
-test("a card shows its plan badges", async () => {
-  renderMap(map, topics);
-  const card = await screen.findByRole("link", { name: "Nozzles" });
-  expect(within(card).getByLabelText("Plan")).toHaveTextContent("pinned");
-  const other = screen.getByRole("link", { name: "Momentum" });
-  expect(within(other).queryByLabelText("Plan")).toBeNull();
-});
 
 test("each Topic is a card opening its Topic page", async () => {
   renderMap(map, topics);
@@ -141,21 +116,6 @@ test("each Topic is a card opening its Topic page", async () => {
   expect(within(graph).getByRole("link", { name: "Nozzles" })).toBeVisible();
   // The KC graph is gone.
   expect(screen.queryByRole("button", { name: "k1" })).toBeNull();
-});
-
-test("each card shows how many of its KCs are learned", async () => {
-  renderMap(map, topics);
-  const card = await screen.findByRole("link", { name: "Momentum" });
-  expect(card).toHaveTextContent("1 of 3 learned");
-  expect(screen.getByRole("link", { name: "Nozzles" })).not.toHaveTextContent(
-    "learned",
-  );
-});
-
-test("a card shows no Readiness", async () => {
-  renderMap(map, topics);
-  const card = await screen.findByRole("link", { name: "Momentum" });
-  expect(card).not.toHaveTextContent("Readiness");
 });
 
 test("a map whose update stopped before its Topics asks for an update", () => {
@@ -355,37 +315,5 @@ describe("an Update map and a failed build", () => {
       within(status).getByRole("button", { name: "Try again" }),
     ).toBeVisible();
     expect(screen.queryByRole("region", { name: "Build progress" })).toBeNull();
-  });
-});
-
-describe("the status line", () => {
-  test("shows days left, the share of the plan learned and the last mock", () => {
-    renderMap(map, topics);
-    expect(
-      screen.getByText(
-        "30 days left · 28% of your plan learned · Last mock 62%",
-      ),
-    ).toBeVisible();
-    expect(screen.queryByRole("link", { name: /exam date/ })).toBeNull();
-  });
-
-  test("leaves out what it lacks and starts with a link to the Brief without a date", () => {
-    renderMap(map, topics, {
-      examDate: null,
-      progress: { learned: 1, total: 4, daysIn: null, daysLeft: null },
-      lastMockPercent: null,
-    });
-    expect(screen.getByText("25% of your plan learned")).toBeVisible();
-    expect(
-      screen.getByRole("link", { name: "Set your exam date" }),
-    ).toHaveAttribute("href", "/brief");
-  });
-
-  test("reads Exam today on the exam day", () => {
-    renderMap(map, topics, {
-      ...plan,
-      progress: { ...plan.progress, daysLeft: 0 },
-    });
-    expect(screen.getByText(/^Exam today · 28%/)).toBeVisible();
   });
 });

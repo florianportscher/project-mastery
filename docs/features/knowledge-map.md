@@ -2,7 +2,7 @@
 
 How a Course's Materials become its Knowledge map: what data exists, how it flows, which model calls make it, and how their prompts get built.
 
-The Knowledge map is half of one system. This document covers everything up to and including the stored map. [The tutoring process](tutoring.md) starts from the stored map and covers everything a Student does with it. [How the two connect](#how-the-two-connect) lists every point where they touch.
+The Knowledge map is half of one system. This document covers everything up to and including the stored map. [The tutoring](../tutoring-technical-design.md) starts from the stored map and covers everything a Student does with it. [How the two connect](#how-the-two-connect) lists every point where they touch.
 
 Domain words are defined in [GLOSSARY.md](../../GLOSSARY.md); the choices behind the design are in [ADR 0007](../adr/0007-ingest-each-upload-once.md), [0020](../adr/0020-topics.md), [0021](../adr/0021-problem-verification.md), [0023](../adr/0023-knowledge-map-from-chapters.md), [0026](../adr/0026-assumptions-as-text.md) and [0033](../adr/0033-topics-from-kcs-and-parse-without-outline.md).
 
@@ -32,7 +32,7 @@ flowchart TD
   file[/"Material file<br/>PDF or image"/]
 
   subgraph parse ["Parse, once per Material"]
-    pages["Read pages<br/>page units, language, notes"]
+    pages["Read pages<br/>page units, pictures, language, notes"]
     chunks["Cut chunks<br/>each with its heading"]
     embed["Embed chunks"]
     pages --> chunks --> embed
@@ -54,7 +54,7 @@ flowchart TD
   file --> pages
   embed --> retire
   arrange --> map[("Stored Knowledge map")]
-  map --> tutoring(["Course map, Priority, study plan, Chat"])
+  map --> tutoring(["Course map, Plan, chapters, Tasks"])
 ```
 
 Every step stores its result before it ends, so a stopped job resumes where it stopped and pays for no model call twice.
@@ -101,13 +101,12 @@ erDiagram
 
 **Stored or derived.** These are not stored, and are computed from the tables above on every read:
 
-| Derived                  | From                                                                             | Code                                           |
-| ------------------------ | -------------------------------------------------------------------------------- | ---------------------------------------------- |
-| A Topic's anchors        | Prerequisites of its KCs that come from outside it                               | `topicAnchors` in `domain/topic-reading.ts`    |
-| Reading sections         | The `content` chunks its KCs cite, cut to at most 3 pages in one Material        | `readingSections` in `domain/topic-reading.ts` |
-| An Exercise's label      | Where its question is printed, as "heading · Material p. N"                      | `domain/exercise-label.ts`                     |
-| Arrows on the Course map | Prerequisites between KCs of different Topics, transitively reduced              | `domain/topic-graph.ts`                        |
-| Priority                 | The map and the Brief ([tutoring](tutoring.md#everything-derived-on-every-read)) | `priorities/domain/priority.ts`                |
+| Derived                  | From                                                                      | Code                                           |
+| ------------------------ | ------------------------------------------------------------------------- | ---------------------------------------------- |
+| A Topic's anchors        | Prerequisites of its KCs that come from outside it                        | `topicAnchors` in `domain/topic-reading.ts`    |
+| Reading sections         | The `content` chunks its KCs cite, cut to at most 3 pages in one Material | `readingSections` in `domain/topic-reading.ts` |
+| An Exercise's label      | Where its question is printed, as "heading · Material p. N"               | `domain/exercise-label.ts`                     |
+| Arrows on the Course map | Prerequisites between KCs of different Topics, transitively reduced       | `domain/topic-graph.ts`                        |
 
 Paths in this document are relative to `src/features/knowledge-map/` unless they name another feature.
 
@@ -116,7 +115,7 @@ Paths in this document are relative to `src/features/knowledge-map/` unless they
 The `parseMaterial` workflow in `ingestion/workflows/parse-material.ts` starts when a Material is registered. It moves the Material from `queued` through `parsing` to `parsed` or `failed`.
 
 1. **Prepare pages.** Opens the PDF, records the page count and stores slide overlays (pages whose text a longer next page starts with) as `skipped`, without a call. An image is one page.
-2. **Read pages.** Up to 20 pages per workflow step, 5 per call. A blank page needs no call. Each batch sends the Material's name, the last unit before the batch as context, and each page's image and text layer, and gets back ordered page units plus the pages' language and any unusual notation (`notes`). Each unit is stored on the page it starts on, with the page's answer about language and notes. A batch that fails for good is read again page by page, and a page that still fails is stored `unreadable`, so one bad page doesn't stop the parse. After each step, a Material with `unreadable` pages and no page with an answer (units, `titles` or `uncovered`) fails with "No page could be read. Try again later."; once any page was read, unreadable pages are the partial case. Retry deletes the `unreadable` rows while the Material has no chunks, so it reads them again. Every page of an answer has units or a skip reason: a page with nothing to learn or practise (decoration, a picture without information, a repeated course header, a title page, contents, an index) is listed under the one skip reason `nothing_to_learn`, not transcribed, stored `titles`, not read again and not counted as unread. A page of an answered batch with neither (by its pages) is read again alone once, and stored `uncovered` when still none does.
+2. **Read pages.** Up to 20 pages per workflow step, 5 per call. A blank page needs no call. Each batch sends the Material's name, the last unit before the batch as context, and each page's image and text layer, and gets back ordered page units, the pictures that carry content (page, short description and a box in whole numbers from 0 to 1000 of the page's width and height), plus the pages' language and any unusual notation (`notes`). Each unit is stored on the page it starts on, with the page's answer about language and notes and its pictures (`pictures`: a box that is empty or outside the page is dropped, the box is kept as returned, and the margin is added when a picture is shown; null on a page read before pictures were asked for). A batch that fails for good is read again page by page, and a page that still fails is stored `unreadable`, so one bad page doesn't stop the parse. After each step, a Material with `unreadable` pages and no page with an answer (units, `titles` or `uncovered`) fails with "No page could be read. Try again later."; once any page was read, unreadable pages are the partial case. Retry deletes the `unreadable` rows while the Material has no chunks, so it reads them again. Every page of an answer has units or a skip reason: a page with nothing to learn or practise (decoration, a picture without information, a repeated course header, a title page, contents, an index) is listed under the one skip reason `nothing_to_learn`, not transcribed, stored `titles`, not read again and not counted as unread. A page of an answered batch with neither (by its pages) is read again alone once, and stored `uncovered` when still none does.
 3. **Language and notes.** Pure code (`materialLanguageAndNotes`). `materials.language` is the language most pages named; `materials.notes` joins the distinct notes, cut to 1,000 characters. There is no call for the Material's structure.
 4. **Cut chunks.** Pure code (`chunksFromUnits`). Each page unit becomes a chunk. A unit cut off at a batch edge joins its continuation. Each heading unit starts the next chunk as a bold line and becomes its `heading`; a chunk with no heading of its own keeps the previous chunk's heading, and one before the Material's first heading has none. A chunk over 6,000 characters splits between paragraphs. Chunks are written in one transaction (`replace_material_chunks`).
 5. **Embed.** Every chunk except `admin` ones, 20 per call, as documents.
@@ -229,7 +228,7 @@ The call sees every live KC in Course order (short id `k1…`, name, the Materia
 - Each KC, from a teaching batch or an exercise call alike, goes to the first Topic that names it. A KC no Topic names goes to the Topic of the KC before it in Course order, or after it for the first KC. When no Topic names any KC, each Material's KCs make a Topic named by the Material.
 - A Topic left with no KCs and no children is dropped.
 - **Continuity.** A Topic keeps the stored id it `continues` when that id is stored and no earlier Topic took it. A stored Topic that no Topic continues is then continued by the free Topic sharing most KCs with it, when that Topic continues no other, so a tree call that forgets a Topic does not lose its exam scopes, Topic choices and notes. A stored Topic with no KC in common with a free Topic goes.
-- A Topic with KCs of its own always has a central question, its name if the call gave none. A Topic with only child Topics has none, and the study plan skips it.
+- A Topic with KCs of its own always has a central question, its name if the call gave none. A Topic with only child Topics has none, and the plan skips it.
 
 ### One batch through the build
 
@@ -281,7 +280,7 @@ All seven calls follow one pattern, so the prompts stay small and the answers ch
 
 The vectors come from task `embed`: chunks as their Markdown, KCs as "name: description". Which model serves each task is set in `src/lib/ai/models.ts`.
 
-**Course language.** KC names, descriptions and Topics are written in the language from `loadCourseLanguage`: the Student's choice in the Brief, otherwise the most common language of the Materials, otherwise English. `loadCourseLanguage` returns the name with its source (`chosen`, `materials` or `fallback`, the last while no Material has a language); only the Brief's reply reads the source (its fallback branch says the language is not known yet); the map build, the Chat title, the grading call and the tutor context's language line read the name (the line also names the source). The Materials themselves are transcribed untranslated.
+**Course language.** KC names, descriptions and Topics are written in the language from `loadCourseLanguage`: the Student's choice in the Brief, otherwise the most common language of the Materials, otherwise English. `loadCourseLanguage` returns the name with its source (`chosen`, `materials` or `fallback`, the last while no Material has a language); only the Brief's reply reads the source (its fallback branch says the language is not known yet); the map build and the tutoring calls read the name. The Materials themselves are transcribed untranslated.
 
 ## Updates and identity
 
@@ -289,7 +288,7 @@ A build always _updates_ the stored map. The tutoring keys everything on KC, Exe
 
 | Thing           | Keeps its id because                                                                       | Loses it when                                                               |
 | --------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| KC              | A unit names it as a repeat, or a new KC revives it, instead of a KC being stored as new   | Never deleted: it is only retired, and it keeps its Attempts                |
+| KC              | A unit names it as a repeat, or a new KC revives it, instead of a KC being stored as new   | Never deleted: it is only retired, and it keeps its results                 |
 | Exercise        | It is stored by its first question chunk                                                   | Its question chunk is deleted                                               |
 | Topic           | The tree call names it under `continues`, or code continues it by the KCs it shares        | No new Topic holds a KC of it, which also loses its notes and Topic choices |
 | Reading section | Its id is a UUID v5 of Topic, Material and pages, so a Done mark holds while the cut stays | The cut changes                                                             |
@@ -299,7 +298,7 @@ What happens to the map when the Student changes the Materials and presses Updat
 - **A Material is added.** Its units are new, so they are extracted. Other units keep their hash and make no call. Its units are offered the stored KCs: what they teach again adds sources to them, and their new KCs link to them. Text that KCs of earlier builds assume is asked once against its new KCs. The tree call runs again because the KCs changed.
 - **A Material is deleted.** Its chunks go, and with them their `kc_sources` and the Exercises they pose. The next build groups the remaining chunks again (the hash changed) and retires each KC with no sources left.
 - **An old exam is confirmed or rejected.** Nothing is rebuilt: Priority, Mock exams and the Reserved exams read the answer when read.
-- **A build prompt changed** (a deploy). Every batch answered under another prompt is extracted again, and the grouping and tree calls run again (their hashes include their prompt's digest). A re-extracted batch's KCs replace its old ones: a new KC at 0.90 similarity or more revives the old KC's id, the others stay retired with their Attempts. Two previews with different prompts that build the same Course one after the other each extract again.
+- **A build prompt changed** (a deploy). Every batch answered under another prompt is extracted again, and the grouping and tree calls run again (their hashes include their prompt's digest). A re-extracted batch's KCs replace its old ones: a new KC at 0.90 similarity or more revives the old KC's id, the others stay retired. Two previews with different prompts that build the same Course one after the other each extract again.
 - **Nothing changed.** No model calls: every hash and digest matches, and the stored tree is arranged again.
 
 A parse never changes a Material's chunks once it has stored them, so a unit's hash only changes when its chunks go. Only the prompt text counts: a model switch still needs `staging-reset-map` or a migration.
@@ -330,21 +329,19 @@ A card opens the Topic page (`map/[topicId]`): its detail, anchors, KCs, Reading
 
 The map is the tutoring's only source of what there is to learn. The tutoring reads it through `knowledge-map/server.ts` and never writes to it.
 
-| The tutoring needs                              | It reads                                                   | Used for                                                                                                                   |
-| ----------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| KCs, Prerequisites, Exercises, sources          | `loadStoredMap`: live KCs only, and links between live KCs | Every Attempt and FSRS card is per KC. Priority, due reviews and `getTopic`                                                |
-| Topics with KCs of their own, in teaching order | `loadStoredTopics`                                         | The plan scope, the Ranking and the Today card                                                                             |
-| The whole Topic tree                            | `loadTopicTree`                                            | Exam scopes inherited down the tree, the Course map                                                                        |
-| Anchors                                         | `topicAnchors`                                             | `getTopic`: what a Topic builds on                                                                                         |
-| Reading sections                                | `loadReadingSections`                                      | `getTopic` and the `showReading` tool                                                                                      |
-| Chunks, through `ingestion/server.ts`           | `loadChunkSources`, `match_chunks`                         | `getTopic` sources and `searchMaterials`: what the AI cites                                                                |
-| Exercises with `final_answers`                  | `loadStoredMap`                                            | `findProblems`, the answer check in `grade`, variants, Mock exams                                                          |
-| What each KC assumes (`kcs.assumes`)            | `loadKcAssumes`                                            | The tutor context's proposed Topic and `getTopic`: texts the AI checks and teaches briefly, marked as beyond the Materials |
-| `materials.notes`                               | `loadMaterialNotes` in `study`                             | The tutor context gives the AI each Material's notation                                                                    |
+| The tutoring needs                              | It reads                                                   | Used for                                                                |
+| ----------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------- |
+| KCs, Prerequisites, Exercises, sources          | `loadStoredMap`: live KCs only, and links between live KCs | Every result and level is per KC; Priority and the order of the plan    |
+| Topics with KCs of their own, in teaching order | `loadStoredTopics`                                         | The Course map and the plan's grouping                                  |
+| The whole Topic tree                            | `loadTopicTree`                                            | Exam scopes inherited down the tree, the Course map                     |
+| Reading sections                                | `loadReadingSections`                                      | The Topic page                                                          |
+| Chunks, through `ingestion/server.ts`           | `loadChunkSources`, `searchChunks`                         | What a chapter cites and what the AI is shown                           |
+| Exercises with `final_answers`                  | `loadStoredMap`                                            | Tasks from real Exercises, and the answer check                         |
+| What each KC assumes (`kcs.assumes`)            | The KC row                                                 | Texts the AI checks and teaches briefly, marked as beyond the Materials |
 
-**Rebuilding while a Student studies.** Tutoring reads the map fresh on every reply, so an update takes effect on the next one. Attempts stay valid because KC ids hold.
+**Rebuilding while a Student studies.** The tutoring reads the map fresh on every call, so an update takes effect on the next one. Results stay valid because KC ids hold.
 
-**Dependency direction.** `study` and `priorities` import `knowledge-map`. `knowledge-map` never imports either, so the Course map's pages pass each Topic's learned count and Readiness, Priorities and KC learning (recall bands) in as props.
+**Dependency direction.** The tutoring features import `knowledge-map`. `knowledge-map` never imports them, so the Course map's pages take what they show of the Student's learning (levels) in as props.
 
 ## Where the code is
 

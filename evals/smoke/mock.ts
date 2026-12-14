@@ -1,110 +1,158 @@
-import { assembleMock } from "@/features/study/server";
+import {
+  gradeExamRun,
+  handInMockExam,
+  loadExamRun,
+  prepareExamRun,
+  saveExamAnswer,
+} from "@/features/tasks/server";
 import { signInAsUser } from "@/lib/supabase/admin";
-import { seedGoldCourse } from "./gold-course";
+import { GOLD_SLUG } from "./gold-course";
+import { readSnapshot, seedSnapshot } from "./gold-seed";
 import { result, type SmokeCheck } from "./smoke-check";
 
+const DAY = "2026-12-14";
+
 /**
- * The gold course with the Exercises of its first Topic removed and an
- * exam in 21 days. The real `assembleMock` runs in process on a mock queued
- * as the Student: the first Topic's slot is a gap, so it generates at most
- * 6 Problems (one `generate` call each, two with the retry), and the mock
- * must be ready.
+ * Two Exercises of the seeded gold map are made an old exam; its Mock exam is
+ * prepared, started, answered and handed in, and the feedback runs. Checks
+ * plumbing only: one task per Exercise with its steps, an answer with a
+ * judgement, every call has a cost and handing in again makes no call. Whether
+ * the tasks and the feedback are good is judged by the maintainer.
  */
 export const mockSmoke: SmokeCheck = {
   name: "mock",
-  usage:
-    "pnpm smoke mock (the gold course without its first Topic's Exercises, then one mock assembly)",
-  maxCalls: 8,
+  usage: `pnpm smoke mock (two Exercises of the seeded ${GOLD_SLUG} map as a Mock exam, answered and handed in)`,
+  maxCalls: 10,
   async run({ supabase, studentId }) {
-    const gold = await seedGoldCourse(supabase, studentId, 21);
-    const { courseId } = gold;
-    const bareTopic = gold.topics[0];
-    if (!bareTopic) throw new Error("The gold course has no Topic.");
-    const bare = gold.exercises
-      .filter((e) => e.kcs.some((kc) => bareTopic.kcs.includes(kc)))
-      .map((e) => e.id);
-    const removed = await supabase.from("exercises").delete().in("id", bare);
-    if (removed.error) throw new Error(removed.error.message);
-
-    const brief = await supabase
-      .from("briefs")
-      .update({
-        goal: "good_grade",
-        open_book: false,
-        formula_sheet: false,
-        calculator: true,
-        scope_confirmed: true,
-      })
-      .eq("course_id", courseId);
-    if (brief.error) throw new Error(brief.error.message);
-
-    const client = await signInAsUser(supabase, studentId);
-    const queued = await client.rpc("queue_mock_exam", {
-      p_course_id: courseId,
-    });
-    const mockId = queued.data?.[0]?.mock_id;
-    if (queued.error || !mockId) {
-      throw new Error(`queue_mock_exam: ${queued.error?.message ?? "no mock"}`);
-    }
-    await assembleMock(mockId);
-
-    const [mock, items, problems] = await Promise.all([
-      supabase
-        .from("mock_exams")
-        .select("status, failure, duration_minutes, gaps_total, gaps_done")
-        .eq("id", mockId)
-        .single(),
-      supabase
-        .from("mock_items")
-        .select("position, prompt, points, topic_id, problem_id")
-        .eq("mock_id", mockId)
-        .order("position"),
-      supabase
-        .from("problems")
-        .select("id, status, topic_id, statement, failure")
-        .eq("course_id", courseId),
-    ]);
-    if (mock.error) throw new Error(mock.error.message);
-    if (items.error) throw new Error(items.error.message);
-    if (problems.error) throw new Error(problems.error.message);
-    for (const item of items.data) {
-      console.info(`\nTask ${item.position + 1} (${item.points} points)`);
-      console.info(item.prompt);
-    }
-
-    const generated = items.data.filter((item) => item.problem_id !== null);
-    const onBareTopic = generated.filter(
-      (item) => item.topic_id === bareTopic.id,
+    const courseId = await seedSnapshot(
+      supabase,
+      GOLD_SLUG,
+      await readSnapshot(GOLD_SLUG),
+      studentId,
+      42,
     );
-    const total = items.data.reduce((sum, item) => sum + item.points, 0);
+    const fail = (error: { message: string } | null) => {
+      if (error) throw new Error(error.message);
+    };
+    const owned = { owner: studentId, course_id: courseId };
+    const exercises = await supabase
+      .from("exercises")
+      .select("id")
+      .eq("course_id", courseId)
+      .order("position")
+      .limit(2);
+    fail(exercises.error);
+    if (exercises.data!.length < 2)
+      throw new Error("The gold map has fewer than 2 Exercises.");
+
+    const exam = await supabase
+      .from("exams")
+      .insert({
+        ...owned,
+        name: "Old exam",
+        position: 0,
+        confirmed: true,
+        reserved: true,
+      })
+      .select("id")
+      .single();
+    fail(exam.error);
+    for (const [position, exercise] of exercises.data!.entries()) {
+      fail(
+        (
+          await supabase
+            .from("exercises")
+            .update({ exam_id: exam.data!.id, position })
+            .eq("id", exercise.id)
+        ).error,
+      );
+    }
+    const run = await supabase
+      .from("exam_runs")
+      .insert({ ...owned, exam_id: exam.data!.id, minutes: 10 })
+      .select("id")
+      .single();
+    fail(run.error);
+    const runId = run.data!.id;
+
+    // `start` needs the workflow runtime: the check runs the workflows directly.
+    await prepareExamRun(runId);
+    const client = await signInAsUser(supabase, studentId);
+    const started = await supabase
+      .from("exam_runs")
+      .update({ started_at: new Date().toISOString(), started_on: DAY })
+      .eq("id", runId)
+      .select("id");
+    fail(started.error);
+    const prepared = await loadExamRun(client, runId);
+    let saved = 0;
+    for (const task of prepared?.tasks ?? []) {
+      if (
+        await saveExamAnswer(client, {
+          runId,
+          taskId: task.id,
+          text: "I would start from the definition.",
+          photos: [],
+        })
+      )
+        saved += 1;
+    }
+    // Outside the workflow runtime `start` of the feedback fails and is logged
+    // as such: the check grades the run itself below.
+    const logged = console.error;
+    console.error = () => {};
+    const handedIn = await handInMockExam(client, runId);
+    await gradeExamRun(runId);
+
+    const callCount = async () => {
+      const { count, error } = await supabase
+        .from("ai_usage")
+        .select("id", { count: "exact", head: true })
+        .eq("owner", studentId);
+      fail(error);
+      return count ?? 0;
+    };
+    const before = await callCount();
+    const again = await handInMockExam(client, runId);
+    console.error = logged;
+    await gradeExamRun(runId);
+    const after = await callCount();
+
+    const graded = await loadExamRun(client, runId);
+    const usage = await supabase
+      .from("ai_usage")
+      .select("cost_usd")
+      .eq("owner", studentId);
+    fail(usage.error);
+
     return [
       result(
-        "the mock is ready",
-        mock.data.status === "ready",
-        `${mock.data.status}${mock.data.failure ? `: ${mock.data.failure}` : ""}`,
-      ),
-      result(
-        "the first Topic's slot has a generated Problem",
-        onBareTopic.length > 0 &&
-          problems.data.some(
-            (p) =>
-              p.topic_id === bareTopic.id &&
-              p.status === "ready" &&
-              onBareTopic.some((item) => item.problem_id === p.id),
+        "one task per Exercise, with its steps",
+        prepared?.tasks.length === 2 &&
+          prepared.tasks.every(
+            (task) => task.statement.trim() !== "" && task.steps.length > 0,
           ),
-        `${onBareTopic.length} item(s); ${problems.data
-          .map((p) => `${p.status}${p.failure ? ` (${p.failure})` : ""}`)
-          .join(", ")}`,
+        `${prepared?.tasks.length ?? 0} tasks`,
       ),
       result(
-        "the duration equals the items' minutes",
-        mock.data.duration_minutes === total,
-        `${mock.data.duration_minutes} vs ${total}`,
+        "the run starts, takes two answers and is handed in",
+        started.data!.length === 1 && saved === 2 && handedIn,
+        `started ${started.data!.length === 1}, ${saved} saved, handed in ${handedIn}`,
       ),
       result(
-        "every gap is done",
-        mock.data.gaps_done === mock.data.gaps_total,
-        `${mock.data.gaps_done} of ${mock.data.gaps_total}`,
+        "each answer has a judgement and the run is graded",
+        graded?.gradedAt != null &&
+          graded.tasks.every((task) => task.judgement !== null),
+        graded?.tasks.map((task) => task.result).join(", "),
+      ),
+      result(
+        "every call has a cost",
+        usage.data!.length > 0 && usage.data!.every((u) => u.cost_usd !== null),
+      ),
+      result(
+        "handing in again makes no call",
+        !again && after === before,
+        `${before} calls before, ${after} after`,
       ),
     ];
   },

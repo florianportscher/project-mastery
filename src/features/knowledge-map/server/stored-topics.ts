@@ -1,5 +1,4 @@
 import "server-only";
-import type { Topic } from "@/features/knowledge-map/domain/topics";
 import { allRows } from "@/lib/supabase/all-rows";
 import type { Supabase } from "@/lib/supabase/types";
 
@@ -51,27 +50,4 @@ export async function loadTopicTree(
       .filter((row) => row.topic_id === topic.id)
       .map((row) => row.kc_id),
   }));
-}
-
-/**
- * The Topics with KCs of their own, which the study plan, the Today card
- * and sessions use, in tree order (a parent before its children).
- */
-function studyTopics(tree: TreeTopic[]): Array<Topic & { id: string }> {
-  return tree.flatMap((topic) =>
-    topic.kcs.length > 0 && topic.centralQuestion !== null
-      ? [{ ...topic, centralQuestion: topic.centralQuestion }]
-      : [],
-  );
-}
-
-/**
- * The Course's Topics with KCs of their own in tree order (`studyTopics`),
- * each with its KCs in teaching order.
- */
-export async function loadStoredTopics(
-  supabase: Supabase,
-  courseId: string,
-): Promise<Array<Topic & { id: string }>> {
-  return studyTopics(await loadTopicTree(supabase, courseId));
 }

@@ -101,3 +101,9 @@ export function writeState(patch: Partial<State>) {
   mkdirSync(CACHE_DIR, { recursive: true });
   writeFileSync(STATE_FILE, JSON.stringify({ ...readState(), ...patch }));
 }
+
+/** A port as a number in the unprivileged range, or `fallback`: a port read from the state file never goes into a URL as text. */
+export function safePort(port: unknown, fallback = DEFAULT_PORT): number {
+  const n = Number(port);
+  return Number.isInteger(n) && n >= 1024 && n <= 65535 ? n : fallback;
+}

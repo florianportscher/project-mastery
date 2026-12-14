@@ -32,7 +32,7 @@ const prerequisiteSchema = z.object({ from: id, to: id });
  */
 export const MAX_ANSWER_LENGTH = 500;
 
-export const answerKeySchema = z.object({
+const answerKeySchema = z.object({
   label: z.string().trim().min(1).max(200),
   value: z.string().trim().min(1).max(MAX_ANSWER_LENGTH),
   anyOrder: z.boolean(),

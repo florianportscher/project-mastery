@@ -39,32 +39,13 @@ type Part = {
   mediaType?: string;
 };
 
-/**
- * The block a Chat's handler puts in front of the newest Student message:
- * the tutor context, which the mock reads ids from but never echoes.
- */
-const CONTEXT_START = "<tutor-context>";
-
-const isContext = (part: Part) =>
-  part.type === "text" && (part.text ?? "").startsWith(CONTEXT_START);
-
-function lastUserContent(prompt: Prompt): Part[] {
+function lastUserParts(prompt: Prompt): Part[] {
   const message = prompt.findLast((m) => m.role === "user");
   if (!message) return [];
   if (typeof message.content === "string") {
     return [{ type: "text", text: message.content }];
   }
   return Array.isArray(message.content) ? (message.content as Part[]) : [];
-}
-
-/** The newest Student message's parts, without the tutor context. */
-function lastUserParts(prompt: Prompt): Part[] {
-  return lastUserContent(prompt).filter((part) => !isContext(part));
-}
-
-/** The tutor context in front of the newest Student message, or "". */
-function tutorContextText(prompt: Prompt): string {
-  return lastUserContent(prompt).find(isContext)?.text ?? "";
 }
 
 const MOCK_REPLY_START = 'Mock reply to "';
@@ -184,239 +165,6 @@ function mockText(prompt: Prompt, responseFormat: ResponseFormat): string {
   return mockReply(prompt);
 }
 
-/** A Student's message that starts with this makes the tutor mock ask. */
-const MOCK_QUIZ_REQUEST = "Quiz me";
-
-/**
- * A Student's message that starts with this makes the tutor mock open the
- * first Reading section the instructions list.
- */
-const MOCK_READING_REQUEST = "Read with me";
-
-const MOCK_READING_PURPOSE = "Mock purpose: what makes thrust?";
-
-const MOCK_LEAD_IN = "Mock lead-in: try this one.";
-const MOCK_QUESTION = "Mock question: two plus two.";
-
-/** The mock Question's parts: a short one, then a long one. */
-const MOCK_PARTS = [
-  {
-    expected: ["Four"],
-    prompt: "What is $2 + 2$?",
-    form: "short",
-    options: null,
-  },
-  {
-    expected: ["Adds the two numbers", "Gets four"],
-    prompt: "Explain how you got it.",
-    form: "long",
-    options: null,
-  },
-] as const;
-
-/** A message starting with this makes the tutor mock ask a choice part. */
-const MOCK_CHOICE_REQUEST = "Quiz me with a choice";
-
-const MOCK_CHOICE_PART = {
-  expected: ["Four"],
-  prompt: "Which is the sum of $2 + 2$?",
-  form: "choice",
-  options: ["Three", "Four", "Five"],
-} as const;
-
-/** A part a Submit's text leaves empty (`answerText`). */
-const NOT_ANSWERED = "(not answered)";
-
-const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-
-type MockTool = { name: string; inputSchema?: JSONSchema7 };
-
-/**
- * `value` without the properties its schema leaves optional, at every depth.
- * A real model leaves optional fields out: MiMo sent `grade` without its
- * then-optional `results` (2026-11-09). So code that needs a field fails on
- * the mock too, unless the field is required.
- */
-function requiredOnly(value: unknown, definition?: SchemaDefinition): unknown {
-  if (typeof definition !== "object") return value;
-  const options = definition.anyOf ?? definition.oneOf;
-  if (options && value !== null) {
-    const fit = options.find(
-      (option) => typeof option === "object" && option.type !== "null",
-    );
-    return requiredOnly(value, fit);
-  }
-  if (Array.isArray(value)) {
-    const items = [definition.items].flat()[0];
-    return value.map((item) => requiredOnly(item, items));
-  }
-  if (value === null || typeof value !== "object" || !definition.properties) {
-    return value;
-  }
-  const required = new Set(definition.required ?? []);
-  return Object.fromEntries(
-    Object.entries(value)
-      .filter(([key]) => required.has(key))
-      .map(([key, field]) => [
-        key,
-        requiredOnly(field, definition.properties?.[key]),
-      ]),
-  );
-}
-
-/**
- * One tool call as a whole streamed step, with only the input fields the
- * tool requires.
- */
-function toolCallStream(
-  id: string,
-  tool: MockTool | undefined,
-  toolName: string,
-  input: unknown,
-) {
-  return simulateReadableStream({
-    initialDelayInMs: null,
-    chunkDelayInMs: null,
-    chunks: [
-      { type: "stream-start" as const, warnings: [] },
-      {
-        type: "tool-call" as const,
-        toolCallId: id,
-        toolName,
-        input: JSON.stringify(requiredOnly(input, tool?.inputSchema)),
-      },
-      {
-        type: "finish" as const,
-        finishReason: { unified: "tool-calls" as const, raw: undefined },
-        usage,
-      },
-    ],
-  });
-}
-
-type ToolPart = {
-  type: string;
-  toolName?: string;
-  input?: unknown;
-  output?: { type?: string };
-};
-
-/** Whether a Student message is a press of a part's Hint or Show the solution. */
-function isPress(message: Prompt[number]): boolean {
-  const content: unknown = message.content;
-  const text = Array.isArray(content)
-    ? (content as Part[]).map((part) => part.text ?? "").join(" ")
-    : "";
-  return /^(Hint on part|Show the solution of part) \d/.test(text);
-}
-
-/**
- * Whether the reply before the Student's last message asked a question that
- * succeeded and no grade followed: the one that message answers.
- */
-function openQuestion(prompt: Prompt): boolean {
-  let asked = false;
-  for (const message of prompt.toReversed().slice(1)) {
-    // A press of Hint or Show the solution leaves the Question open.
-    if (message.role === "user" && !isPress(message)) return false;
-    if (!Array.isArray(message.content)) continue;
-    for (const part of (message.content as ToolPart[]).toReversed()) {
-      if (part.type === "tool-result" && part.toolName === "grade") {
-        return false;
-      }
-      if (part.type === "tool-result" && part.toolName === "ask") {
-        asked = part.output?.type !== "error-text";
-      }
-      if (part.type === "tool-call" && part.toolName === "ask") return asked;
-    }
-  }
-  return false;
-}
-
-/**
- * A Submit's answers, from its text (`answerText`): each part's position
- * and whether it was answered. Empty for any other message.
- */
-function submittedParts(
-  text: string,
-): Array<{ position: number; answered: boolean }> {
-  return [...text.matchAll(/^Part (\d+): (.*)$/gm)].map((match) => ({
-    position: Number(match[1]),
-    answered: match[2] !== NOT_ANSWERED,
-  }));
-}
-
-/**
- * In a Chat, the tutor's questions and readings: a Student message starting
- * with "Quiz me" gets an `ask` call with the two parts of `MOCK_PARTS` on
- * the first two KC ids the tutor context names, one starting with "Read
- * with me" a `showReading` call on the first Reading section it names, and
- * a Submit right after an `ask` a `grade` call with each answered part full
- * and each empty one unanswered. Each then ends its step.
- */
-function mockTutorQuestions(
-  prompt: Prompt,
-  tools: ReadonlyArray<MockTool> | undefined,
-) {
-  if (!tools?.some(({ name }) => name === "ask")) return null;
-  const call = (id: string, toolName: string, input: unknown) =>
-    toolCallStream(
-      id,
-      tools.find(({ name }) => name === toolName),
-      toolName,
-      input,
-    );
-  if (prompt.at(-1)?.role !== "user") return null;
-  const text = lastUserParts(prompt)
-    .filter((part) => part.type === "text")
-    .map((part) => part.text ?? "")
-    .join(" ");
-  const submitted = submittedParts(text);
-  if (submitted.length > 0 && openQuestion(prompt)) {
-    return call("mock-grade", "grade", {
-      results: submitted.map(({ position, answered }) => ({
-        position,
-        result: answered ? "full" : "unanswered",
-        note: answered ? "Mock note: right." : "Mock note: left empty.",
-      })),
-      help: "none",
-    });
-  }
-  const context = tutorContextText(prompt);
-  if (text.startsWith(MOCK_READING_REQUEST)) {
-    const sectionId = new RegExp(`section id (${UUID})`).exec(context)?.[1];
-    if (!sectionId) return null;
-    return call("mock-show-reading", "showReading", {
-      sectionId,
-      purpose: MOCK_READING_PURPOSE,
-    });
-  }
-  if (!text.startsWith(MOCK_QUIZ_REQUEST)) return null;
-  const kcIds = [
-    ...new Set(
-      [...context.matchAll(new RegExp(`KC id (${UUID})`, "g"))].map(
-        (match) => match[1]!,
-      ),
-    ),
-  ];
-  if (kcIds.length === 0) return null;
-  if (text.startsWith(MOCK_CHOICE_REQUEST)) {
-    return call("mock-ask", "ask", {
-      leadIn: MOCK_LEAD_IN,
-      parts: [{ ...MOCK_CHOICE_PART, kcId: kcIds[0] }],
-      prompt: MOCK_QUESTION,
-    });
-  }
-  return call("mock-ask", "ask", {
-    leadIn: MOCK_LEAD_IN,
-    parts: MOCK_PARTS.map((part, index) => ({
-      ...part,
-      kcId: kcIds[index] ?? kcIds[0],
-    })),
-    prompt: MOCK_QUESTION,
-  });
-}
-
 function languageModel(modelId: string) {
   return {
     specificationVersion: "v4" as const,
@@ -444,38 +192,34 @@ function languageModel(modelId: string) {
     },
     doStream: async ({
       prompt,
-      tools,
       responseFormat,
       abortSignal,
     }: {
       prompt: Prompt;
-      tools?: ReadonlyArray<MockTool>;
       responseFormat?: ResponseFormat;
       abortSignal?: AbortSignal;
     }) => {
       await failCall(abortSignal);
       return {
-        stream:
-          (mockFault() ? null : mockTutorQuestions(prompt, tools)) ??
-          simulateReadableStream({
-            initialDelayInMs: null,
-            // Structured output streams at once: no Student watches it.
-            chunkDelayInMs:
-              responseFormat?.type === "json" ? null : WORD_DELAY_MS,
-            chunks: [
-              { type: "stream-start" as const, warnings: [] },
-              { type: "text-start" as const, id: "text-1" },
-              ...mockText(prompt, responseFormat)
-                .split(/(?<= )/)
-                .map((delta) => ({
-                  type: "text-delta" as const,
-                  id: "text-1",
-                  delta,
-                })),
-              { type: "text-end" as const, id: "text-1" },
-              { type: "finish" as const, finishReason, usage },
-            ],
-          }),
+        stream: simulateReadableStream({
+          initialDelayInMs: null,
+          // Structured output streams at once: no Student watches it.
+          chunkDelayInMs:
+            responseFormat?.type === "json" ? null : WORD_DELAY_MS,
+          chunks: [
+            { type: "stream-start" as const, warnings: [] },
+            { type: "text-start" as const, id: "text-1" },
+            ...mockText(prompt, responseFormat)
+              .split(/(?<= )/)
+              .map((delta) => ({
+                type: "text-delta" as const,
+                id: "text-1",
+                delta,
+              })),
+            { type: "text-end" as const, id: "text-1" },
+            { type: "finish" as const, finishReason, usage },
+          ],
+        }),
       };
     },
   };

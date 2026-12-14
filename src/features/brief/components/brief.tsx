@@ -68,7 +68,7 @@ export function Brief({ brief, dailyLimit: initialDailyLimit }: BriefProps) {
       // Every reply, or a refusal at the limit, can change the status.
       refreshDailyLimitStatus().then(setDailyLimit, () => {});
       // The reply may have changed the data in the panel. A refresh keeps
-      // the client state, so the prompt's text and a Memory draft stay.
+      // the client state, so the prompt's text stays.
       if (!isError && !isDisconnect) router.refresh();
     },
     id: `brief-${courseId}`,

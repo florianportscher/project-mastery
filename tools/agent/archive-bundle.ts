@@ -17,7 +17,7 @@ export type ArchivedMaterial = {
 
 export type Manifest = {
   caseId: string;
-  kind: "map" | "chat";
+  kind: "map" | "session";
   note: string | null;
   archivedAt: string;
   course: { id: string; name: string };
@@ -30,20 +30,18 @@ export type Manifest = {
       language: string | null;
     }>;
   };
+  /** A map build's or a session's start and end. */
   run: { startedAt: string | null; finishedAt: string | null };
+  /** The session a `session` case keeps. */
+  session?: { id: string };
   appCommits: string[];
   models: string[];
   cost: number;
   calls: { archived: number; missing: number };
   /** The observation issues that cite the case (`pnpm case cite`). */
   observations: number[];
-  /** A Chat's Session rating (1 to 5) and its note; null for a map build or an unrated Chat. Cases from before #486 have neither field. */
-  rating?: number | null;
-  ratingNote?: string | null;
   /** When `/analyze` read the case; null until then. */
   analyzedAt?: string | null;
-  /** A Chat's case: the Chat, and whether the map was rebuilt after its first message. */
-  chat?: { id: string; mapRebuiltAfterFirstMessage: boolean };
 };
 
 /** One archived model call, a line of `calls.jsonl.gz`. */
@@ -82,7 +80,7 @@ export type MapBundleInput = {
   observations: Raw[];
 };
 
-const utc = (time: string | null | undefined) =>
+export const utc = (time: string | null | undefined) =>
   time ? new Date(time).toISOString() : null;
 
 const PAGE_LABEL = /^Page (\d+)$/;
@@ -163,7 +161,7 @@ const distinct = (values: Array<string | null | undefined>) =>
   [...new Set(values.filter((v): v is string => !!v))].toSorted();
 
 /** One Langfuse observation as an archived call, its page images named by Material sha256. */
-function archivedCall(o: Raw, sha: Map<string, string>): ArchivedCall {
+export function archivedCall(o: Raw, sha: Map<string, string>): ArchivedCall {
   const call = toCall(o);
   const materialId = o.metadata?.materialId;
   const material =
@@ -184,25 +182,25 @@ function archivedCall(o: Raw, sha: Map<string, string>): ArchivedCall {
   };
 }
 
-type Common = Pick<
-  MapBundleInput,
-  "caseId" | "note" | "archivedAt" | "snapshot" | "materials"
-> & { rating?: number | null; ratingNote?: string | null };
+type Common = Pick<MapBundleInput, "caseId" | "note" | "archivedAt"> & {
+  course: { id: string; name: string };
+  run: Manifest["run"];
+  materials: ArchivedMaterial[];
+};
 
-/** The manifest fields both kinds share. */
-function manifestOf(
+/** The manifest fields of a case. */
+export function manifestOf(
   input: Common,
   kind: Manifest["kind"],
   calls: ArchivedCall[],
   missing: number,
 ): Manifest {
-  const { snapshot } = input;
   return {
     caseId: input.caseId,
     kind,
     note: input.note,
     archivedAt: input.archivedAt,
-    course: { id: snapshot.course.id, name: snapshot.course.name },
+    course: input.course,
     shape: {
       materials: input.materials.map((m) => ({
         id: m.id,
@@ -212,10 +210,7 @@ function manifestOf(
         language: m.language,
       })),
     },
-    run: {
-      startedAt: utc(snapshot.build?.startedAt),
-      finishedAt: utc(snapshot.build?.finishedAt),
-    },
+    run: input.run,
     appCommits: distinct(
       calls.map((c) => c.metadata.appCommit as string | undefined),
     ),
@@ -229,8 +224,6 @@ function manifestOf(
     cost: Number(calls.reduce((sum, c) => sum + (c.cost ?? 0), 0).toFixed(6)),
     calls: { archived: calls.length, missing },
     observations: [],
-    rating: input.rating ?? null,
-    ratingNote: input.ratingNote ?? null,
     analyzedAt: null,
   };
 }
@@ -249,53 +242,20 @@ export function mapBundle(input: MapBundleInput): {
     new Set(input.materials.map((m) => m.id)),
   ).map((o) => archivedCall(o, sha));
   return {
-    manifest: manifestOf(input, "map", calls, missingCalls(snapshot, calls)),
-    run: { snapshot, chunks: input.chunks },
-    calls,
-  };
-}
-
-export type ChatBundleInput = Common & {
-  chat: { id: string };
-  /** The Chat's messages, oldest first, as stored (each reply with its tutor context). */
-  messages: Array<{ created_at: string }>;
-  chunks: Array<{ id: string; markdown: string }>;
-  observations: Raw[];
-};
-
-/**
- * The manifest, `run.json` and `calls.jsonl` of a Chat: the Chat, its
- * messages and its Course's build snapshot, and every model call of the
- * Chat's session. The manifest flags a Chat whose map was rebuilt after its
- * first message.
- */
-export function chatBundle(input: ChatBundleInput): {
-  manifest: Manifest;
-  run: object;
-  calls: ArchivedCall[];
-} {
-  const { snapshot, chat, messages } = input;
-  const sha = new Map(input.materials.map((m) => [m.id, m.sha256]));
-  const parents = new Set(input.observations.map((o) => o.parentObservationId));
-  const calls = input.observations
-    .filter((o) => !parents.has(o.id))
-    .toSorted((a, b) => a.startTime.localeCompare(b.startTime))
-    .map((o) => archivedCall(o, sha));
-  const first = messages[0]?.created_at;
-  const last = messages.at(-1)?.created_at;
-  const built = snapshot.build?.startedAt;
-  return {
-    manifest: {
-      ...manifestOf(input, "chat", calls, 0),
-      // The Chat's own run, which outlives Langfuse's 30 days.
-      run: { startedAt: utc(first), finishedAt: utc(last) },
-      chat: {
-        id: chat.id,
-        mapRebuiltAfterFirstMessage:
-          !!first && !!built && Date.parse(built) > Date.parse(first),
+    manifest: manifestOf(
+      {
+        ...input,
+        course: { id: snapshot.course.id, name: snapshot.course.name },
+        run: {
+          startedAt: utc(snapshot.build?.startedAt),
+          finishedAt: utc(snapshot.build?.finishedAt),
+        },
       },
-    },
-    run: { chat, messages, snapshot, chunks: input.chunks },
+      "map",
+      calls,
+      missingCalls(snapshot, calls),
+    ),
+    run: { snapshot, chunks: input.chunks },
     calls,
   };
 }
@@ -304,7 +264,7 @@ export function chatBundle(input: ChatBundleInput): {
 export function nextCaseId(
   existing: string[],
   date: string,
-  kind: "map" | "chat",
+  kind: "map" | "session",
 ): string {
   const prefix = `${date}-${kind}-`;
   const taken = existing

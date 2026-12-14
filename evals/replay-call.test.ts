@@ -9,9 +9,9 @@ import {
   toModelMessages,
 } from "./replay-call";
 
-// A Chat reply's second step, as Langfuse archived it: the system prompt,
+// A call's second step, as Langfuse archived it: the system prompt,
 // the Student's message, a tool call with its result, and the tools offered.
-const chatInput = JSON.stringify({
+const messagesInput = JSON.stringify({
   messages: [
     { role: "system", content: "You tutor." },
     { role: "user", parts: [{ type: "text", content: "Let's start." }] },
@@ -59,7 +59,7 @@ describe("parseRequest", () => {
 
 describe("archivedPrompt and toModelMessages", () => {
   it("splits off the system prompt and the tools", () => {
-    const prompt = archivedPrompt(chatInput);
+    const prompt = archivedPrompt(messagesInput);
     expect(prompt.system).toBe("You tutor.");
     expect(prompt.tools.map((t) => t.name)).toEqual(["getTopic"]);
     expect(prompt.messages.map((m) => m.role)).toEqual([
@@ -70,7 +70,7 @@ describe("archivedPrompt and toModelMessages", () => {
   });
 
   it("turns tool calls and results into model messages, without reasoning", () => {
-    const messages = toModelMessages(archivedPrompt(chatInput).messages);
+    const messages = toModelMessages(archivedPrompt(messagesInput).messages);
     expect(messages).toEqual([
       { role: "user", content: [{ type: "text", text: "Let's start." }] },
       {

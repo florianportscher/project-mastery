@@ -8,13 +8,13 @@
  * keeps the system prompt the call had, so a replay shows the model's own
  * variance. It prints the archived and the new answer side by side with the
  * cost, and keeps the result in the case's `replays/` in the cases repo.
- * Map build calls and Chat replies can be replayed, not page reads.
+ * The build's text calls and a session's calls can be replayed, not page reads.
  *
  *   pnpm replay <caseId> <callId> --request <file> [--label <text>]
  *
  * sends the request in the file (`pnpm case call <caseId> <callId> --request`
  * prints one to edit) in place of the archived one, with its own system
- * prompt, messages and tools: `--prompt` does not apply. One Chat call at a
+ * prompt, messages and tools: `--prompt` does not apply. One call at a
  * time. The kept record carries the label, with the file gzipped beside it.
  */
 // Must come first: lets this script import features' `server.ts`.
@@ -25,8 +25,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { generateText, jsonSchema, tool, type ToolSet } from "ai";
-import { chatReplySettings } from "@/features/chat/server";
+import { generateText, jsonSchema, tool } from "ai";
 import { MAP_CALL_REPLAYS } from "@/features/knowledge-map/server";
 import { costUsd, tokenUsage } from "@/lib/ai/cost";
 import { paceCall } from "@/lib/ai/pacing";
@@ -79,19 +78,6 @@ function findCall(calls: ArchivedCall[], prefix: string): ArchivedCall {
   );
 }
 
-/** The tools as the call offered them, without `execute`: a tool call ends the step. */
-function archivedTools(tools: ReturnType<typeof archivedPrompt>["tools"]) {
-  return Object.fromEntries(
-    tools.map((t) => [
-      t.name,
-      tool({
-        description: t.description,
-        inputSchema: jsonSchema(t.inputSchema),
-      }),
-    ]),
-  ) as ToolSet;
-}
-
 type Mode = "current" | "archived";
 
 /** What the replay sends for a call, and whether its instructions changed. */
@@ -108,20 +94,29 @@ function replayRequest(call: ArchivedCall, mode: Mode) {
         `The current code cannot build this call from its archived data (${(error as Error).message}).`,
       );
     }
-  } else if (call.traceName === "chat-reply") {
-    request = {
-      ...chatReplySettings(),
-      messages: toModelMessages(prompt.messages),
-      tools: archivedTools(prompt.tools),
-    };
   } else {
-    throw new ReplayError(
-      `Replay covers map build calls (${Object.keys(MAP_CALL_REPLAYS).join(", ")}) and chat-reply, not ${call.traceName}.`,
-    );
+    // Any other call (a session's): the archived request again, its prompt
+    // not rebuilt. Page reads are refused by `toModelMessages`.
+    request = {
+      instructions: prompt.system ?? undefined,
+      messages: toModelMessages(prompt.messages),
+      ...(prompt.tools.length > 0 && {
+        tools: Object.fromEntries(
+          prompt.tools.map((t) => [
+            t.name,
+            tool({
+              description: t.description,
+              inputSchema: jsonSchema(t.inputSchema),
+            }),
+          ]),
+        ),
+      }),
+    };
+    return { request, instructionsChanged: false, rebuilt: false };
   }
   const instructionsChanged = request.instructions !== prompt.system;
   if (mode === "archived") request.instructions = prompt.system;
-  return { request, instructionsChanged };
+  return { request, instructionsChanged, rebuilt: true };
 }
 
 function newAnswer(result: Awaited<ReturnType<typeof generateText>>): Answer {
@@ -159,11 +154,13 @@ async function replayOne(
   version: string,
   label?: string,
 ): Promise<{ lines: string[]; cost: number; record: object }> {
-  const { request, instructionsChanged } = replayRequest(call, mode);
+  const { request, instructionsChanged, rebuilt } = replayRequest(call, mode);
   const model =
     modelOverride ??
     (call.metadata["attributes.gen_ai.request.model"] as string | undefined) ??
-    (request.model as string);
+    (request.model as string | undefined) ??
+    call.model ??
+    "";
   await paceCall();
   const result = await generateText({
     ...(request as Parameters<typeof generateText>[0]),
@@ -176,7 +173,7 @@ async function replayOne(
   const prompt =
     label !== undefined
       ? `request variant${label ? ` "${label}"` : ""}`
-      : mode === "archived"
+      : mode === "archived" || !rebuilt
         ? "archived prompt"
         : instructionsChanged
           ? "current prompt (instructions changed since the archive)"

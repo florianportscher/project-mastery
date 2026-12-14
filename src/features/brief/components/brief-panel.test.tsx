@@ -12,6 +12,8 @@ const brief: Props["brief"] = {
     openBook: null,
     formulaSheet: null,
     calculator: null,
+    similarity: null,
+    goalShare: null,
     scopeConfirmed: false,
   },
   notes: null,
@@ -23,12 +25,7 @@ const brief: Props["brief"] = {
 };
 
 const renderPanel = (overrides: { brief?: Partial<Props["brief"]> } = {}) =>
-  render(
-    <BriefPanel
-      brief={{ ...brief, ...overrides.brief }}
-      memory={<p>Memory slot</p>}
-    />,
-  );
+  render(<BriefPanel brief={{ ...brief, ...overrides.brief }} />);
 
 test("shows the reserved exams as a row of the exam facts, marks the taken ones, or None once answered", () => {
   const { unmount } = renderPanel({
@@ -66,7 +63,6 @@ describe("BriefPanel", () => {
     }
     expect(screen.queryByText("None")).toBeNull();
     expect(screen.queryByText("Scope confirmed")).toBeNull();
-    expect(screen.getByText("Memory slot")).toBeVisible();
   });
 
   test("shows the values that are set, with the aids in one row", () => {
@@ -78,6 +74,8 @@ describe("BriefPanel", () => {
           openBook: false,
           formulaSheet: true,
           calculator: true,
+          similarity: "same",
+          goalShare: 40,
           scopeConfirmed: true,
         },
       },
@@ -87,7 +85,7 @@ describe("BriefPanel", () => {
     const value = (label: string) =>
       within(exam).getByText(label).nextElementSibling?.textContent;
     expect(value("Date")).toBe("Dec 3, 2026");
-    expect(value("Goal")).toBe("A good grade");
+    expect(value("Goal")).toBe("A good grade, about 40% of the exam");
     expect(value("Aids")).toBe("Formula sheet, Calculator");
     expect(within(exam).queryByText("Open book")).toBeNull();
     expect(within(exam).queryByText("Not set")).toBeNull();

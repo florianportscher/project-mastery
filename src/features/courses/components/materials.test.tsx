@@ -50,7 +50,6 @@ const renderMaterials = (developer: boolean) =>
       courseId="c1"
       developer={developer}
       materials={[material]}
-      countMaterialChats={vi.fn()}
     />,
   );
 

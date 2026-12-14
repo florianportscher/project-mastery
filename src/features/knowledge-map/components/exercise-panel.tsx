@@ -7,36 +7,24 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import {
-  DIFFICULTY_NAMES,
-  HELP_NAMES,
-  RESULT_NAMES,
-} from "@/features/knowledge-map/domain/kc-labels";
-import { exerciseAttempts } from "@/features/knowledge-map/domain/map-details";
-import type {
-  ExerciseView,
-  KcView,
-  MapKcLearning,
-} from "@/features/knowledge-map/types";
-import { Fact, formatDate, NodeButton, None, Section } from "./panel-parts";
+import { DIFFICULTY_NAMES } from "@/features/knowledge-map/domain/kc-labels";
+import type { ExerciseView, KcView } from "@/features/knowledge-map/types";
+import { Fact, NodeButton, None, Section } from "./panel-parts";
 
 /**
  * Every stat about one Exercise: its difficulty and the KCs it tests, its
- * question, its printed solution, and the Student's attempts at it.
+ * question, and its printed solution.
  * Clicking a KC calls `onSelect` with its id.
  */
 export function ExercisePanel({
   exercise,
   kcs,
-  learning,
   onSelect,
 }: {
   exercise: ExerciseView;
   kcs: Map<string, KcView>;
-  learning: MapKcLearning;
   onSelect: (id: string) => void;
 }) {
-  const attempts = exerciseAttempts(exercise.id, learning);
   return (
     <div className="flex flex-col gap-6 p-4">
       <Section title="Overview">
@@ -87,30 +75,6 @@ export function ExercisePanel({
           </Collapsible>
         ) : (
           <None>No solution in the Materials</None>
-        )}
-      </Section>
-
-      <Section title="Attempts">
-        {attempts.length === 0 ? (
-          <None>Not attempted yet.</None>
-        ) : (
-          <ul aria-label="Attempts" className="flex flex-col gap-1 text-sm">
-            {attempts.map((attempt) => (
-              <li
-                key={`${attempt.createdAt}:${attempt.kcId}`}
-                className="flex flex-wrap gap-x-2"
-              >
-                <span className="text-muted-foreground">
-                  {formatDate(attempt.createdAt)}
-                </span>
-                <span>{RESULT_NAMES[attempt.result]}</span>
-                <span className="text-muted-foreground">
-                  {HELP_NAMES[attempt.help]}
-                </span>
-                <NodeButton node={kcs.get(attempt.kcId)} onSelect={onSelect} />
-              </li>
-            ))}
-          </ul>
         )}
       </Section>
     </div>

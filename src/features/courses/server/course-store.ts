@@ -12,22 +12,21 @@ import type {
  */
 
 /**
- * The Student's Courses, most recently updated first, with how many Chats
- * and Materials each holds.
+ * The Student's Courses, most recently updated first, with how many
+ * Materials each holds.
  */
 export async function listCourses(
   supabase: Supabase,
 ): Promise<CourseWithCounts[]> {
   const { data, error } = await supabase
     .from("courses")
-    .select("id, name, chats(count), materials(count), briefs(exam_date)")
+    .select("id, name, materials(count), briefs(exam_date)")
     .order("updated_at", { ascending: false });
   if (error) failed("Loading the Courses", error);
-  return data.map(({ id, name, chats, materials, briefs }) => ({
+  return data.map(({ id, name, materials, briefs }) => ({
     id,
     name,
     examDate: briefs?.exam_date ?? null,
-    chatCount: chats[0]?.count ?? 0,
     materialCount: materials[0]?.count ?? 0,
   }));
 }

@@ -168,25 +168,6 @@ export async function findMaterials(
   }));
 }
 
-/**
- * The bytes of one of the Student's Material files: "missing" when it is
- * gone or not theirs, "failed" when Storage failed.
- */
-export async function downloadStoredFile(
-  supabase: Supabase,
-  path: string,
-): Promise<Uint8Array | "missing" | "failed"> {
-  const { data, error } = await supabase.storage
-    .from(MATERIALS_BUCKET)
-    .download(path);
-  if (error) {
-    if (error.message === "Object not found") return "missing";
-    console.error("Reading a Material's file failed", error);
-    return "failed";
-  }
-  return new Uint8Array(await data.arrayBuffer());
-}
-
 /** Renames one of the Student's Materials. False when it is missing or not theirs. */
 export async function updateMaterialName(
   supabase: Supabase,

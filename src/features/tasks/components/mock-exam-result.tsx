@@ -1,0 +1,119 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { Markdown } from "@/components/markdown";
+import { Button } from "@/components/ui/button";
+import { tryFeedbackAgain } from "@/features/tasks/server/actions";
+import type { MockExamRunPage } from "@/features/tasks/server/exam-page";
+
+const RESULTS = {
+  right: "Right",
+  partly: "Partly right",
+  wrong: "Wrong",
+} as const;
+
+/** The label of a task: its result, or why it has none. */
+function label(task: MockExamRunPage["tasks"][number]): string {
+  if (task.failed) return "The feedback failed";
+  if (task.result !== "open") return RESULTS[task.result];
+  const answered = Boolean(task.text?.trim()) || task.photos.length > 0;
+  return answered ? "Could not be judged" : "Not reached";
+}
+
+/**
+ * After handing in: waiting for the feedback, then each task as right,
+ * partly right, wrong or not reached. No grade and no points.
+ */
+export function MockExamResult({
+  courseId,
+  planHref,
+  run,
+}: {
+  courseId: string;
+  planHref: string;
+  run: MockExamRunPage;
+}) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [message, setMessage] = useState<string | null>(null);
+
+  if (!run.gradedAt)
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        Handed in. The feedback comes in a few minutes, and you can leave this
+        page meanwhile.
+      </p>
+    );
+
+  return (
+    <>
+      <h2 className="text-base font-semibold">Result</h2>
+      <p className="text-sm text-muted-foreground">
+        It counts now: what went wrong comes back in your plan.{" "}
+        <Link className="underline" href={planHref}>
+          See the plan
+        </Link>
+      </p>
+      {run.tasks.map((task, index) => (
+        <section
+          key={task.id}
+          aria-label={`Task ${index + 1} result`}
+          className="flex flex-col gap-2 rounded-md border p-4"
+        >
+          <h3 className="text-sm font-semibold">
+            Task {index + 1}: {label(task)}
+          </h3>
+          <article className="text-sm">
+            <Markdown>{task.statement}</Markdown>
+          </article>
+          {task.unsure && (
+            <p className="text-sm text-muted-foreground">
+              The AI is unsure of its own solution here: {task.unsure}
+            </p>
+          )}
+          {task.text && (
+            <p className="text-sm whitespace-pre-wrap text-muted-foreground">
+              {task.text}
+            </p>
+          )}
+          {task.judgement
+            ?.filter((line) => line.step !== null && line.reason)
+            .map((line) => (
+              <p key={line.step} className="text-sm text-muted-foreground">
+                Step {line.step! + 1}: {line.reason}
+              </p>
+            ))}
+          {task.failed && (
+            <div>
+              <Button
+                variant="outline"
+                disabled={pending}
+                onClick={() =>
+                  startTransition(async () => {
+                    setMessage(null);
+                    const result = await tryFeedbackAgain({
+                      courseId,
+                      runId: run.id,
+                      taskId: task.id,
+                    });
+                    if (!result.ok) setMessage(result.message);
+                    router.refresh();
+                  })
+                }
+              >
+                Try again
+              </Button>
+            </div>
+          )}
+        </section>
+      ))}
+      {message && (
+        <p role="alert" className="text-sm text-destructive">
+          {message}
+        </p>
+      )}
+    </>
+  );
+}

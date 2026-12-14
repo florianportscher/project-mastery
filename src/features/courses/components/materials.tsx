@@ -24,10 +24,7 @@ import { RowActionsMenu } from "@/components/row-actions-menu";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { NameDialog } from "@/components/name-dialog";
-import {
-  DeleteMaterialDialog,
-  type CountMaterialChats,
-} from "@/features/courses/components/delete-material-dialog";
+import { DeleteMaterialDialog } from "@/features/courses/components/delete-material-dialog";
 import { MaterialTypeIcon } from "@/features/courses/components/material-type-icon";
 import { MaterialViewer } from "@/features/courses/components/material-viewer";
 import { materialChunksPath } from "@/features/courses/domain/course-paths";
@@ -63,8 +60,6 @@ type MaterialsProps = {
   /** Whether the Student is a developer, who gets the link to chunks. */
   developer: boolean;
   materials: MaterialListItem[];
-  /** In how many Chats a Material is attached, for its delete warning. */
-  countMaterialChats: CountMaterialChats;
   /** Shown under the header, such as the state of the map build. */
   status?: ReactNode;
 };
@@ -79,7 +74,6 @@ export function Materials({
   courseId,
   developer,
   materials,
-  countMaterialChats,
   status,
 }: MaterialsProps) {
   const listedIds = useMemo(
@@ -185,7 +179,6 @@ export function Materials({
               material={material}
               canMoveUp={index > 0}
               canMoveDown={index < materials.length - 1}
-              countMaterialChats={countMaterialChats}
               onOpen={() => setOpened(material)}
             />
           ))}
@@ -391,7 +384,6 @@ function MaterialEntry({
   material,
   canMoveUp,
   canMoveDown,
-  countMaterialChats,
   onOpen,
 }: {
   courseId: string;
@@ -399,7 +391,6 @@ function MaterialEntry({
   material: MaterialListItem;
   canMoveUp: boolean;
   canMoveDown: boolean;
-  countMaterialChats: CountMaterialChats;
   onOpen: () => void;
 }) {
   const [dialog, setDialog] = useState<"rename" | "delete" | null>(null);
@@ -474,7 +465,6 @@ function MaterialEntry({
       />
       <DeleteMaterialDialog
         material={material}
-        countMaterialChats={countMaterialChats}
         open={dialog === "delete"}
         onOpenChange={(open) => setDialog(open ? "delete" : null)}
       />

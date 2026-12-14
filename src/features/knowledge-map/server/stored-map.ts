@@ -1,81 +1,15 @@
 import "server-only";
 import {
-  kcAssumesSchema,
   knowledgeMapSchema,
   type KnowledgeMap,
 } from "@/features/knowledge-map/schemas";
 import { allRows } from "@/lib/supabase/all-rows";
-import { inSlices } from "@/lib/supabase/in-slices";
 import type { Supabase } from "@/lib/supabase/types";
 
 /**
- * A Course's stored Knowledge map, with stored row ids as its ids. The Chat,
- * the plan and the workflows read it.
+ * A Course's stored Knowledge map, with stored row ids as its ids. The plan
+ * and the workflows read it.
  */
-
-/**
- * What each live KC of the Course assumes from outside it (`kcs.assumes`),
- * by KC id; KCs that assume nothing are left out.
- */
-export async function loadKcAssumes(
-  supabase: Supabase,
-  courseId: string,
-): Promise<Map<string, Array<{ name: string; description: string }>>> {
-  const rows = await allRows("Loading what the KCs assume", (from, to) =>
-    supabase
-      .from("kcs")
-      .select("id, assumes")
-      .eq("course_id", courseId)
-      .is("retired_at", null)
-      .order("id")
-      .range(from, to),
-  );
-  return new Map(
-    rows.flatMap((row) => {
-      const assumes = kcAssumesSchema.safeParse(row.assumes);
-      return assumes.success && assumes.data.length > 0
-        ? [[row.id, assumes.data] as const]
-        : [];
-    }),
-  );
-}
-
-/**
- * The question and solution chunks of an exam's Exercises: for a reserved
- * old exam, the chunks it hides. Empty when the exam is gone. Reads on the
- * admin client or a Student's session client, where Row Level Security
- * leaves another Student's out.
- */
-export async function loadExamChunkIds(
-  supabase: Supabase,
-  examId: string,
-): Promise<string[]> {
-  const exercises = await allRows("Loading the exam's Exercises", (from, to) =>
-    supabase
-      .from("exercises")
-      .select("id")
-      .eq("exam_id", examId)
-      .order("id")
-      .range(from, to),
-  );
-  const action = "Loading the exam's chunks";
-  const rows = await inSlices(
-    action,
-    exercises.map(({ id }) => id),
-    async (ids) => ({
-      data: await allRows(action, (from, to) =>
-        supabase
-          .from("exercise_chunks")
-          .select("chunk_id")
-          .in("exercise_id", ids)
-          .order("chunk_id")
-          .range(from, to),
-      ),
-      error: null,
-    }),
-  );
-  return rows.map(({ chunk_id }) => chunk_id);
-}
 
 /**
  * The rows of a Course's map: its live KCs in order, their sources, the

@@ -21,7 +21,7 @@ const nextConfig: NextConfig = {
   // pdfjs-dist stays external so it reads its fonts from disk (see
   // src/features/ingestion/workflows/page-images.ts). mathjs stays external
   // so tracing ships its ESM files in node_modules, which the math runner's
-  // own process imports (src/features/study/server/math-runner.ts).
+  // own process imports (src/features/tasks/server/math-runner.ts).
   serverExternalPackages: ["@napi-rs/canvas", "pdfjs-dist", "mathjs"],
   outputFileTracingIncludes: {
     // Font and character map files are read at runtime, so tracing cannot
@@ -34,7 +34,6 @@ const nextConfig: NextConfig = {
       "./node_modules/pdfjs-dist/cmaps/**",
       "./node_modules/mathjs/package.json",
     ],
-    "/api/chat": ["./node_modules/mathjs/package.json"],
   },
 };
 

@@ -44,7 +44,7 @@ export function CourseList({
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-4 py-8 sm:px-6">
       <PageHeader
         title="Courses"
-        description="Each course keeps the materials and chats for one exam."
+        description="Each course keeps the materials for one exam."
         actions={courses.length > 0 && newCourseButton}
       />
 
@@ -84,7 +84,7 @@ export function CourseList({
 }
 
 /**
- * One Course in the list, a card that opens a new Chat in it, with its "…"
+ * One Course in the list, a card that opens it, with its "…"
  * menu to rename or delete it.
  */
 function CourseListEntry({

@@ -11,7 +11,7 @@ import { createClient } from "@supabase/supabase-js";
  * playwright.config.ts). Import `test` and `expect` from here instead of
  * `@playwright/test`.
  *
- *   test("…", async ({ page, course }) => { await page.goto(course.chatPath); });
+ *   test("…", async ({ page, course }) => { await page.goto(course.briefPath); });
  *
  * Using `student` creates a fresh Student through the local auth admin API,
  * signs the browser in as them and deletes them after the test. Using
@@ -75,23 +75,6 @@ async function createStudent(): Promise<Student> {
   if (error)
     throw new Error(`Creating a test Student failed: ${error.message}`);
   return { id: data.user.id, email, displayName, password: PASSWORD };
-}
-
-/**
- * Records AI spend for a Student today, as one usage record of `costUsd`
- * dollars, to bring them near or to the Daily limit (AI_DAILY_LIMIT_USD in
- * playwright.config.ts). The records go with the Student.
- */
-export async function seedAiSpend(student: Student, costUsd: number) {
-  const { error } = await adminClient().from("ai_usage").insert({
-    owner: student.id,
-    task: "chat",
-    model_id: "google/gemini-3.5-flash-lite",
-    input_tokens: 0,
-    output_tokens: 0,
-    cost_usd: costUsd,
-  });
-  if (error) throw new Error(`Seeding AI spend failed: ${error.message}`);
 }
 
 /** The Storage bucket of Materials. */
@@ -180,8 +163,8 @@ async function signIn(
   );
 }
 
-/** A stored Course and the page of a new Chat in it. */
-export type SeededCourse = { id: string; name: string; chatPath: string };
+/** A stored Course. */
+export type SeededCourse = { id: string; name: string; briefPath: string };
 
 /** Stores a Course for a Student. */
 export async function seedCourse(
@@ -194,48 +177,24 @@ export async function seedCourse(
     .select("id")
     .single();
   if (error) throw new Error(`Seeding a Course failed: ${error.message}`);
-  return { id: data.id, name, chatPath: `/courses/${data.id}/chat` };
+  return { id: data.id, name, briefPath: `/courses/${data.id}/brief` };
 }
 
 /**
- * Stores a Chat in a Student's Course with one message from them, as if they
- * had sent it at `at`, for tests that need existing Chats.
+ * Records AI spend for a Student today, as one usage record of `costUsd`
+ * dollars, to bring them near or to the Daily limit (AI_DAILY_LIMIT_USD in
+ * playwright.config.ts). The records go with the Student.
  */
-export async function seedChat(
-  owner: string,
-  courseId: string,
-  {
-    firstMessage,
-    title = null,
-    at,
-  }: {
-    firstMessage: string;
-    title?: string | null;
-    at: Date;
-  },
-): Promise<string> {
-  const id = randomUUID();
-  const admin = adminClient();
-  const time = at.toISOString();
-  const chat = await admin.from("chats").insert({
-    id,
-    owner,
-    course_id: courseId,
-    title,
-    created_at: time,
-    last_message_at: time,
+export async function seedAiSpend(student: Student, costUsd: number) {
+  const { error } = await adminClient().from("ai_usage").insert({
+    owner: student.id,
+    task: "brief",
+    model_id: "google/gemini-3.5-flash-lite",
+    input_tokens: 0,
+    output_tokens: 0,
+    cost_usd: costUsd,
   });
-  if (chat.error)
-    throw new Error(`Seeding a Chat failed: ${chat.error.message}`);
-  const message = await admin.from("chat_messages").insert({
-    chat_id: id,
-    role: "user",
-    parts: [{ type: "text", text: firstMessage }],
-    created_at: time,
-  });
-  if (message.error)
-    throw new Error(`Seeding a message failed: ${message.error.message}`);
-  return id;
+  if (error) throw new Error(`Seeding AI spend failed: ${error.message}`);
 }
 
 /**
@@ -361,13 +320,12 @@ export const test = base.extend<{
 });
 
 /**
- * The sidebar's Chat list inside a Course. On a phone the sidebar is a
- * slide-over that opens from the menu button first.
+ * Opens the sidebar inside a Course. On a phone it is a slide-over that opens
+ * from the menu button first.
  */
 export async function openSidebar(page: Page) {
   const toggle = page.getByRole("button", { name: "Toggle Sidebar" });
   if (test.info().project.name === "mobile") await toggle.click();
-  return page.getByRole("navigation", { name: "Chats" });
 }
 
 /**

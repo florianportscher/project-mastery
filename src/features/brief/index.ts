@@ -4,4 +4,3 @@ export { Brief } from "./components/brief";
 export { BriefLayout } from "./components/brief-layout";
 export { BriefPanel } from "./components/brief-panel";
 export { briefPath } from "./domain/brief-paths";
-export { goalLabel } from "./domain/goal-label";

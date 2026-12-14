@@ -10,6 +10,9 @@ import {
 } from "@/features/knowledge-map/domain/answer-keys";
 import { TimeLimitError, withinTime } from "@/lib/time-limit";
 
+export { isReadableAnswer } from "@/features/knowledge-map/domain/answer-keys";
+export type { AnswerKey };
+
 /**
  * The answer check for server code: `domain/answer-keys.ts` under a time
  * limit per value. A key comes from a Material and a value from a Student,

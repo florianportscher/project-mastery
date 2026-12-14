@@ -100,8 +100,7 @@ export function useMaterialUploads({
 
   // Leaving the page cancels unfinished uploads. With refresh "on-leave",
   // leaving after a registration refreshes the router, which drops its cached
-  // pages: Back then shows the new Material, on the Materials page and in the
-  // Chat.
+  // pages: Back then shows the new Material, on the Materials page.
   const refreshOnLeave = useRef(false);
   useEffect(() => {
     const running = controllers.current;

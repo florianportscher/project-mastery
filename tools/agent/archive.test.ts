@@ -11,32 +11,18 @@ import {
   runsToArchive,
 } from "./archive-runs";
 
-const chatCase: ArchivedRun = {
-  caseId: "2026-11-29-chat-1",
-  kind: "chat",
-  courseId: "c1",
-  chatId: "ch1",
-  startedAt: null,
-  finishedAt: null,
-};
 const mapCase: ArchivedRun = {
   caseId: "2026-11-29-map-1",
   kind: "map",
   courseId: "c1",
-  chatId: null,
   startedAt: "2026-11-29T10:00:00.000Z",
   finishedAt: "2026-11-29T10:30:00.000Z",
 };
 
 describe("runsToArchive", () => {
-  it("takes closed sessions and finished builds without a case", () => {
+  it("takes finished builds without a case", () => {
     expect(
       runsToArchive(
-        [
-          { chat_id: "ch1", closed_at: "2026-11-29T11:00:00Z" },
-          { chat_id: "ch2", closed_at: "2026-11-29T12:00:00Z" },
-          { chat_id: "ch3", closed_at: null },
-        ],
         [
           {
             course_id: "c1",
@@ -54,15 +40,14 @@ describe("runsToArchive", () => {
             finished_at: null,
           },
         ],
-        [chatCase, mapCase],
+        [mapCase],
       ),
-    ).toEqual({ chats: ["ch2"], courses: ["c2"] });
+    ).toEqual(["c2"]);
   });
 
   it("archives a Course's new build next to its old case", () => {
     expect(
       runsToArchive(
-        [],
         [
           {
             course_id: "c1",
@@ -71,7 +56,7 @@ describe("runsToArchive", () => {
           },
         ],
         [mapCase],
-      ).courses,
+      ),
     ).toEqual(["c1"]);
   });
 });
@@ -79,7 +64,6 @@ describe("runsToArchive", () => {
 const flag: Flag = {
   id: "f1",
   course_id: "c1",
-  chat_id: null,
   note: "wrong",
   started_at: "2026-11-29T10:00:00+00:00",
   finished_at: null,
@@ -87,7 +71,7 @@ const flag: Flag = {
 
 describe("flagTarget", () => {
   it("appends a build flag to the case of that build", () => {
-    expect(flagTarget(flag, [chatCase, mapCase])).toEqual({
+    expect(flagTarget(flag, [mapCase])).toEqual({
       action: "append",
       caseId: mapCase.caseId,
     });
@@ -107,15 +91,6 @@ describe("flagTarget", () => {
       flagTarget({ ...flag, started_at: "2026-11-28T10:00:00Z" }, [mapCase])
         .action,
     ).toBe("wait");
-  });
-
-  it("makes a flag on an open Chat wait, and appends it once the case exists", () => {
-    const chatFlag = { ...flag, chat_id: "ch1", finished_at: null };
-    expect(flagTarget(chatFlag, [mapCase]).action).toBe("wait");
-    expect(flagTarget(chatFlag, [chatCase])).toEqual({
-      action: "append",
-      caseId: chatCase.caseId,
-    });
   });
 
   it("reports a flag whose Course is gone as lost", () => {
@@ -138,9 +113,9 @@ describe("note and case id validation", () => {
     expect(cleanNote("x".repeat(1500))).toHaveLength(1000);
   });
   it("accepts case ids and rejects paths", () => {
-    expect(CASE_ID.test("2026-11-29-chat-1")).toBe(true);
-    expect(CASE_ID.test("../2026-11-29-chat-1")).toBe(false);
-    expect(CASE_ID.test("2026-11-29-chat-1/../../x")).toBe(false);
+    expect(CASE_ID.test("2026-11-29-map-1")).toBe(true);
+    expect(CASE_ID.test("../2026-11-29-map-1")).toBe(false);
+    expect(CASE_ID.test("2026-11-29-map-1/../../x")).toBe(false);
   });
 });
 

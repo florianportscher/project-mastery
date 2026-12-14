@@ -65,12 +65,13 @@ type GenerateCall = Parameters<typeof generateText>[0] & { model: string };
  * The frame of a metered generate or stream call: the Daily-limit check, the
  * traced call and the usage record. `run` makes the call and returns the
  * usage it reports with what the caller keeps; null when the limit is
- * reached or the provider's daily quota is used up.
+ * reached or the provider's daily quota is used up. A session client works
+ * too: with the Student's own id, Row Level Security agrees with the scope.
  */
 async function meteredFrame<
   R extends { usage: Parameters<typeof tokenUsage>[0] },
 >(
-  admin: AdminSupabase,
+  client: Supabase,
   {
     studentId,
     task,
@@ -82,6 +83,7 @@ async function meteredFrame<
   call: SentCall,
   run: () => Promise<R>,
 ): Promise<R | null> {
+  const admin = client as AdminSupabase;
   if (dailyLimit === "enforce") {
     const limit = await checkDailyLimit(admin, { studentId });
     if (limit.level === "reached") return null;
@@ -135,7 +137,7 @@ type StreamCall = Parameters<typeof streamText>[0] & { model: string };
  * stream is the call's.
  */
 export async function meteredStream(
-  admin: AdminSupabase,
+  admin: Supabase,
   scope: CallScope,
   call: StreamCall,
 ): Promise<{ readonly output: Promise<unknown> } | null> {
@@ -160,6 +162,43 @@ export async function meteredStream(
     }
   });
   return result && { output: result.output };
+}
+
+/**
+ * A metered `streamText` call that writes free text, read to its end:
+ * `onText` gets the text so far after each piece, for a page that shows it
+ * while it is written. Null when the Daily limit is reached or the
+ * provider's daily quota is used up; an error of the stream is the call's.
+ */
+export async function meteredText(
+  admin: AdminSupabase,
+  scope: CallScope,
+  call: StreamCall,
+  onText?: (text: string) => Promise<void>,
+): Promise<string | null> {
+  const result = await meteredFrame(admin, scope, call, async () => {
+    let streamError: unknown;
+    const stream = streamText({
+      timeout: { totalMs: CALL_TIMEOUT_MS },
+      ...call,
+      onError: ({ error }) => {
+        streamError ??= error;
+      },
+    });
+    let text = "";
+    try {
+      for await (const delta of stream.textStream) {
+        text += delta;
+        await onText?.(text);
+      }
+      const usage = await stream.usage;
+      if (streamError) throw streamError;
+      return { usage, text };
+    } catch (error) {
+      throw streamError ?? error;
+    }
+  });
+  return result && result.text;
 }
 
 /**
@@ -251,7 +290,7 @@ export async function meteredEmbed(
 /**
  * A call that ran into CALL_TIMEOUT_MS is a failed answer: its usage, which
  * the provider never reports, is recorded as estimated from what was sent,
- * as for a stopped Chat reply, and it becomes a `CallTimeoutError`. Any
+ * as for a stopped reply, and it becomes a `CallTimeoutError`. Any
  * other error is returned as it is.
  */
 async function timedOutAsFailed(

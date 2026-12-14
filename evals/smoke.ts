@@ -17,18 +17,17 @@ import "./next-aliases";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { AdminSupabase } from "@/lib/supabase/types";
 import { briefSmoke } from "./smoke/brief";
-import { closeSmoke } from "./smoke/close";
+import { chapterSmoke } from "./smoke/chapter";
+import { tasksSmoke } from "./smoke/tasks";
 import { dictationSmoke } from "./smoke/dictation";
-import { generateSmoke } from "./smoke/generate";
-import { gradeMockSmoke } from "./smoke/grade-mock";
-import { mapSmoke } from "./smoke/map";
+import { graphSmoke } from "./smoke/graph";
 import { mockSmoke } from "./smoke/mock";
+import { mapSmoke } from "./smoke/map";
 import { pairSmoke } from "./smoke/pair";
 import { parseSmoke } from "./smoke/parse";
 import { paceModelRequests } from "./smoke/pace";
 import { result, type SmokeCheck, type SmokeResult } from "./smoke/smoke-check";
 import { createStudent, deleteStudent } from "./smoke/student";
-import { tutorSmoke } from "./smoke/tutor";
 
 // Register each smoke check here; its code is `evals/smoke/<name>.ts`.
 const CHECKS: SmokeCheck[] = [
@@ -36,12 +35,11 @@ const CHECKS: SmokeCheck[] = [
   pairSmoke,
   mapSmoke,
   briefSmoke,
-  tutorSmoke,
-  generateSmoke,
-  mockSmoke,
-  gradeMockSmoke,
-  closeSmoke,
   dictationSmoke,
+  chapterSmoke,
+  tasksSmoke,
+  graphSmoke,
+  mockSmoke,
 ];
 
 /**
@@ -82,16 +80,12 @@ async function withinTimeLimit(run: Promise<SmokeResult[]>) {
 
 /** Tasks whose model generates text; embeddings keep their own model. */
 const GENERATING_TASK_OVERRIDES = [
-  "AI_MODEL_CHAT",
   "AI_MODEL_BRIEF",
-  "AI_MODEL_TITLE",
   "AI_MODEL_INGEST",
   "AI_MODEL_MAP",
   "AI_MODEL_EXERCISE",
   "AI_MODEL_TOPIC",
-  "AI_MODEL_GENERATE",
-  "AI_MODEL_GRADE_EXAM",
-  "AI_MODEL_CLOSE",
+  "AI_MODEL_TUTORING",
   "AI_MODEL_JUDGE",
 ];
 

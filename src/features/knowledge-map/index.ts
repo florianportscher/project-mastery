@@ -7,5 +7,3 @@ export { MapBuildState } from "./components/map-build-controls";
 export { TopicDetail } from "./components/topic-detail";
 export { TopicTitle } from "./components/topic-title";
 export { courseMapPath, topicPath } from "./domain/map-paths";
-export type { AnswerCheck } from "./domain/answer-keys";
-export type { MapKcLearning, MapPriorities } from "./types";

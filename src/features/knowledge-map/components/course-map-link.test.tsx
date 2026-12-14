@@ -22,10 +22,10 @@ const renderLink = () =>
     </SidebarProvider>,
   );
 
-test("links Home to the Course map, marked current on that page and a Topic's", () => {
+test("links Course map to the Course map, marked current on that page and a Topic's", () => {
   pathname = `/courses/${COURSE}/map/t1`;
   renderLink();
-  expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Course map" })).toHaveAttribute(
     "aria-current",
     "page",
   );
@@ -34,7 +34,7 @@ test("links Home to the Course map, marked current on that page and a Topic's", 
   pathname = `/courses/${COURSE}/map`;
   renderLink();
 
-  const link = screen.getByRole("link", { name: "Home" });
+  const link = screen.getByRole("link", { name: "Course map" });
   expect(link).toHaveAttribute("href", `/courses/${COURSE}/map`);
   expect(link).toHaveAttribute("aria-current", "page");
 });
@@ -42,7 +42,7 @@ test("links Home to the Course map, marked current on that page and a Topic's", 
 test("is not current on another page of the Course", () => {
   pathname = `/courses/${COURSE}/materials`;
   renderLink();
-  expect(screen.getByRole("link", { name: "Home" })).not.toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Course map" })).not.toHaveAttribute(
     "aria-current",
   );
 });

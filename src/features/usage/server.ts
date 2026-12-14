@@ -12,9 +12,9 @@ export {
 } from "./server/daily-limit";
 export {
   meteredEmbed,
-  meteredGenerate,
   meteredStream,
+  meteredText,
   RATE_LIMITED_STEP_RETRIES,
 } from "./server/metered-call";
-export { loadReplyUsage, recordReplyUsage } from "./server/reply-usage";
+export { recordReplyUsage } from "./server/reply-usage";
 export { recordAiUsage } from "./server/usage-store";

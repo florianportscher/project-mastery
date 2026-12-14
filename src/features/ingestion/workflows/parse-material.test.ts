@@ -130,6 +130,37 @@ describe("parsing a PDF Material", () => {
     expect(db.files.paths(BUCKET)).toEqual([STORAGE_PATH]);
   });
 
+  test("stores each read page's pictures, dropping a box that is empty or outside the page", async () => {
+    seedMaterial("application/pdf", await fixture("two-page-lecture.pdf"));
+    const box = { left: 100, top: 200, right: 600, bottom: 500 };
+    const { model } = pageModel([
+      {
+        units: [unit({ markdown: "One.", pageTo: 2 })],
+        pictures: [
+          { pageNumber: 1, description: "A parabola", box },
+          {
+            pageNumber: 1,
+            description: "Empty",
+            box: { ...box, right: box.left },
+          },
+          {
+            pageNumber: 1,
+            description: "Outside",
+            box: { ...box, bottom: 1200 },
+          },
+        ],
+      },
+    ]);
+    useMockModels({ ingest: model });
+
+    await parseMaterial(MATERIAL);
+
+    const pictures = db.tables.material_pages
+      .toSorted((a, b) => Number(a.page_number) - Number(b.page_number))
+      .map((page) => page.pictures);
+    expect(pictures).toEqual([[{ description: "A parabola", box }], []]);
+  });
+
   test("reads 7 pages in batches of 5 and 2, gives the second the first's last unit, and joins a unit across the batch edge", async () => {
     seedMaterial("application/pdf", await fixture("seven-page-script.pdf"));
     const { model, prompts } = pageModel([
@@ -338,7 +369,7 @@ describe("the Daily limit", () => {
     vi.stubEnv("AI_DAILY_LIMIT_USD", "1");
     db.tables.ai_usage.push({
       owner: STUDENT,
-      task: "chat",
+      task: "brief",
       cost_usd: 5,
       created_at: new Date().toISOString(),
     });

@@ -2,40 +2,8 @@ import "server-only";
 import type { LanguageModelUsage } from "ai";
 import { estimatedUsage, tokenUsage, type SentFile } from "@/lib/ai/cost";
 import type { AiTask } from "@/lib/ai/models";
-import type { Supabase, SessionSupabase } from "@/lib/supabase/types";
-import { failed } from "@/lib/supabase/failed";
-import type { ReplyUsage } from "@/features/usage/types";
+import type { SessionSupabase } from "@/lib/supabase/types";
 import { recordAiUsage } from "./usage-store";
-
-/**
- * The recorded usage of the replies among `replyIds`, by reply id. A reply
- * without a record is missing, as is one Row Level Security hides.
- */
-export async function loadReplyUsage(
-  supabase: Supabase,
-  replyIds: string[],
-): Promise<Map<string, ReplyUsage>> {
-  const usage = new Map<string, ReplyUsage>();
-  if (replyIds.length === 0) return usage;
-  const { data, error } = await supabase
-    .from("ai_usage")
-    .select(
-      "reply_id, input_tokens, cached_input_tokens, output_tokens, cost_usd, estimated",
-    )
-    .in("reply_id", replyIds);
-  if (error) failed("Loading the replies' usage", error);
-  for (const row of data) {
-    if (row.reply_id === null) continue;
-    usage.set(row.reply_id, {
-      inputTokens: row.input_tokens,
-      cachedInputTokens: row.cached_input_tokens,
-      outputTokens: row.output_tokens,
-      costUsd: Number(row.cost_usd),
-      estimated: row.estimated,
-    });
-  }
-  return usage;
-}
 
 /**
  * Records the usage of one streamed reply for the signed-in Student, and
@@ -43,9 +11,6 @@ export async function loadReplyUsage(
  * no usage, so its cost is then estimated from the text and files sent and
  * the text received. Otherwise stopping or closing the tab would dodge the
  * Daily limit.
- *
- * With a `chatId` whose Chat, or Course, was deleted during the reply, the
- * spend is recorded without the Chat, so it still counts towards the limit.
  */
 export async function recordReplyUsage(
   supabase: SessionSupabase,
@@ -56,7 +21,6 @@ export async function recordReplyUsage(
     input,
     output,
     files,
-    chatId,
     replyId,
   }: {
     task: AiTask;
@@ -66,7 +30,6 @@ export async function recordReplyUsage(
     input: string;
     output: string;
     files?: SentFile[];
-    chatId?: string;
     replyId?: string;
   },
 ): Promise<void> {
@@ -77,15 +40,6 @@ export async function recordReplyUsage(
         estimated: true,
       };
   const record = { task, modelId, ...usage, replyId };
-  try {
-    await recordAiUsage(supabase, { ...record, chatId });
-    return;
-  } catch (error) {
-    if (chatId === undefined) {
-      console.error(`Recording the ${task} reply's usage failed:`, error);
-      return;
-    }
-  }
   try {
     await recordAiUsage(supabase, record);
   } catch (error) {

@@ -6,7 +6,7 @@ const shared = {
   resolve: { tsconfigPaths: true },
 };
 
-// A file's first test pays for importing its modules, about 1.4s on the chat
+// A file's first test pays for importing its modules, about 1.4s on a large
 // handler alone, and goes over 5s when the machine is busy.
 const testTimeout = 15_000;
 

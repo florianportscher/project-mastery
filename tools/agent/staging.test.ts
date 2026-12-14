@@ -50,7 +50,7 @@ describe("stagingRequestUrl", () => {
   });
 
   it("keeps an explicit limit", () => {
-    const url = stagingRequestUrl(BASE, "chats?limit=5");
+    const url = stagingRequestUrl(BASE, "courses?limit=5");
     expect(url.searchParams.get("limit")).toBe("5");
   });
 
@@ -62,7 +62,7 @@ describe("stagingRequestUrl", () => {
     "materials?limit=ten",
     "Materials",
     "",
-    "chats; drop table chats",
+    "courses; drop table courses",
   ])("refuses %j", (input) => {
     expect(() => stagingRequestUrl(BASE, input)).toThrow(AgentError);
   });
@@ -77,7 +77,7 @@ describe("queryStaging", () => {
           headers: { "content-type": "application/json" },
         }),
     );
-    const output = await queryStaging("chats?select=id", ENV, fetchFn);
+    const output = await queryStaging("courses?select=id", ENV, fetchFn);
 
     expect(output).toBe('[{"id":1}]');
     expect(fetchFn).toHaveBeenCalledTimes(1);
@@ -86,7 +86,7 @@ describe("queryStaging", () => {
       RequestInit,
     ];
     expect(requested.toString()).toBe(
-      `${BASE}/rest/v1/chats?select=id&limit=${DEFAULT_LIMIT}`,
+      `${BASE}/rest/v1/courses?select=id&limit=${DEFAULT_LIMIT}`,
     );
     expect(init.method).toBe("GET");
     expect(init.headers).toMatchObject({ apikey: "sb_secret_test" });
@@ -107,31 +107,31 @@ describe("queryStaging", () => {
 
 describe("stagingWriteRequest", () => {
   it("accepts an insert, a filtered update and a filtered delete", () => {
-    expect(stagingWriteRequest(BASE, "POST chats", '{"a":1}').method).toBe(
+    expect(stagingWriteRequest(BASE, "POST courses", '{"a":1}').method).toBe(
       "POST",
     );
     expect(
-      stagingWriteRequest(BASE, "patch chats?id=eq.7", '{"a":1}').method,
+      stagingWriteRequest(BASE, "patch courses?id=eq.7", '{"a":1}').method,
     ).toBe("PATCH");
     expect(
-      stagingWriteRequest(BASE, "DELETE chats?id=eq.7", undefined),
+      stagingWriteRequest(BASE, "DELETE courses?id=eq.7", undefined),
     ).toEqual({
-      url: new URL(`${BASE}/rest/v1/chats?id=eq.7`),
+      url: new URL(`${BASE}/rest/v1/courses?id=eq.7`),
       method: "DELETE",
     });
   });
 
   it.each([
-    ["GET chats", undefined],
+    ["GET courses", undefined],
     ["POST rpc/set_chunk_embeddings", "{}"],
-    ["POST chats/7", "{}"],
-    ["PATCH chats", '{"a":1}'],
-    ["PATCH chats?select=id", '{"a":1}'],
-    ["DELETE chats", undefined],
-    ["POST chats", undefined],
-    ["POST chats", "not json"],
-    ["POST chats extra", "{}"],
-    ["chats", "{}"],
+    ["POST courses/7", "{}"],
+    ["PATCH courses", '{"a":1}'],
+    ["PATCH courses?select=id", '{"a":1}'],
+    ["DELETE courses", undefined],
+    ["POST courses", undefined],
+    ["POST courses", "not json"],
+    ["POST courses extra", "{}"],
+    ["courses", "{}"],
   ])("refuses %j", (input, body) => {
     expect(() => stagingWriteRequest(BASE, input, body)).toThrow(AgentError);
   });
@@ -143,7 +143,7 @@ describe("writeStaging", () => {
       async () => new Response('[{"id": 7}]', { status: 200 }),
     );
     const output = await writeStaging(
-      "PATCH chats?id=eq.7",
+      "PATCH courses?id=eq.7",
       '{"title":"x"}',
       ENV,
       fetchFn,
@@ -154,7 +154,7 @@ describe("writeStaging", () => {
       URL,
       RequestInit,
     ];
-    expect(requested.toString()).toBe(`${BASE}/rest/v1/chats?id=eq.7`);
+    expect(requested.toString()).toBe(`${BASE}/rest/v1/courses?id=eq.7`);
     expect(init.method).toBe("PATCH");
     expect(init.body).toBe('{"title":"x"}');
     expect(init.headers).toMatchObject({
@@ -165,7 +165,7 @@ describe("writeStaging", () => {
 
   it("upserts when the insert names on_conflict", async () => {
     const fetchFn = vi.fn(async () => new Response("[]", { status: 201 }));
-    await writeStaging("POST chats?on_conflict=id", '{"id":1}', ENV, fetchFn);
+    await writeStaging("POST courses?on_conflict=id", '{"id":1}', ENV, fetchFn);
     const [, init] = fetchFn.mock.calls[0] as unknown as [URL, RequestInit];
     expect(init.headers).toMatchObject({
       Prefer: "return=representation,resolution=merge-duplicates",
@@ -176,7 +176,7 @@ describe("writeStaging", () => {
     const fetchFn = vi.fn(
       async () => new Response('{"message":"violates"}', { status: 409 }),
     );
-    const error = await writeStaging("POST chats", "{}", ENV, fetchFn).catch(
+    const error = await writeStaging("POST courses", "{}", ENV, fetchFn).catch(
       (e) => e,
     );
     expect(error.message).toContain("409");

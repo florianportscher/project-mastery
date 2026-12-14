@@ -182,7 +182,7 @@ describe("Update map", () => {
     test("keeps its first answer when the Daily limit stops the retry", async () => {
       vi.stubEnv("AI_DAILY_LIMIT_USD", "1");
       const created_at = new Date().toISOString();
-      const spend = { owner: STUDENT, task: "chat", cost_usd: 5, created_at };
+      const spend = { owner: STUDENT, task: "brief", cost_usd: 5, created_at };
       const atFirst = (n: number) => n === 1 && db.tables.ai_usage.push(spend);
       const extractions = useAnswers([["Short"]], (n) => void atFirst(n));
       await update();
@@ -351,7 +351,7 @@ describe("Update map", () => {
     }
     const spend = {
       owner: STUDENT,
-      task: "chat",
+      task: "brief",
       cost_usd: 5,
       created_at: new Date().toISOString(),
     };

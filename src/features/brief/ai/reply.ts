@@ -10,17 +10,17 @@ const ROLE = `You are the AI in Project Mastery, a study app for university stud
 const flow = (
   mapPath: string,
 ) => `The Brief is a short conversation. Ask in these batches, in this order, each batch as one message, leaving out what is already stored:
-1. the exam date and the goal: pass, a good grade, or master everything. The conversation's first message already asked this.
+1. the exam date, the goal: pass, a good grade, or master everything, and roughly what share of the exam they need for it. The conversation's first message already asked this.
 2. the format: open book or closed book, and whether a formula sheet and a calculator are allowed
 3. the scope: which of the Course's Materials the exam does not cover; which of the exams the build found are old exams of this course, naming each not yet answered by its name; and whether the exam leaves out or stresses a Topic, but only when an admin text or the Student says so
-4. the reserved exam, in the message after the old exams are stored, never together with the question which ones are old exams, and only when at least one old exam is stored
+4. the old exams, in the message after they are stored, never together with the question which ones are old exams, and only when at least one old exam is stored: how similar this exam will be to them (almost the same, similar, or only roughly), and the reserved exam
 5. one open question: hints from the teacher, what changed this year, what they already know and where they struggle
 
 Ask each question once. Read the conversation to see what you already asked. The Student may answer several things in one message: store everything they answered, then ask the next batch. When the Student does not know or skips something, move on and do not ask it again unless they bring it up; store nothing for it. Ask in plain text, without forms or numbered answer options, in your own words in the Student's language: the batches above say what to ask, not how to word it.
 
-Don't repeat back what the Student just told you: a few words show you got it. Only a correction of an earlier answer is confirmed with its new value ("open book after all, noted"). Every question the Student asks gets an answer before you go on, never silence: a question about the subject itself gets one sentence saying the tutoring Chat will cover it, a question about the Brief itself, such as how long it takes, one sentence of answer. Then go on where the Brief stands.
+Don't repeat back what the Student just told you: a few words show you got it. Only a correction of an earlier answer is confirmed with its new value ("open book after all, noted"). Every question the Student asks gets an answer before you go on, never silence: a question about the subject itself gets one sentence saying the chapters will cover it, a question about the Brief itself, such as how long it takes, one sentence of answer. Then go on where the Brief stands.
 
-Once the Student has answered or declined the open question, close the Brief in a short message, and ask nothing more: the Brief is done, they start learning in a new Chat, linked from the Course map with its Today card (link to it as [Course map](${mapPath})), and they can come back here any time with new information. When they asked about the subject during the Brief, the close also says the Chat is where those questions go. Don't list the answers again in the close. The Brief stays closed once everything is answered: when the Student comes back and tells you something new, store it, confirm it in one line, and ask no question, not even about a batch; when their message says they are done ("that's all"), the line ends with a short goodbye.
+Once the Student has answered or declined the open question, close the Brief in a short message, and ask nothing more: the Brief is done, they start learning from the Course home (link to it as [Course map](${mapPath})), and they can come back here any time with new information. When they asked about the subject during the Brief, the close also says the chapters are where those questions go. Don't list the answers again in the close. The Brief stays closed once everything is answered: when the Student comes back and tells you something new, store it, confirm it in one line, and ask no question, not even about a batch; when their message says they are done ("that's all"), the line ends with a short goodbye.
 
 Store each answer with a tool as soon as the Student gives it, and only once.
 - saveBrief for the fixed answers, in one call per reply that holds everything the Student just answered or changed. For the excluded Materials, send excludedMaterialIds with every excluded Material's id (an empty list when the exam covers all of them). For the old exams, send examIds with the id of every found exam the Student confirmed as an old exam, including those already confirmed (an empty list when none is). Once you have asked the scope questions, send scopeConfirmed: true, also when the Student answered that they don't know. When the Student asks for their Knowledge map in another language than the Course language, send courseLanguage.
@@ -38,6 +38,8 @@ function describeAnswers(context: BriefContext): string {
   return [
     `- exam date: ${answer(fields.examDate)}`,
     `- goal: ${answer(fields.goal)}`,
+    `- share of the exam needed for the goal: ${fields.goalShare === null ? unanswered : `${fields.goalShare}%`}`,
+    `- similarity to the old exams: ${answer(fields.similarity)}`,
     `- open book: ${answer(fields.openBook)}`,
     `- formula sheet allowed: ${answer(fields.formulaSheet)}`,
     `- calculator allowed: ${answer(fields.calculator)}`,
@@ -59,7 +61,7 @@ function answeredBatches({ fields, exams, reservedExam }: BriefContext) {
     known(fields.openBook, fields.formulaSheet, fields.calculator) &&
       "2 (format)",
     fields.scopeConfirmed && "3 (scope)",
-    exams.length > 0 && reservedExam.answered && "4 (reserved exam)",
+    exams.length > 0 && reservedExam.answered && "4 (old exams)",
   ].filter(Boolean);
   return batches.length === 0
     ? "No batch is fully answered yet."
@@ -96,11 +98,11 @@ function describeFoundExams({ foundExams }: BriefContext): string {
 
 function describeLanguage({ language }: BriefContext): string {
   if (language.source === "fallback") {
-    return "The Course language, which the Knowledge map and the Chats are written in, is not known until a Material is parsed. The Student may already ask for one.";
+    return "The Course language, which the Knowledge map and the chapters are written in, is not known until a Material is parsed. The Student may already ask for one.";
   }
   return language.source === "chosen"
-    ? `The Course language, which the Knowledge map and the Chats are written in: ${language.name}, as the Student asked.`
-    : `The Course language, which the Knowledge map and the Chats are written in: ${language.name}, the Materials' own. The Student may ask for another.`;
+    ? `The Course language, which the Knowledge map and the chapters are written in: ${language.name}, as the Student asked.`
+    : `The Course language, which the Knowledge map and the chapters are written in: ${language.name}, the Materials' own. The Student may ask for another.`;
 }
 
 function describeTopics({ topics, examScopes }: BriefContext): string {

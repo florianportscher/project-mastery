@@ -1,5 +1,7 @@
 # Vercel AI SDK through Vercel AI Gateway
 
+> Amended by [ADR 0037](0037-tutoring-from-chapters-tasks-and-calculated-state.md): the AI tasks are now `brief`, `ingest`, `map`, `exercise`, `topic`, `embed`, `transcribe` and `tutoring`; `chat`, `title`, `generate`, `grade_exam` and `close` are gone.
+
 > Local development: the text tasks may call the Gemini API directly, see [ADR 0016](0016-gemini-api-for-local-development.md); embeddings and transcription stay on the gateway. Preview and production are unchanged.
 
 **Context.** The app uses several models for different tasks, and the right model per task will change as models improve. Switching providers should be a configuration change.

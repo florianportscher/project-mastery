@@ -23,20 +23,10 @@ export type TaskConfig = {
  * at `google/gemini-3.5-flash-lite` through its override (ADR 0016).
  */
 export const AI_TASKS = {
-  /** The AI's replies in a Chat. */
-  chat: {
-    model: "meta/muse-ember",
-    override: "AI_MODEL_CHAT",
-  },
   /** The AI's replies in a Course's Brief, where it asks about the exam. */
   brief: {
     model: "meta/muse-ember",
     override: "AI_MODEL_BRIEF",
-  },
-  /** A short title for a Chat. */
-  title: {
-    model: "meta/muse-ember",
-    override: "AI_MODEL_TITLE",
   },
   /** Vision: a rendered page image to markdown with LaTeX (ADR 0007). */
   ingest: {
@@ -59,31 +49,12 @@ export const AI_TASKS = {
     override: "AI_MODEL_TOPIC",
   },
   /**
-   * One call per generated Problem, a variant of an Exercise or a new
-   * Problem, with structured output and medium thinking; a draft whose
-   * program fails goes back once.
+   * Every call of tutoring: chapters, their check and fix, questions, tasks
+   * and feedback. Its calls tell themselves apart by their trace name.
    */
-  generate: {
+  tutoring: {
     model: "meta/muse-ember",
-    override: "AI_MODEL_GENERATE",
-  },
-  /**
-   * One call per answered item of a submitted Mock exam: points per step
-   * with reasons, a result per KC and the final value, with structured
-   * output. Metered, but not refused at the Daily limit.
-   */
-  grade_exam: {
-    model: "meta/muse-ember",
-    override: "AI_MODEL_GRADE_EXAM",
-  },
-  /**
-   * One call per ended Study session that writes its Session note, its
-   * Topic's Topic note and Memory lines, and condenses a long Memory, with
-   * structured output. Metered, but not refused at the Daily limit.
-   */
-  close: {
-    model: "meta/muse-ember",
-    override: "AI_MODEL_CLOSE",
+    override: "AI_MODEL_TUTORING",
   },
   /**
    * Chunk embeddings for pgvector. Changing the model or its dimensions means
@@ -203,7 +174,7 @@ function routeModels(env: AiEnv) {
  * telemetry. Spread it into every AI SDK call so each call is configured and
  * traced the same way:
  *
- *   streamText({ ...aiTask("chat"), instructions, messages })
+ *   streamText({ ...aiTask("brief"), instructions, messages })
  *   embed({ ...aiTask("embed"), value })
  */
 export function aiTask(task: AiTask) {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { DEFAULT_SETTINGS } from "@/features/knowledge-map/domain/encodings";
+import { DEFAULT_SETTINGS } from "@/features/knowledge-map/domain/map-settings";
 import { useSavedSettings } from "./use-saved-settings";
 
 afterEach(() => {
