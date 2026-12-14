@@ -7,7 +7,6 @@ import {
   Undo2Icon,
   XIcon,
 } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
@@ -46,12 +45,12 @@ const STATUS_LINE = {
 export function ChapterView({
   courseId,
   chapter,
-  nextHref,
+  goOn,
 }: {
   courseId: string;
   chapter: Chapter;
-  /** Where the session goes on once the Student has read the chapter. */
-  nextHref?: string;
+  /** Goes on to the tasks once the Student has read the chapter. */
+  goOn?: (input: { courseId: string }) => Promise<ActionResult>;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -167,9 +166,14 @@ export function ChapterView({
         </article>
       )}
 
-      {nextHref && chapter.text !== "" && chapter.status !== "failed" && (
-        <Button asChild variant="outline" className="self-start">
-          <Link href={nextHref}>Go on to the tasks</Link>
+      {goOn && chapter.text !== "" && chapter.status !== "failed" && (
+        <Button
+          variant="outline"
+          className="self-start"
+          disabled={pending}
+          onClick={() => run(() => goOn({ courseId }))}
+        >
+          Go on to the tasks
         </Button>
       )}
       {chapter.status === "failed" && message && (

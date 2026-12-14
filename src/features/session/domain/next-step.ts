@@ -394,3 +394,43 @@ function chapterKcsInput(course: CourseFacts): ChapterKcsInput {
     prerequisites: course.prerequisites,
   };
 }
+
+/** Where a task stands among its part of the session. */
+export type TaskProgress = {
+  /** The task's place, from 1. */
+  index: number;
+  /** Never below `index`: the groups still to be prepared can change it. */
+  total: number;
+  /** Nothing follows once this task is settled. */
+  last: boolean;
+};
+
+/**
+ * "Task 2 of 4": the tasks of the part the task belongs to (earlier days,
+ * or this chapter) plus the groups still to be prepared for it. Null for a
+ * task the Student brought themselves, which has no part.
+ */
+export function taskProgress(
+  facts: SessionFacts,
+  taskId: string,
+): TaskProgress | null {
+  const task = facts.tasks.find((t) => t.id === taskId);
+  if (!task || task.kind === "own") return null;
+  const part = byCreation(
+    facts.tasks.filter((t) => t.kind !== "own" && t.earlier === task.earlier),
+  );
+  const next = nextStep(facts);
+  const ahead = next.needs.reduce(
+    (sum, need) =>
+      need.kind === "tasks" && need.earlier === task.earlier
+        ? sum + need.groups.length
+        : sum,
+    0,
+  );
+  const index = part.findIndex((t) => t.id === taskId) + 1;
+  return {
+    index,
+    total: Math.max(index, part.length + ahead),
+    last: next.step.kind === "end",
+  };
+}

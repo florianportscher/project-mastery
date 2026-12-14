@@ -14,6 +14,7 @@ import {
 import {
   getSessionEnd,
   getSessionQuestions,
+  getPreparationStage,
   getSessionStep,
   hasAnsweredTask,
 } from "@/features/session/server";
@@ -32,9 +33,7 @@ export default async function SessionPage({
   const { courseId } = await params;
   const { from } = await searchParams;
   await requireUser(sessionPath(courseId));
-  const at = await getSessionStep(courseId, {
-    readChapter: from === "chapter",
-  });
+  const at = await getSessionStep(courseId);
   if (!at) redirect(planPath(courseId));
   const { step } = at;
   // After the chapter the graph is offered, while no task is answered yet.
@@ -50,13 +49,13 @@ export default async function SessionPage({
     if (graph && graph.loose.length > 0 && !answered)
       return (
         <GraphOffer
-          graphHref={graphPath(courseId)}
+          graphHref={`${graphPath(courseId)}?from=session`}
           skipHref={
             step.kind === "task" ? taskPath(courseId, step.taskId) : null
           }
           waiting={graph.loose.length}
         >
-          <Preparing courseId={courseId} what="tasks" />
+          <Preparing courseId={courseId} what="tasks" stage={null} />
         </GraphOffer>
       );
   }
@@ -73,9 +72,15 @@ export default async function SessionPage({
         />
       );
     case "preparing":
-      return <Preparing courseId={courseId} what={step.what} />;
+      return (
+        <Preparing
+          courseId={courseId}
+          what={step.what}
+          stage={await getPreparationStage(courseId)}
+        />
+      );
     case "failed":
-      return <Preparing courseId={courseId} what={null} />;
+      return <Preparing courseId={courseId} what={null} stage={null} />;
     case "end": {
       const [end, developer] = await Promise.all([
         getSessionEnd(courseId, at.sessionId),

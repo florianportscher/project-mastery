@@ -1,10 +1,10 @@
 /**
- * Where a Course's open session goes on, at its next step. `readChapter`:
- * the Student pressed on from the chapter to its tasks.
+ * Where a Course's open session goes on, at its next step. `afterChapter`:
+ * the Student just pressed on from the chapter, so the graph is offered once.
  */
 export function sessionPath(
   courseId: string,
-  { readChapter = false } = {},
+  { afterChapter = false } = {},
 ): string {
-  return `/courses/${courseId}/session${readChapter ? "?from=chapter" : ""}`;
+  return `/courses/${courseId}/session${afterChapter ? "?from=chapter" : ""}`;
 }

@@ -1,9 +1,17 @@
 import "server-only";
 import { z } from "zod";
-import { levelLine, stateOf } from "@/features/plan";
+import { levelLine, stateOf, type KcState } from "@/features/plan";
 import { loadKcStates, loadPlanInput } from "@/features/plan/server";
+import {
+  taskProgress,
+  type TaskProgress,
+} from "@/features/session/domain/next-step";
 import { sessionPath } from "@/features/session/domain/session-paths";
 import { goOn, type SessionStep } from "@/features/session/server/go-on";
+import {
+  loadOpenSessionRow,
+  loadSessionFacts,
+} from "@/features/session/server/session-facts";
 import { requireUser } from "@/lib/auth/user";
 import { failed } from "@/lib/supabase/failed";
 import { createClient } from "@/lib/supabase/server";
@@ -117,11 +125,15 @@ export async function getSessionQuestions(
 
 /** What a finished session's closing page shows. */
 export type SessionEnd = {
-  /** The KCs the Student can do alone now, each with when it comes back. */
-  alone: Array<{ kcId: string; name: string; line: string }>;
+  /** This session's ideas by their last verdict, each with when it comes back. */
+  alone: SessionEndKc[];
+  withHelp: SessionEndKc[];
+  wrong: SessionEndKc[];
   /** What the Student rated, if they did. */
   rating: { value: number; note: string | null } | null;
 };
+
+type SessionEndKc = { kcId: string; name: string; line: string };
 
 export async function getSessionEnd(
   courseId: string,
@@ -130,24 +142,44 @@ export async function getSessionEnd(
   await requireUser(sessionPath(courseId));
   if (!z.uuid().safeParse(courseId).success) return null;
   const supabase = await createClient();
-  const session = await supabase
-    .from("sessions")
-    .select("rating, rating_note")
-    .eq("id", sessionId)
-    .eq("course_id", courseId)
-    .maybeSingle();
+  const [session, results] = await Promise.all([
+    supabase
+      .from("sessions")
+      .select("rating, rating_note")
+      .eq("id", sessionId)
+      .eq("course_id", courseId)
+      .maybeSingle(),
+    supabase
+      .from("results")
+      .select(
+        "kc_id, verdict, created_at, answers!inner(tasks!inner(session_id))",
+      )
+      .eq("answers.tasks.session_id", sessionId)
+      .eq("disputed", false)
+      .order("created_at"),
+  ]);
   if (session.error) failed("Loading the session", session.error);
+  if (results.error) failed("Loading the session's verdicts", results.error);
   if (!session.data) return null;
   const { input, examDate } = await loadPlanInput(supabase, courseId);
   const states = await loadKcStates(supabase, courseId, examDate);
   const today = localDay(new Date(), await getTimeZone());
-  return {
-    alone: input.kcs.flatMap((kc) => {
-      const state = stateOf(states, kc.id);
-      return state.level === "alone" || state.level === "kept"
-        ? [{ kcId: kc.id, name: kc.name, line: levelLine(state, today) }]
+  // The last verdict of each KC in this session.
+  const last = new Map(results.data.map((row) => [row.kc_id, row.verdict]));
+  const group = (verdicts: string[], line: (state: KcState) => string) =>
+    input.kcs.flatMap((kc) => {
+      const verdict = last.get(kc.id);
+      return verdict !== undefined && verdicts.includes(verdict)
+        ? [{ kcId: kc.id, name: kc.name, line: line(stateOf(states, kc.id)) }]
         : [];
-    }),
+    });
+  return {
+    alone: group(["right", "slip"], (state) => levelLine(state, today)),
+    withHelp: group(
+      ["with_help"],
+      () => "Comes back as a short question in your next session",
+    ),
+    wrong: group(["wrong"], () => "Comes back in your next session"),
     rating:
       session.data.rating === null
         ? null
@@ -167,4 +199,40 @@ export async function hasAnsweredTask(sessionId: string): Promise<boolean> {
     .limit(1);
   if (error) failed("Loading the answers of the session", error);
   return data.length > 0;
+}
+
+/**
+ * Where a task stands in the Course's open session, for "Task 2 of 4" and
+ * the button after it; null for a task outside it. Reads only: it prepares
+ * nothing and finishes nothing.
+ */
+export async function getTaskProgress(
+  courseId: string,
+  taskId: string,
+): Promise<TaskProgress | null> {
+  await requireUser(sessionPath(courseId));
+  if (!z.uuid().safeParse(courseId).success) return null;
+  const supabase = await createClient();
+  const open = await loadOpenSessionRow(supabase, courseId);
+  if (!open) return null;
+  const today = localDay(new Date(), await getTimeZone());
+  return taskProgress(await loadSessionFacts(supabase, open, today), taskId);
+}
+
+/** How far the Course's preparation is, while it runs; else null. */
+export async function getPreparationStage(
+  courseId: string,
+): Promise<"writing" | "checking" | null> {
+  const { data, error } = await (
+    await createClient()
+  )
+    .from("session_preparations")
+    .select("status, stage")
+    .eq("course_id", courseId)
+    .maybeSingle();
+  if (error) failed("Loading the preparation's stage", error);
+  return data?.status === "preparing" &&
+    (data.stage === "writing" || data.stage === "checking")
+    ? data.stage
+    : null;
 }

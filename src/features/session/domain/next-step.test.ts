@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import type { KcState } from "@/features/plan";
 import {
   nextStep,
+  taskProgress,
   type CourseFacts,
   type Need,
   type SessionFacts,
@@ -402,5 +403,56 @@ describe("nextStep", () => {
         short: ["B", "C"],
       },
     ]);
+  });
+});
+
+describe("taskProgress", () => {
+  const read = {
+    startedOn: TODAY,
+    finished: false,
+    selfRating: null,
+    chapterRead: true,
+  };
+
+  test("counts the tasks of the chapter and the groups still to come, and never falls below its place", () => {
+    const settledTask = task({
+      id: "t1",
+      kcIds: ["A"],
+      settledOn: TODAY,
+      verdicts: { A: "right" },
+    });
+    const next = facts({
+      quick: [quick("q", true)],
+      chapter,
+      session: read,
+      tasks: [settledTask],
+    });
+    // A is judged; B and C are one group still to be prepared.
+    expect(taskProgress(next, "t1")).toEqual({
+      index: 1,
+      total: 2,
+      last: false,
+    });
+    expect(taskProgress(next, "unknown")).toBeNull();
+  });
+
+  test("the last settled task has nothing after it", () => {
+    const done = facts({
+      quick: [quick("q", true)],
+      chapter: { id: "ch", kcIds: ["A"] },
+      session: read,
+      tasks: [
+        task({
+          id: "t1",
+          settledOn: TODAY,
+          verdicts: { A: "right" },
+        }),
+      ],
+    });
+    expect(taskProgress(done, "t1")).toEqual({
+      index: 1,
+      total: 1,
+      last: true,
+    });
   });
 });

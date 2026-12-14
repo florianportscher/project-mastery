@@ -275,3 +275,21 @@ export async function rateSession(
     return { ok: false, message: "This session was not found." };
   return { ok: true, data: undefined };
 }
+
+/**
+ * Go on to the tasks: the chapter counts as read from now on, so Continue
+ * and the way back from the graph lead to the tasks. The graph is offered
+ * once on the way.
+ */
+export async function goOnToTasks(
+  input: z.input<typeof courseSchema>,
+): Promise<ActionResult> {
+  const parsed = parseActionInput(courseSchema, input);
+  if (!parsed.ok) return parsed;
+  if (!(await getUser())) return signedOut;
+  const { courseId } = parsed.data;
+  await goOn(await createClient(), courseId, await today(), {
+    readChapter: true,
+  });
+  redirect(sessionPath(courseId, { afterChapter: true }));
+}

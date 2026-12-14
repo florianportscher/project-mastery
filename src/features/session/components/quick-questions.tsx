@@ -29,7 +29,9 @@ export function QuickQuestions({
   // The chosen index per question; -1 is "I don't know".
   const [chosen, setChosen] = useState<Record<string, number>>({});
   const [message, setMessage] = useState<string | null>(null);
-  const complete = session.questions.every((q) => chosen[q.id] !== undefined);
+  const [at, setAt] = useState(0);
+  const question = session.questions[at];
+  const last = at === session.questions.length - 1;
 
   const send = (rating: (typeof RATINGS)[number]["value"] | null) =>
     startTransition(async () => {
@@ -62,7 +64,7 @@ export function QuickQuestions({
           The questions could not be made. Say how well you know it instead.
         </p>
       )}
-      {session.questions.map((question) => (
+      {question && (
         <fieldset key={question.id} className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-medium">
             <Markdown>{question.statement}</Markdown>
@@ -91,16 +93,23 @@ export function QuickQuestions({
             );
           })}
         </fieldset>
-      ))}
-      {session.questions.length > 0 && (
-        <Button
-          className="self-start"
-          disabled={pending || !complete}
-          onClick={() => send(null)}
-        >
-          {pending && <Loader2Icon className="animate-spin" />}
-          Continue
-        </Button>
+      )}
+      {question && (
+        <div className="flex items-center gap-3">
+          <Button
+            className="self-start"
+            disabled={pending || chosen[question.id] === undefined}
+            onClick={() => (last ? send(null) : setAt(at + 1))}
+          >
+            {pending && <Loader2Icon className="animate-spin" />}
+            {last ? "Continue" : "Next question"}
+          </Button>
+          {session.questions.length > 1 && (
+            <span className="text-sm text-muted-foreground">
+              Question {at + 1} of {session.questions.length}
+            </span>
+          )}
+        </div>
       )}
       <div className="flex flex-col gap-2 border-t pt-4">
         <p className="text-sm text-muted-foreground">Or just say:</p>

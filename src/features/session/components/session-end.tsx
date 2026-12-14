@@ -8,9 +8,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { rateSession } from "@/features/session/server/actions";
 import type { SessionEnd as End } from "@/features/session/server/queries";
 
+const GROUPS = [
+  { key: "alone", title: "Alone", empty: "Nothing this time." },
+  { key: "withHelp", title: "With help", empty: "Nothing this time." },
+  { key: "wrong", title: "Not right", empty: "Nothing this time." },
+] as const;
+
 /**
- * A session's closing page: what the Student can do alone now and when it
- * comes back, and a rating from 1 to 5 with a short note.
+ * A session's closing page: this session's ideas in three groups, alone, with help and not
+ * right, each with when it comes back, and a rating from 1 to 5 with a short note.
  */
 export function SessionEnd({
   courseId,
@@ -37,26 +43,26 @@ export function SessionEnd({
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6">
       <h1 className="text-lg font-semibold">This session is done</h1>
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold">What you can do alone now</h2>
-        {end.alone.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Nothing yet. The next session goes on from here.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {end.alone.map((kc) => (
-              <li
-                key={kc.kcId}
-                className="flex items-baseline justify-between gap-4 rounded-md border px-3 py-2 text-sm"
-              >
-                <span className="font-medium">{kc.name}</span>
-                <span className="text-muted-foreground">{kc.line}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {GROUPS.map(({ key, title, empty }) => (
+        <section key={key} className="flex flex-col gap-2">
+          <h2 className="text-sm font-semibold">{title}</h2>
+          {end[key].length === 0 ? (
+            <p className="text-sm text-muted-foreground">{empty}</p>
+          ) : (
+            <ul className="flex flex-col gap-1">
+              {end[key].map((kc) => (
+                <li
+                  key={kc.kcId}
+                  className="flex items-baseline justify-between gap-4 rounded-md border px-3 py-2 text-sm"
+                >
+                  <span className="font-medium">{kc.name}</span>
+                  <span className="text-muted-foreground">{kc.line}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold">How was this session?</h2>
         <div role="group" aria-label="Rating" className="flex gap-2">
