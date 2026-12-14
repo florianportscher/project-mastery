@@ -134,7 +134,7 @@ export const mockSmoke: SmokeCheck = {
         "one task per Exercise, with its steps",
         prepared?.tasks.length === 2 &&
           prepared.tasks.every(
-            (task) => task.statement.trim() !== "" && task.steps.length > 0,
+            (task) => task.statement.trim() !== "" && task.parts.length > 0,
           ),
         `${prepared?.tasks.length ?? 0} tasks`,
       ),

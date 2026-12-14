@@ -5,11 +5,14 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Markdown } from "@/components/markdown";
 import { Button } from "@/components/ui/button";
+import { TaskFeedback } from "@/features/tasks/components/task-feedback";
+import { UNSURE_MESSAGE } from "@/features/tasks/domain/feedback-parts";
 import { tryFeedbackAgain } from "@/features/tasks/server/actions";
 import type { MockExamRunPage } from "@/features/tasks/server/exam-page";
 
 const RESULTS = {
   right: "Right",
+  slip: "Right, with a slip",
   partly: "Partly right",
   wrong: "Wrong",
 } as const;
@@ -47,9 +50,26 @@ export function MockExamResult({
       </p>
     );
 
+  const right = run.tasks.filter(
+    (task) => task.result === "right" || task.result === "slip",
+  ).length;
+  const used =
+    run.startedAt && run.handedInAt
+      ? Math.max(
+          1,
+          Math.round(
+            (Date.parse(run.handedInAt) - Date.parse(run.startedAt)) / 60_000,
+          ),
+        )
+      : null;
+
   return (
     <>
       <h2 className="text-base font-semibold">Result</h2>
+      <p className="text-sm font-medium">
+        {right} of {run.tasks.length} tasks right
+        {used !== null && ` · ${used} min used of ${run.minutes}`}
+      </p>
       <p className="text-sm text-muted-foreground">
         It counts now: what went wrong comes back in your plan.{" "}
         <Link className="underline" href={planHref}>
@@ -57,57 +77,69 @@ export function MockExamResult({
         </Link>
       </p>
       {run.tasks.map((task, index) => (
-        <section
+        <details
           key={task.id}
           aria-label={`Task ${index + 1} result`}
-          className="flex flex-col gap-2 rounded-md border p-4"
+          className="rounded-md border p-4"
         >
-          <h3 className="text-sm font-semibold">
-            Task {index + 1}: {label(task)}
-          </h3>
-          <article className="text-sm">
-            <Markdown>{task.statement}</Markdown>
-          </article>
-          {task.unsure && (
-            <p className="text-sm text-muted-foreground">
-              The AI is unsure of its own solution here: {task.unsure}
-            </p>
-          )}
-          {task.text && (
-            <p className="text-sm whitespace-pre-wrap text-muted-foreground">
-              {task.text}
-            </p>
-          )}
-          {task.judgement
-            ?.filter((line) => line.step !== null && line.reason)
-            .map((line) => (
-              <p key={line.step} className="text-sm text-muted-foreground">
-                Step {line.step! + 1}: {line.reason}
-              </p>
-            ))}
-          {task.failed && (
-            <div>
-              <Button
-                variant="outline"
-                disabled={pending}
-                onClick={() =>
-                  startTransition(async () => {
-                    setMessage(null);
-                    const result = await tryFeedbackAgain({
-                      courseId,
-                      runId: run.id,
-                      taskId: task.id,
-                    });
-                    if (!result.ok) setMessage(result.message);
-                    router.refresh();
-                  })
-                }
-              >
-                Try again
-              </Button>
-            </div>
-          )}
-        </section>
+          <summary className="cursor-pointer">
+            <h3 className="inline text-sm font-semibold">
+              Task {index + 1}: {label(task)}
+            </h3>
+          </summary>
+          <div className="mt-3 flex flex-col gap-3">
+            <article className="text-sm">
+              <Markdown>{task.statement}</Markdown>
+            </article>
+            {(task.text || task.read) && (
+              <section aria-label="Your answer" className="flex flex-col gap-1">
+                <h4 className="text-sm font-semibold">Your answer</h4>
+                {task.text && (
+                  <p className="text-sm whitespace-pre-wrap">{task.text}</p>
+                )}
+                {task.read && <Markdown>{task.read}</Markdown>}
+              </section>
+            )}
+            {task.unsure && (
+              <p className="text-sm text-muted-foreground">{UNSURE_MESSAGE}</p>
+            )}
+            {task.judgement && (
+              <TaskFeedback
+                title="Feedback"
+                parts={task.parts}
+                lines={task.judgement}
+              />
+            )}
+            {task.solution && (
+              <section aria-label="Solution" className="flex flex-col gap-1">
+                <h4 className="text-sm font-semibold">Solution</h4>
+                <Markdown>{task.solution}</Markdown>
+              </section>
+            )}
+            {task.failed && (
+              <div>
+                <Button
+                  variant="outline"
+                  disabled={pending}
+                  onClick={() =>
+                    startTransition(async () => {
+                      setMessage(null);
+                      const result = await tryFeedbackAgain({
+                        courseId,
+                        runId: run.id,
+                        taskId: task.id,
+                      });
+                      if (!result.ok) setMessage(result.message);
+                      router.refresh();
+                    })
+                  }
+                >
+                  Try again
+                </Button>
+              </div>
+            )}
+          </div>
+        </details>
       ))}
       {message && (
         <p role="alert" className="text-sm text-destructive">

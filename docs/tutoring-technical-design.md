@@ -268,6 +268,8 @@ A Mock exam tests under real conditions, so it has nothing to do with sessions. 
 
 It uses old exams that stay unseen until then, which the Brief already asks about today. No chapter, task or reply uses them before. Only Priority counts them, because that gives nothing away. If there are none, it takes old exam tasks the Student has seen, and says so. It shows which tasks went right, but no grade and no points, which are often missing or wrong. From here it only needs the tasks, the feedback call and the verdicts, and one table of its own.
 
+**The result** starts with how many tasks went right and the time used (from `started_at` to `handed_in_at`). A task is Right only if every step is; with slips it reads "Right, with a slip"; otherwise Partly right, Wrong or Not reached. Each task opens to the Student's answer, the feedback ordered by the task's parts and the worked solution, which the server sends only once the run is handed in. Where the AI is unsure of its own solution, the page says it doesn't count in the plan, without the technical reason. The Mock exam page lists the handed-in runs by date; nothing new is stored.
+
 ## What is stored
 
 ```mermaid

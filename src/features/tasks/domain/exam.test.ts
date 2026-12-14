@@ -47,7 +47,8 @@ describe("the result of a task", () => {
     }));
 
   test("right with slips, partly, wrong, and open when not reached", () => {
-    expect(taskResult(steps, judged("right", "slip"))).toBe("right");
+    expect(taskResult(steps, judged("right", "right"))).toBe("right");
+    expect(taskResult(steps, judged("right", "slip"))).toBe("slip");
     expect(taskResult(steps, judged("right", "wrong"))).toBe("partly");
     expect(taskResult(steps, judged("wrong", "open"))).toBe("wrong");
     expect(taskResult(steps, judged("right"))).toBe("partly");

@@ -33,6 +33,10 @@ export type TaskPage = {
   photos: Array<{ path: string; url: string }>;
   /** What the AI read from the photos; the Student may correct it. */
   read: string | null;
+  /** The part label of each step, for the feedback; never what a step shows. */
+  parts: Array<string | null>;
+  /** The AI could not confirm its own solution: nothing counts in the plan. */
+  unsure: boolean;
   /** The judgement of the steps, and after the correction. */
   feedback: JudgedStep[] | null;
   corrected: JudgedStep[] | null;
@@ -176,6 +180,8 @@ export async function getTaskPage(
         : [],
     ),
     read: answer?.read ?? null,
+    parts: task.steps.map((step) => step.part ?? null),
+    unsure: Boolean(task.unsure),
     feedback: answer?.judgement ?? null,
     corrected: answer?.corrected ?? null,
     help: (answer?.help ?? []).flatMap((entry) =>

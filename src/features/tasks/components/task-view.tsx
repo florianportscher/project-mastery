@@ -8,6 +8,7 @@ import { Markdown } from "@/components/markdown";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { MaterialPicture } from "@/features/courses";
+import { UNSURE_MESSAGE } from "@/features/tasks/domain/feedback-parts";
 import { PhotoField } from "@/features/tasks/components/photo-field";
 import { TaskFeedback } from "@/features/tasks/components/task-feedback";
 import { usePhotos } from "@/features/tasks/hooks/use-photos";
@@ -138,9 +139,22 @@ export function TaskView({
         </section>
       )}
 
-      {task.feedback && <TaskFeedback title="Feedback" lines={task.feedback} />}
+      {task.feedback && task.unsure && (
+        <p className="text-sm text-muted-foreground">{UNSURE_MESSAGE}</p>
+      )}
+      {task.feedback && (
+        <TaskFeedback
+          title="Feedback"
+          parts={task.parts}
+          lines={task.feedback}
+        />
+      )}
       {task.corrected && (
-        <TaskFeedback title="After your correction" lines={task.corrected} />
+        <TaskFeedback
+          title="After your correction"
+          parts={task.parts}
+          lines={task.corrected}
+        />
       )}
 
       {task.solution !== null && (
@@ -166,9 +180,9 @@ export function TaskView({
                     ? "Taken out of the count"
                     : (VERDICTS[result.verdict] ?? result.verdict)}
                   {result.mistake && !result.disputed && (
-                    <span className="block text-muted-foreground">
-                      {result.mistake}
-                    </span>
+                    <div className="text-muted-foreground">
+                      <Markdown>{result.mistake}</Markdown>
+                    </div>
                   )}
                 </span>
                 {!result.disputed && result.verdict !== "untestable" && (
@@ -342,6 +356,9 @@ function ReadingField({
         onChange={(event) => setValue(event.target.value)}
         rows={4}
       />
+      <div aria-label="How it reads" className="text-sm">
+        <Markdown>{value}</Markdown>
+      </div>
       <Button
         type="button"
         variant="outline"

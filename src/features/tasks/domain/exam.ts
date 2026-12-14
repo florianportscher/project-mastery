@@ -32,11 +32,12 @@ export function isUnseen(
   return exam.reserved && !runs.some((run) => run.handedInAt !== null);
 }
 
-export type TaskResult = "right" | "partly" | "wrong" | "open";
+export type TaskResult = "right" | "slip" | "partly" | "wrong" | "open";
 
 /**
- * A task's result from its steps: right when all are right or slips, wrong
- * when none is, else partly right. Open when it was not reached, or when
+ * A task's result from its steps: right when every step is, "slip" when all
+ * count as right but some only with a slip, wrong when none does, else partly
+ * right. Open when it was not reached, or when
  * nothing of it could be judged.
  */
 export function taskResult(
@@ -48,6 +49,9 @@ export function taskResult(
     const line = judgement.find((l) => l.step === i);
     return line?.judgement === "right" || line?.judgement === "slip";
   }).length;
-  if (good === steps.length) return "right";
+  if (good === steps.length)
+    return judgement.some((line) => line.judgement === "slip")
+      ? "slip"
+      : "right";
   return good === 0 ? "wrong" : "partly";
 }

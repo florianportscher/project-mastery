@@ -6,7 +6,7 @@ import {
   taskResult,
   type TaskResult,
 } from "@/features/tasks/domain/exam";
-import type { JudgedStep, TaskStep } from "@/features/tasks/domain/verdicts";
+import { stepText, type JudgedStep } from "@/features/tasks/domain/verdicts";
 import { shownStatement } from "@/features/tasks/domain/shown-statement";
 import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
@@ -25,6 +25,9 @@ type MockExamChoice = {
   solved: number;
 };
 
+/** A handed-in run, listed so its result can be found again. */
+type PastResult = { id: string; examName: string; handedInAt: string };
+
 type OpenRun = {
   id: string;
   examId: string;
@@ -38,7 +41,11 @@ type OpenRun = {
 export async function listMockExams(
   supabase: Supabase,
   courseId: string,
-): Promise<{ exams: MockExamChoice[]; open: OpenRun | null }> {
+): Promise<{
+  exams: MockExamChoice[];
+  open: OpenRun | null;
+  results: PastResult[];
+}> {
   const [exams, runs, exercises] = await Promise.all([
     supabase
       .from("exams")
@@ -100,6 +107,21 @@ export async function listMockExams(
   const open = runs.data.find((run) => run.handed_in_at === null);
   return {
     exams: choices.toSorted((a, b) => Number(b.unseen) - Number(a.unseen)),
+    results: runs.data
+      .flatMap((run) =>
+        run.handed_in_at
+          ? [
+              {
+                id: run.id,
+                examName:
+                  exams.data.find((exam) => exam.id === run.exam_id)?.name ??
+                  "Mock exam",
+                handedInAt: run.handed_in_at,
+              },
+            ]
+          : [],
+      )
+      .toSorted((a, b) => b.handedInAt.localeCompare(a.handedInAt)),
     open: open
       ? {
           id: open.id,
@@ -124,7 +146,10 @@ type ExamRunTask = {
   photos: string[];
   /** What the AI read from the photos. */
   read: string | null;
-  steps: TaskStep[];
+  /** The part label of each step, for the feedback; never what a step shows. */
+  parts: Array<string | null>;
+  /** The worked solution; null before the hand-in. */
+  solution: string | null;
   judgement: JudgedStep[] | null;
   result: TaskResult;
   /** Its feedback call failed: the page offers Try again. */
@@ -192,7 +217,7 @@ export async function loadExamRun(
   const tasks = await supabase
     .from("tasks")
     .select(
-      "id, created_at, statement, pictures, steps, unsure, exercises(position), answers(text, photos, read, judgement, created_at)",
+      "id, created_at, statement, pictures, steps, solution, unsure, exercises(position), answers(text, photos, read, judgement, created_at)",
     )
     .eq("exam_run_id", run.id);
   if (tasks.error) failed("Loading the Mock exam's tasks", tasks.error);
@@ -237,7 +262,11 @@ export async function loadExamRun(
         text,
         photos,
         read: answer?.read ?? null,
-        steps,
+        parts: steps.map((step) => step.part),
+        solution: run.handed_in_at
+          ? (task.solution ??
+            steps.map((s, i) => `${i + 1}. ${stepText(s)}`).join("\n"))
+          : null,
         judgement,
         result: taskResult(steps, judgement),
         failed: run.graded_at !== null && answered && judgement === null,

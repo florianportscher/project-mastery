@@ -56,7 +56,7 @@ test("a Student solves a task with a hint and disputes the verdict", async ({
   await page.getByLabel("Your answer").fill("(4, 6)");
   await page.getByRole("button", { name: "Hand in" }).click();
   await expect(page.getByRole("region", { name: "Feedback" })).toContainText(
-    "Step 1: A slip, counts as right",
+    "Right, with a slip",
   );
   await expect(page.getByRole("region", { name: "Verdicts" })).toContainText(
     "Vectors: With help",

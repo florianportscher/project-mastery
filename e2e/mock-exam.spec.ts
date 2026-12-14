@@ -97,6 +97,7 @@ test("a Student sits a Mock exam, reloads it and reads the result", async ({
   await expect(page.getByLabel("Answer to task 1")).toHaveValue("(4, 6)");
   await expect(page.getByRole("img", { name: "Your photo" })).toBeVisible();
 
+  await expect(page.getByText("Add each component.")).toHaveCount(0);
   await page.getByRole("button", { name: "Hand in" }).click();
   await page.getByRole("button", { name: "Yes, hand in" }).click();
   await expect(page.getByRole("heading", { name: "Result" })).toBeVisible({
@@ -105,10 +106,20 @@ test("a Student sits a Mock exam, reloads it and reads the result", async ({
   await expect(
     page.getByRole("heading", { name: /^Task 1:/ }),
   ).not.toContainText("Not reached");
+  await expect(
+    page.getByText(/^\d of 2 tasks right · \d+ min used/),
+  ).toBeVisible();
+  await page.getByRole("heading", { name: /^Task 1:/ }).click();
+  await expect(page.getByRole("region", { name: "Solution" })).toContainText(
+    "Add each component.",
+  );
   await expect(page.getByRole("heading", { name: /^Task 2:/ })).toContainText(
     "Not reached",
   );
 
   await page.goto(`/courses/${course.id}/mock-exam`);
   await expect(page.getByText("you sat it once")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Earlier results" }),
+  ).toContainText("Exam 2024");
 });
