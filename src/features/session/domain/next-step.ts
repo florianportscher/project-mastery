@@ -129,7 +129,7 @@ export type NextStep = { step: Step; needs: Need[] };
  * Whether two needs are the same thing to prepare, whatever their KCs: the
  * groups of tasks are calculated, so they can change between two reads.
  */
-export function sameNeed(a: Need, b: Need): boolean {
+function sameNeed(a: Need, b: Need): boolean {
   if (a.kind === "own" && b.kind === "own") return a.taskId === b.taskId;
   if (a.kind === "tasks" && b.kind === "tasks") return a.earlier === b.earlier;
   return a.kind === b.kind;
