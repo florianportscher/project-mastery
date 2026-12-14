@@ -27,3 +27,29 @@ test("the pages fit a phone", async ({ page, student, course }) => {
     expect(await scrollsSideways(page), path).toBe(false);
   }
 });
+
+test("a session's pages fit a phone", async ({ page, student, course }) => {
+  test.setTimeout(90_000);
+  await seedKc(student.id, course.id);
+  await page.goto(`/courses/${course.id}`);
+  await page.getByRole("button", { name: "Start" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Before the chapter" }),
+  ).toBeVisible();
+  expect(await scrollsSideways(page), "quick questions").toBe(false);
+  for (;;) {
+    await page.getByRole("radio").last().check();
+    const next = page.getByRole("button", { name: "Next question" });
+    if (!(await next.isVisible())) break;
+    await next.click();
+  }
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).toHaveURL(/\/chapters\//);
+  await expect(page.getByRole("status")).toHaveText("Checked", {
+    timeout: 60_000,
+  });
+  expect(await scrollsSideways(page), "chapter").toBe(false);
+  await page.getByRole("button", { name: "Go on to the tasks" }).click();
+  await expect(page).toHaveURL(/\/tasks\//, { timeout: 60_000 });
+  expect(await scrollsSideways(page), "task").toBe(false);
+});

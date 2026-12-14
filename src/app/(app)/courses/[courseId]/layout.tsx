@@ -106,6 +106,11 @@ export default async function CourseLayout({
                 parents: [courseCrumb],
               },
               {
+                path: `${planPath(course.id)}/tasks`,
+                label: "Task",
+                parents: [courseCrumb],
+              },
+              {
                 path: `${planPath(course.id)}/session`,
                 label: "Session",
                 parents: [courseCrumb],

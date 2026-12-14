@@ -4,6 +4,8 @@ import { Loader2Icon } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { ListRow } from "@/components/list-row";
+import { PageFrame } from "@/components/page-frame";
 import { Textarea } from "@/components/ui/textarea";
 import { rateSession } from "@/features/session/server/actions";
 import type { SessionEnd as End } from "@/features/session/server/queries";
@@ -41,22 +43,17 @@ export function SessionEnd({
   const [message, setMessage] = useState<string | null>(null);
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6">
-      <h1 className="text-lg font-semibold">This session is done</h1>
+    <PageFrame title="This session is done">
       {GROUPS.map(({ key, title, empty }) => (
         <section key={key} className="flex flex-col gap-2">
           <h2 className="text-sm font-semibold">{title}</h2>
           {end[key].length === 0 ? (
             <p className="text-sm text-muted-foreground">{empty}</p>
           ) : (
-            <ul className="flex flex-col gap-1">
+            <ul className="flex flex-col gap-2">
               {end[key].map((kc) => (
-                <li
-                  key={kc.kcId}
-                  className="flex items-baseline justify-between gap-4 rounded-md border px-3 py-2 text-sm"
-                >
-                  <span className="font-medium">{kc.name}</span>
-                  <span className="text-muted-foreground">{kc.line}</span>
+                <li key={kc.kcId}>
+                  <ListRow title={kc.name} meta={kc.line} />
                 </li>
               ))}
             </ul>
@@ -119,11 +116,11 @@ export function SessionEnd({
         </div>
       </section>
       <div className="flex items-center gap-4">
-        <Link href={planHref} className="underline">
-          Back to the plan
-        </Link>
+        <Button asChild variant="outline">
+          <Link href={planHref}>Back to the plan</Link>
+        </Button>
         {developer}
       </div>
-    </div>
+    </PageFrame>
   );
 }

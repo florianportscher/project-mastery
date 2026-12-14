@@ -29,23 +29,21 @@ export default async function TaskPage({
   ]);
   const sessionId = developer ? await sessionOf(courseId, { taskId }) : null;
   return (
-    <>
-      <TaskView
-        courseId={courseId}
-        planHref={planPath(courseId)}
-        sessionHref={sessionPath(courseId)}
-        progress={progress}
-        task={task}
-      />
-      {sessionId && (
-        <div className="mx-auto w-full max-w-2xl px-4 pb-6">
+    <TaskView
+      courseId={courseId}
+      planHref={planPath(courseId)}
+      sessionHref={sessionPath(courseId)}
+      progress={progress}
+      task={task}
+      developer={
+        sessionId && (
           <SendToDeveloper
             courseId={courseId}
             sessionId={sessionId}
             sent={false}
           />
-        </div>
-      )}
-    </>
+        )
+      }
+    />
   );
 }

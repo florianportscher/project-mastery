@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { PageFrame } from "@/components/page-frame";
 import { Button } from "@/components/ui/button";
 import { useWideScreen } from "@/features/chapters/hooks/use-wide-screen";
 
@@ -36,25 +37,30 @@ export function GraphOffer({
   }, [goOn, skipHref, router]);
 
   if (wide === null) return null;
-  if (goOn) return skipHref ? null : children;
+  if (goOn) return skipHref ? null : <PageFrame>{children}</PageFrame>;
   return (
-    <div className="flex flex-col items-start gap-3">
-      <h1 className="text-lg font-semibold">Connect what you learned</h1>
-      <p className="max-w-prose text-sm text-muted-foreground">
-        {waiting === 1
-          ? "1 new idea is waiting"
-          : `${waiting} new ideas are waiting`}{" "}
-        beside your graph. Put them in, group them and draw arrows that say what
-        belongs to what. It takes a few minutes.
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <Button asChild>
-          <Link href={graphHref}>Open the graph</Link>
-        </Button>
-        <Button variant="outline" onClick={() => setSkipped(true)}>
-          Skip
-        </Button>
-      </div>
-    </div>
+    <PageFrame
+      title="Connect what you learned"
+      className="items-start"
+      description={
+        <>
+          {waiting === 1
+            ? "1 new idea is waiting"
+            : `${waiting} new ideas are waiting`}{" "}
+          beside your graph. Put them in, group them and draw arrows that say
+          what belongs to what. It takes a few minutes.
+        </>
+      }
+      actions={
+        <>
+          <Button asChild>
+            <Link href={graphHref}>Open the graph</Link>
+          </Button>
+          <Button variant="outline" onClick={() => setSkipped(true)}>
+            Skip
+          </Button>
+        </>
+      }
+    />
   );
 }

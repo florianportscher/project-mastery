@@ -8,7 +8,16 @@ import {
   XIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from "react";
+import { ErrorState } from "@/components/error-state";
+import { PageFrame } from "@/components/page-frame";
+import { WaitingState } from "@/components/waiting-state";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ChapterText } from "@/features/chapters/components/chapter-text";
@@ -26,8 +35,8 @@ import type { ActionResult } from "@/lib/validation/action";
 const POLL_MS = 1500;
 
 const STATUS_LINE = {
-  writing: "Still being checked",
-  checking: "Still being checked",
+  writing: "Being written",
+  checking: "Being checked",
   checked: "Checked",
   unchecked: "Couldn't be checked",
   failed: "Couldn't be written",
@@ -46,11 +55,14 @@ export function ChapterView({
   courseId,
   chapter,
   goOn,
+  developer,
 }: {
   courseId: string;
   chapter: Chapter;
   /** Goes on to the tasks once the Student has read the chapter. */
   goOn?: (input: { courseId: string }) => Promise<ActionResult>;
+  /** Send to developer, for developers only. */
+  developer?: ReactNode;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -115,26 +127,42 @@ export function ChapterView({
     });
   const ids = { courseId, chapterId: chapter.id };
 
+  const waiting = chapter.text === "" && working;
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 pt-6">
-      <p
-        role="status"
-        className="flex items-center gap-2 text-xs text-muted-foreground"
-      >
-        {working && <Loader2Icon className="size-3 animate-spin" />}
-        {STATUS_LINE[chapter.status]}
-      </p>
+    <PageFrame>
+      {chapter.status !== "failed" && !waiting && (
+        <p
+          role="status"
+          className="flex items-center gap-2 text-xs text-muted-foreground"
+        >
+          {working && <Loader2Icon className="size-3 animate-spin" />}
+          {STATUS_LINE[chapter.status]}
+        </p>
+      )}
 
       {chapter.status === "failed" ? (
-        <div className="flex flex-col items-start gap-3">
-          <p className="text-sm">The chapter could not be written.</p>
-          <Button
-            disabled={pending}
-            onClick={() => run(() => tryChapterAgain(ids))}
-          >
-            Try again
-          </Button>
-        </div>
+        <ErrorState
+          title="The chapter could not be written."
+          onRetry={async () => {
+            const result = await tryChapterAgain(ids);
+            if (result.ok) router.refresh();
+            return result;
+          }}
+        />
+      ) : waiting ? (
+        <WaitingState
+          title="The chapter is being written"
+          description="The text appears in a few seconds."
+        >
+          <div className="flex flex-col gap-2 text-sm">
+            <p className="text-muted-foreground">This chapter will teach:</p>
+            <ul className="list-disc pl-5">
+              {chapter.kcNames.map((name) => (
+                <li key={name}>{name}</li>
+              ))}
+            </ul>
+          </div>
+        </WaitingState>
       ) : (
         <article
           ref={article}
@@ -143,32 +171,17 @@ export function ChapterView({
           onTouchEnd={markPassage}
           aria-label="Chapter"
         >
-          {chapter.text === "" ? (
-            <div className="flex flex-col gap-2 text-sm">
-              <p className="text-muted-foreground">This chapter will teach:</p>
-              <ul className="list-disc pl-5">
-                {chapter.kcNames.map((name) => (
-                  <li key={name}>{name}</li>
-                ))}
-              </ul>
-              <p className="text-muted-foreground">
-                The text appears in a few seconds.
-              </p>
-            </div>
-          ) : (
-            <ChapterText
-              text={chapter.text}
-              materials={chapter.materials}
-              pictures={chapter.pictures}
-              streaming={chapter.status === "writing"}
-            />
-          )}
+          <ChapterText
+            text={chapter.text}
+            materials={chapter.materials}
+            pictures={chapter.pictures}
+            streaming={chapter.status === "writing"}
+          />
         </article>
       )}
 
       {goOn && chapter.text !== "" && chapter.status !== "failed" && (
         <Button
-          variant="outline"
           className="self-start"
           disabled={pending}
           onClick={() => run(() => goOn({ courseId }))}
@@ -176,11 +189,7 @@ export function ChapterView({
           Go on to the tasks
         </Button>
       )}
-      {chapter.status === "failed" && message && (
-        <p role="alert" className="text-sm text-destructive">
-          {message}
-        </p>
-      )}
+      {developer}
 
       {offer && (
         <Button
@@ -200,11 +209,11 @@ export function ChapterView({
       )}
 
       {chapter.text !== "" && chapter.status !== "failed" && (
-        <div className="sticky bottom-0 z-20 -mx-4 border-t bg-background px-4 py-2">
+        <div className="sticky bottom-0 z-20 -mx-4 -mb-6 border-t bg-background px-4 py-2 sm:-mx-6 sm:-mb-8 sm:px-6">
           {chapter.reply && replyOpen && (
             <section
               aria-label="Reply"
-              className="absolute inset-x-4 bottom-full mb-2 flex max-h-[40vh] flex-col gap-1 overflow-y-auto rounded-md border bg-background p-3 text-sm shadow-lg"
+              className="absolute inset-x-4 bottom-full mb-2 flex max-h-[40vh] flex-col gap-1 overflow-y-auto rounded-md border bg-background p-3 text-sm shadow-lg sm:inset-x-6"
             >
               <div className="flex items-start gap-2">
                 {chapter.question && (
@@ -279,6 +288,7 @@ export function ChapterView({
               />
               <Button
                 type="submit"
+                variant="outline"
                 disabled={pending || working || !question.trim()}
               >
                 {pending ? <Loader2Icon className="animate-spin" /> : null}
@@ -355,6 +365,6 @@ export function ChapterView({
           </form>
         </div>
       )}
-    </div>
+    </PageFrame>
   );
 }

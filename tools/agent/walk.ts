@@ -171,6 +171,7 @@ const studentVisits = (s: StudentSeed): Visit[] => {
       path: `${failed}/mock-exam/${s.failed.runId}`,
     },
     { name: "failed-materials", path: `${failed}/materials` },
+    { name: "session-quick", path: `${course(s.quickId)}/session` },
     { name: "session-done", path: `${course(s.doneId)}/session` },
     { name: "login", path: "/login" },
     { name: "auth-error", path: "/auth/error" },

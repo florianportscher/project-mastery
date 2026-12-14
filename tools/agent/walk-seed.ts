@@ -49,6 +49,7 @@ export type StudentSeed = {
   emptyId: string;
   waiting: { courseId: string; chapterId: string; runId: string };
   failed: { courseId: string; chapterId: string; runId: string };
+  quickId: string;
   doneId: string;
 };
 
@@ -876,6 +877,46 @@ export function studentSeedSql(owner: string): {
     verdicts: ["right"],
   });
 
+  // A Course whose session waits at its quick questions.
+  const quickId = course("Organic chemistry II");
+  const quickNotes = material(quickId, "Reaction notes", 0);
+  const quickMap = map(quickId, quickNotes, [
+    [
+      "Elimination reactions",
+      "When does a molecule lose a group?",
+      ["E1 mechanism", "E2 mechanism"],
+    ],
+  ]);
+  const quickSession = session(quickId, { started_on: day(0) });
+  const quickTask = randomUUID();
+  add(
+    insert("tasks", [
+      {
+        id: quickTask,
+        ...owned(quickId),
+        session_id: quickSession,
+        kind: "quick",
+        statement:
+          "Which statement about the rate of an E2 reaction is right for a strong, bulky base and a secondary halide?",
+        choices: [
+          "It depends on the concentration of the halide only",
+          "It depends on the concentrations of the halide and of the base",
+          "It does not depend on the base at all, because the leaving group decides",
+        ],
+        correct_choice: 1,
+      },
+    ]),
+  );
+  add(
+    insert(
+      "task_kcs",
+      quickMap.kcIds.map((kcId) => ({
+        task_id: quickTask,
+        kc_id: kcId,
+        ...owned(quickId),
+      })),
+    ),
+  );
   return {
     sql,
     uploads,
@@ -901,6 +942,7 @@ export function studentSeedSql(owner: string): {
         chapterId: failedChapter,
         runId: failedRun,
       },
+      quickId,
       doneId,
     },
   };
