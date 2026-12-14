@@ -3,11 +3,8 @@ import {
   finishPreparation,
   storeExamTask,
 } from "@/features/tasks/workflows/exam-steps";
-import {
-  draftTasks,
-  solveDraft,
-  type Job,
-} from "@/features/tasks/workflows/prepare-steps";
+import { draftTasks, type Job } from "@/features/tasks/workflows/prepare-steps";
+import { solveDraft } from "@/features/tasks/workflows/prepare-solve";
 
 /** `tasks` drafts at most this many Exercises at once. */
 const BATCH = 4;

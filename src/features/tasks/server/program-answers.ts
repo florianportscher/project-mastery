@@ -28,13 +28,15 @@ type Resolved =
  * The final answers as answer keys, and `texts` with their placeholders
  * filled in (ADR 0021): with a program, the math runner computes every
  * number and the keys are its values, never the model's; without one, the
- * written values are the keys and no placeholder may be left.
+ * written values are the keys and no placeholder may be left. The numbers
+ * in the texts use the Course language's decimal mark.
  */
 export async function resolveAnswers(
   runner: MathRunner,
   program: string | null,
   answers: readonly WrittenAnswer[],
   texts: readonly string[],
+  decimal: "." | "," = ".",
 ): Promise<Resolved> {
   if (!program?.trim()) {
     if (texts.some((text) => text.includes("{{"))) {
@@ -62,7 +64,7 @@ export async function resolveAnswers(
   const values: Record<string, PlaceholderValue> = run.values;
   const filled: string[] = [];
   for (const text of texts) {
-    const result = fillPlaceholders(text, values);
+    const result = fillPlaceholders(text, values, decimal);
     if (!result.ok) return result;
     filled.push(result.text);
   }

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { fillPlaceholders } from "./placeholders";
+import { decimalMark, fillPlaceholders } from "./placeholders";
 
 const values = {
   efficiency: { value: 0.508_337, unit: null },
@@ -48,4 +48,30 @@ test("an unknown, non-numeric or malformed placeholder is an error", () => {
     error: expect.stringContaining("{{speed}}, {{matrix}}"),
   });
   expect(fillPlaceholders("{{thrust}", values)).toMatchObject({ ok: false });
+});
+
+test("writes the Course language's decimal mark and typeset units", () => {
+  const textbook = {
+    angle: { value: 30, unit: "deg" },
+    torque: { value: 6, unit: "kN m" },
+    length: { value: 2.5, unit: "m" },
+    speed: { value: 12.5, unit: "m / s" },
+    area: { value: 0.5, unit: "m^2" },
+    charge: { value: 1.602e-19, unit: "C" },
+  };
+  expect(
+    fillPlaceholders(
+      "{{angle}}, {{torque}}, {{length}}, {{speed}}, {{area}}, {{charge}}",
+      textbook,
+      decimalMark("German"),
+    ),
+  ).toEqual({
+    ok: true,
+    text: String.raw`30°, 6 kN·m, 2,5 m, 12,5 m/s, 0,5 m², $1{,}602 \times 10^{-19}$ C`,
+  });
+  expect(decimalMark("English")).toBe(".");
+  expect(fillPlaceholders("{{length}}", textbook)).toEqual({
+    ok: true,
+    text: "2.5 m",
+  });
 });

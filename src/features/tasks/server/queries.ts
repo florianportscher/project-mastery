@@ -2,7 +2,8 @@ import "server-only";
 import { z } from "zod";
 import { exerciseLabel } from "@/features/knowledge-map/server";
 import { taskPath } from "@/features/tasks/domain/task-paths";
-import type { JudgedStep } from "@/features/tasks/domain/verdicts";
+import { stepText, type JudgedStep } from "@/features/tasks/domain/verdicts";
+import { shownStatement } from "@/features/tasks/domain/shown-statement";
 import { loadTask } from "@/features/tasks/server/task-answer";
 import { requireUser } from "@/lib/auth/user";
 import { MATERIALS_BUCKET } from "@/lib/supabase/buckets";
@@ -161,7 +162,7 @@ export async function getTaskPage(
     id: task.id,
     owner: user.id,
     origin,
-    statement: task.statement,
+    statement: shownStatement(task.statement, pictures.length > 0),
     pictures,
     stage: answer?.settled
       ? "settled"
@@ -184,7 +185,7 @@ export async function getTaskPage(
     ),
     solution: shown
       ? (task.solution ??
-        task.steps.map((s, i) => `${i + 1}. ${s.shows}`).join("\n"))
+        task.steps.map((s, i) => `${i + 1}. ${stepText(s)}`).join("\n"))
       : null,
     results: (results?.data ?? []).map((row) => ({
       id: row.id,

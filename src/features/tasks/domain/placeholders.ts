@@ -41,19 +41,94 @@ const SIGNIFICANT_FIGURES = 4;
 const LARGE = 1e6;
 const SMALL = 1e-3;
 
+/** Course languages whose textbooks write a decimal comma. */
+const DECIMAL_COMMA = new Set([
+  "german",
+  "french",
+  "spanish",
+  "italian",
+  "portuguese",
+  "dutch",
+  "polish",
+  "czech",
+  "slovak",
+  "slovenian",
+  "croatian",
+  "serbian",
+  "hungarian",
+  "romanian",
+  "bulgarian",
+  "russian",
+  "ukrainian",
+  "turkish",
+  "swedish",
+  "danish",
+  "norwegian",
+  "finnish",
+  "greek",
+  "indonesian",
+  "catalan",
+]);
+
+/** The decimal mark a textbook in the Course language, an English name, uses. */
+export function decimalMark(language: string): "." | "," {
+  return DECIMAL_COMMA.has(language.trim().toLowerCase()) ? "," : ".";
+}
+
+const SUPERSCRIPT: Record<string, string> = {
+  "0": "⁰",
+  "1": "¹",
+  "2": "²",
+  "3": "³",
+  "4": "⁴",
+  "5": "⁵",
+  "6": "⁶",
+  "7": "⁷",
+  "8": "⁸",
+  "9": "⁹",
+  "-": "⁻",
+};
+
 /**
- * A number at 4 significant figures, trailing zeros dropped, with its unit;
- * a very large or small one as `$1.602 \times 10^{-19}$`.
+ * A mathjs unit as a textbook sets it: `kN m` as `kN·m`, `m / s` as `m/s`,
+ * `m^2` as `m²`, `deg` as `°`.
  */
-function formatValue(value: number, unit: string | null): string {
+function typesetUnit(unit: string): string {
+  return unit
+    .trim()
+    .replace(/\bdeg(?=C|F|\b)/g, "°")
+    .replace(/\bohm\b/g, "Ω")
+    .replace(/^(k?N)m$/, "$1·m")
+    .replace(/\^(-?\d+)/g, (_, power: string) =>
+      [...power].map((c) => SUPERSCRIPT[c] ?? c).join(""),
+    )
+    .replace(/\s*\/\s*/g, "/")
+    .replace(/(?<=[^\s/·])\s+(?=[^\s/·])/g, "·");
+}
+
+/**
+ * A number at 4 significant figures, trailing zeros dropped, with its unit
+ * typeset; a very large or small one as `$1.602 \times 10^{-19}$`. The
+ * decimal mark is the Course language's.
+ */
+function formatValue(
+  value: number,
+  unit: string | null,
+  decimal: "." | ",",
+): string {
   const rounded = Number(value.toPrecision(SIGNIFICANT_FIGURES));
   const size = Math.abs(rounded);
   let number = String(rounded);
   if (size >= LARGE || (size > 0 && size < SMALL)) {
     const [mantissa, exponent] = rounded.toExponential().split("e");
-    number = String.raw`$${mantissa} \times 10^{${Number(exponent)}}$`;
+    const written = decimal === "," ? mantissa!.replace(".", "{,}") : mantissa;
+    number = String.raw`$${written} \times 10^{${Number(exponent)}}$`;
+  } else if (decimal === ",") {
+    number = number.replace(".", ",");
   }
-  return unit ? `${number} ${unit}` : number;
+  if (!unit) return number;
+  const typeset = typesetUnit(unit);
+  return typeset === "°" ? `${number}°` : `${number} ${typeset}`;
 }
 
 /**
@@ -65,12 +140,13 @@ function formatValue(value: number, unit: string | null): string {
 export function fillPlaceholders(
   text: string,
   values: Record<string, PlaceholderValue>,
+  decimal: "." | "," = ".",
 ): { ok: true; text: string } | { ok: false; error: string } {
   const unresolved = new Set<string>();
   const filled = text.replace(PLACEHOLDER, (placeholder, name: string) => {
     const found = Object.hasOwn(values, name) ? values[name] : undefined;
     if (found !== undefined && found.value !== null) {
-      return formatValue(found.value, found.unit);
+      return formatValue(found.value, found.unit, decimal);
     }
     const text = found?.text === undefined ? null : formatText(found.text);
     if (text === null) {

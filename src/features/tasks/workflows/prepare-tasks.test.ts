@@ -167,7 +167,7 @@ const task = (fields: TaskAnswer = {}): TaskAnswer => ({
   short: false,
   statement: "",
   pictures: [],
-  steps: [{ kc: 1, shows: "The p-value is below 0.05." }],
+  steps: [{ kc: 1, part: null, shows: "The p-value is below 0.05." }],
   solution: "",
   program: null,
   finalAnswers: [],
@@ -187,7 +187,11 @@ const newTask = task({
  * Mocks `tasks` and `solve` with the answers given, one per call, the last
  * one repeating; the calls made, in order, with their prompts.
  */
-function useTaskModels(tasks: TaskAnswer[][], solved: string[] = []) {
+function useTaskModels(
+  tasks: TaskAnswer[][],
+  solved: string[] = [],
+  missing: string[][] = [],
+) {
   const seen: Array<{ call: string; prompt: string }> = [];
   let tasksCalls = 0;
   let solveCalls = 0;
@@ -204,6 +208,7 @@ function useTaskModels(tasks: TaskAnswer[][], solved: string[] = []) {
           : {
               working: "Worked out.",
               program: null,
+              missing: missing[solveCalls] ?? [],
               finalAnswers: [
                 {
                   label: "p",
@@ -242,7 +247,7 @@ describe("prepareTasks", () => {
         exercise_id: "exercise-1",
         statement: "Exercise exercise-1: test a coin.",
         pictures: [`${MATERIAL}#20/1`],
-        steps: [{ kcId: KC, shows: "The p-value is below 0.05." }],
+        steps: [{ kcId: KC, part: null, shows: "The p-value is below 0.05." }],
         solution: "Solution exercise-1: p = 0.02.",
         final_answers: [{ label: "p", value: "0.02", anyOrder: false }],
       },
@@ -340,6 +345,80 @@ describe("prepareTasks", () => {
     expect(db.tables.tasks).toMatchObject([{ statement: "It needs a lab." }]);
     expect(db.tables.results).toMatchObject([
       { kc_id: KC, verdict: "untestable", day: "2026-12-13" },
+    ]);
+  });
+});
+
+describe("what a task says", () => {
+  test("every part has its own step with the task's label", async () => {
+    const parts = task({
+      statement: "Explain a) the p-value and b) the test.",
+      solution: "a) A probability. b) A decision rule.",
+      steps: [
+        { kc: 1, part: "a)", shows: "The p-value is a probability under H0." },
+        { kc: 1, part: "b)", shows: "The test compares it with 0.05." },
+      ],
+    });
+    useTaskModels([[parts]]);
+    await prepare();
+
+    expect(db.tables.tasks).toMatchObject([
+      {
+        steps: [
+          { kcId: KC, part: "a)" },
+          { kcId: KC, part: "b)" },
+        ],
+      },
+    ]);
+  });
+
+  test("a new task without numbers is solved too, and a missing sketch is a disagreement", async () => {
+    const plain = task({
+      statement: "Look at the sketch and explain the p-value.",
+      solution: "A probability.",
+    });
+    const fixed = task({
+      statement: "Explain the p-value of a coin test.",
+      solution: "A probability.",
+    });
+    const seen = useTaskModels([[plain], [fixed]], ["0"], [["the sketch"]]);
+    await prepare();
+
+    expect(calls(seen)).toEqual(["tasks", "solve", "tasks", "solve"]);
+    expect(seen[2]!.prompt).toContain("the statement lacks: the sketch");
+    expect(db.tables.tasks).toMatchObject([
+      { statement: "Explain the p-value of a coin test." },
+    ]);
+  });
+
+  test("a word that lost its umlaut is retried with the word named", async () => {
+    db.tables.material_pages[0]!.units = [
+      { markdown: "Der Körper ruht.", label: "content" },
+    ];
+    const damaged = task({ statement: "Erkläre den Krper.", solution: "Ok." });
+    const fixed = task({ statement: "Erkläre den Körper.", solution: "Ok." });
+    const seen = useTaskModels([[damaged], [fixed]], ["0"]);
+    await prepare();
+
+    expect(seen[1]!.prompt).toContain("Krper");
+    expect(db.tables.tasks).toMatchObject([
+      { statement: "Erkläre den Körper." },
+    ]);
+  });
+
+  test("numbers use the Course language's decimal comma and typeset units", async () => {
+    db.tables.materials[0]!.language = "German";
+    const metres = task({
+      statement: "Ein Stab ist {{len}} lang.",
+      solution: "Länge: {{len}}.",
+      program: "len = 2.5 m",
+      finalAnswers: [{ label: "L", value: "len", unit: "m", anyOrder: false }],
+    });
+    useTaskModels([[metres]], ["2.5 m"]);
+    await prepare();
+
+    expect(db.tables.tasks).toMatchObject([
+      { statement: "Ein Stab ist 2,5 m lang.", solution: "Länge: 2,5 m." },
     ]);
   });
 });

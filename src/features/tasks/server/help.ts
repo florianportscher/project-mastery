@@ -1,5 +1,6 @@
 import "server-only";
 import { helpSchema, helpSettings } from "@/features/tasks/ai/help";
+import { stepText } from "@/features/tasks/domain/verdicts";
 import {
   callScope,
   ensureAnswer,
@@ -54,7 +55,7 @@ export async function showSolution(
   return {
     solution:
       task.solution ??
-      task.steps.map((s, i) => `${i + 1}. ${s.shows}`).join("\n"),
+      task.steps.map((s, i) => `${i + 1}. ${stepText(s)}`).join("\n"),
   };
 }
 

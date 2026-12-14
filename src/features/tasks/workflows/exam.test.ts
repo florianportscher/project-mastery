@@ -167,7 +167,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => client() }));
 const exam = await import("@/features/tasks/server");
 const { loadExamRun } = exam;
 
-const step = { kc: 1, shows: "The p-value is below 0.05." };
+const step = { kc: 1, part: null, shows: "The p-value is below 0.05." };
 
 /** Mocks `tasks` and `feedback`; `judgeFails` makes the feedback calls fail. */
 function useModels(judgeFails = false) {
@@ -276,7 +276,10 @@ describe("preparing", () => {
               short: false,
               statement: "",
               pictures: [],
-              steps: [step],
+              steps: [
+                { ...step, part: "a)" },
+                { ...step, part: "b)" },
+              ],
               solution: broken ? "p = {{p}}." : "p is small.",
               program: broken ? "p = 1 +" : null,
               finalAnswers: [],
@@ -296,8 +299,14 @@ describe("preparing", () => {
       "Text of q-e2.",
     ]);
     expect(db.tables.tasks).toMatchObject([
-      { steps: [{ shows: step.shows }], solution: "Text of s-e1." },
-      { steps: [{ shows: step.shows }], solution: "Text of s-e2." },
+      {
+        steps: [{ part: "a)" }, { part: "b)" }],
+        solution: "Text of s-e1.",
+      },
+      {
+        steps: [{ part: "a)" }, { part: "b)" }],
+        solution: "Text of s-e2.",
+      },
     ]);
     expect(db.tables.tasks[0]!.unsure).toContain("The program failed");
   });

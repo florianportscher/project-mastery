@@ -1,11 +1,11 @@
 import {
   chooseJobs,
   draftTasks,
-  solveDraft,
   storeTask,
   type Job,
   type PrepareRequest,
 } from "@/features/tasks/workflows/prepare-steps";
+import { solveDraft } from "@/features/tasks/workflows/prepare-solve";
 
 /** A job's first draft, its retry and its last round without a program. */
 const MOST_ROUNDS = 3;
