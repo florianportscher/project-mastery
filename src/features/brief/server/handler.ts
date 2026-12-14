@@ -341,15 +341,17 @@ function waitingStream(
           if (waitFor === null) return controller.close();
           controller.enqueue({
             type: "data-busy",
-            data: { waitMs: waitFor },
+            data: {},
             transient: true,
           });
           await new Promise((resolve) => {
-            const timer = setTimeout(resolve, waitFor);
-            signal.addEventListener("abort", () => {
+            const stop = () => {
               clearTimeout(timer);
+              signal.removeEventListener("abort", stop);
               resolve(undefined);
-            });
+            };
+            const timer = setTimeout(stop, waitFor);
+            signal.addEventListener("abort", stop);
           });
           if (signal.aborted) return controller.close();
         }

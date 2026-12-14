@@ -24,7 +24,7 @@ type BriefMessageMetadata = {
 };
 
 /** The reply tells the page it waits: `busy` is a transient data part. */
-type BriefDataParts = { busy: { waitMs: number } };
+type BriefDataParts = { busy: Record<string, never> };
 
 export type BriefUIMessage = UIMessage<BriefMessageMetadata, BriefDataParts>;
 

@@ -14,6 +14,10 @@ import {
   saveBrief,
   type BriefFieldsUpdate,
 } from "@/features/brief/server/brief-store";
+import {
+  SAT_EXAM_REFUSAL,
+  satExamIds,
+} from "@/features/brief/server/exam-answers";
 import { storeExamScope } from "@/features/brief/server/exam-scopes";
 import type { BriefUIMessage } from "@/features/brief/types";
 import {
@@ -106,6 +110,11 @@ export function briefToolActions(
         oldExamIds,
         given(input.reservedExamIds),
       );
+      if (exams.ids) {
+        const sat = await satExamIds(supabase, courseId);
+        if (sat.some((id) => !exams.ids?.includes(id)))
+          return `Not saved: ${SAT_EXAM_REFUSAL} Nothing changed.`;
+      }
       const refused = [excluded, exams, reserved].find((r) => r.refusal);
       if (refused?.refusal) return refused.refusal;
       if (reserved.ids) fields.reserved_exam_answered = true;

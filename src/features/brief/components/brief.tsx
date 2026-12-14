@@ -55,7 +55,6 @@ export function Brief({ brief, dailyLimit: initialDailyLimit }: BriefProps) {
   const messageBox = useRef<HTMLTextAreaElement>(null);
   const [dailyLimit, setDailyLimit] = useState(initialDailyLimit);
   const limitReached = dailyLimit.level === "reached";
-  // True while the reply waits for the AI's rate limit.
   const [waiting, setWaiting] = useState(false);
   const {
     messages,

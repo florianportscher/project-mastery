@@ -30,16 +30,8 @@ export async function setExamAnswer(
   );
 
   if (change.old === false) {
-    const sat = await supabase
-      .from("mock_exams")
-      .select("id")
-      .eq("course_id", courseId)
-      .eq("status", "submitted")
-      .eq("reserved_exam_id", examId)
-      .limit(1);
-    if (sat.error) failed("Loading the final mock exams", sat.error);
-    if (sat.data.length > 0) {
-      return "A Mock exam already used this exam, so it stays an old exam.";
+    if ((await satExamIds(supabase, courseId)).includes(examId)) {
+      return SAT_EXAM_REFUSAL;
     }
     old.delete(examId);
     reserved.delete(examId);
@@ -79,4 +71,24 @@ export async function countUnansweredExams(
     .is("confirmed", null);
   if (error) failed("Loading the exams", error);
   return data.length;
+}
+
+export const SAT_EXAM_REFUSAL =
+  "A Mock exam already used this exam, so it stays an old exam.";
+
+/** The found exams a submitted Mock exam used: they stay old exams. */
+export async function satExamIds(
+  supabase: Supabase,
+  courseId: string,
+): Promise<string[]> {
+  const { data, error } = await supabase
+    .from("mock_exams")
+    .select("reserved_exam_id")
+    .eq("course_id", courseId)
+    .eq("status", "submitted")
+    .not("reserved_exam_id", "is", null);
+  if (error) failed("Loading the final mock exams", error);
+  return data.flatMap(({ reserved_exam_id }) =>
+    reserved_exam_id ? [reserved_exam_id] : [],
+  );
 }

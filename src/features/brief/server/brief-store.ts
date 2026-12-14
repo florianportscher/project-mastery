@@ -320,7 +320,7 @@ export async function loadContext(
     loadCourseLanguage(supabase, courseId),
     supabase
       .from("knowledge_map_builds")
-      .select("status")
+      .select("status, finished_at")
       .eq("course_id", courseId)
       .maybeSingle(),
   ]);
@@ -334,7 +334,8 @@ export async function loadContext(
   return {
     fields: brief.fields,
     notes: brief.notes,
-    mapBuilt: build.data?.status === "built",
+    // `finished_at` stays set while a rebuild runs or fails.
+    mapBuilt: build.data?.status === "built" || build.data?.finished_at != null,
     reservedExam: {
       answered: brief.reservedAnswered,
       examIds: foundExams.filter((exam) => exam.reserved).map(({ id }) => id),
