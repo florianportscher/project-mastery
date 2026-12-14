@@ -3,6 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { chapterPath } from "@/features/chapters/domain/chapter-paths";
+import { graphEditSchema } from "@/features/chapters/domain/graph";
+import {
+  compareGraph,
+  saveGraph,
+  type CompareOutcome,
+  type SaveOutcome,
+} from "@/features/chapters/server/graph";
 import {
   askChapter,
   rewriteChapter,
@@ -114,4 +121,39 @@ export async function tryChapterAgain(
   const done = await retryChapter(await createClient(), chapterId);
   revalidatePath(chapterPath(courseId, chapterId));
   return done ? { ok: true, data: undefined } : failedCall;
+}
+
+const saveGraphSchema = z.object({
+  courseId: z.uuid(),
+  version: z.number().int().min(0),
+  edit: graphEditSchema,
+});
+const compareGraphSchema = saveGraphSchema.omit({ edit: true });
+
+/** Saves the graph as the editor shows it, if it was loaded at `version`. */
+export async function saveGraphChanges(
+  input: z.input<typeof saveGraphSchema>,
+): Promise<ActionResult<SaveOutcome>> {
+  const parsed = parseActionInput(saveGraphSchema, input);
+  if (!parsed.ok) return parsed;
+  if (!(await getUser())) return signedOut;
+  const { courseId, version, edit } = parsed.data;
+  return {
+    ok: true,
+    data: await saveGraph(await createClient(), courseId, version, edit),
+  };
+}
+
+/** Compare: the `graph` call looks at what is new since the last comparison. */
+export async function compareGraphChanges(
+  input: z.input<typeof compareGraphSchema>,
+): Promise<ActionResult<CompareOutcome>> {
+  const parsed = parseActionInput(compareGraphSchema, input);
+  if (!parsed.ok) return parsed;
+  if (!(await getUser())) return signedOut;
+  const { courseId, version } = parsed.data;
+  return {
+    ok: true,
+    data: await compareGraph(await createClient(), courseId, version),
+  };
 }

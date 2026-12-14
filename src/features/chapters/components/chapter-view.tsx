@@ -1,6 +1,7 @@
 "use client";
 
 import { Loader2Icon, Undo2Icon, XIcon } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
@@ -36,9 +37,12 @@ const STATUS_LINE = {
 export function ChapterView({
   courseId,
   chapter,
+  nextHref,
 }: {
   courseId: string;
   chapter: Chapter;
+  /** Where the session goes on once the Student has read the chapter. */
+  nextHref?: string;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -233,6 +237,11 @@ export function ChapterView({
             </p>
           )}
         </form>
+      )}
+      {nextHref && chapter.text !== "" && chapter.status !== "failed" && (
+        <Button asChild variant="outline" className="self-start">
+          <Link href={nextHref}>Go on to the tasks</Link>
+        </Button>
       )}
       {chapter.status === "failed" && message && (
         <p role="alert" className="text-sm text-destructive">

@@ -20,7 +20,12 @@ import {
   courseMapPath,
 } from "@/features/knowledge-map";
 import { getTopicNames } from "@/features/knowledge-map/server";
-import { SummaryLink, summaryPath } from "@/features/chapters";
+import {
+  GraphLink,
+  SummaryLink,
+  graphPath,
+  summaryPath,
+} from "@/features/chapters";
 import { PlanLink, planPath } from "@/features/plan";
 import { getUser } from "@/lib/auth/user";
 import { isSidebarOpen } from "@/lib/sidebar-state";
@@ -73,6 +78,7 @@ export default async function CourseLayout({
             <CourseSwitcher course={course} courses={courses} />
             <PlanLink courseId={course.id} />
             <SummaryLink courseId={course.id} />
+            <GraphLink courseId={course.id} />
             <CourseMapLink courseId={course.id} />
             {developer && <DevLink courseId={course.id} />}
           </>
@@ -105,6 +111,11 @@ export default async function CourseLayout({
               {
                 path: summaryPath(course.id),
                 label: "Summary",
+                parents: [courseCrumb],
+              },
+              {
+                path: graphPath(course.id),
+                label: "Graph",
                 parents: [courseCrumb],
               },
               {

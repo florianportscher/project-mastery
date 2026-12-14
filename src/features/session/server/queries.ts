@@ -154,3 +154,17 @@ export async function getSessionEnd(
         : { value: session.data.rating, note: session.data.rating_note },
   };
 }
+
+/** Whether the Student answered a task, other than a quick question, in the session. */
+export async function hasAnsweredTask(sessionId: string): Promise<boolean> {
+  const { data, error } = await (
+    await createClient()
+  )
+    .from("tasks")
+    .select("id, answers!inner(id)")
+    .eq("session_id", sessionId)
+    .neq("kind", "quick")
+    .limit(1);
+  if (error) failed("Loading the answers of the session", error);
+  return data.length > 0;
+}

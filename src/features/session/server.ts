@@ -6,5 +6,6 @@ export {
   getSessionEnd,
   sessionOf,
   getSessionQuestions,
+  hasAnsweredTask,
   getSessionStep,
 } from "./server/queries";

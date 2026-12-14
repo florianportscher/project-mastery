@@ -1,11 +1,13 @@
 import "server-only";
 import { z } from "zod";
+import { getGraph, type GraphPage } from "@/features/chapters/server/graph";
 import {
   displayText,
   picturesShown,
 } from "@/features/chapters/domain/display-text";
 import {
   chapterPath,
+  graphPath,
   summaryPath,
 } from "@/features/chapters/domain/chapter-paths";
 import { loadTopicTree } from "@/features/knowledge-map/server";
@@ -222,4 +224,13 @@ export async function getSummary(
       chapters.data.map((c) => c.text).join("\n"),
     ),
   };
+}
+
+/** The signed-in Student's graph of a Course; null when the id is malformed. */
+export async function getGraphPage(
+  courseId: string,
+): Promise<GraphPage | null> {
+  await requireUser(graphPath(courseId));
+  if (!z.uuid().safeParse(courseId).success) return null;
+  return getGraph(await createClient(), courseId);
 }

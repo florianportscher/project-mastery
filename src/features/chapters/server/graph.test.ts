@@ -61,7 +61,7 @@ const edit = {
 describe("saveGraph", () => {
   test("the chapter's KCs lie loose until placed, and an older save is refused", async () => {
     expect((await getGraph(client(), COURSE)).loose).toEqual([KC, KC2]);
-    expect(await saveGraph(client(), COURSE, 0, edit)).toEqual({
+    expect(await saveGraph(client(), COURSE, 0, edit)).toMatchObject({
       saved: true,
       version: 1,
     });

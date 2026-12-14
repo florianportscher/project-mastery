@@ -110,7 +110,7 @@ async function loadState(supabase: Supabase, courseId: string) {
   ]);
   const mapKcIds = new Set(kcs.keys());
   const view = graphView(stored.graph, mapKcIds, chapterKcIds);
-  return { stored, kcs, mapKcIds, view };
+  return { stored, kcs, mapKcIds, chapterKcIds, view };
 }
 
 function pageOf(
@@ -140,7 +140,12 @@ export async function getGraph(
 }
 
 export type SaveOutcome =
-  | { saved: true; version: number }
+  /** `compare`: what Compare would look at and what the last one found. */
+  | {
+      saved: true;
+      version: number;
+      compare: Pick<GraphPage, "canCompare" | "wrong" | "missing">;
+    }
   /** The graph was saved from another tab meanwhile: this is the newer one. */
   | { saved: false; graph: GraphPage };
 
@@ -154,7 +159,10 @@ export async function saveGraph(
   version: number,
   edit: GraphEdit,
 ): Promise<SaveOutcome> {
-  const { stored, kcs, mapKcIds, view } = await loadState(supabase, courseId);
+  const { stored, kcs, mapKcIds, chapterKcIds, view } = await loadState(
+    supabase,
+    courseId,
+  );
   if (stored.version !== version)
     return { saved: false, graph: pageOf(view, stored.version, kcs) };
   const graph = graphToSave(
@@ -162,8 +170,18 @@ export async function saveGraph(
     graphEditSchema.parse(edit),
     mapKcIds,
   );
-  if (await storeGraph(supabase, courseId, version, graph))
-    return { saved: true, version: version + 1 };
+  if (await storeGraph(supabase, courseId, version, graph)) {
+    const { canCompare, wrong, missing } = pageOf(
+      graphView(graph, mapKcIds, chapterKcIds),
+      version + 1,
+      kcs,
+    );
+    return {
+      saved: true,
+      version: version + 1,
+      compare: { canCompare, wrong, missing },
+    };
+  }
   return { saved: false, graph: await getGraph(supabase, courseId) };
 }
 

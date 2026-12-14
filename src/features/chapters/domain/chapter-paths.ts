@@ -7,3 +7,8 @@ export function chapterPath(courseId: string, chapterId: string): string {
 export function summaryPath(courseId: string): string {
   return `/courses/${courseId}/summary`;
 }
+
+/** The Course's graph. */
+export function graphPath(courseId: string): string {
+  return `/courses/${courseId}/graph`;
+}

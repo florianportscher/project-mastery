@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { chapterPath } from "@/features/chapters";
+import { GraphOffer, chapterPath, graphPath } from "@/features/chapters";
+import { getGraphPage } from "@/features/chapters/server";
 import { isDeveloper } from "@/features/dev-inspector/server";
 import { SendToDeveloper } from "@/features/dev-inspector";
 import { planPath } from "@/features/plan";
@@ -14,6 +15,7 @@ import {
   getSessionEnd,
   getSessionQuestions,
   getSessionStep,
+  hasAnsweredTask,
 } from "@/features/session/server";
 import { taskPath } from "@/features/tasks";
 import { requireUser } from "@/lib/auth/user";
@@ -35,6 +37,29 @@ export default async function SessionPage({
   });
   if (!at) redirect(planPath(courseId));
   const { step } = at;
+  // After the chapter the graph is offered, while no task is answered yet.
+  const toTasks =
+    from === "chapter" &&
+    (step.kind === "task" ||
+      (step.kind === "preparing" && step.what === "tasks"));
+  if (toTasks) {
+    const [graph, answered] = await Promise.all([
+      getGraphPage(courseId),
+      hasAnsweredTask(at.sessionId),
+    ]);
+    if (graph && graph.loose.length > 0 && !answered)
+      return (
+        <GraphOffer
+          graphHref={graphPath(courseId)}
+          skipHref={
+            step.kind === "task" ? taskPath(courseId, step.taskId) : null
+          }
+          waiting={graph.loose.length}
+        >
+          <Preparing courseId={courseId} what="tasks" />
+        </GraphOffer>
+      );
+  }
   switch (step.kind) {
     case "chapter":
       redirect(chapterPath(courseId, step.chapterId));

@@ -9,3 +9,7 @@ export { referencesIn } from "./domain/references";
 export { writeChapter } from "./workflows/write-chapter";
 // A session can start with the Student's own question or exercise.
 export { askOwnQuestion, readOwnExercise } from "./server/own-start";
+// The graph page and the session's offer of it.
+export { getGraphPage } from "./server/queries";
+// The graph smoke check saves a small graph and compares it.
+export { compareGraph, getGraph, saveGraph } from "./server/graph";
