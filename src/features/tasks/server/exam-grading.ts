@@ -1,5 +1,4 @@
 import "server-only";
-import { unsureJudgement } from "@/features/tasks/domain/exam";
 import type { JudgedStep } from "@/features/tasks/domain/verdicts";
 import { judge } from "@/features/tasks/server/answers";
 import {
@@ -22,10 +21,9 @@ const UNREADABLE = "The photo could not be read.";
 
 /**
  * Judges one answered task of a handed-in run and stores its verdicts on
- * the run's day. A photo that can't be read leaves every step open; for a
- * task the AI is unsure of, a wrong step stays open. `failed` when the call
- * failed, so the task shows Try again; `closed` when there is nothing to
- * judge.
+ * the run's day. A photo that can't be read leaves every step open.
+ * `failed` when the call failed, so the task shows Try again; `closed` when
+ * there is nothing to judge.
  */
 export async function judgeExamAnswer(
   supabase: Supabase,
@@ -49,9 +47,7 @@ export async function judgeExamAnswer(
         judgement: "open",
         reason: UNREADABLE,
       }))
-    : task.unsure
-      ? unsureJudgement(judged.judgement)
-      : judged.judgement;
+    : judged.judgement;
   await updateAnswer(supabase, answer.id, {
     read: judged.readable ? judged.read : null,
     judgement,

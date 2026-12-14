@@ -91,7 +91,15 @@ const { askForHelp, showSolution } = await import("./help");
 
 type Judged = [string, string] | [string, string, string[]];
 
-/** The feedback a step list gives: [judgement, reason] per step. */
+/** The flaw kind that gives each judgement in code. */
+const FLAWS: Record<string, string[]> = {
+  right: [],
+  slip: ["small"],
+  wrong: ["wrong"],
+  open: ["missing"],
+};
+
+/** The feedback a step list gives: [judgement, reason] per step, as flaws. */
 const feedback = (
   steps: Array<[string, string]>,
   extra: Record<string, unknown> = {},
@@ -100,7 +108,7 @@ const feedback = (
   readable: true,
   steps: steps.map(([judgement, reason], i) => ({
     step: i + 1,
-    judgement,
+    flaws: FLAWS[judgement]!.map((kind) => ({ kind, what: reason })),
     reason,
   })),
   finalAnswers: [],
@@ -190,6 +198,22 @@ describe("answering a task", () => {
       { kc_id: "a", verdict: "right" },
       { kc_id: "b", verdict: "slip", mistake: "Wrote 3 as 8." },
     ]);
+  });
+
+  test("the judgement follows the flaws, and an unsure task counts nothing", async () => {
+    db.tables.tasks[0]!.unsure = "The two solutions differ.";
+    useAnswers([
+      feedback([
+        ["right", "Good."],
+        ["slip", "A typo."],
+      ]),
+    ]);
+    await handInAnswer(client(), TASK, { text: "x = 3", photos: [], day: DAY });
+    expect(db.tables.answers[0]!.judgement).toMatchObject([
+      { step: 0, judgement: "right", flaws: [] },
+      { step: 1, judgement: "slip", flaws: [{ kind: "small" }] },
+    ]);
+    expect(db.tables.results.map((r) => r.verdict)).toEqual(["open", "open"]);
   });
 
   test("two hand-ins at once store one verdict per KC", async () => {

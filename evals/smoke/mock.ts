@@ -1,6 +1,7 @@
 import {
   gradeExamRun,
   handInMockExam,
+  judgementOf,
   loadExamRun,
   prepareExamRun,
   saveExamAnswer,
@@ -119,6 +120,9 @@ export const mockSmoke: SmokeCheck = {
     const after = await callCount();
 
     const graded = await loadExamRun(client, runId);
+    const judgedSteps = (graded?.tasks ?? []).flatMap((task) =>
+      (task.judgement ?? []).filter((line) => line.step !== null),
+    );
     const usage = await supabase
       .from("ai_usage")
       .select("cost_usd")
@@ -130,7 +134,7 @@ export const mockSmoke: SmokeCheck = {
         "one task per Exercise, with its steps",
         prepared?.tasks.length === 2 &&
           prepared.tasks.every(
-            (task) => task.statement.trim() !== "" && task.steps.length > 0,
+            (task) => task.statement.trim() !== "" && task.parts.length > 0,
           ),
         `${prepared?.tasks.length ?? 0} tasks`,
       ),
@@ -144,6 +148,25 @@ export const mockSmoke: SmokeCheck = {
         graded?.gradedAt != null &&
           graded.tasks.every((task) => task.judgement !== null),
         graded?.tasks.map((task) => task.result).join(", "),
+      ),
+      result(
+        "each judged step has its flaws, and its judgement follows from them",
+        judgedSteps.length > 0 &&
+          judgedSteps.every((line) => {
+            if (!line.flaws) return false;
+            const judgement = judgementOf(line.flaws);
+            // Every final answer right lifts a wrong step to a slip.
+            return (
+              line.judgement === judgement ||
+              (judgement === "wrong" && line.judgement === "slip")
+            );
+          }),
+        judgedSteps
+          .map(
+            (line) =>
+              `${line.judgement} (${line.flaws?.map((f) => f.kind).join("+") || "none"})`,
+          )
+          .join(", "),
       ),
       result(
         "every call has a cost",

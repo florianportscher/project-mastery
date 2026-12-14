@@ -39,11 +39,24 @@ export const feedbackSchema = z.object({
   steps: z.array(
     z.object({
       step: z.number().int().describe("The number of the step."),
-      judgement: z.enum(["right", "slip", "wrong", "open"]),
+      flaws: z
+        .array(
+          z.object({
+            kind: z
+              .enum(["small", "wrong", "missing"])
+              .describe(
+                "small: a typo, a small calculation error, a minor fact left out. wrong: a wrong idea, direction or sign, or a needed part of the calculation left out. missing: something the task asked for that isn't there, or a step the answer doesn't reach.",
+              ),
+            what: z.string().describe("The flaw in a few words."),
+          }),
+        )
+        .describe(
+          "Every flaw of the answer in this step, before the reason. Empty when the answer shows the step fully.",
+        ),
       reason: z
         .string()
         .describe(
-          "One or two sentences to the Student: what is right, or what the mistake is and why it is one, without the solution.",
+          "One or two sentences to the Student: what is right, or what each flaw is and why it is one, without the solution.",
         ),
     }),
   ),
@@ -68,17 +81,18 @@ export type FeedbackOutput = z.infer<typeof feedbackSchema>;
 
 const FEEDBACK_INSTRUCTIONS = `You judge a Student's answer to a task from their university course, step by step, as a fair examiner. You get the task, its solution in numbered steps (each with what an answer must show), and the answer: typed, or as photos of their paper.
 
-For each step, give one judgement:
-- right: the answer shows it.
-- slip: the idea is there, with a small flaw: a typo, a small calculation error, a minor fact left out.
-- wrong: the idea is missing or mixed up.
-- open: the answer doesn't reach it, or you can't tell.
+For each step, first list every flaw of the answer in it, each with its kind, and only then write the reason. You give no judgement: code judges the step from its flaws.
+- small: a typo, a small calculation error, a minor fact left out. Nothing else is small.
+- wrong: a wrong idea, a wrong direction or sign, a mixed-up concept, or a needed part of the calculation left out (a term, a case, a sign of an area).
+- missing: something the task asked for that isn't in the answer, such as a requested diagram, sketch, term, justification or part of the task, or a step the answer doesn't reach or you can't find.
+A step the answer shows fully has no flaws.
 
 A fair examiner:
-- counts the idea, not the wording. What would cost at most a small deduction in the exam is a slip.
-- only misses what the task asked for.
-- takes another correct way as right, and doesn't count a follow-on mistake again: a step that works correctly with an earlier wrong result is right.
-- takes the milder of two judgements when unsure.
+- counts the idea, not the wording.
+- takes another correct way as fully right.
+- doesn't count a follow-on mistake again: a step that works correctly with an earlier wrong result has no flaw.
+- only counts as missing what the task asked for.
+- in doubt between small and wrong, takes small. Something asked for and not there is always missing, never small.
 
 The reason speaks to the Student. It says what is right, or names the mistake and why it is one, but never gives the solution or the next step away: the Student corrects it themselves.
 

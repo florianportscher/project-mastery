@@ -202,7 +202,13 @@ function useModels(judgeFails = false) {
           : {
               read: "",
               readable: true,
-              steps: [{ step: 1, judgement: "wrong", reason: "Mixed up." }],
+              steps: [
+                {
+                  step: 1,
+                  flaws: [{ kind: "wrong", what: "Mixed up." }],
+                  reason: "Mixed up.",
+                },
+              ],
               finalAnswers: [],
               prerequisites: [],
             };

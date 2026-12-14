@@ -20,6 +20,7 @@ const DEFAULT_MINUTES = 90;
 export function MockExamList({
   courseId,
   exams,
+  results,
   open,
 }: { courseId: string } & Listing) {
   const router = useRouter();
@@ -38,6 +39,7 @@ export function MockExamList({
           A Mock exam needs an old exam. Add one in Materials and say in the
           Brief that it is an old exam.
         </p>
+        <PastResults courseId={courseId} results={results} />
       </Page>
     );
 
@@ -126,6 +128,7 @@ export function MockExamList({
           {message}
         </p>
       )}
+      <PastResults courseId={courseId} results={results} />
     </Page>
   );
 }
@@ -140,5 +143,39 @@ function Page({ children }: { children: React.ReactNode }) {
       </p>
       {children}
     </div>
+  );
+}
+
+const DATE = new Intl.DateTimeFormat("en", {
+  dateStyle: "medium",
+  timeZone: "UTC",
+});
+
+/** The handed-in runs, newest first, each linking to its result. */
+function PastResults({
+  courseId,
+  results,
+}: { courseId: string } & Pick<Listing, "results">) {
+  if (results.length === 0) return null;
+  return (
+    <section aria-label="Earlier results" className="flex flex-col gap-2">
+      <h2 className="text-sm font-semibold">Earlier results</h2>
+      <ul className="flex flex-col gap-1 text-sm">
+        {results.map((result) => (
+          <li key={result.id}>
+            <Link
+              className="underline"
+              href={mockExamRunPath(courseId, result.id)}
+            >
+              {result.examName}
+            </Link>
+            <span className="text-muted-foreground">
+              {" "}
+              · {DATE.format(new Date(result.handedInAt))}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

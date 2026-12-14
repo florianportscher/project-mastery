@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { isUnseen, takesAnswers, taskResult, unsureJudgement } from "./exam";
+import { isUnseen, takesAnswers, taskResult } from "./exam";
 import type { JudgedStep } from "./verdicts";
 
 const started = "2026-12-14T10:00:00Z";
@@ -47,16 +47,11 @@ describe("the result of a task", () => {
     }));
 
   test("right with slips, partly, wrong, and open when not reached", () => {
-    expect(taskResult(steps, judged("right", "slip"))).toBe("right");
+    expect(taskResult(steps, judged("right", "right"))).toBe("right");
+    expect(taskResult(steps, judged("right", "slip"))).toBe("slip");
     expect(taskResult(steps, judged("right", "wrong"))).toBe("partly");
     expect(taskResult(steps, judged("wrong", "open"))).toBe("wrong");
     expect(taskResult(steps, judged("right"))).toBe("partly");
     expect(taskResult(steps, null)).toBe("open");
-  });
-
-  test("an unsure task counts a wrong step as open", () => {
-    expect(
-      unsureJudgement(judged("right", "wrong")).map((l) => l.judgement),
-    ).toEqual(["right", "open"]);
   });
 });

@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vitest";
 import {
+  judgementOf,
   kcVerdicts,
   liftWhenFinalRight,
   needsCorrection,
+  type Flaw,
   type JudgedStep,
   type StepJudgement,
 } from "./verdicts";
@@ -109,5 +111,95 @@ describe("liftWhenFinalRight and needsCorrection", () => {
     );
     expect(needsCorrection(steps, judged("right", "slip", "open"))).toBe(true);
     expect(needsCorrection(steps, judged("right", "slip"))).toBe(true);
+  });
+});
+
+describe("judgementOf", () => {
+  const flaw = (kind: Flaw["kind"]): Flaw => ({ kind, what: kind });
+
+  test("each row of the table, and the worst kind of several flaws", () => {
+    expect(judgementOf([])).toBe("right");
+    expect(judgementOf([flaw("small"), flaw("small")])).toBe("slip");
+    expect(judgementOf([flaw("small"), flaw("wrong")])).toBe("wrong");
+    expect(judgementOf([flaw("small"), flaw("missing")])).toBe("open");
+    expect(judgementOf([flaw("missing"), flaw("wrong")])).toBe("wrong");
+  });
+
+  test.each<[string, Flaw[], StepJudgement]>([
+    [
+      "an area below the axis counted as positive",
+      [{ kind: "wrong", what: "The negative area is added, not subtracted." }],
+      "wrong",
+    ],
+    [
+      "the asked free-body diagrams left out",
+      [{ kind: "missing", what: "No free-body diagram." }],
+      "open",
+    ],
+    [
+      "friction drawn in the direction of motion",
+      [{ kind: "wrong", what: "Friction points along the motion." }],
+      "wrong",
+    ],
+    [
+      "the technical term not named",
+      [{ kind: "small", what: "Says 'stays the same', not 'invariant'." }],
+      "slip",
+    ],
+    [
+      "an essay without the asked counterargument",
+      [
+        { kind: "small", what: "A date off by one year." },
+        { kind: "missing", what: "No counterargument." },
+      ],
+      "open",
+    ],
+    [
+      "a proof by induction without its base case",
+      [{ kind: "wrong", what: "The base case is never shown." }],
+      "wrong",
+    ],
+  ])("%s", (_, flaws, judgement) => {
+    expect(judgementOf(flaws)).toBe(judgement);
+  });
+
+  test("a missing part keeps its KC open, and stays open with every final answer right", () => {
+    const lines: JudgedStep[] = [
+      { step: 0, kcId: "a", judgement: "right", reason: "" },
+      {
+        step: 1,
+        kcId: "a",
+        judgement: judgementOf([flaw("missing")]),
+        reason: "",
+      },
+      {
+        step: 2,
+        kcId: "b",
+        judgement: judgementOf([flaw("wrong")]),
+        reason: "",
+      },
+    ];
+    expect(verdicts({ first: liftWhenFinalRight(lines, true) })).toEqual([
+      ["a", "open", null],
+      ["b", "slip", null],
+    ]);
+  });
+});
+
+describe("an unsure task", () => {
+  test("every KC is open, right ones and used Prerequisites too", () => {
+    expect(
+      verdicts({
+        first: [
+          ...judged("right", "right", "wrong"),
+          { step: null, kcId: "p", judgement: "right", reason: "" },
+        ],
+        unsure: true,
+      }),
+    ).toEqual([
+      ["a", "open", null],
+      ["b", "open", null],
+      ["p", "open", null],
+    ]);
   });
 });
