@@ -23,7 +23,10 @@ type BriefMessageMetadata = {
   modelId?: string;
 };
 
-export type BriefUIMessage = UIMessage<BriefMessageMetadata>;
+/** The reply tells the page it waits: `busy` is a transient data part. */
+type BriefDataParts = { busy: { waitMs: number } };
+
+export type BriefUIMessage = UIMessage<BriefMessageMetadata, BriefDataParts>;
 
 /** What the study plan reads of a Brief; each null until answered. */
 export type ExamFacts = Pick<BriefFields, "examDate" | "goal">;

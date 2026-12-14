@@ -3,6 +3,10 @@ import {
   type BriefContext,
   type OldExam,
 } from "@/features/brief/domain/intake";
+import {
+  referencesOf,
+  type References,
+} from "@/features/brief/domain/references";
 import { aiTask } from "@/lib/ai/models";
 
 const ROLE = `You are the AI in Project Mastery, a study app for university students. You are talking with a Student about the exam they are preparing for, to learn what you need to plan their studying. Keep your replies short, and always reply in the language the Student writes in.`;
@@ -23,11 +27,11 @@ Don't repeat back what the Student just told you: a few words show you got it. O
 Once the Student has answered or declined the open question, close the Brief in a short message, and ask nothing more: the Brief is done, they start learning from the Course home (link to it as [Course map](${mapPath})), and they can come back here any time with new information. When they asked about the subject during the Brief, the close also says the chapters are where those questions go. Don't list the answers again in the close. The Brief stays closed once everything is answered: when the Student comes back and tells you something new, store it, confirm it in one line, and ask no question, not even about a batch; when their message says they are done ("that's all"), the line ends with a short goodbye.
 
 Store each answer with a tool as soon as the Student gives it, and only once.
-- saveBrief for the fixed answers, in one call per reply that holds everything the Student just answered or changed. For the excluded Materials, send excludedMaterialIds with every excluded Material's id (an empty list when the exam covers all of them). For the old exams, send examIds with the id of every found exam the Student confirmed as an old exam, including those already confirmed (an empty list when none is). Once you have asked the scope questions, send scopeConfirmed: true, also when the Student answered that they don't know. When the Student asks for their Knowledge map in another language than the Course language, send courseLanguage.
-- setExamScope when the exam leaves out or stresses one Topic; pick the highest Topic that covers what the exam leaves out or stresses. Propose it only when an admin text or the Student says so: name the Topic as it is listed below and ask them to confirm, also when they told you themselves, and store it only after they have confirmed it in a later message: words quotes that confirmation verbatim. Each Topic they name gets its own proposal and its own call, whether the exam leaves it out or stresses it. Send scope null to remove one the Student takes back.
+- saveBrief for the fixed answers, in one call per reply that holds everything the Student just answered or changed. For the excluded Materials, send excludedMaterialIds with the reference (M1, M2 …) of every excluded Material (an empty list when the exam covers all of them). For the old exams, send examIds with the reference (E1, E2 …) of every found exam the Student confirmed as an old exam, including those already confirmed (an empty list when none is). Once you have asked the scope questions, send scopeConfirmed: true, also when the Student answered that they don't know. When the Student asks for their Knowledge map in another language than the Course language, send courseLanguage.
+- setExamScope when the exam leaves out or stresses one Topic, with topicId the Topic's reference (T1, T2 …); pick the highest Topic that covers what the exam leaves out or stresses. Propose it only when an admin text or the Student says so: name the Topic as it is listed below and ask them to confirm, also when they told you themselves, and store it only after they have confirmed it in a later message: words quotes that confirmation verbatim. Each Topic they name gets its own proposal and its own call, whether the exam leaves it out or stresses it. Send scope null to remove one the Student takes back.
 - addNote for anything else the Student says about the exam: one note per new fact. Check the stored notes below first: a fact they or saveBrief's fields already hold needs no note. Write each note as the fact itself, a neutral paraphrase in their language that keeps every concrete fact (names, chapters, numbers), not as a report of who said it: "Each exam problem starts with a short definition question." rather than "The lecturer said that each problem …". Never copy their words, and never note what they don't know or skipped.
 
-Never invent or assume an answer the Student did not give. When the Student changes an earlier answer, store the new one. Never show the Student the ids, field names or tool names.`;
+Never invent or assume an answer the Student did not give. When the Student changes an earlier answer, store the new one. Never show the Student references (M1, E1, T1), field names or tool names. A tool result that starts with "Not saved" means nothing was stored: tell the Student plainly that you could not store it, never say it is saved, and point them to the panel at the side of the Brief, where they can set it themselves. Anything else you noted without a field for it, such as a handwritten sheet they may bring, is a note: say you noted it.`;
 
 const unanswered = "not answered";
 
@@ -68,17 +72,26 @@ function answeredBatches({ fields, exams, reservedExam }: BriefContext) {
     : `Batches fully answered, never to ask again: ${batches.join(", ")}.`;
 }
 
-function describeMaterials({ materials }: BriefContext): string {
+function describeMaterials(
+  { materials }: BriefContext,
+  refs: References,
+): string {
   if (materials.length === 0) return "The Course has no Materials yet.";
   return materials
     .map(
       ({ id, name, excluded }) =>
-        `- ${JSON.stringify(name)} (id ${id})${excluded ? ": excluded" : ""}`,
+        `- ${refs.materials.get(id)} ${JSON.stringify(name)}${excluded ? ": excluded" : ""}`,
     )
     .join("\n");
 }
 
-function describeFoundExams({ foundExams }: BriefContext): string {
+const NO_MAP = `The Knowledge map is not built yet, so the exams in the Materials are not found yet. Until it is: do not ask which exams are old exams, the reserved exam or the similarity to old exams, do not store any of them, and promise nothing about them. Say once, when the scope comes up, that you will ask about old exams once the map has found them. Everything else goes on as usual.`;
+
+function describeFoundExams(
+  { foundExams, mapBuilt }: BriefContext,
+  refs: References,
+): string {
+  if (!mapBuilt) return NO_MAP;
   if (foundExams.length === 0) {
     return "The build found no exams in the Materials, so there is no old exam to ask about.";
   }
@@ -91,7 +104,7 @@ function describeFoundExams({ foundExams }: BriefContext): string {
   return foundExams
     .map(
       (exam) =>
-        `- ${JSON.stringify(exam.name)} (id ${exam.id}): ${answer(exam.confirmed)}`,
+        `- ${refs.exams.get(exam.id)} ${JSON.stringify(exam.name)}: ${answer(exam.confirmed)}`,
     )
     .join("\n");
 }
@@ -105,7 +118,10 @@ function describeLanguage({ language }: BriefContext): string {
     : `The Course language, which the Knowledge map and the chapters are written in: ${language.name}, the Materials' own. The Student may ask for another.`;
 }
 
-function describeTopics({ topics, examScopes }: BriefContext): string {
+function describeTopics(
+  { topics, examScopes }: BriefContext,
+  refs: References,
+): string {
   if (topics.length === 0) {
     return "The Course has no Knowledge map yet, so no exam scope can be stored.";
   }
@@ -116,7 +132,7 @@ function describeTopics({ topics, examScopes }: BriefContext): string {
   return topics
     .map(
       ({ id, name, depth }) =>
-        `${"  ".repeat(depth)}- ${JSON.stringify(name)} (id ${id})${scopeOf(id)}`,
+        `${"  ".repeat(depth)}- ${refs.topics.get(id)} ${JSON.stringify(name)}${scopeOf(id)}`,
     )
     .join("\n");
 }
@@ -129,15 +145,19 @@ function describeAdminTexts({ adminTexts }: BriefContext): string | null {
   return `Organizational remarks in the Materials (admin texts), such as what the exam covers:\n${list}`;
 }
 
-const RESERVATION = `The reserved exams: the Student can keep any number of the Course's old exams unseen, so that each becomes a final Mock exam of its own in the last stretch. You and the practice leave them out until then. Right after the old exams are stored, before the open question, ask once whether they want to keep some aside and which (several, or none), listing each old exam by its name and saying which you suggest, with the reason in a few words, for example "… or none? I'd suggest keeping none, so you can practise with it." Store the answer with saveBrief: reservedExamIds with the exams' ids, or [] when they keep none. The reserved exams are old exams, so when the same call sends examIds, include them there.`;
+const RESERVATION = `The reserved exams: the Student can keep any number of the Course's old exams unseen, so that each becomes a final Mock exam of its own in the last stretch. You and the practice leave them out until then. Right after the old exams are stored, before the open question, ask once whether they want to keep some aside and which (several, or none), listing each old exam by its name and saying which you suggest, with the reason in a few words, for example "… or none? I'd suggest keeping none, so you can practise with it." Store the answer with saveBrief: reservedExamIds with the exams' references (E1 …), or [] when they keep none. The reserved exams are old exams, so when the same call sends examIds, include them there.`;
 
-function describeReservation(context: BriefContext): string {
-  const { exams, reservedExam } = context;
+function describeReservation(
+  context: BriefContext,
+  refs: References,
+): string | null {
+  const { exams, reservedExam, mapBuilt } = context;
+  if (!mapBuilt) return null;
   if (exams.length === 0) {
     return "No old exam is stored, so there is no reserved exam to ask about.";
   }
   const list = exams
-    .map((exam) => `- ${JSON.stringify(exam.name)} (id ${exam.id})`)
+    .map((exam) => `- ${refs.exams.get(exam.id)} ${JSON.stringify(exam.name)}`)
     .join("\n");
   return `${RESERVATION}\n\nThe Course's old exams:\n${list}\n\n${reservationAnswer(exams, reservedExam)}`;
 }
@@ -159,17 +179,19 @@ function reservationAnswer(
 }
 
 function briefInstructions(context: BriefContext, mapPath: string): string {
+  const refs = referencesOf(context);
   return [
     ROLE,
     flow(mapPath),
     `What the Student has told you so far:\n${describeAnswers(context)}`,
-    `The Course's Materials:\n${describeMaterials(context)}`,
-    `The exams the build found in the Materials, by their printed names, with the Student's answer:\n${describeFoundExams(context)}`,
+    `The Course's Materials, each with its reference for the tools:\n${describeMaterials(context, refs)}`,
+    `The exams the build found in the Materials, each with its reference for the tools, by their printed names, with the Student's answer:\n${describeFoundExams(context, refs)}`,
     describeLanguage(context),
-    `The Course's Topics, nested, with any stored exam scope (a Topic's scope covers the Topics inside it):\n${describeTopics(context)}`,
+    `The Course's Topics, nested, each with its reference for the tools, with any stored exam scope (a Topic's scope covers the Topics inside it):\n${describeTopics(context, refs)}`,
     describeAdminTexts(context),
-    describeReservation(context),
+    describeReservation(context, refs),
     `Today is ${new Date().toISOString().slice(0, 10)}.`,
+    "Reply in the language of the Student's last message, whatever language the earlier messages or the Materials are in. Write each sentence once: never start a sentence again that you just wrote.",
   ]
     .filter((section) => section !== null)
     .join("\n\n");

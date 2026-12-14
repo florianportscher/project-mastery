@@ -16,6 +16,10 @@ import {
 } from "@/features/brief/server/brief-store";
 import { storeExamScope } from "@/features/brief/server/exam-scopes";
 import type { BriefUIMessage } from "@/features/brief/types";
+import {
+  referencesOf,
+  resolveReferences,
+} from "@/features/brief/domain/references";
 import { messageText } from "@/lib/ai/reply";
 import type { Supabase } from "@/lib/supabase/types";
 
@@ -24,6 +28,28 @@ const given = <T>(value: T | null | undefined) => value ?? undefined;
 
 /** Text as `setExamScope` compares it: lower case, whitespace collapsed. */
 const plain = (text: string) => text.toLowerCase().replace(/\s+/g, " ").trim();
+
+/** What `setExamScope` answers when a reference resolved to nothing. */
+const FAILED_TOPIC = "Not saved: no such Topic. Nothing changed.";
+
+/**
+ * The ids behind the references a tool call gave, or the refusal that names
+ * the valid ones. `ids` is null when the call did not give the field.
+ */
+function resolveInput(
+  label: string,
+  names: Map<string, string>,
+  given: readonly string[] | undefined,
+): { ids: string[] | null; refusal: string | null } {
+  if (given === undefined) return { ids: null, refusal: null };
+  const { ids, unknown } = resolveReferences(names, given);
+  if (unknown.length === 0) return { ids, refusal: null };
+  const valid = [...names.values()];
+  return {
+    ids: null,
+    refusal: `Not saved: ${unknown.join(", ")} ${unknown.length === 1 ? "is" : "are"} no ${label} reference. Nothing changed. ${valid.length > 0 ? `Valid references: ${valid.join(", ")}.` : `There is no ${label} to point at yet.`}`,
+  };
+}
 
 /**
  * What the Brief's tools do, as the signed-in Student, to the Course's
@@ -42,23 +68,11 @@ export function briefToolActions(
     .map(({ parts }) => messageText(parts));
   const asked = askedExamIds(
     messages,
-    isIntakeDone(context.fields) ? [] : context.foundExams.map(({ id }) => id),
+    isIntakeDone(context.fields) || !context.mapBuilt
+      ? []
+      : context.foundExams.map(({ id }) => id),
   );
-  // A list of only unknown ids changes nothing (`kept` null): it must not
-  // clear what the Student already has.
-  const known = (ids: Iterable<string>) => {
-    const set = new Set(ids);
-    return (given: string[] | undefined) => {
-      const kept = given?.filter((id) => set.has(id)) ?? null;
-      const unknown = given?.filter((id) => !set.has(id)) ?? [];
-      return {
-        kept: kept?.length === 0 && unknown.length > 0 ? null : kept,
-        unknown,
-      };
-    };
-  };
-  const ofMaterials = known(context.materials.map(({ id }) => id));
-  const ofExams = known(context.foundExams.map(({ id }) => id));
+  const refs = referencesOf(context);
 
   return {
     async saveBrief(input: SaveBriefInput) {
@@ -73,36 +87,39 @@ export function briefToolActions(
         }).filter(([, value]) => value !== undefined),
       );
 
-      // Only the Course's own Materials and found exams count; other ids
-      // are dropped.
-      const excluded = ofMaterials(given(input.excludedMaterialIds));
-      const exams = ofExams(given(input.examIds));
-
-      // Only old exams of the Course can be reserved; other ids are dropped.
-      const oldExamIds = new Set(
-        exams.kept ?? context.exams.map(({ id }) => id),
+      // The tools take references; one that names nothing refuses the whole
+      // call, so "Saved." never stands before an error.
+      const excluded = resolveInput(
+        "Material",
+        refs.materials,
+        given(input.excludedMaterialIds),
       );
-      const reserved = known(oldExamIds)(given(input.reservedExamIds));
-      if (reserved.kept) fields.reserved_exam_answered = true;
+      const exams = resolveInput("exam", refs.exams, given(input.examIds));
+      const storedOld = new Set(context.exams.map(({ id }) => id));
+      const oldExamIds = new Map(
+        [...refs.exams].filter(([id]) =>
+          exams.ids ? exams.ids.includes(id) : storedOld.has(id),
+        ),
+      );
+      const reserved = resolveInput(
+        "old exam",
+        oldExamIds,
+        given(input.reservedExamIds),
+      );
+      const refused = [excluded, exams, reserved].find((r) => r.refusal);
+      if (refused?.refusal) return refused.refusal;
+      if (reserved.ids) fields.reserved_exam_answered = true;
 
       await saveBrief(supabase, courseId, fields, {
-        excludedMaterialIds: excluded.kept,
-        examIds: exams.kept,
+        excludedMaterialIds: excluded.ids,
+        examIds: exams.ids,
         askedExamIds: asked,
         language: given(input.courseLanguage)?.trim() || null,
-        reservedExamIds: reserved.kept,
+        reservedExamIds: reserved.ids,
         similarity: given(input.similarity) ?? null,
         goalShare: given(input.goalShare) ?? null,
       });
-      const ignored = [
-        excluded.unknown.length > 0 &&
-          `These are no Material ids of the Course and were ignored: ${excluded.unknown.join(", ")}. Send excludedMaterialIds again with ids from the Course's Materials.`,
-        exams.unknown.length > 0 &&
-          `These are no ids of the exams found in the Course and were ignored: ${exams.unknown.join(", ")}. Send examIds again with ids from the found exams.`,
-        reserved.unknown.length > 0 &&
-          `These are no ids of old exams and were left out of the reserved exams: ${reserved.unknown.join(", ")}. If the Student said they are old exams, send reservedExamIds again together with examIds that list every old exam, these included.`,
-      ].filter(Boolean);
-      return ["Saved.", ...ignored].join(" ");
+      return "Saved.";
     },
 
     async addNote(text) {
@@ -112,10 +129,11 @@ export function briefToolActions(
     },
 
     async setExamScope(input: SetExamScopeInput) {
-      const { topicId } = input;
-      if (!context.topics.some(({ id }) => id === topicId)) {
-        return `Not saved: ${topicId} is no Topic of the Course. Nothing changed.`;
+      const topic = resolveInput("Topic", refs.topics, [input.topicId]);
+      if (topic.refusal || !topic.ids?.[0]) {
+        return topic.refusal ?? FAILED_TOPIC;
       }
+      const topicId = topic.ids[0];
       const words = given(input.words) ?? null;
       if (input.scope !== null) {
         // The Student confirms: their words must come from their messages.

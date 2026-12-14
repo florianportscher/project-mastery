@@ -17,6 +17,7 @@ const context: BriefContext = {
     scopeConfirmed: false,
   },
   notes: null,
+  mapBuilt: true,
   materials: [],
   foundExams: [],
   exams: [],
@@ -69,5 +70,41 @@ describe("briefReplySettings", () => {
     );
     expect(instructions).toContain("not known until a Material is parsed");
     expect(instructions).not.toContain("the Materials' own");
+  });
+});
+
+describe("the references", () => {
+  test("the model sees M1, E1 and T1, never an id, once the map is built", () => {
+    const { instructions } = briefReplySettings(
+      {
+        ...context,
+        materials: [{ id: "uuid-material", name: "Lecture", excluded: false }],
+        foundExams: [
+          {
+            id: "uuid-exam",
+            name: "Klausur 2023",
+            confirmed: null,
+            asked: false,
+            reserved: false,
+          },
+        ],
+        topics: [{ id: "uuid-topic", name: "Integrals", depth: 0 }],
+      },
+      "/map",
+    );
+    expect(instructions).toContain('- M1 "Lecture"');
+    expect(instructions).toContain('- E1 "Klausur 2023": not answered');
+    expect(instructions).toContain('- T1 "Integrals"');
+    expect(instructions).not.toContain("uuid-");
+  });
+
+  test("before the build, there are no exams and nothing is promised", () => {
+    const { instructions } = briefReplySettings(
+      { ...context, mapBuilt: false },
+      "/map",
+    );
+    expect(instructions).toContain("The Knowledge map is not built yet");
+    expect(instructions).not.toContain("The build found no exams");
+    expect(instructions).not.toContain("The reserved exams:");
   });
 });

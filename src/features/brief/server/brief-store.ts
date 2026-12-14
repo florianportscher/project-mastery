@@ -309,6 +309,7 @@ export async function loadContext(
     examScopes,
     adminChunks,
     language,
+    build,
   ] = await Promise.all([
     loadBrief(supabase, courseId),
     loadMaterials(supabase, courseId),
@@ -318,8 +319,14 @@ export async function loadContext(
     loadExamScopes(supabase, courseId),
     loadAdminChunks(supabase, courseId),
     loadCourseLanguage(supabase, courseId),
+    supabase
+      .from("knowledge_map_builds")
+      .select("status")
+      .eq("course_id", courseId)
+      .maybeSingle(),
   ]);
   if (!brief) return null;
+  if (build.error) failed("Loading the build", build.error);
   const briefMaterials: BriefMaterial[] = materials.map(({ id, name }) => ({
     id,
     name,
@@ -328,6 +335,7 @@ export async function loadContext(
   return {
     fields: brief.fields,
     notes: brief.notes,
+    mapBuilt: build.data?.status === "built",
     reservedExam: {
       answered: brief.reservedAnswered,
       examIds: foundExams.filter((exam) => exam.reserved).map(({ id }) => id),

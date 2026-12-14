@@ -1,14 +1,15 @@
 import { expect, test } from "vitest";
 import { messageText, replyErrorMessage } from "./reply";
 
-test("joins the text parts of a message and skips other parts", () => {
+test("puts the text parts of a message in their own paragraphs and skips other parts", () => {
   expect(
     messageText([
       { type: "step-start" },
-      { type: "text", text: "The first step " },
-      { type: "text", text: "is to differentiate." },
+      { type: "text", text: "Got it." },
+      { type: "text", text: "" },
+      { type: "text", text: "Got it." },
     ]),
-  ).toBe("The first step is to differentiate.");
+  ).toBe("Got it.\n\nGot it.");
 });
 
 test("an invalid tool call's error keeps its message, also as a string", () => {

@@ -44,17 +44,35 @@ async function lastPrompt(model: ReturnType<typeof toolModel>) {
 }
 
 describe("a tool result", () => {
-  test("saveBrief names the ids it ignored", async () => {
+  test("saveBrief with an unknown reference changes nothing and names the valid ones", async () => {
+    seedBrief();
     const model = toolModel("saveBrief", {
-      excludedMaterialIds: [OLD_EXAM, "not-a-material"],
+      goal: "good_grade",
+      excludedMaterialIds: ["M1", "M7"],
     });
     useMockModels({ brief: model });
 
     const prompt = await lastPrompt(model);
 
     expect(prompt).toContain(
-      "These are no Material ids of the Course and were ignored: not-a-material.",
+      "Not saved: M7 is no Material reference. Nothing changed. Valid references: M1, M2.",
     );
+    expect(prompt).not.toContain("Saved.");
+    expect(db.tables.briefs[0]?.goal).toBe("pass");
+    expect(db.tables.brief_excluded_materials).toEqual([]);
+  });
+
+  test("saveBrief offers no exam before the map is built", async () => {
+    seedBrief();
+    db.tables.knowledge_map_builds.length = 0;
+    const model = toolModel("saveBrief", { examIds: ["E1"] });
+    useMockModels({ brief: model });
+
+    const prompt = await lastPrompt(model);
+
+    expect(prompt).toContain("There is no exam to point at yet.");
+    expect(prompt).toContain("The Knowledge map is not built yet");
+    expect(foundExam(EXAM_2024).confirmed).toBeNull();
   });
 
   test("saveBrief stores the similarity and the share, and null for either changes nothing", async () => {
@@ -74,14 +92,14 @@ describe("a tool result", () => {
     });
   });
 
-  test("saveBrief stores the reserved exams, or none, and names an id that is no old exam", async () => {
+  test("saveBrief stores the reserved exams, or none, and refuses a reference that is no old exam", async () => {
     seedBrief();
     foundExam(KLAUSUR_2023).confirmed = true;
     foundExam(EXAM_2024).confirmed = true;
 
     useMockModels({
       brief: toolModel("saveBrief", {
-        reservedExamIds: [KLAUSUR_2023, EXAM_2024],
+        reservedExamIds: ["E2", "E1"],
       }),
     });
     await send({ courseId: COURSE, message: userMessage("…") });
@@ -90,21 +108,15 @@ describe("a tool result", () => {
     expect(foundExam(EXAM_2024).reserved).toBe(true);
 
     const unknown = toolModel("saveBrief", {
-      reservedExamIds: [KLAUSUR_2023, "not-an-exam"],
+      reservedExamIds: ["E2", "E9"],
     });
     useMockModels({ brief: unknown });
     expect(await lastPrompt(unknown)).toContain(
-      "These are no ids of old exams and were left out of the reserved exams: not-an-exam.",
+      "Not saved: E9 is no old exam reference. Nothing changed. Valid references: E1, E2.",
     );
+    // Nothing changed: both stay reserved.
     expect(foundExam(KLAUSUR_2023).reserved).toBe(true);
-    expect(foundExam(EXAM_2024).reserved).toBe(false);
-
-    // Only unknown ids change nothing.
-    useMockModels({
-      brief: toolModel("saveBrief", { reservedExamIds: ["not-an-exam"] }),
-    });
-    await send({ courseId: COURSE, message: userMessage("…") });
-    expect(foundExam(KLAUSUR_2023).reserved).toBe(true);
+    expect(foundExam(EXAM_2024).reserved).toBe(true);
 
     useMockModels({ brief: toolModel("saveBrief", { reservedExamIds: [] }) });
     await send({ courseId: COURSE, message: userMessage("…") });
@@ -112,7 +124,7 @@ describe("a tool result", () => {
     expect(db.tables.briefs[0]?.reserved_exam_answered).toBe(true);
   });
 
-  test("saveBrief with only unknown ids keeps the old exams and excluded Materials", async () => {
+  test("saveBrief with unknown references keeps the old exams and excluded Materials", async () => {
     seedBrief();
     foundExam(KLAUSUR_2023).confirmed = true;
     foundExam(KLAUSUR_2023).reserved = true;
@@ -123,8 +135,8 @@ describe("a tool result", () => {
     });
     useMockModels({
       brief: toolModel("saveBrief", {
-        examIds: ["not-an-exam"],
-        excludedMaterialIds: ["not-a-material"],
+        examIds: ["E9"],
+        excludedMaterialIds: ["M9"],
       }),
     });
 

@@ -55,6 +55,8 @@ export function Brief({ brief, dailyLimit: initialDailyLimit }: BriefProps) {
   const messageBox = useRef<HTMLTextAreaElement>(null);
   const [dailyLimit, setDailyLimit] = useState(initialDailyLimit);
   const limitReached = dailyLimit.level === "reached";
+  // True while the reply waits for the AI's rate limit.
+  const [waiting, setWaiting] = useState(false);
   const {
     messages,
     setMessages,
@@ -64,7 +66,11 @@ export function Brief({ brief, dailyLimit: initialDailyLimit }: BriefProps) {
     error,
     clearError,
   } = useChat<BriefUIMessage>({
+    onData: (part) => {
+      if (part.type === "data-busy") setWaiting(true);
+    },
     onFinish: ({ isError, isDisconnect }) => {
+      setWaiting(false);
       // Every reply, or a refusal at the limit, can change the status.
       refreshDailyLimitStatus().then(setDailyLimit, () => {});
       // The reply may have changed the data in the panel. A refresh keeps
@@ -113,6 +119,7 @@ export function Brief({ brief, dailyLimit: initialDailyLimit }: BriefProps) {
     }
     setInputError(null);
     clearError();
+    setWaiting(false);
     void sendMessage({ text });
   }
 
@@ -139,8 +146,14 @@ export function Brief({ brief, dailyLimit: initialDailyLimit }: BriefProps) {
               </MessageContent>
             </Message>
           ))}
-          {status === "submitted" && (
-            <Shimmer className="text-sm">Thinking…</Shimmer>
+          {isBusy && waiting ? (
+            <Shimmer className="text-sm">
+              The AI is busy. Your reply comes in a moment.
+            </Shimmer>
+          ) : (
+            status === "submitted" && (
+              <Shimmer className="text-sm">Thinking…</Shimmer>
+            )
           )}
           {/* At the limit, the notice below explains the refusal. */}
           {(error || emptyReply) && !limitReached && (

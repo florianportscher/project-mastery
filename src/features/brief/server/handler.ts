@@ -32,6 +32,8 @@ import type { BriefUIMessage } from "@/features/brief/types";
 import { courseMapPath } from "@/features/knowledge-map/server";
 import { dailyLimitRefusal, recordReplyUsage } from "@/features/usage/server";
 import { textOnlyStep } from "@/lib/ai/models";
+import { gatewayRateLimitWaitMs } from "@/lib/ai/rate-limit";
+import { historyForModel } from "@/features/brief/domain/history";
 import {
   messageText,
   parseRequest,
@@ -156,38 +158,47 @@ async function streamReply({
   const context = await loadContext(supabase, courseId);
   if (!context) return refuse(404, briefNotFoundMessage);
   const settings = briefReplySettings(context, courseMapPath(courseId));
-  // What the provider reports when the call completes. A stopped or failed
-  // call reports none.
-  let reportedUsage: LanguageModelUsage | undefined;
   const modelId = settings.model;
+  const started = Date.now();
 
-  const result = withTraceAttributes(
-    { userId, sessionId: courseId, traceName: "brief-reply" },
-    async () =>
-      streamText({
-        ...settings,
-        messages: await convertToModelMessages(messages),
-        tools: briefTools(
-          briefToolActions(supabase, courseId, context, messages),
-        ),
-        stopWhen: isStepCount(MAX_STEPS),
-        // The last step writes text, so every reply answers the Student,
-        // where the model lets a step be text-only.
-        prepareStep: ({ steps }) =>
-          steps.length === MAX_STEPS - 1
-            ? textOnlyStep(settings.model)
-            : undefined,
-        // A disconnect, such as a closed tab, aborts generation.
-        abortSignal: request.signal,
-        onError: ({ error }) => console.error("Brief reply failed:", error),
-        onEnd: ({ totalUsage }) => {
-          reportedUsage = totalUsage;
-        },
-      }),
-  );
+  /** One model call and its reply stream, and what the wait logic needs of it. */
+  const openAttempt = async () => {
+    // What the provider reports when the call completes. A stopped or failed
+    // call reports none.
+    let reportedUsage: LanguageModelUsage | undefined;
+    // How long the Gateway asked to wait, when the call met its rate limit.
+    let rateLimitWaitMs: number | null = null;
+    // Set when the reply waits and asks again: this attempt stores nothing.
+    const attempt = { retrying: false };
+    const result = withTraceAttributes(
+      { userId, sessionId: courseId, traceName: "brief-reply" },
+      async () =>
+        streamText({
+          ...settings,
+          messages: await convertToModelMessages(historyForModel(messages)),
+          tools: briefTools(
+            briefToolActions(supabase, courseId, context, messages),
+          ),
+          stopWhen: isStepCount(MAX_STEPS),
+          // The last step writes text, so every reply answers the Student,
+          // where the model lets a step be text-only.
+          prepareStep: ({ steps }) =>
+            steps.length === MAX_STEPS - 1
+              ? textOnlyStep(settings.model)
+              : undefined,
+          // A disconnect, such as a closed tab, aborts generation.
+          abortSignal: request.signal,
+          onError: ({ error }) => {
+            rateLimitWaitMs = gatewayRateLimitWaitMs(error);
+            console.error("Brief reply failed:", error);
+          },
+          onEnd: ({ totalUsage }) => {
+            reportedUsage = totalUsage;
+          },
+        }),
+    );
 
-  return createUIMessageStreamResponse({
-    stream: toUIMessageStream<ToolSet, BriefUIMessage>({
+    const uiStream = toUIMessageStream<ToolSet, BriefUIMessage>({
       stream: (await result).stream,
       originalMessages: messages,
       generateMessageId: () => replyId,
@@ -199,6 +210,7 @@ async function streamReply({
       // Runs before the response ends, so the client sees the recorded usage
       // once the reply has finished.
       onEnd: async ({ responseMessage, isAborted, isCancelled, outcome }) => {
+        if (attempt.retrying) return;
         const stopped = isAborted || isCancelled === true;
         const text = messageText(responseMessage.parts);
         await recordReplyUsage(supabase, {
@@ -234,7 +246,14 @@ async function streamReply({
           console.error("Saving the Brief reply failed:", error);
         }
       },
-    }).pipeThrough(timeoutAsError(request.signal)),
+    });
+    return { uiStream, attempt, waitMs: () => rateLimitWaitMs };
+  };
+
+  return createUIMessageStreamResponse({
+    stream: waitingStream(request.signal, started, openAttempt).pipeThrough(
+      timeoutAsError(request.signal),
+    ),
     // Lets `onEnd` run when the client disconnects mid-reply.
     consumeSseStream: consumeStream,
   });
@@ -258,6 +277,85 @@ function timeoutAsError(signal: AbortSignal) {
           ? { type: "error", errorText: replyTimeoutMessage }
           : chunk,
       );
+    },
+  });
+}
+
+/** The longest a reply waits for the AI's rate limit, in all. */
+const MAX_BUSY_WAIT_MS = 90_000;
+
+type Chunk = InferUIMessageChunk<BriefUIMessage>;
+
+/**
+ * The reply stream of `openAttempt`. When the model call meets the
+ * Gateway's rate limit before anything of the reply was written, it tells
+ * the page the AI is busy, waits as long as the limit asks and asks again,
+ * within `MAX_BUSY_WAIT_MS` since `started`. After that, or once the reply
+ * has begun, the error goes to the Student as it is.
+ */
+function waitingStream(
+  signal: AbortSignal,
+  started: number,
+  openAttempt: () => Promise<{
+    uiStream: ReadableStream<Chunk>;
+    attempt: { retrying: boolean };
+    waitMs: () => number | null;
+  }>,
+) {
+  return new ReadableStream<Chunk>({
+    async start(controller) {
+      try {
+        for (;;) {
+          const { uiStream, attempt, waitMs } = await openAttempt();
+          // The chunks before the first one that carries content, held back
+          // so that a repeated attempt does not repeat them.
+          const opening: Chunk[] = [];
+          let begun = false;
+          let waitFor: number | null = null;
+          for await (const chunk of uiStream) {
+            if (waitFor !== null) continue;
+            if (
+              !begun &&
+              (chunk.type === "start" || chunk.type === "start-step")
+            ) {
+              opening.push(chunk);
+              continue;
+            }
+            const wait = waitMs();
+            if (
+              !begun &&
+              chunk.type === "error" &&
+              wait !== null &&
+              Date.now() - started + wait <= MAX_BUSY_WAIT_MS
+            ) {
+              attempt.retrying = true;
+              waitFor = wait;
+              continue;
+            }
+            if (!begun) {
+              begun = true;
+              for (const held of opening) controller.enqueue(held);
+            }
+            controller.enqueue(chunk);
+          }
+          if (waitFor === null) return controller.close();
+          controller.enqueue({
+            type: "data-busy",
+            data: { waitMs: waitFor },
+            transient: true,
+          });
+          await new Promise((resolve) => {
+            const timer = setTimeout(resolve, waitFor);
+            signal.addEventListener("abort", () => {
+              clearTimeout(timer);
+              resolve(undefined);
+            });
+          });
+          if (signal.aborted) return controller.close();
+        }
+      } catch (error) {
+        controller.error(error);
+      }
     },
   });
 }
