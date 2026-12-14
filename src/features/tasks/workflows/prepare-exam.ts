@@ -43,7 +43,6 @@ export async function prepareExamRun(runId: string): Promise<void> {
         if (draft.ok && problem === null) {
           await storeExamTask(runId, job, draft);
         } else if (job.lastRound) {
-          // Even the last round failed: nothing in the exam is guessed.
           await finishPreparation(runId, false);
           return;
         } else {

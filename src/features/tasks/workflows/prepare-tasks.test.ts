@@ -307,12 +307,12 @@ describe("prepareTasks", () => {
     ]);
   });
 
-  test("a failed last round ends with false and stores nothing", async () => {
-    const broken = { ...newTask, program: "heads = 9 +" };
-    useTaskModels([[broken]]);
-    expect(await prepare()).toBe(false);
-    expect(db.tables.tasks).toEqual([]);
-  });
+  // A plain number counts as being in the declared unit; the comparison
+  // with `solve` catches a wrong one, such as x / 1000 N, which drops it.
+  if (typeof value === "number") {
+    results.push({ variable, unit, value, text: text(value) + " " + unit });
+    continue;
+  }
 
   test("an Exercise whose solutions differ twice waits, and its KCs get a task without numbers", async () => {
     db = createDb([

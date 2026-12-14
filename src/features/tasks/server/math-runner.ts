@@ -119,12 +119,17 @@ function run({ program, answers }) {
   // variable and computes a wrong value without a word.
   const shadowing = new Set();
   const named = (n) => n.type === "SymbolNode" ? n.name : n.type === "OperatorNode" && n.op === "^" ? named(n.args[0]) : null;
+  // mathjs reads a bare symbol as a unit after an implicit multiplication
+  // (300 m), as the divisor of one (300 m/s) and as the target of to(x, N).
+  const mark = (n) => {
+    const name = named(n);
+    if (name !== null && assigned.has(name)) shadowing.add(name);
+  };
   node.traverse((n) => {
-    if (n.type !== "OperatorNode" || !n.implicit) return;
-    for (const arg of n.args.slice(1)) {
-      const name = named(arg);
-      if (name !== null && assigned.has(name)) shadowing.add(name);
-    }
+    if (n.type === "OperatorNode" && n.implicit) n.args.slice(1).forEach(mark);
+    else if (n.type === "OperatorNode" && n.op === "/" && n.args[0].type === "OperatorNode" && n.args[0].implicit) mark(n.args[1]);
+    else if (n.type === "OperatorNode" && n.op === "to") mark(n.args[1]);
+    else if (n.type === "FunctionNode" && (n.fn.name === "to" || n.fn.name === "toNumber")) n.args.slice(1).forEach(mark);
   });
   if (shadowing.size > 0) {
     return fail("These variable names are mathjs units, which they would shadow: " + list([...shadowing]) + ". Rename them, such as mass_flow for m, and run the program again.");
@@ -178,8 +183,6 @@ function run({ program, answers }) {
     } catch {
       return fail("The final answer " + variable + " is declared in " + unit + ", which is no mathjs unit.");
     }
-    // A plain number counts as being in the declared unit; the comparison
-    // with solve catches a wrong one, such as x / 1000 N, which drops it.
     if (typeof value === "number") {
       results.push({ variable, unit, value, text: text(value) + " " + unit });
       continue;

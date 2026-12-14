@@ -131,6 +131,11 @@ function formatValue(
   return typeset === "°" ? `${number}°` : `${number} ${typeset}`;
 }
 
+/** The text with each `{{variable}}` shown as its bare name, and any stray `{{` dropped. */
+export function unwrapPlaceholders(text: string): string {
+  return text.replace(PLACEHOLDER, "$1").replaceAll("{{", "");
+}
+
 /**
  * The text with every `{{variable}}` replaced by its value, or the error
  * naming the placeholders without a numeric value. A `{{` left over, as of

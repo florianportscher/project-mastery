@@ -21,7 +21,10 @@ import {
   type TasksOutput,
 } from "@/features/tasks/ai/tasks";
 import { damagedWords } from "@/features/tasks/domain/damaged-words";
-import { decimalMark } from "@/features/tasks/domain/placeholders";
+import {
+  decimalMark,
+  unwrapPlaceholders,
+} from "@/features/tasks/domain/placeholders";
 import { mathRunner } from "@/features/tasks/server/math-runner";
 import { resolveAnswers } from "@/features/tasks/server/program-answers";
 import {
@@ -372,7 +375,6 @@ async function toDraft(
   if (!statement) return { ok: false, error: "It had no statement." };
   const solution = printed?.solution ?? (task.solution.trim() || null);
   const noProgram = job.lastRound === true;
-  // The last round must end in a task, so it only carries the reason along.
   const damaged = noProgram
     ? []
     : damagedWords(
@@ -393,11 +395,14 @@ async function toDraft(
     mathRunner,
     noProgram ? null : task.program,
     noProgram ? [] : task.finalAnswers,
-    [printed ? "" : statement, solution ?? "", ...steps.map((s) => s.shows)],
+    [
+      printed ? "" : statement,
+      solution ?? "",
+      ...steps.map((s) => s.shows),
+    ].map((text) => (noProgram ? unwrapPlaceholders(text) : text)),
     lookup.decimal,
   );
   if (!resolved.ok) {
-    // A retry sees its failed program with the error.
     const program = noProgram ? null : task.program?.trim();
     return {
       ok: false,

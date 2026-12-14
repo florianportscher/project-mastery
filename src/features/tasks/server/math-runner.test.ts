@@ -117,6 +117,18 @@ describe("mathRunner", () => {
     });
   });
 
+  test("fails a variable named like a unit used as a divisor or a to() target", async () => {
+    for (const source of [
+      "s = 5 m\nv = 300 m/s",
+      "N = 3\nF = 5 kN\nx = to(F, N)",
+    ]) {
+      expect(await run(source)).toMatchObject({
+        ok: false,
+        error: expect.stringContaining("would shadow"),
+      });
+    }
+  });
+
   test("passes a function whose parameter is named like a unit", async () => {
     const result = await run("f(m) = m^2\nsquare = f(3)");
     expect(result).toMatchObject({

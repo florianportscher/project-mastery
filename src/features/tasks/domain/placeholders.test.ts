@@ -1,5 +1,9 @@
 import { expect, test } from "vitest";
-import { decimalMark, fillPlaceholders } from "./placeholders";
+import {
+  decimalMark,
+  fillPlaceholders,
+  unwrapPlaceholders,
+} from "./placeholders";
 
 const values = {
   efficiency: { value: 0.508_337, unit: null },
@@ -74,4 +78,10 @@ test("writes the Course language's decimal mark and typeset units", () => {
     ok: true,
     text: "2.5 m",
   });
+});
+
+test("unwrapPlaceholders shows the bare names and drops a stray brace pair", () => {
+  expect(unwrapPlaceholders("F = {{ F }} and {{m} left")).toBe(
+    "F = F and m} left",
+  );
 });
