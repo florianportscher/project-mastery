@@ -30,15 +30,8 @@ describe("chapterKcs", () => {
     ]);
   });
 
-  test("knows part: up to six", () => {
-    expect(chapterKcs(input, { kind: "part" })).toEqual([
-      "a",
-      "b",
-      "c",
-      "d",
-      "e",
-      "f",
-    ]);
+  test("knows part: still at most four", () => {
+    expect(chapterKcs(input, { kind: "part" })).toEqual(["a", "b", "c", "d"]);
   });
 
   test("a missing Prerequisite comes first, in a chapter of two", () => {
@@ -75,7 +68,7 @@ describe("chapterKcs", () => {
 
 test("quick questions ask about the next KCs and the basics they build on", () => {
   expect(quickQuestionKcs(input)).toEqual({
-    next: ["a", "b", "c", "d", "e", "f"],
+    next: ["a", "b", "c", "d"],
     basics: ["z"],
   });
 });

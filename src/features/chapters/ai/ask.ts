@@ -16,7 +16,9 @@ export type AskInput = {
 };
 
 export const askSchema = z.object({
-  reply: z.string().describe("The short answer to the Student."),
+  reply: z
+    .string()
+    .describe("The answer to the Student, in two or three sentences."),
   paragraphs: z
     .array(
       z.object({
@@ -31,7 +33,7 @@ export const askSchema = z.object({
 
 const ASK_INSTRUCTIONS = `A Student reads a chapter written for them from their Materials and asks about it. You get the chapter with numbered paragraphs, the passage they marked if they marked one, the pages the chapter was written from, and their question.
 
-- **reply**: answer in a few sentences, in the language of the question, with the terms and notation of the chapter. Where the answer comes from a page, link it as the chapter does: \`([p. 25](M1#25))\`. If the question gives you the Student's mistake, say what was wrong in their thinking.
+- **reply**: answer in two or three sentences, in the language of the question, with the terms and notation of the chapter. Where the answer comes from a page, link it as the chapter does: \`([p. 25](M1#25))\`. If the question gives you the Student's mistake, say what was wrong in their thinking.
 - **paragraphs**: if the question shows that the text was unclear, wrong or missed a step there, return the whole new text of each paragraph that has to change, with its number. That is usually the paragraph of the marked passage, and often none: a question the text already answers clearly changes nothing. Change only what makes the spot clear, and keep the rest of the paragraph word for word, with its links, pictures and folded answers.
 - If they ask for the passage shorter or in more detail, rewrite its paragraphs that way, keep what teaches, and reply in one sentence.
 

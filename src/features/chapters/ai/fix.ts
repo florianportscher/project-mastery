@@ -29,6 +29,7 @@ const FIX_INSTRUCTIONS = `You correct mistakes in a textbook chapter. You get th
 Return the new text of each paragraph that has to change, with its number.
 
 - Make the smallest change that is right. If an example is sound and only its page link is wrong, correct or remove the link and leave the example alone.
+- A drawing that shows the answer of the question below it moves into the fold with the answer. A picture from the Materials that does not show what the text says is replaced by the reference of one that does (the pages list their pictures), or removed with the sentences that rely on it. Never repair a wrong picture by changing only its description or its page number.
 - Keep the rest of the paragraph word for word, in the same language, notation and tone.
 - Then read the paragraphs before and after. If one of them still uses the old number, word or direction, return it as well, so that the chapter fits together again.
 - A corrected sentence has to explain, not only be true. If the wrong statement carried a reason, give the right reason.

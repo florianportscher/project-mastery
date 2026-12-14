@@ -1,16 +1,44 @@
 "use client";
 
-import { Fragment, useMemo } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import type { Components } from "streamdown";
 import { Markdown } from "@/components/markdown";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { MaterialPicture, useSourcePane } from "@/features/courses";
 import {
+  ADDED_URL,
   parseSourceUrl,
   textParts,
 } from "@/features/chapters/domain/display-text";
 import type { ChapterView } from "@/features/chapters/server/queries";
 
 const MARK_TAGS = { mark: [] };
+
+/** Hover and focus open the tooltip by themselves; a tap only fires click, so click opens it too. */
+export function AddedMark({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Tooltip open={open} onOpenChange={setOpen}>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label="Not from your Materials"
+          onClick={() => setOpen(true)}
+          className="mx-0.5 cursor-help align-super text-xs text-muted-foreground"
+        >
+          {children}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>
+        Not from your Materials: added to explain the idea.
+      </TooltipContent>
+    </Tooltip>
+  );
+}
 
 /**
  * A chapter's display-ready Markdown: a page link opens that page in the
@@ -36,6 +64,7 @@ export function ChapterText({
   const components = useMemo<Components>(
     () => ({
       a: ({ href, children }) => {
+        if (href === ADDED_URL) return <AddedMark>{children}</AddedMark>;
         const source = parseSourceUrl(href);
         if (!source)
           return (
