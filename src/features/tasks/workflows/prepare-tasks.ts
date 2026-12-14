@@ -19,18 +19,19 @@ const MOST_ROUNDS = 3;
  * call, and has `solve` work out each one whose solution isn't printed
  * without seeing it. Code compares the two final answers. If they differ,
  * both calls run once more; if they still differ, a new task is dropped and
- * an Exercise waits while the next one that fits is used. A group an open
- * task of the session already covers is skipped, so preparing again makes
- * no call. A failed `tasks` call or the Daily limit ends it; what was
- * stored stays.
+ * an Exercise waits while the next one that fits is used. The Student's own
+ * exercise (#628) is kept with its second draft. A group an open task of
+ * the session already covers is skipped, so preparing again makes no call.
+ * A failed `tasks` call or the Daily limit ends it; what was stored stays.
+ * False when it ended so.
  */
-export async function prepareTasks(request: PrepareRequest): Promise<void> {
+export async function prepareTasks(request: PrepareRequest): Promise<boolean> {
   "use workflow";
   const waiting: string[] = [];
   let jobs = await chooseJobs(request, waiting);
   for (let round = 0; round < MOST_ROUNDS && jobs.length > 0; round += 1) {
     const drafts = await draftTasks(request.sessionId, jobs);
-    if (!drafts) return;
+    if (!drafts) return false;
     const next: Job[] = [];
     const rechoose: string[][] = [];
     for (const [index, job] of jobs.entries()) {
@@ -40,7 +41,9 @@ export async function prepareTasks(request: PrepareRequest): Promise<void> {
         const compared = await solveDraft(request.sessionId, draft);
         if (!compared.agreed) problem = compared.problem;
       }
-      if (draft.ok && problem === null) {
+      // The Student's own exercise can't be replaced: its second draft stays.
+      const ownAgain = job.choice.kind === "own" && job.retry !== null;
+      if (draft.ok && (problem === null || ownAgain)) {
         await storeTask(request.sessionId, job, draft);
       } else if (job.retry === null) {
         next.push({ ...job, retry: problem });
@@ -56,11 +59,16 @@ export async function prepareTasks(request: PrepareRequest): Promise<void> {
       );
       next.push(
         ...(await chooseJobs(
-          { sessionId: request.sessionId, groups: rechoose },
+          {
+            sessionId: request.sessionId,
+            groups: rechoose,
+            earlier: request.earlier,
+          },
           [...waiting, ...drafting],
         )),
       );
     }
     jobs = next;
   }
+  return true;
 }

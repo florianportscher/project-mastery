@@ -8,7 +8,8 @@ import type { Supabase } from "@/lib/supabase/types";
 /**
  * Stores a chapter of the Student's Course that teaches `kcIds`, in this
  * order, and starts writing it. `supabase` is the Student's session client,
- * so Row Level Security checks the Course and the KCs. A chapter whose
+ * so Row Level Security checks the Course and the KCs, or a workflow's admin
+ * client with the `owner`. A chapter whose
  * workflow cannot start is failed, so the page offers Try again. Returns
  * the chapter's id. `onStored` runs once the chapter and its KCs are stored
  * and before its workflow starts, so the caller can link it to what the
@@ -19,10 +20,12 @@ export async function startChapter(
   courseId: string,
   kcIds: readonly string[],
   onStored?: (chapterId: string) => Promise<void>,
+  /** The Student, on the admin client of a workflow. */
+  owner?: string,
 ): Promise<string> {
   const chapter = await supabase
     .from("chapters")
-    .insert({ course_id: courseId })
+    .insert({ course_id: courseId, ...(owner && { owner }) })
     .select("id")
     .single();
   if (chapter.error) failed("Storing the chapter", chapter.error);
@@ -32,6 +35,7 @@ export async function startChapter(
       chapter_id: id,
       course_id: courseId,
       kc_id: kcId,
+      ...(owner && { owner }),
       position,
     })),
   );

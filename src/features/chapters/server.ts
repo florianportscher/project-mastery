@@ -7,3 +7,5 @@ export { startChapter } from "./server/start-chapter";
 export { askChapter } from "./server/improve";
 export { referencesIn } from "./domain/references";
 export { writeChapter } from "./workflows/write-chapter";
+// A session can start with the Student's own question or exercise.
+export { askOwnQuestion, readOwnExercise } from "./server/own-start";

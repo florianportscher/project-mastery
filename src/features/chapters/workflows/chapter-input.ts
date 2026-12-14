@@ -64,7 +64,7 @@ async function studentLines(
   const [session, brief] = await Promise.all([
     supabase
       .from("sessions")
-      .select("id, self_rating")
+      .select("id, self_rating, question")
       .eq("chapter_id", chapter.id)
       .order("started_at")
       .limit(1)
@@ -75,7 +75,11 @@ async function studentLines(
   const lines: string[] = [];
   const rating = session.data?.self_rating as keyof typeof RATING_LINE | null;
   if (rating) lines.push(RATING_LINE[rating]);
-  if (session.data) {
+  const question = session.data?.question?.trim();
+  if (question)
+    lines.push(`Asked: "${question}". The chapter answers this question.`);
+  // A rating replaces the answers to the quick questions.
+  if (session.data && !rating) {
     const quick = await supabase
       .from("tasks")
       .select("statement, choices, correct_choice, answers(choice)")

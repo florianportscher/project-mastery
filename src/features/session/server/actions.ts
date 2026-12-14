@@ -2,16 +2,12 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import {
-  chapterKcs,
-  chapterPath,
-  knowledgeFrom,
-  quickQuestionKcs,
-} from "@/features/chapters";
-import { startChapter } from "@/features/chapters/server";
+import { chapterPath } from "@/features/chapters";
+import { askOwnQuestion, readOwnExercise } from "@/features/chapters/server";
 import { sessionPath } from "@/features/session/domain/session-paths";
-import { loadChapterKcsInput } from "@/features/session/server/next-kcs";
-import { writeQuickQuestions } from "@/features/tasks/server";
+import { goOn } from "@/features/session/server/go-on";
+import { chapterAbout, ownExercise } from "@/features/session/server/own-start";
+import { loadOpenSessionRow } from "@/features/session/server/session-facts";
 import { dailyLimitReason } from "@/features/usage/server";
 import { getUser } from "@/lib/auth/user";
 import { failed } from "@/lib/supabase/failed";
@@ -24,7 +20,7 @@ import {
   type ActionResult,
 } from "@/lib/validation/action";
 
-const startSchema = z.object({ courseId: z.uuid() });
+const courseSchema = z.object({ courseId: z.uuid() });
 
 const answerSchema = z.object({
   courseId: z.uuid(),
@@ -40,70 +36,50 @@ const answerSchema = z.object({
   ),
 });
 
+const questionSchema = z.object({
+  courseId: z.uuid(),
+  question: z.string().trim().min(1).max(4000),
+});
+
+const chapterAboutSchema = questionSchema.extend({
+  kcIds: z.array(z.uuid()).max(6),
+});
+
+const photoSchema = z.object({
+  courseId: z.uuid(),
+  /** Storage paths in the Student's own Course folder. */
+  photos: z.array(z.string().min(1).max(500)).min(1).max(4),
+});
+
+const today = async () => localDay(new Date(), await getTimeZone());
+
 /**
- * Starts a session in a Course: asks one or two quick questions about what
- * comes next and goes to them. An open session just goes on. When the
- * questions cannot be made, the session still opens, and the Student can
- * say how well they know it instead.
+ * Start on the plan page: opens a session, or goes on in the open one, at
+ * its next step. Preparing its first step starts on the session page.
  */
 export async function startSession(
-  input: z.input<typeof startSchema>,
+  input: z.input<typeof courseSchema>,
 ): Promise<ActionResult> {
-  const parsed = parseActionInput(startSchema, input);
+  const parsed = parseActionInput(courseSchema, input);
   if (!parsed.ok) return parsed;
-  const user = await getUser();
-  if (!user) return signedOut;
+  if (!(await getUser())) return signedOut;
   const { courseId } = parsed.data;
   const supabase = await createClient();
-
-  const open = await supabase
-    .from("sessions")
-    .select("id")
-    .eq("course_id", courseId)
-    .is("finished_at", null)
-    .maybeSingle();
-  if (open.error) failed("Loading the open session", open.error);
-  if (open.data) redirect(sessionPath(courseId));
-
-  const kcs = await loadChapterKcsInput(supabase, courseId);
-  const { next, basics } = kcs
-    ? quickQuestionKcs(kcs)
-    : { next: [], basics: [] };
-  if (next.length === 0)
-    return {
-      ok: false,
-      message: "There is nothing left to learn in the plan.",
-    };
-
-  const session = await supabase
-    .from("sessions")
-    .insert({
-      course_id: courseId,
-      started_on: localDay(new Date(), await getTimeZone()),
-    })
-    .select("id")
-    .single();
-  if (session.error) failed("Starting the session", session.error);
-  const outcome = await writeQuickQuestions(supabase, {
-    studentId: user.id,
-    courseId,
-    sessionId: session.data.id,
-    next,
-    basics,
-  });
-  if (outcome === "daily-limit") {
-    await supabase
+  if (!(await loadOpenSessionRow(supabase, courseId))) {
+    const session = await supabase
       .from("sessions")
-      .update({ finished_at: new Date().toISOString() })
-      .eq("id", session.data.id);
-    return { ok: false, message: dailyLimitReason };
+      .insert({ course_id: courseId, started_on: await today() });
+    if (session.error) failed("Starting the session", session.error);
+    // A new session starts fresh, even after a failed preparation.
+    await goOn(supabase, courseId, await today(), { retry: true });
   }
   redirect(sessionPath(courseId));
 }
 
 /**
  * Takes the answers to the quick questions, or what the Student said
- * instead, and starts the chapter they shape. Nothing here moves a level.
+ * instead, and goes on: the preparation writes the chapter they shape, or
+ * a task for who can already do it. Nothing here moves a level.
  */
 export async function answerQuickQuestions(
   input: z.input<typeof answerSchema>,
@@ -114,76 +90,145 @@ export async function answerQuickQuestions(
   const { courseId, sessionId, rating, answers } = parsed.data;
   const supabase = await createClient();
 
-  const session = await supabase
-    .from("sessions")
-    .select("id, chapter_id")
-    .eq("id", sessionId)
-    .eq("course_id", courseId)
-    .is("finished_at", null)
-    .maybeSingle();
-  if (session.error) failed("Loading the session", session.error);
-  if (!session.data)
+  const session = await loadOpenSessionRow(supabase, courseId);
+  if (session?.id !== sessionId)
     return { ok: false, message: "This session is over. Start a new one." };
-  if (session.data.chapter_id)
-    redirect(chapterPath(courseId, session.data.chapter_id));
-
   const tasks = await supabase
     .from("tasks")
-    .select("id, choices, correct_choice, task_kcs(kc_id)")
+    .select("id, choices, answers(id)")
     .eq("session_id", sessionId)
     .eq("kind", "quick");
   if (tasks.error) failed("Loading the quick questions", tasks.error);
   const chosen = new Map(answers.map((a) => [a.taskId, a.choice]));
-  const given = tasks.data.map((task) => {
-    const choice = chosen.get(task.id) ?? null;
-    const count = Array.isArray(task.choices) ? task.choices.length : 0;
-    return { task, choice: choice !== null && choice < count ? choice : null };
-  });
-
-  const kcs = await loadChapterKcsInput(supabase, courseId);
-  if (!kcs) return { ok: false, message: "The Course has no plan yet." };
-  const { next } = quickQuestionKcs(kcs);
-  const knowledge = knowledgeFrom({
-    rating,
-    next,
-    answers: given.map(({ task, choice }) => ({
-      kcIds: task.task_kcs.map((link) => link.kc_id),
-      right: choice !== null && choice === task.correct_choice,
-    })),
-  });
-  // "I can do this" leads to a task, which comes with #627: until then a
-  // chapter, as if nothing special were known.
-  const kcIds = chapterKcs(
-    kcs,
-    knowledge.kind === "can-do" ? { kind: "nothing-special" } : knowledge,
+  const open = tasks.data.filter(
+    (task) => task.answers.length === 0 && chosen.has(task.id),
   );
-  if (kcIds.length === 0)
-    return {
-      ok: false,
-      message: "There is nothing left to learn in the plan.",
-    };
-
-  if (rating === null && given.length > 0) {
+  if (open.length > 0) {
+    // With a rating, the answers only mark the questions as done.
     const stored = await supabase.from("answers").insert(
-      given.map(({ task, choice }) => ({
-        course_id: courseId,
-        task_id: task.id,
-        choice,
-      })),
+      open.map((task) => {
+        const choice = rating === null ? (chosen.get(task.id) ?? null) : null;
+        const count = Array.isArray(task.choices) ? task.choices.length : 0;
+        return {
+          course_id: courseId,
+          task_id: task.id,
+          choice: choice !== null && choice < count ? choice : null,
+        };
+      }),
     );
     if (stored.error) failed("Storing the answers", stored.error);
   }
-  const chapterId = await startChapter(
-    supabase,
-    courseId,
-    kcIds,
-    async (id) => {
-      const linked = await supabase
-        .from("sessions")
-        .update({ chapter_id: id, self_rating: rating })
-        .eq("id", sessionId);
-      if (linked.error) failed("Linking the chapter", linked.error);
-    },
+  const rated = await supabase
+    .from("sessions")
+    .update({ self_rating: rating })
+    .eq("id", sessionId);
+  if (rated.error) failed("Storing the rating", rated.error);
+  redirect(sessionPath(courseId));
+}
+
+/** Try again after a failed preparation. */
+export async function retryPreparation(
+  input: z.input<typeof courseSchema>,
+): Promise<ActionResult> {
+  const parsed = parseActionInput(courseSchema, input);
+  if (!parsed.ok) return parsed;
+  if (!(await getUser())) return signedOut;
+  await goOn(await createClient(), parsed.data.courseId, await today(), {
+    retry: true,
+  });
+  redirect(sessionPath(parsed.data.courseId));
+}
+
+/**
+ * The Student's own question on the plan page: the reply from their
+ * Materials, with page links, and the KCs it is about. Nothing is stored.
+ */
+export async function askOwn(
+  input: z.input<typeof questionSchema>,
+): Promise<ActionResult<{ reply: string; kcIds: string[] }>> {
+  const parsed = parseActionInput(questionSchema, input);
+  if (!parsed.ok) return parsed;
+  const user = await getUser();
+  if (!user) return signedOut;
+  const { courseId, question } = parsed.data;
+  const outcome = await askOwnQuestion(
+    await createClient(),
+    { studentId: user.id, courseId },
+    question,
   );
-  redirect(chapterPath(courseId, chapterId));
+  if (outcome.kind === "reply")
+    return { ok: true, data: { reply: outcome.reply, kcIds: outcome.kcIds } };
+  return {
+    ok: false,
+    message:
+      outcome.kind === "daily-limit"
+        ? dailyLimitReason
+        : "The question could not be answered. Try again.",
+  };
+}
+
+/** Write a chapter about it: opens the chapter about the own question. */
+export async function writeChapterAbout(
+  input: z.input<typeof chapterAboutSchema>,
+): Promise<ActionResult> {
+  const parsed = parseActionInput(chapterAboutSchema, input);
+  if (!parsed.ok) return parsed;
+  if (!(await getUser())) return signedOut;
+  const { courseId, question, kcIds } = parsed.data;
+  const chapter = await chapterAbout(await createClient(), {
+    courseId,
+    today: await today(),
+    question,
+    kcIds,
+  });
+  if (!chapter)
+    return {
+      ok: false,
+      message: "Your Materials hold nothing about this to write a chapter on.",
+    };
+  redirect(chapterPath(courseId, chapter.chapterId));
+}
+
+/** A photo of an exercise: it opens as a task. */
+export async function sendExercise(
+  input: z.input<typeof photoSchema>,
+): Promise<ActionResult> {
+  const parsed = parseActionInput(photoSchema, input);
+  if (!parsed.ok) return parsed;
+  const user = await getUser();
+  if (!user) return signedOut;
+  const { courseId, photos } = parsed.data;
+  // Only photos in the Student's own folder of this Course.
+  if (photos.some((path) => !path.startsWith(`${user.id}/${courseId}/`)))
+    return { ok: false, message: "These photos can't be read." };
+  const supabase = await createClient();
+  const read = await readOwnExercise(
+    supabase,
+    { studentId: user.id, courseId },
+    photos,
+  );
+  if (read.kind === "daily-limit")
+    return { ok: false, message: dailyLimitReason };
+  if (read.kind !== "exercise")
+    return {
+      ok: false,
+      message: "No exercise could be read from the photo. Try another one.",
+    };
+  if (read.kcIds.length === 0)
+    return {
+      ok: false,
+      message: "This exercise is about nothing in your Materials.",
+    };
+  await ownExercise(supabase, {
+    studentId: user.id,
+    courseId,
+    today: await today(),
+    statement: read.statement,
+    kcIds: read.kcIds,
+    photos,
+  });
+  // The Student just asked for it, so an earlier failure doesn't hold it up.
+  // The session page opens the task once its steps are prepared.
+  await goOn(supabase, courseId, await today(), { retry: true });
+  redirect(sessionPath(courseId));
 }

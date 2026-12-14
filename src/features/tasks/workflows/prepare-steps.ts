@@ -26,6 +26,10 @@ import {
 import { mathRunner } from "@/features/tasks/server/math-runner";
 import { resolveAnswers } from "@/features/tasks/server/program-answers";
 import {
+  earlierTasks,
+  pagesText,
+} from "@/features/tasks/workflows/prepare-input";
+import {
   meteredStream,
   RATE_LIMITED_STEP_RETRIES,
 } from "@/features/usage/server";
@@ -40,22 +44,28 @@ const LEFT_FREE = 2;
 /** `tasks` prepares at most this many at once. */
 const MOST_TASKS = 4;
 
-/** How many earlier tasks on the same KCs the call sees. */
-const EARLIER_TASKS = 2;
-
 export type PrepareRequest = {
   sessionId: string;
   /** Up to four groups of KCs, one task each: a chapter's KCs or a mixed group. */
   groups: string[][];
+  /** The groups come from earlier days (#628). */
+  earlier?: boolean;
+  /** An own task of the session, stored as sent, whose steps are still missing. */
+  ownTaskId?: string;
 };
+
+/** The Student's own exercise, stored with its statement. */
+type OwnChoice = { kind: "own"; taskId: string; statement: string };
 
 /** One task to prepare. */
 export type Job = {
   /** The KCs the task tests: the group's, or all of the Exercise's. */
   kcIds: string[];
-  choice: TaskChoice;
+  choice: TaskChoice | OwnChoice;
   /** Why the last draft was not used; null on the first try. */
   retry: string | null;
+  /** The task comes from earlier days. */
+  earlier?: boolean;
 };
 
 /** A step of a task's solution: its KC and what an answer must show. */
@@ -65,7 +75,7 @@ type TaskStep = { kcId: string; shows: string };
 export type Draft =
   | {
       ok: true;
-      kind: "exercise" | "new" | "short";
+      kind: "exercise" | "new" | "short" | "own";
       exerciseId: string | null;
       statement: string;
       /** Stored references of its pictures. */
@@ -139,6 +149,28 @@ export async function chooseJobs(
   const supabase = createAdminClient();
   const session = await loadSession(supabase, request.sessionId);
   const courseId = session.course_id;
+  if (request.ownTaskId) {
+    const own = await supabase
+      .from("tasks")
+      .select("id, statement, steps, task_kcs(kc_id)")
+      .eq("id", request.ownTaskId)
+      .eq("session_id", session.id)
+      .eq("kind", "own")
+      .maybeSingle();
+    if (own.error) failed("Loading the own task", own.error);
+    if (!own.data || own.data.steps !== null) return [];
+    return [
+      {
+        kcIds: own.data.task_kcs.map((link) => link.kc_id),
+        choice: {
+          kind: "own",
+          taskId: own.data.id,
+          statement: own.data.statement,
+        },
+        retry: null,
+      },
+    ];
+  }
   const [open, used, taught, { input, examDate }] = await Promise.all([
     supabase
       .from("tasks")
@@ -189,47 +221,18 @@ export async function chooseJobs(
       states,
       priorities,
     });
-    if (choice.kind === "new") return { kcIds, choice, retry: null };
+    const earlier = request.earlier === true;
+    if (choice.kind === "new") return { kcIds, choice, retry: null, earlier };
     usedIds.add(choice.exerciseId);
     return {
       kcIds: exercise.get(choice.exerciseId)!.kcIds,
       choice,
       retry: null,
+      earlier,
     };
   });
 }
 chooseJobs.maxRetries = RATE_LIMITED_STEP_RETRIES;
-
-/** The last tasks on any of the KCs, newest first. */
-async function earlierTasks(
-  supabase: AdminSupabase,
-  kcIds: readonly string[],
-): Promise<string[]> {
-  const links = await supabase
-    .from("task_kcs")
-    .select("task_id")
-    .in("kc_id", [...kcIds]);
-  if (links.error) failed("Loading the earlier tasks", links.error);
-  const tasks = await supabase
-    .from("tasks")
-    .select("statement")
-    .in("id", [...new Set(links.data.map((link) => link.task_id))])
-    .neq("kind", "quick")
-    .order("created_at", { ascending: false })
-    .limit(EARLIER_TASKS);
-  if (tasks.error) failed("Loading the earlier tasks", tasks.error);
-  return tasks.data.map((task) => task.statement);
-}
-
-function pagesText(sources: CourseSources): string {
-  const name = new Map(sources.materials.map((m) => [m.id, m.name]));
-  return sources.pages
-    .map(
-      (page) =>
-        `### ${name.get(page.materialId)}, page ${page.page}\n\n${page.text}`,
-    )
-    .join("\n\n");
-}
 
 /**
  * Drafts every job with one `tasks` call and computes each draft's numbers
@@ -267,6 +270,9 @@ export async function draftTasks(
       earlier: earlier[i]!,
       retry: job.retry,
     };
+    if (job.choice.kind === "own") {
+      return { ...base, kind: "own", statement: job.choice.statement };
+    }
     if (job.choice.kind === "exercise") {
       const printed = exercise.get(job.choice.exerciseId)!;
       return {
@@ -327,15 +333,31 @@ async function toDraft(
   task: TasksOutput["tasks"][number],
   lookup: Lookup,
 ): Promise<Draft> {
+  const own = job.choice.kind === "own" ? job.choice : null;
   const printed =
     job.choice.kind === "exercise"
       ? lookup.exercise(job.choice.exerciseId)
-      : undefined;
-  const kind = printed ? "exercise" : task.short ? "short" : "new";
+      : own
+        ? {
+            statement: own.statement,
+            solution: null,
+            finalAnswers: null,
+            pictures: [],
+          }
+        : undefined;
+  const kind = own
+    ? "own"
+    : printed
+      ? "exercise"
+      : task.short
+        ? "short"
+        : "new";
   const exerciseId =
     job.choice.kind === "exercise"
       ? job.choice.exerciseId
-      : job.choice.modelExerciseId;
+      : job.choice.kind === "new"
+        ? job.choice.modelExerciseId
+        : null;
   const untestable = task.untestable?.trim() || null;
   if (untestable) {
     return {
@@ -481,11 +503,25 @@ export async function storeTask(
   const supabase = createAdminClient();
   const session = await loadSession(supabase, sessionId);
   const owned = { owner: session.owner, course_id: session.course_id };
+  if (job.choice.kind === "own") {
+    // Stored as sent: only its steps and solution are new.
+    const { error } = await supabase
+      .from("tasks")
+      .update({
+        steps: draft.steps,
+        solution: draft.solution,
+        final_answers: draft.finalAnswers,
+      })
+      .eq("id", job.choice.taskId);
+    if (error) failed("Storing the own task's steps", error);
+    return;
+  }
   const task = await supabase
     .from("tasks")
     .insert({
       ...owned,
       session_id: session.id,
+      earlier: job.earlier === true,
       kind: draft.kind,
       exercise_id: draft.exerciseId,
       statement: draft.statement,

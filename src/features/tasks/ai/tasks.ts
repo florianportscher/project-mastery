@@ -30,7 +30,10 @@ type NewJob = JobBase & {
   model: { statement: string; solution: string | null } | null;
 };
 
-export type TasksJob = ExerciseJob | NewJob;
+/** An exercise the Student sent as a photo, as read from it. */
+type OwnJob = JobBase & { kind: "own"; statement: string };
+
+export type TasksJob = ExerciseJob | NewJob | OwnJob;
 
 export type TasksInput = {
   /** The Course language, an English name such as German. */
@@ -124,6 +127,8 @@ A real Exercise (kind "exercise"):
 - With a printed solution, take the steps and final answers from it and leave the solution empty. Without one, write the worked solution yourself.
 - pictures: the numbers of the pictures on its pages that belong to this Exercise, none if no picture does.
 
+The Student's own exercise (kind "own"): it stays as they sent it, so leave the statement empty and write the worked solution.
+
 A new task (kind "new"):
 - Write it as the Course's examiner would, in the Course language: the model Exercise's notation, phrasing and kind of context. One clear question, every needed value given, nothing that only tests reading the statement.
 - Test the KCs, not arithmetic stamina. Physically and mathematically sensible values and results.
@@ -140,12 +145,20 @@ Write in the Course language, with the terms of the KCs and LaTeX ($…$) for fo
 const numbered = (items: string[]) =>
   items.map((item, i) => `${i + 1}. ${item}`).join("\n");
 
+const JOB_TITLE = {
+  exercise: "a real Exercise",
+  new: "a new task",
+  own: "the Student's own exercise",
+};
+
 function jobText(job: TasksJob, number: number): string {
   const lines = [
-    `## Job ${number}: ${job.kind === "exercise" ? "a real Exercise" : "a new task"}`,
+    `## Job ${number}: ${JOB_TITLE[job.kind]}`,
     `KCs: ${job.kcs.join(", ")}`,
   ];
-  if (job.kind === "exercise") {
+  if (job.kind === "own") {
+    lines.push(`### The Student's exercise\n\n${job.statement}`);
+  } else if (job.kind === "exercise") {
     lines.push(`### The Exercise\n\n${job.statement}`);
     lines.push(
       `### Its printed solution\n\n${job.solution ?? "None: write it yourself."}`,

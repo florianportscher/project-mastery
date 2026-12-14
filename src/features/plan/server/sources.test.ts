@@ -5,7 +5,12 @@ import type { Supabase } from "@/lib/supabase/types";
 
 vi.mock("server-only", () => ({}));
 
-const { loadSources } = await import("./sources");
+vi.mock("@/features/usage/server", async (original) => ({
+  ...(await original<object>()),
+  meteredEmbed: async () => [[0.1, 0.2]],
+}));
+
+const { loadSources, searchSources } = await import("./sources");
 
 /**
  * The one reader of every tutoring call (#624, rule 4): what the Brief
@@ -106,6 +111,11 @@ function db() {
       })),
       exercise_chunks: [] as FakeRow[],
     },
+    functions: {
+      // The search finds every chunk.
+      match_chunks: (_args, tables) =>
+        tables.chunks.map((chunk) => ({ id: chunk.id })),
+    },
   }) as unknown as Supabase;
 }
 
@@ -125,6 +135,18 @@ describe("loadSources", () => {
     ).toEqual([
       ["sheet", "Text of q-sheet.", false],
       ["old", "Text of q-old.", true],
+    ]);
+  });
+});
+
+describe("searchSources", () => {
+  test("finds no passage of excluded Materials or Reserved exams", async () => {
+    const found = await searchSources(db(), COURSE, "What is a KC?");
+
+    expect(found.passages.map((p) => p.text)).toEqual([
+      "Text of c-script.",
+      "Text of q-sheet.",
+      "Text of q-old.",
     ]);
   });
 });

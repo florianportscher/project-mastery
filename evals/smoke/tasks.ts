@@ -4,6 +4,7 @@ import {
   handInAnswer,
   prepareTasks,
 } from "@/features/tasks/server";
+import { askOwnQuestion } from "@/features/chapters/server";
 import { signInAsUser } from "@/lib/supabase/admin";
 import { GOLD_SLUG } from "./gold-course";
 import { readSnapshot, seedSnapshot } from "./gold-seed";
@@ -14,14 +15,16 @@ const DAY = "2026-12-14";
 /**
  * Two tasks on the seeded gold map, an Exercise as printed and another one,
  * prepared in one workflow; a second preparation; an answer with its
- * feedback and correction, and a hint. Checks plumbing only: the rows have
- * their shape, every call has a cost and the second preparation makes none.
+ * feedback and correction, a hint, and an own question. Checks plumbing
+ * only: the rows have their shape, every call has a cost and the second
+ * preparation makes none.
  * What the tasks and the feedback say is judged by the maintainer.
  */
 export const tasksSmoke: SmokeCheck = {
   name: "tasks",
-  usage: `pnpm smoke tasks (an Exercise and a new task, an answer with its correction and a hint on the seeded ${GOLD_SLUG} map)`,
-  maxCalls: 8,
+  usage: `pnpm smoke tasks (an Exercise and a new task, an answer with its correction, a hint and an own question on the seeded ${GOLD_SLUG} map)`,
+  // The own question adds a search and an `own-start` call.
+  maxCalls: 10,
   async run({ supabase, studentId }) {
     const courseId = await seedSnapshot(
       supabase,
@@ -157,6 +160,16 @@ export const tasksSmoke: SmokeCheck = {
       ).kind;
     }
 
+    // An own question about the first KC, answered from the Materials.
+    const kcName = row(
+      await supabase.from("kcs").select("name").eq("id", taught[0]!).single(),
+    ).name;
+    const own = await askOwnQuestion(
+      client,
+      { studentId, courseId },
+      `What is ${kcName}?`,
+    );
+
     const answers = rows(
       await supabase
         .from("answers")
@@ -190,6 +203,11 @@ export const tasksSmoke: SmokeCheck = {
         `${corrected}, ${answer?.results.length ?? 0} verdicts`,
       ),
       result("a hint is stored", hint === "replied", hint),
+      result(
+        "an own question gets a reply and its KCs",
+        own.kind === "reply" && own.reply.trim() !== "",
+        own.kind === "reply" ? `${own.kcIds.length} KCs` : own.kind,
+      ),
       result(
         "every call has a cost",
         usage.length > 0 && usage.every((u) => u.cost_usd !== null),

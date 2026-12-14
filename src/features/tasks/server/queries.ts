@@ -132,7 +132,9 @@ export async function getTaskPage(
   const origin =
     meta.data.kind === "exercise" && chunk?.materials
       ? `From ${exerciseLabel({ heading: chunk.heading, materialName: chunk.materials.name, pageFrom: chunk.page_from })}`
-      : "Written by the AI";
+      : meta.data.kind === "own"
+        ? "Your exercise"
+        : "Written by the AI";
 
   const pictures = refs.map((ref) => {
     const row = stored?.data.find(

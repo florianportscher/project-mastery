@@ -684,6 +684,7 @@ export type Database = {
           id: string;
           note: string;
           owner: string;
+          session_id: string | null;
           started_at: string | null;
         };
         ComputedFields: never;
@@ -697,6 +698,7 @@ export type Database = {
           id?: string;
           note?: string;
           owner: string;
+          session_id?: string | null;
           started_at?: string | null;
         };
         Update: {
@@ -709,6 +711,7 @@ export type Database = {
           id?: string;
           note?: string;
           owner?: string;
+          session_id?: string | null;
           started_at?: string | null;
         };
         Relationships: [
@@ -731,6 +734,13 @@ export type Database = {
             columns: ["owner"];
             isOneToOne: false;
             referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "developer_flags_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: false;
+            referencedRelation: "sessions";
             referencedColumns: ["id"];
           },
         ];
@@ -2122,6 +2132,46 @@ export type Database = {
           },
         ];
       };
+      session_preparations: {
+        Row: {
+          course_id: string;
+          finished_at: string | null;
+          owner: string;
+          started_at: string;
+          status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          course_id: string;
+          finished_at?: string | null;
+          owner: string;
+          started_at?: string;
+          status: string;
+        };
+        Update: {
+          course_id?: string;
+          finished_at?: string | null;
+          owner?: string;
+          started_at?: string;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "session_preparations_course_id_fkey";
+            columns: ["course_id"];
+            isOneToOne: true;
+            referencedRelation: "courses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "session_preparations_owner_fkey";
+            columns: ["owner"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       sessions: {
         Row: {
           chapter_id: string | null;
@@ -2129,6 +2179,9 @@ export type Database = {
           finished_at: string | null;
           id: string;
           owner: string;
+          question: string | null;
+          rating: number | null;
+          rating_note: string | null;
           self_rating: string | null;
           started_at: string;
           started_on: string;
@@ -2140,6 +2193,9 @@ export type Database = {
           finished_at?: string | null;
           id?: string;
           owner?: string;
+          question?: string | null;
+          rating?: number | null;
+          rating_note?: string | null;
           self_rating?: string | null;
           started_at?: string;
           started_on: string;
@@ -2150,6 +2206,9 @@ export type Database = {
           finished_at?: string | null;
           id?: string;
           owner?: string;
+          question?: string | null;
+          rating?: number | null;
+          rating_note?: string | null;
           self_rating?: string | null;
           started_at?: string;
           started_on?: string;
@@ -2310,6 +2369,7 @@ export type Database = {
           correct_choice: number | null;
           course_id: string;
           created_at: string;
+          earlier: boolean;
           exercise_id: string | null;
           final_answers: Json | null;
           id: string;
@@ -2327,6 +2387,7 @@ export type Database = {
           correct_choice?: number | null;
           course_id: string;
           created_at?: string;
+          earlier?: boolean;
           exercise_id?: string | null;
           final_answers?: Json | null;
           id?: string;
@@ -2343,6 +2404,7 @@ export type Database = {
           correct_choice?: number | null;
           course_id?: string;
           created_at?: string;
+          earlier?: boolean;
           exercise_id?: string | null;
           final_answers?: Json | null;
           id?: string;
@@ -2706,6 +2768,10 @@ export type Database = {
         Args: { p_course_id: string; p_topic_id?: string };
         Returns: boolean;
       };
+      queue_session_preparation: {
+        Args: { course_id: string };
+        Returns: boolean;
+      };
       record_knowledge_map_build_start_failure: {
         Args: { course_id: string };
         Returns: boolean;
@@ -2716,6 +2782,10 @@ export type Database = {
       };
       record_question_move: {
         Args: { p_kind: string; p_position: number; p_question_id: string };
+        Returns: boolean;
+      };
+      record_session_preparation_start_failure: {
+        Args: { course_id: string };
         Returns: boolean;
       };
       release_mock_exam: { Args: { p_mock_id: string }; Returns: boolean };

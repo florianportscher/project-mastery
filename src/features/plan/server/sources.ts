@@ -3,6 +3,7 @@ import { z } from "zod";
 import { loadExcludedMaterialIds } from "@/features/brief/server";
 import {
   loadChunkSources,
+  searchChunks,
   type PagePicture,
 } from "@/features/ingestion/server";
 import { loadStoredMap, type AnswerKey } from "@/features/knowledge-map/server";
@@ -189,6 +190,73 @@ export async function loadSources(
         },
       ];
     }),
+  };
+}
+
+/** A passage of the Materials a search found. */
+type FoundPassage = {
+  materialId: string;
+  pageFrom: number;
+  pageTo: number;
+  text: string;
+};
+
+/**
+ * The passages of the Course's Materials nearest to `query` by meaning,
+ * nearest first, without excluded Materials and Reserved exams, with the
+ * Materials they may cite. On the Student's session client, which the
+ * search's embedding is metered for. Throws at the Daily limit.
+ */
+export async function searchSources(
+  supabase: Supabase,
+  courseId: string,
+  query: string,
+): Promise<{ materials: SourceMaterial[]; passages: FoundPassage[] }> {
+  const [map, excludedIds, materialRows, reservedRows] = await Promise.all([
+    loadStoredMap(supabase, courseId),
+    loadExcludedMaterialIds(supabase, courseId),
+    supabase
+      .from("materials")
+      .select("id, name")
+      .eq("course_id", courseId)
+      .eq("parse_status", "parsed")
+      .order("position")
+      .order("id"),
+    supabase
+      .from("exams")
+      .select("id")
+      .eq("course_id", courseId)
+      .eq("reserved", true),
+  ]);
+  if (materialRows.error) failed("Loading the Materials", materialRows.error);
+  if (reservedRows.error)
+    failed("Loading the Reserved exams", reservedRows.error);
+  const excluded = new Set(excludedIds);
+  const materials = materialRows.data
+    .filter((material) => !excluded.has(material.id))
+    .map((material, index) => ({
+      id: material.id,
+      short: `M${index + 1}`,
+      name: material.name,
+    }));
+  const allowed = new Set(materials.map((material) => material.id));
+  const reserved = new Set(reservedRows.data.map((exam) => exam.id));
+  const reservedChunks = new Set(
+    map.exercises
+      .filter((exercise) => reserved.has(exercise.examId ?? ""))
+      .flatMap((e) => [...e.questionChunks, ...e.solutionChunks]),
+  );
+  const found = await searchChunks(supabase, courseId, query, reservedChunks);
+  return {
+    materials,
+    passages: found
+      .filter((chunk) => allowed.has(chunk.materialId))
+      .map((chunk) => ({
+        materialId: chunk.materialId,
+        pageFrom: chunk.pageFrom,
+        pageTo: chunk.pageTo,
+        text: chunk.markdown,
+      })),
   };
 }
 

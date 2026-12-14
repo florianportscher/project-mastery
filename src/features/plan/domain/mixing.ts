@@ -17,6 +17,8 @@ export type MixInput = Pick<
   /** The plan's order with each KC's Priority; KCs left out are missing. */
   order: ReadonlyArray<{ kcId: string; priority: number }>;
   states: ReadonlyMap<string, KcState>;
+  /** KCs due today whatever their date, such as one that needs another look. */
+  alsoDue?: ReadonlySet<string>;
 };
 
 /**
@@ -31,7 +33,9 @@ export function mixDueKcs(input: MixInput): string[][] {
     input.order
       .filter(({ kcId }) => {
         const state = stateOf(input.states, kcId);
-        return !state.untestable && state.due !== null && state.due <= day;
+        if (state.untestable) return false;
+        if (input.alsoDue?.has(kcId)) return true;
+        return state.due !== null && state.due <= day;
       })
       .toSorted((a, b) => b.priority - a.priority)
       .map(({ kcId }) => kcId);

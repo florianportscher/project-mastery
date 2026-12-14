@@ -12,6 +12,7 @@ export {
   loadChunkSources,
 } from "./server/course-chunks";
 export { loadCourseLanguage } from "./server/course-language";
+export { searchChunks } from "./server/search-chunks";
 export { startParse } from "./server/start-parse";
 export { parseMaterial } from "./workflows/parse-material";
 // The chapter check shows the pages it compares with as images.

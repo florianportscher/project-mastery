@@ -1,9 +1,12 @@
 import "server-only";
 import { z } from "zod";
 import { sessionPath } from "@/features/session/domain/session-paths";
+import { goOn, type SessionStep } from "@/features/session/server/go-on";
 import { requireUser } from "@/lib/auth/user";
 import { failed } from "@/lib/supabase/failed";
 import { createClient } from "@/lib/supabase/server";
+import { localDay } from "@/lib/time-zone";
+import { getTimeZone } from "@/lib/time-zone-server";
 
 /** The open session of a Course: its chapter once it has one. */
 export type OpenSession = { id: string; chapterId: string | null };
@@ -25,16 +28,31 @@ export async function getOpenSession(
   return data && { id: data.id, chapterId: data.chapter_id };
 }
 
-/** A session still without a chapter, with the quick questions it asks. */
+/**
+ * Where the signed-in Student goes on in the Course's open session, on
+ * their local day; null when none is open or the id is malformed. It
+ * starts preparing what the next steps lack and finishes a session at its
+ * end. `readChapter`: they pressed on from the chapter to its tasks.
+ */
+export async function getSessionStep(
+  courseId: string,
+  options: { readChapter?: boolean } = {},
+): Promise<SessionStep | null> {
+  await requireUser(sessionPath(courseId));
+  if (!z.uuid().safeParse(courseId).success) return null;
+  const today = localDay(new Date(), await getTimeZone());
+  return goOn(await createClient(), courseId, today, options);
+}
+
+/** The quick questions a session asks now. */
 export type SessionQuestions = {
   sessionId: string;
   questions: Array<{ id: string; statement: string; choices: string[] }>;
 };
 
-/** The quick questions of the Course's open session; null when it has none. */
 export async function getSessionQuestions(
-  courseId: string,
   sessionId: string,
+  taskIds: readonly string[],
 ): Promise<SessionQuestions> {
   const { data, error } = await (
     await createClient()
@@ -43,6 +61,7 @@ export async function getSessionQuestions(
     .select("id, statement, choices")
     .eq("session_id", sessionId)
     .eq("kind", "quick")
+    .in("id", [...taskIds])
     .order("created_at");
   if (error) failed("Loading the quick questions", error);
   return {
