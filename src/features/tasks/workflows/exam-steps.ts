@@ -147,16 +147,15 @@ async function insertTask(
 }
 
 /**
- * Stores an Exercise of the exam as a task of the run, as printed. With a
- * draft, its steps; `unsure` says why the AI is unsure of them. Without one,
- * after two failed drafts, each KC of the Exercise is a step, and the AI is
- * unsure. Nothing when the run was dropped or the task is already there.
+ * Stores an Exercise of the exam as a task of the run, as printed, with the
+ * draft's steps; `unsure` says why the AI is unsure of them. An Exercise
+ * whose KCs can't be tested in writing has no steps. Nothing when the run
+ * was dropped or the task is already there.
  */
 export async function storeExamTask(
   runId: string,
   job: Job,
-  draft: Extract<Draft, { ok: true }> | null,
-  unsure: string | null,
+  draft: Extract<Draft, { ok: true }>,
 ): Promise<void> {
   "use step";
   if (job.choice.kind !== "exercise") return;
@@ -172,7 +171,7 @@ export async function storeExamTask(
     .limit(1);
   if (there.error) failed("Loading the Mock exam's tasks", there.error);
   if (there.data.length > 0) return;
-  if (draft && !draft.untestable) {
+  if (!draft.untestable) {
     await insertTask(supabase, run, {
       exerciseId,
       statement: draft.statement,
@@ -180,7 +179,7 @@ export async function storeExamTask(
       steps: draft.steps,
       solution: draft.solution,
       finalAnswers: draft.finalAnswers,
-      unsure,
+      unsure: draft.unsure,
       kcIds: job.kcIds,
     });
     return;
@@ -188,26 +187,14 @@ export async function storeExamTask(
   const sources = await loadExamSources(supabase, run.course_id, run.exam_id);
   const printed = sources.exercises.find((e) => e.id === exerciseId);
   if (!printed) return;
-  const kcs = await supabase
-    .from("kcs")
-    .select("id, name, description")
-    .in("id", printed.kcIds);
-  if (kcs.error) failed("Loading the KCs", kcs.error);
-  const kc = new Map(kcs.data.map((row) => [row.id, row]));
   await insertTask(supabase, run, {
     exerciseId,
     statement: printed.statement,
     pictures: printed.pictures.map((p) => p.ref),
-    steps: printed.kcIds.flatMap((id) => {
-      const row = kc.get(id);
-      return row
-        ? [{ kcId: id, shows: `${row.name}: ${row.description}` }]
-        : [];
-    }),
+    steps: [],
     solution: printed.solution,
     finalAnswers: printed.finalAnswers ?? [],
-    unsure:
-      draft?.untestable ?? unsure ?? "No solution in steps could be made.",
+    unsure: draft.untestable,
     kcIds: printed.kcIds,
   });
 }

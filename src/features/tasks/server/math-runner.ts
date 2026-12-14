@@ -71,7 +71,21 @@ export type MathRunner = {
  * rule but the length and time limits is here.
  */
 const RUNNER_SOURCE = String.raw`
-import * as math from "mathjs";
+import * as mathjs from "mathjs";
+// Its own instance, so the units and functions added below stay here.
+const math = mathjs.create(mathjs.all);
+// Torque units, which mathjs lacks: Nm, kNm.
+math.createUnit("Nm", { definition: "1 N*m", prefixes: "short" });
+// atan2 takes two quantities of the same kind, such as 3 m and 400 cm.
+const atan2 = math.atan2;
+math.import({
+  atan2: (y, x) => {
+    if (!math.isUnit(y) || !math.isUnit(x)) return atan2(y, x);
+    if (!y.equalBase(x)) throw new Error("atan2 needs two quantities of the same kind");
+    const unit = y.formatUnits();
+    return atan2(y.toNumber(unit), x.toNumber(unit));
+  },
+}, { override: true });
 process.send({ type: "ready" });
 const done = (result) => process.send({ type: "done", result });
 const fail = (error) => done({ ok: false, error });
@@ -95,11 +109,23 @@ function run({ program, answers }) {
   // Only the program's own lines assign variables; a function's parameters
   // are local to it, so f(m) = m^2 shadows nothing.
   const lines = node.type === "BlockNode" ? node.blocks.map((b) => b.node) : [node];
-  const shadowing = new Set();
+  const assigned = new Set();
   for (const n of lines) {
     if (n.type !== "AssignmentNode" && n.type !== "FunctionAssignmentNode") continue;
-    if (typeof n.name === "string" && math.Unit.isValuelessUnit(n.name)) shadowing.add(n.name);
+    if (typeof n.name === "string" && math.Unit.isValuelessUnit(n.name)) assigned.add(n.name);
   }
+  // An assigned name wins over the unit, which is fine until the program
+  // also writes it as a unit, as in 300 m/s: mathjs then multiplies by the
+  // variable and computes a wrong value without a word.
+  const shadowing = new Set();
+  const named = (n) => n.type === "SymbolNode" ? n.name : n.type === "OperatorNode" && n.op === "^" ? named(n.args[0]) : null;
+  node.traverse((n) => {
+    if (n.type !== "OperatorNode" || !n.implicit) return;
+    for (const arg of n.args.slice(1)) {
+      const name = named(arg);
+      if (name !== null && assigned.has(name)) shadowing.add(name);
+    }
+  });
   if (shadowing.size > 0) {
     return fail("These variable names are mathjs units, which they would shadow: " + list([...shadowing]) + ". Rename them, such as mass_flow for m, and run the program again.");
   }
@@ -151,6 +177,12 @@ function run({ program, answers }) {
       target = math.unit(unit);
     } catch {
       return fail("The final answer " + variable + " is declared in " + unit + ", which is no mathjs unit.");
+    }
+    // A plain number counts as being in the declared unit; the comparison
+    // with solve catches a wrong one, such as x / 1000 N, which drops it.
+    if (typeof value === "number") {
+      results.push({ variable, unit, value, text: text(value) + " " + unit });
+      continue;
     }
     if (!math.isUnit(value) || value.value === null || !value.equalBase(target)) {
       return fail(shown + " is no quantity in " + unit + ": it must carry a unit convertible to " + unit + ". Dividing by a unit, as in x / 1000 N, drops it.");

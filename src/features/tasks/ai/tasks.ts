@@ -12,6 +12,8 @@ type JobBase = {
   earlier: string[];
   /** Why the last draft for this job was not used; null on the first try. */
   retry: string | null;
+  /** The last round: no program, no placeholders, no final answers. */
+  noProgram: boolean;
 };
 
 /** A real Exercise of the Course, as printed. */
@@ -114,7 +116,7 @@ export const tasksSchema = z.object({
 export type TasksOutput = z.infer<typeof tasksSchema>;
 
 /** The rules for numbers, shared with the `solve` call. */
-export const PROGRAM_RULES = `Numbers come from code, never from your own arithmetic. When the solution has numbers, write a mathjs program: one assignment per line, units inline, such as \`mass_flow = 40 kg/s\`, \`thrust = mass_flow * (600 m/s - 250 m/s)\`, \`thrust_kN = to(thrust, kN)\`. It assigns every given value and computes every intermediate and final result from them. Never name a variable like a unit (m, s, g, N, K, T, J, W, Pa, A, …): use mass, time, mass_flow. Convert with to(value, unit); dividing by a unit drops it. Vectors, matrices and complex numbers are values too: \`v = [2, -3]\`, \`M = [[1, 2], [0, 1]]\`, \`z = 3 + 4i\`. List each final answer as the program variable that holds it and its unit. Without numbers, such as a proof or an explanation, the program is null.`;
+export const PROGRAM_RULES = `Numbers come from code, never from your own arithmetic. When the solution has numbers, write a mathjs program: one assignment per line, units inline, such as \`mass_flow = 40 kg/s\`, \`thrust = mass_flow * (600 m/s - 250 m/s)\`, \`thrust_kN = to(thrust, kN)\`. It assigns every given value and computes every intermediate and final result from them. Never write a variable name that you also use as a unit in the program (the variable m with 300 m/s): use mass, time, mass_flow. Convert with to(value, unit); dividing by a unit drops it. Vectors, matrices and complex numbers are values too: \`v = [2, -3]\`, \`M = [[1, 2], [0, 1]]\`, \`z = 3 + 4i\`. List each final answer as the program variable that holds it and its unit. Without numbers, such as a proof or an explanation, the program is null.`;
 
 const TASKS_INSTRUCTIONS = `You prepare tasks a Student solves from memory, on paper, to practise the KCs of their Course (a KC is one thing to master). You get numbered jobs, each for some of the numbered KCs, and the pages the KCs come from. Return one task for each job.
 
@@ -139,6 +141,10 @@ A new task (kind "new"):
 ${PROGRAM_RULES} In a new task's statement, and in every solution and step, write every number, vector or matrix, given or computed, as a placeholder {{variable}} of the program, which code replaces with its value: write "the air leaves at {{exit_velocity}}", never the number or the unit yourself. Write no {{ for anything else.
 
 If a job says why its last draft was not used, fix that.
+
+A job marked "Last round" failed twice with numbers. Write it without a program, without placeholders and without finalAnswers (an empty list), so no number can fail:
+- A new task has no numbers to compute: explain, set up, compare, find the mistake. Write it in words and with symbols.
+- A real Exercise or the Student's own exercise stays as it is. Write its worked solution and steps with your own numbers, as carefully as you can.
 
 Write in the Course language, with the terms of the KCs and LaTeX ($…$) for formulas.`;
 
@@ -179,6 +185,11 @@ function jobText(job: TasksJob, number: number): string {
   }
   if (job.retry)
     lines.push(`### Why the last draft was not used\n\n${job.retry}`);
+  if (job.noProgram) {
+    lines.push(
+      "### Last round\n\nNo program, no placeholders, no finalAnswers.",
+    );
+  }
   return lines.join("\n\n");
 }
 

@@ -261,6 +261,47 @@ describe("preparing", () => {
     expect(db.tables.exam_runs[0]!.prepared_at).not.toBeNull();
   });
 
+  test("an Exercise whose program fails twice ends with steps from a last round, and the AI is unsure", async () => {
+    let tasksCalls = 0;
+    const prompts: string[] = [];
+    useMockModels({
+      tutoring: new MockLanguageModelV4({
+        doStream: async (options) => {
+          tasksCalls += 1;
+          prompts.push(JSON.stringify(options.prompt));
+          const broken = tasksCalls < 3;
+          const answer = {
+            tasks: [1, 2].map((job) => ({
+              job,
+              short: false,
+              statement: "",
+              pictures: [],
+              steps: [step],
+              solution: broken ? "p = {{p}}." : "p is small.",
+              program: broken ? "p = 1 +" : null,
+              finalAnswers: [],
+              untestable: null,
+            })),
+          };
+          return mockTextModel(JSON.stringify(answer)).doStream(options);
+        },
+      }),
+    });
+    const { tasks } = await startedRun();
+
+    expect(tasksCalls).toBe(3);
+    expect(prompts[2]).toContain("### Last round");
+    expect(tasks.map((t) => t.statement)).toEqual([
+      "Text of q-e1.",
+      "Text of q-e2.",
+    ]);
+    expect(db.tables.tasks).toMatchObject([
+      { steps: [{ shows: step.shows }], solution: "Text of s-e1." },
+      { steps: [{ shows: step.shows }], solution: "Text of s-e2." },
+    ]);
+    expect(db.tables.tasks[0]!.unsure).toContain("The program failed");
+  });
+
   test("a later run uses the tasks prepared before, without a call", async () => {
     const calls = useModels();
     const first = await exam.prepareMockExam(client(), {

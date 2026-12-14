@@ -69,6 +69,8 @@ export type Job = {
   choice: TaskChoice | OwnChoice;
   /** Why the last draft was not used; null on the first try. */
   retry: string | null;
+  /** The last round: drafted without a program and without final answers. */
+  lastRound?: boolean;
   /** The task comes from earlier days. */
   earlier?: boolean;
 };
@@ -94,6 +96,8 @@ export type Draft =
       compare: boolean;
       /** Why its KCs can't be tested in writing; null when they can. */
       untestable: string | null;
+      /** The technical reason the AI is unsure of its solution; null when sure. */
+      unsure: string | null;
     }
   | { ok: false; error: string };
 
@@ -233,6 +237,7 @@ export async function draftTasks(
       kcs: job.kcIds.flatMap((id) => number.get(id) ?? []),
       earlier: earlier[i]!,
       retry: job.retry,
+      noProgram: job.lastRound === true,
     };
     if (job.choice.kind === "own") {
       return { ...base, kind: "own", statement: job.choice.statement };
@@ -336,6 +341,7 @@ async function toDraft(
       finalAnswers: [],
       compare: false,
       untestable,
+      unsure: null,
     };
   }
 
@@ -356,20 +362,31 @@ async function toDraft(
   const statement = printed ? printed.statement : task.statement.trim();
   if (!statement) return { ok: false, error: "It had no statement." };
   const solution = printed?.solution ?? (task.solution.trim() || null);
+  const noProgram = job.lastRound === true;
   const resolved = await resolveAnswers(
     mathRunner,
-    task.program,
-    task.finalAnswers,
+    noProgram ? null : task.program,
+    noProgram ? [] : task.finalAnswers,
     [printed ? "" : statement, solution ?? "", ...steps.map((s) => s.shows)],
   );
-  if (!resolved.ok) return resolved;
+  if (!resolved.ok) {
+    // A retry sees its failed program with the error.
+    const program = noProgram ? null : task.program?.trim();
+    return {
+      ok: false,
+      error: program
+        ? `${resolved.error}\n\nYour program was:\n\n\`\`\`\n${program}\n\`\`\``
+        : resolved.error,
+    };
+  }
   const [filledStatement, filledSolution, ...shows] = resolved.texts;
   const pictures = printed
     ? [...new Set(task.pictures)].flatMap((n) => printed.pictures[n - 1] ?? [])
     : [];
-  const finalAnswers = printed?.solution
-    ? (printed.finalAnswers ?? resolved.keys)
-    : resolved.keys;
+  const finalAnswers =
+    printed?.solution || noProgram
+      ? (printed?.finalAnswers ?? resolved.keys)
+      : resolved.keys;
   return {
     ok: true,
     kind,
@@ -382,9 +399,11 @@ async function toDraft(
     finalAnswers,
     // A printed solution is trusted; a key code can't read can't be compared.
     compare:
+      !noProgram &&
       !printed?.solution &&
       finalAnswers.some((key) => isReadableAnswer(key.value)),
     untestable: null,
+    unsure: noProgram ? job.retry : null,
   };
 }
 
@@ -475,6 +494,7 @@ export async function storeTask(
         steps: draft.steps,
         solution: draft.solution,
         final_answers: draft.finalAnswers,
+        unsure: draft.unsure?.slice(0, 2000) ?? null,
       })
       .eq("id", job.choice.taskId);
     if (error) failed("Storing the own task's steps", error);

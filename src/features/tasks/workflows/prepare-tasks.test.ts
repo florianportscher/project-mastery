@@ -270,18 +270,46 @@ describe("prepareTasks", () => {
     ]);
   });
 
-  test("a new task whose solutions differ twice is dropped", async () => {
-    const seen = useTaskModels([[newTask]], ["0.5"]);
-    await prepare();
+  test("a new task whose solutions differ twice ends in a task without numbers", async () => {
+    const plain = task({
+      statement: "Explain what a p-value says about a coin.",
+      solution: "It is a probability under H0.",
+    });
+    const seen = useTaskModels([[newTask], [newTask], [plain]], ["0.5"]);
+    expect(await prepare()).toBe(true);
 
-    expect(calls(seen)).toEqual(["tasks", "solve", "tasks", "solve"]);
+    expect(calls(seen)).toEqual(["tasks", "solve", "tasks", "solve", "tasks"]);
     expect(seen[2]!.prompt).toContain(
       "An independent solution reached other final answers",
     );
+    expect(seen[4]!.prompt).toContain("### Last round");
+    expect(db.tables.tasks).toMatchObject([
+      { kind: "new", statement: "Explain what a p-value says about a coin." },
+    ]);
+  });
+
+  test("a failed program is retried with its text, and two failures end in a task without numbers", async () => {
+    const broken = { ...newTask, program: "heads = 9 +" };
+    const plain = task({ statement: "Explain a p-value.", solution: "Done." });
+    const seen = useTaskModels([[broken], [broken], [plain]]);
+    expect(await prepare()).toBe(true);
+
+    expect(calls(seen)).toEqual(["tasks", "tasks", "tasks"]);
+    expect(seen[1]!.prompt).toContain("Your program was");
+    expect(seen[1]!.prompt).toContain("heads = 9 +");
+    expect(db.tables.tasks).toMatchObject([
+      { statement: "Explain a p-value." },
+    ]);
+  });
+
+  test("a failed last round ends with false and stores nothing", async () => {
+    const broken = { ...newTask, program: "heads = 9 +" };
+    useTaskModels([[broken]]);
+    expect(await prepare()).toBe(false);
     expect(db.tables.tasks).toEqual([]);
   });
 
-  test("an Exercise whose solutions differ twice waits, and the next one is used", async () => {
+  test("an Exercise whose solutions differ twice waits, and its KCs get a task without numbers", async () => {
     db = createDb([
       { id: "exercise-1", solution: false },
       { id: "exercise-2", solution: true },
@@ -291,12 +319,18 @@ describe("prepareTasks", () => {
       program: "p = 0.3",
       finalAnswers: [{ label: "p", value: "p", unit: null, anyOrder: false }],
     });
-    const seen = useTaskModels([[unprinted], [unprinted], [task()]], ["0.02"]);
+    const plain = task({
+      statement: "Explain the p-value of a coin test.",
+      solution: "Done.",
+    });
+    const seen = useTaskModels([[unprinted], [unprinted], [plain]], ["0.02"]);
     await prepare();
 
     expect(calls(seen)).toEqual(["tasks", "solve", "tasks", "solve", "tasks"]);
-    expect(seen[4]!.prompt).toContain("Exercise exercise-2: test a coin.");
-    expect(db.tables.tasks).toMatchObject([{ exercise_id: "exercise-2" }]);
+    expect(seen[4]!.prompt).toContain("### Last round");
+    expect(db.tables.tasks).toMatchObject([
+      { kind: "new", statement: "Explain the p-value of a coin test." },
+    ]);
   });
 
   test("KCs that can't be tested in writing get the verdict untestable", async () => {
