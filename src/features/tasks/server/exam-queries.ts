@@ -7,6 +7,7 @@ import {
   type TaskResult,
 } from "@/features/tasks/domain/exam";
 import type { JudgedStep, TaskStep } from "@/features/tasks/domain/verdicts";
+import { shownStatement } from "@/features/tasks/domain/shown-statement";
 import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
 
@@ -149,7 +150,13 @@ type ExamRun = {
 
 const stringsSchema = z.array(z.string()).catch([]);
 const stepsSchema = z
-  .array(z.object({ kcId: z.string(), shows: z.string() }))
+  .array(
+    z.object({
+      kcId: z.string(),
+      shows: z.string(),
+      part: z.string().nullable().catch(null),
+    }),
+  )
   .catch([]);
 const judgementSchema = z.array(
   z.object({
@@ -205,6 +212,7 @@ export async function loadExamRun(
       const answer = task.answers.toSorted((a, b) =>
         a.created_at.localeCompare(b.created_at),
       )[0];
+      const pictures = stringsSchema.parse(task.pictures ?? []);
       const steps = stepsSchema.parse(task.steps);
       const judgement =
         answer?.judgement == null
@@ -215,8 +223,8 @@ export async function loadExamRun(
       const answered = Boolean(text?.trim()) || photos.length > 0;
       return {
         id: task.id,
-        statement: task.statement,
-        pictures: stringsSchema.parse(task.pictures ?? []),
+        statement: shownStatement(task.statement, pictures.length > 0),
+        pictures,
         unsure: task.unsure,
         text,
         photos,

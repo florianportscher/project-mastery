@@ -12,6 +12,8 @@ type JobBase = {
   earlier: string[];
   /** Why the last draft for this job was not used; null on the first try. */
   retry: string | null;
+  /** The last round: no program, no placeholders, no final answers. */
+  noProgram: boolean;
 };
 
 /** A real Exercise of the Course, as printed. */
@@ -84,10 +86,16 @@ export const tasksSchema = z.object({
       steps: z.array(
         z.object({
           kc: z.number().int().describe("The number of the step's KC."),
+          part: z
+            .string()
+            .nullable()
+            .describe(
+              'The task\'s own label of the part this step solves, such as "a)", "b)" or "1."; null when the task has no parts.',
+            ),
           shows: z
             .string()
             .describe(
-              "What an answer must show to get this step right, in one sentence.",
+              "What an answer must show to get this step right for this task, in one sentence.",
             ),
         }),
       ),
@@ -114,12 +122,13 @@ export const tasksSchema = z.object({
 export type TasksOutput = z.infer<typeof tasksSchema>;
 
 /** The rules for numbers, shared with the `solve` call. */
-export const PROGRAM_RULES = `Numbers come from code, never from your own arithmetic. When the solution has numbers, write a mathjs program: one assignment per line, units inline, such as \`mass_flow = 40 kg/s\`, \`thrust = mass_flow * (600 m/s - 250 m/s)\`, \`thrust_kN = to(thrust, kN)\`. It assigns every given value and computes every intermediate and final result from them. Never name a variable like a unit (m, s, g, N, K, T, J, W, Pa, A, …): use mass, time, mass_flow. Convert with to(value, unit); dividing by a unit drops it. Vectors, matrices and complex numbers are values too: \`v = [2, -3]\`, \`M = [[1, 2], [0, 1]]\`, \`z = 3 + 4i\`. List each final answer as the program variable that holds it and its unit. Without numbers, such as a proof or an explanation, the program is null.`;
+export const PROGRAM_RULES = `Numbers come from code, never from your own arithmetic. When the solution has numbers, write a mathjs program: one assignment per line, units inline, such as \`mass_flow = 40 kg/s\`, \`thrust = mass_flow * (600 m/s - 250 m/s)\`, \`thrust_kN = to(thrust, kN)\`. It assigns every given value and computes every intermediate and final result from them. Never write a variable name that you also use as a unit in the program (the variable m with 300 m/s): use mass, time, mass_flow. Convert with to(value, unit); dividing by a unit drops it. Vectors, matrices and complex numbers are values too: \`v = [2, -3]\`, \`M = [[1, 2], [0, 1]]\`, \`z = 3 + 4i\`. List each final answer as the program variable that holds it and its unit. Without numbers, such as a proof or an explanation, the program is null.`;
 
 const TASKS_INSTRUCTIONS = `You prepare tasks a Student solves from memory, on paper, to practise the KCs of their Course (a KC is one thing to master). You get numbered jobs, each for some of the numbered KCs, and the pages the KCs come from. Return one task for each job.
 
 Every task has:
-- steps: its solution in steps. Each step names the number of one KC of the job and what an answer must show to get it right. For an open task (an argument, an essay, a design), the steps are the points a good answer makes; say so where several positions can be right.
+- steps: its solution in steps. Each step names the number of one KC of the job and what an answer must show to get it right. A step says what to show for this task (the quantity, the object, the result), not what its KC is about in general. For an open task (an argument, an essay, a design), the steps are the points a good answer makes; say so where several positions can be right.
+- Parts: when the task has lettered or numbered parts (a), b), 1., 2.), every part has at least one step, with the task's own label in part, and so has every required result and every drawing it asks for (a drawing is a step too). Write the worked solution under the same labels. A task without parts has null in part.
 - finalAnswers: each final result code can compare: a number with its unit, a vector, a matrix, a complex number or a formula. A proof, an explanation or a choice has none.
 
 A real Exercise (kind "exercise"):
@@ -130,7 +139,8 @@ A real Exercise (kind "exercise"):
 The Student's own exercise (kind "own"): it stays as they sent it, so leave the statement empty and write the worked solution.
 
 A new task (kind "new"):
-- Write it as the Course's examiner would, in the Course language: the model Exercise's notation, phrasing and kind of context. One clear question, every needed value given, nothing that only tests reading the statement.
+- Write it as the Course's examiner would, in the Course language: the model Exercise's notation, phrasing and kind of context. Address the Student as the chapters do ("du" in German, "tu" in French, "you" in English), never in the third person or with "man". One clear question, nothing that only tests reading the statement.
+- The statement must be solvable as written: every value, condition and relation needed is stated in words or symbols. You cannot draw: never refer to a sketch, figure, picture or table that is not in the statement; describe the situation in words instead.
 - Test the KCs, not arithmetic stamina. Physically and mathematically sensible values and results.
 - Ask for something other than the earlier tasks on these KCs: apply, explain, compare, find the mistake, work backwards, or a new situation.
 - For what has to be known by heart (definitions, names, facts, rules), write about five short questions as one task, numbered, and set short; one step for each question.
@@ -140,7 +150,11 @@ ${PROGRAM_RULES} In a new task's statement, and in every solution and step, writ
 
 If a job says why its last draft was not used, fix that.
 
-Write in the Course language, with the terms of the KCs and LaTeX ($…$) for formulas.`;
+A job marked "Last round" failed twice with numbers. Write it without a program, without placeholders and without finalAnswers (an empty list), so no number can fail:
+- A new task has no numbers to compute: explain, set up, compare, find the mistake. Write it in words and with symbols.
+- A real Exercise or the Student's own exercise stays as it is. Write its worked solution and steps with your own numbers, as carefully as you can.
+
+Write in the Course language, with the terms of the KCs and LaTeX ($…$) for formulas. Keep every letter of every word, umlauts and accents included: "Körper", never "Krper".`;
 
 const numbered = (items: string[]) =>
   items.map((item, i) => `${i + 1}. ${item}`).join("\n");
@@ -179,6 +193,11 @@ function jobText(job: TasksJob, number: number): string {
   }
   if (job.retry)
     lines.push(`### Why the last draft was not used\n\n${job.retry}`);
+  if (job.noProgram) {
+    lines.push(
+      "### Last round\n\nNo program, no placeholders, no finalAnswers.",
+    );
+  }
   return lines.join("\n\n");
 }
 

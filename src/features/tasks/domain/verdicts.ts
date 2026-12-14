@@ -5,8 +5,16 @@
 
 export type StepJudgement = "right" | "slip" | "wrong" | "open";
 
-/** A step of a task's solution: its KC and what an answer must show. */
-export type TaskStep = { kcId: string; shows: string };
+/**
+ * A step of a task's solution: its KC, what an answer must show and the
+ * task's own label of the part it belongs to (a), 1.); null for none, as on
+ * steps stored before parts.
+ */
+export type TaskStep = { kcId: string; shows: string; part?: string | null };
+
+/** A step as the calls and the solution fallback read it, led by its part. */
+export const stepText = (step: TaskStep) =>
+  step.part ? `${step.part} ${step.shows}` : step.shows;
 
 /**
  * One line of a stored judgement: a step of the task by its index, or a

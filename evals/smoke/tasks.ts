@@ -24,7 +24,7 @@ export const tasksSmoke: SmokeCheck = {
   name: "tasks",
   usage: `pnpm smoke tasks (an Exercise and a new task, an answer with its correction, a hint and an own question on the seeded ${GOLD_SLUG} map)`,
   // The own question adds a search and an `own-start` call.
-  maxCalls: 10,
+  maxCalls: 12,
   async run({ supabase, studentId }) {
     const courseId = await seedSnapshot(
       supabase,
@@ -125,7 +125,9 @@ export const tasksSmoke: SmokeCheck = {
     const prepared = rows(
       await supabase
         .from("tasks")
-        .select("id, kind, statement, steps, final_answers, task_kcs(kc_id)")
+        .select(
+          "id, kind, statement, steps, solution, final_answers, task_kcs(kc_id)",
+        )
         .eq("session_id", session.id)
         .neq("kind", "quick"),
     );
@@ -195,6 +197,23 @@ export const tasksSmoke: SmokeCheck = {
               task.task_kcs.length > 0,
           ),
         prepared.map((task) => task.kind).join(", "),
+      ),
+      result(
+        "every step of a task with parts has a part, and no stored text holds {{",
+        prepared.every((task) => {
+          const steps = Array.isArray(task.steps)
+            ? (task.steps as Array<{ part?: unknown }>)
+            : [];
+          const parts = steps.filter((step) => typeof step.part === "string");
+          return (
+            (parts.length === 0 || parts.length === steps.length) &&
+            !JSON.stringify([
+              task.statement,
+              task.steps,
+              task.solution,
+            ]).includes("{{")
+          );
+        }),
       ),
       result(
         "the answer has a judgement, and a verdict once settled",

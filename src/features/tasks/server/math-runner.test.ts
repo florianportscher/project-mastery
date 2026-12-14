@@ -117,6 +117,18 @@ describe("mathRunner", () => {
     });
   });
 
+  test("fails a variable named like a unit used as a divisor or a to() target", async () => {
+    for (const source of [
+      "s = 5 m\nv = 300 m/s",
+      "N = 3\nF = 5 kN\nx = to(F, N)",
+    ]) {
+      expect(await run(source)).toMatchObject({
+        ok: false,
+        error: expect.stringContaining("would shadow"),
+      });
+    }
+  });
+
   test("passes a function whose parameter is named like a unit", async () => {
     const result = await run("f(m) = m^2\nsquare = f(3)");
     expect(result).toMatchObject({
@@ -125,15 +137,13 @@ describe("mathRunner", () => {
     });
   });
 
-  // The note's second case: dividing by a unit drops it.
-  test("fails a final answer that is no quantity in its declared unit", async () => {
-    const result = await run(
-      "thrust_newton = 22000 N\nthrust_kn = thrust_newton / 1000 N",
-      [{ variable: "thrust_kn", unit: "kN" }],
-    );
+  test("fails a final answer in the wrong kind of unit", async () => {
+    const result = await run("speed = 3 m/s", [
+      { variable: "speed", unit: "kN" },
+    ]);
     expect(result).toMatchObject({
       ok: false,
-      error: expect.stringContaining("thrust_kn = 22 is no quantity in kN"),
+      error: expect.stringContaining("is no quantity in kN"),
     });
   });
 
@@ -168,5 +178,48 @@ describe("mathRunner", () => {
         error: expect.stringContaining("not finite: x ="),
       });
     }
+  });
+});
+
+describe("mathRunner units", () => {
+  test("knows Nm and kNm", async () => {
+    const result = await run("torque = 2.5 kNm\nlower = to(torque, Nm)", [
+      { variable: "lower", unit: "Nm" },
+    ]);
+    expect(result).toMatchObject({
+      ok: true,
+      answers: [{ value: 2500, text: "2500 Nm" }],
+    });
+  });
+
+  test("atan2 takes two quantities of the same kind", async () => {
+    const result = await run("angle = atan2(3 m, 400 cm)\nplain = atan2(1, 1)");
+    expect(result).toMatchObject({
+      ok: true,
+      values: {
+        angle: { value: 0.6435011087932844 },
+        plain: { value: 0.7853981633974483 },
+      },
+    });
+    expect((await run("bad = atan2(3 m, 4 s)")).ok).toBe(false);
+  });
+
+  test("allows variables named like a unit unless the program also uses the name as a unit", async () => {
+    const fine = await run("F = 5 N\nh = 2 m\nb = 3 m\nwork = F * h");
+    expect(fine).toMatchObject({ ok: true, values: { work: { value: 10 } } });
+    const plain = await run("m = 2\nx = m * 3");
+    expect(plain.ok).toBe(true);
+    expect((await run("m = 2\nv = 300 m/s")).ok).toBe(false);
+    expect((await run("m = 2\narea = 3 m^2")).ok).toBe(false);
+  });
+
+  test("a plain number declared with a unit counts as that unit", async () => {
+    const result = await run("angle = 30", [
+      { variable: "angle", unit: "deg" },
+    ]);
+    expect(result).toMatchObject({
+      ok: true,
+      answers: [{ value: 30, text: "30 deg" }],
+    });
   });
 });

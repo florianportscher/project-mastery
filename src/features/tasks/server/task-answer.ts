@@ -5,6 +5,7 @@ import type { AnswerKey } from "@/features/knowledge-map/server";
 import { loadSources } from "@/features/plan/server";
 import {
   kcVerdicts,
+  stepText,
   type JudgedStep,
   type TaskStep,
 } from "@/features/tasks/domain/verdicts";
@@ -29,7 +30,13 @@ export type HelpEntry = {
   steps: number[];
 };
 
-const stepsSchema = z.array(z.object({ kcId: z.string(), shows: z.string() }));
+const stepsSchema = z.array(
+  z.object({
+    kcId: z.string(),
+    shows: z.string(),
+    part: z.string().nullable().catch(null),
+  }),
+);
 const judgementSchema = z.array(
   z.object({
     step: z.number().int().nullable(),
@@ -268,7 +275,7 @@ export async function loadContext(supabase: Supabase, task: TaskRow) {
     pictures: task.pictures.flatMap((ref) => description.get(ref) ?? []),
     steps: task.steps.map((step) => ({
       kc: kc.get(step.kcId)?.name ?? "",
-      shows: step.shows,
+      shows: stepText(step),
     })),
     prerequisites: prerequisiteIds.flatMap((id) => kc.get(id) ?? []),
   };

@@ -1,7 +1,6 @@
 import "server-only";
 import { loadCourseLanguage } from "@/features/ingestion/server";
 import {
-  checkEachAnswer,
   isReadableAnswer,
   type AnswerKey,
 } from "@/features/knowledge-map/server";
@@ -15,13 +14,17 @@ import {
   type CourseSources,
   type TaskChoice,
 } from "@/features/plan/server";
-import { solveSchema, solveSettings } from "@/features/tasks/ai/solve";
 import {
   tasksSchema,
   tasksSettings,
   type TasksJob,
   type TasksOutput,
 } from "@/features/tasks/ai/tasks";
+import { damagedWords } from "@/features/tasks/domain/damaged-words";
+import {
+  decimalMark,
+  unwrapPlaceholders,
+} from "@/features/tasks/domain/placeholders";
 import { mathRunner } from "@/features/tasks/server/math-runner";
 import { resolveAnswers } from "@/features/tasks/server/program-answers";
 import {
@@ -69,12 +72,14 @@ export type Job = {
   choice: TaskChoice | OwnChoice;
   /** Why the last draft was not used; null on the first try. */
   retry: string | null;
+  /** The last round: drafted without a program and without final answers. */
+  lastRound?: boolean;
   /** The task comes from earlier days. */
   earlier?: boolean;
 };
 
 /** A step of a task's solution: its KC and what an answer must show. */
-type TaskStep = { kcId: string; shows: string };
+type TaskStep = { kcId: string; shows: string; part: string | null };
 
 /** A task as `tasks` drafted it, with its numbers computed. */
 export type Draft =
@@ -90,10 +95,12 @@ export type Draft =
       steps: TaskStep[];
       solution: string | null;
       finalAnswers: AnswerKey[];
-      /** Whether `solve` compares its final answers. */
+      /** Whether `solve` works the task out and its final answers are compared. */
       compare: boolean;
       /** Why its KCs can't be tested in writing; null when they can. */
       untestable: string | null;
+      /** The technical reason the AI is unsure of its solution; null when sure. */
+      unsure: string | null;
     }
   | { ok: false; error: string };
 
@@ -233,6 +240,7 @@ export async function draftTasks(
       kcs: job.kcIds.flatMap((id) => number.get(id) ?? []),
       earlier: earlier[i]!,
       retry: job.retry,
+      noProgram: job.lastRound === true,
     };
     if (job.choice.kind === "own") {
       return { ...base, kind: "own", statement: job.choice.statement };
@@ -278,6 +286,11 @@ export async function draftTasks(
         return { ok: false as const, error: "No task came back for this job." };
       }
       return toDraft(job, task, {
+        courseText: [
+          pagesText(sources),
+          ...kcs.map((kc) => `${kc.name} ${kc.description}`),
+        ].join("\n"),
+        decimal: decimalMark(language.name),
         kcId: (n) => kcs[n - 1]?.id,
         exercise: (id) => exercise.get(id),
       });
@@ -287,6 +300,10 @@ export async function draftTasks(
 draftTasks.maxRetries = RATE_LIMITED_STEP_RETRIES;
 
 type Lookup = {
+  /** The Course's own words, to tell a damaged word from a right one. */
+  courseText: string;
+  /** The Course language's decimal mark. */
+  decimal: "." | ",";
   kcId: (number: number) => string | undefined;
   exercise: (id: string) => CourseSources["exercises"][number] | undefined;
 };
@@ -336,6 +353,7 @@ async function toDraft(
       finalAnswers: [],
       compare: false,
       untestable,
+      unsure: null,
     };
   }
 
@@ -343,7 +361,7 @@ async function toDraft(
   const steps = task.steps.flatMap((step) => {
     const kcId = lookup.kcId(step.kc);
     return kcId && ownKcs.has(kcId) && step.shows.trim()
-      ? [{ kcId, shows: step.shows.trim() }]
+      ? [{ kcId, shows: step.shows.trim(), part: step.part?.trim() || null }]
       : [];
   });
   if (steps.length === 0) {
@@ -356,20 +374,51 @@ async function toDraft(
   const statement = printed ? printed.statement : task.statement.trim();
   if (!statement) return { ok: false, error: "It had no statement." };
   const solution = printed?.solution ?? (task.solution.trim() || null);
+  const noProgram = job.lastRound === true;
+  const damaged = noProgram
+    ? []
+    : damagedWords(
+        [
+          printed ? "" : statement,
+          printed?.solution ? "" : (solution ?? ""),
+          ...steps.map((s) => s.shows),
+        ].join("\n"),
+        lookup.courseText,
+      );
+  if (damaged.length > 0) {
+    return {
+      ok: false,
+      error: `Letters are missing from these words: ${damaged.join(", ")}. Write every word with all its letters, umlauts and accents included.`,
+    };
+  }
   const resolved = await resolveAnswers(
     mathRunner,
-    task.program,
-    task.finalAnswers,
-    [printed ? "" : statement, solution ?? "", ...steps.map((s) => s.shows)],
+    noProgram ? null : task.program,
+    noProgram ? [] : task.finalAnswers,
+    [
+      printed ? "" : statement,
+      solution ?? "",
+      ...steps.map((s) => s.shows),
+    ].map((text) => (noProgram ? unwrapPlaceholders(text) : text)),
+    lookup.decimal,
   );
-  if (!resolved.ok) return resolved;
+  if (!resolved.ok) {
+    const program = noProgram ? null : task.program?.trim();
+    return {
+      ok: false,
+      error: program
+        ? `${resolved.error}\n\nYour program was:\n\n\`\`\`\n${program}\n\`\`\``
+        : resolved.error,
+    };
+  }
   const [filledStatement, filledSolution, ...shows] = resolved.texts;
   const pictures = printed
     ? [...new Set(task.pictures)].flatMap((n) => printed.pictures[n - 1] ?? [])
     : [];
-  const finalAnswers = printed?.solution
-    ? (printed.finalAnswers ?? resolved.keys)
-    : resolved.keys;
+  const finalAnswers =
+    printed?.solution || noProgram
+      ? (printed?.finalAnswers ?? resolved.keys)
+      : resolved.keys;
   return {
     ok: true,
     kind,
@@ -382,76 +431,15 @@ async function toDraft(
     finalAnswers,
     // A printed solution is trusted; a key code can't read can't be compared.
     compare:
+      !noProgram &&
       !printed?.solution &&
-      finalAnswers.some((key) => isReadableAnswer(key.value)),
+      (kind === "new" ||
+        kind === "short" ||
+        finalAnswers.some((key) => isReadableAnswer(key.value))),
     untestable: null,
+    unsure: noProgram ? job.retry : null,
   };
 }
-
-/** Whether an independent solution reached the draft's final answers. */
-export type Compared = { agreed: true } | { agreed: false; problem: string };
-
-/**
- * Solves a draft with `solve`, which sees only its statement, and compares
- * the two final answers with the answer check. A value missing or
- * different, a failed program or a failed call is a disagreement; a value
- * code can't compare is not.
- */
-export async function solveDraft(
-  holder: Holder,
-  draft: Extract<Draft, { ok: true }>,
-): Promise<Compared> {
-  "use step";
-  const supabase = createAdminClient();
-  const session = await loadHolder(supabase, holder);
-  const language = await loadCourseLanguage(supabase, session.courseId);
-  const keys = draft.finalAnswers;
-
-  await paceCall(LEFT_FREE);
-  const answer = await call("solve", () =>
-    meteredStream(supabase, callScope(session, "solve"), {
-      ...solveSettings({
-        language: language.name,
-        statement: draft.statement,
-        pictures: draft.pictureDescriptions,
-        labels: keys.map((key) => key.label),
-      }),
-      maxRetries: 0,
-    }).then(async (result) => result && solveSchema.parse(await result.output)),
-  );
-  if (!answer) {
-    return {
-      agreed: false,
-      problem: "An independent solution could not be made.",
-    };
-  }
-  const solved = await resolveAnswers(
-    mathRunner,
-    answer.program,
-    answer.finalAnswers,
-    [],
-  );
-  if (!solved.ok) {
-    return {
-      agreed: false,
-      problem: `An independent solution could not be computed: ${solved.error}`,
-    };
-  }
-  const checks = checkEachAnswer(keys, solved.keys);
-  const differing = keys.flatMap((key, i) => {
-    if (checks[i] === "match" || checks[i] === "unchecked") return [];
-    const other = solved.keys.find((k) => k.label === key.label);
-    return [
-      `${key.label}: ${key.value} here, ${other?.value ?? "nothing"} there`,
-    ];
-  });
-  if (differing.length === 0) return { agreed: true };
-  return {
-    agreed: false,
-    problem: `An independent solution reached other final answers (${differing.join("; ")}). Work the task out again with care, and make sure the statement gives everything needed for one clear result.`,
-  };
-}
-solveDraft.maxRetries = RATE_LIMITED_STEP_RETRIES;
 
 /**
  * Stores a prepared task of the session with its KCs. A task whose KCs
@@ -475,6 +463,7 @@ export async function storeTask(
         steps: draft.steps,
         solution: draft.solution,
         final_answers: draft.finalAnswers,
+        unsure: draft.unsure?.slice(0, 2000) ?? null,
       })
       .eq("id", job.choice.taskId);
     if (error) failed("Storing the own task's steps", error);
