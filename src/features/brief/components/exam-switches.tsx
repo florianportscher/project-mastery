@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { setExam } from "@/features/brief/server/actions";
 import type { BriefWithMessages } from "@/features/brief/types";
 
@@ -54,6 +54,31 @@ export function ExamSwitches({
 }) {
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
+  // A switch moves at once; the page follows when the action is stored.
+  const [shown, show] = useOptimistic(
+    exams,
+    (
+      current,
+      {
+        examId,
+        ...update
+      }: { examId: string; old?: boolean; reserved?: boolean },
+    ) =>
+      current.map((exam) =>
+        exam.id !== examId
+          ? exam
+          : {
+              ...exam,
+              ...(update.old !== undefined && {
+                old: update.old,
+                reserved: update.old ? exam.reserved : false,
+              }),
+              ...(update.reserved !== undefined && {
+                reserved: update.reserved,
+              }),
+            },
+      ),
+  );
 
   const change = (
     examId: string,
@@ -61,6 +86,7 @@ export function ExamSwitches({
   ) =>
     startTransition(async () => {
       setMessage(null);
+      show({ examId, ...update });
       const result = await setExam({ courseId, examId, ...update });
       if (!result.ok) setMessage(result.message);
     });
@@ -68,7 +94,7 @@ export function ExamSwitches({
   return (
     <>
       <ul className="flex flex-col gap-3">
-        {exams.map((exam) => (
+        {shown.map((exam) => (
           <li key={exam.id} className="flex flex-col gap-1">
             <span className="text-sm font-medium">{exam.name}</span>
             <Switch
