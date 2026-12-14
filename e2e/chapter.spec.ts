@@ -23,6 +23,9 @@ test("a Student starts a chapter, asks, undoes and finds it in the Summary", asy
   await page.goto(`/courses/${course.id}`);
   await page.getByRole("button", { name: "Start" }).click();
   await expect(page).toHaveURL(/\/session$/);
+  await expect(
+    page.getByRole("heading", { name: "Before the chapter" }),
+  ).toBeVisible();
   for (const group of await page.getByRole("group").all())
     await group.getByRole("radio").last().check();
   await page.getByRole("button", { name: "Continue" }).click();
