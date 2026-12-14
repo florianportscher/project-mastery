@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   kcStates,
   stateOf,
+  untestedDue,
   type CountedResult,
   type Level,
   type Verdict,
@@ -89,6 +90,38 @@ describe("kcStates", () => {
       due: "2026-12-05",
       followUp: null,
     });
+  });
+
+  it("asks for the short question after help on an Alone KC and on a New one", () => {
+    const alone = [...reach.alone, at("2026-12-02", "with_help")];
+    expect(state(alone)).toMatchObject({ level: "alone", followUp: "short" });
+    expect(state([...alone, at("2026-12-03", "right")])).toMatchObject({
+      level: "alone",
+      due: "2026-12-02",
+      followUp: null,
+    });
+    const fresh = [at("2026-12-01", "with_help")];
+    expect(state(fresh)).toMatchObject({
+      level: "with_help",
+      followUp: "short",
+    });
+    expect(state([...fresh, at("2026-12-02", "right")])).toMatchObject({
+      level: "alone",
+      due: "2026-12-03",
+      followUp: null,
+    });
+  });
+
+  it("brings a KC back the day after its chapter was read until a verdict other than open", () => {
+    const readOn = new Map([
+      ["k", "2026-12-01"],
+      ["tested", "2026-12-01"],
+    ]);
+    const states = kcStates([
+      at("2026-12-01", "open"),
+      { ...at("2026-12-01", "wrong"), kcId: "tested" },
+    ]);
+    expect(untestedDue(states, readOn)).toEqual(new Map([["k", "2026-12-02"]]));
   });
 
   it("brings a wrong KC back and counts wrong answers in a row", () => {

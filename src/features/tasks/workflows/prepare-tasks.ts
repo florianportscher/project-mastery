@@ -1,6 +1,7 @@
 import {
   chooseJobs,
   draftTasks,
+  markStage,
   storeTask,
   type Job,
   type PrepareRequest,
@@ -29,8 +30,11 @@ export async function prepareTasks(request: PrepareRequest): Promise<boolean> {
   let jobs = await chooseJobs(request, []);
   let complete = true;
   for (let round = 0; round < MOST_ROUNDS && jobs.length > 0; round += 1) {
+    if (round > 0) await markStage(request.sessionId, "writing");
     const drafts = await draftTasks({ sessionId: request.sessionId }, jobs);
     if (!drafts) return false;
+    if (drafts.some((draft) => draft.ok && draft.compare))
+      await markStage(request.sessionId, "checking");
     const next: Job[] = [];
     for (const [index, job] of jobs.entries()) {
       const draft = drafts[index]!;

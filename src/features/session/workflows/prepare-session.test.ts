@@ -63,6 +63,7 @@ function createDb(results: FakeRow[] = []) {
           finished_at: null,
           self_rating: null,
           question: null,
+          chapter_read_at: null,
         },
       ],
       tasks: [] as FakeRow[],
@@ -177,10 +178,70 @@ describe("prepareSession", () => {
     };
     const client = db as unknown as Supabase;
     const started = await Promise.all([
-      preparePending(client, COURSE, TODAY, next, "idle"),
-      preparePending(client, COURSE, TODAY, next, "idle"),
+      preparePending(client, COURSE, TODAY, next),
+      preparePending(client, COURSE, TODAY, next),
     ]);
     expect(started.toSorted()).toEqual([false, true]);
     expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  test("tasks that fail while the Student reads are prepared when they get there", async () => {
+    db.tables.chapters.push({ id: "ch", course_id: COURSE, owner: STUDENT });
+    db.tables.chapter_kcs.push({
+      chapter_id: "ch",
+      kc_id: KC,
+      course_id: COURSE,
+      position: 0,
+    });
+    db.tables.sessions[0]!.chapter_id = "ch";
+    // The tasks run stores nothing.
+    start.mockResolvedValue({ returnValue: Promise.resolve(false) });
+    await prepare();
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(db.tables.session_preparations[0]).toMatchObject({
+      status: "done",
+      need: null,
+    });
+
+    // Go on to the tasks: now the step waits for them, and they come.
+    db.tables.sessions[0]!.chapter_read_at = "2026-12-13T10:00:00Z";
+    db.tables.session_preparations[0]!.status = "preparing";
+    start.mockImplementation(async () => {
+      db.tables.tasks.push({
+        id: "t1",
+        session_id: SESSION,
+        course_id: COURSE,
+        owner: STUDENT,
+        kind: "new",
+        earlier: false,
+        steps: [],
+        created_at: "2026-12-13T10:01:00Z",
+      });
+      db.tables.task_kcs.push({ task_id: "t1", kc_id: KC, course_id: COURSE });
+      return { returnValue: Promise.resolve(true) };
+    });
+    await prepare();
+    expect(status()).toBe("done");
+    expect(db.tables.tasks).toMatchObject([{ id: "t1" }]);
+  });
+
+  test("tasks the Student waits for fail with their need", async () => {
+    db.tables.chapters.push({ id: "ch", course_id: COURSE, owner: STUDENT });
+    db.tables.chapter_kcs.push({
+      chapter_id: "ch",
+      kc_id: KC,
+      course_id: COURSE,
+      position: 0,
+    });
+    Object.assign(db.tables.sessions[0]!, {
+      chapter_id: "ch",
+      chapter_read_at: "2026-12-13T10:00:00Z",
+    });
+    start.mockResolvedValue({ returnValue: Promise.resolve(false) });
+    await prepare();
+    expect(db.tables.session_preparations[0]).toMatchObject({
+      status: "failed",
+      need: { kind: "tasks", groups: [[KC]], earlier: false },
+    });
   });
 });

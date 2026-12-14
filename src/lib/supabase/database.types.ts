@@ -2253,7 +2253,9 @@ export type Database = {
         Row: {
           course_id: string;
           finished_at: string | null;
+          need: Json | null;
           owner: string;
+          stage: string | null;
           started_at: string;
           status: string;
         };
@@ -2261,14 +2263,18 @@ export type Database = {
         Insert: {
           course_id: string;
           finished_at?: string | null;
+          need?: Json | null;
           owner: string;
+          stage?: string | null;
           started_at?: string;
           status: string;
         };
         Update: {
           course_id?: string;
           finished_at?: string | null;
+          need?: Json | null;
           owner?: string;
+          stage?: string | null;
           started_at?: string;
           status?: string;
         };
@@ -2292,6 +2298,7 @@ export type Database = {
       sessions: {
         Row: {
           chapter_id: string | null;
+          chapter_read_at: string | null;
           course_id: string;
           finished_at: string | null;
           id: string;
@@ -2306,6 +2313,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           chapter_id?: string | null;
+          chapter_read_at?: string | null;
           course_id: string;
           finished_at?: string | null;
           id?: string;
@@ -2319,6 +2327,7 @@ export type Database = {
         };
         Update: {
           chapter_id?: string | null;
+          chapter_read_at?: string | null;
           course_id?: string;
           finished_at?: string | null;
           id?: string;

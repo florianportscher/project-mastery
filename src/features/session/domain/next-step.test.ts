@@ -3,6 +3,7 @@ import type { KcState } from "@/features/plan";
 import {
   nextStep,
   type CourseFacts,
+  type Need,
   type SessionFacts,
   type TaskFact,
 } from "./next-step";
@@ -30,6 +31,7 @@ function course(fields: Partial<CourseFacts> = {}): CourseFacts {
     })),
     states: new Map(),
     chapterOf: new Map(),
+    readOn: new Map(),
     judgedToday: new Set(),
     ...fields,
   };
@@ -38,13 +40,17 @@ function course(fields: Partial<CourseFacts> = {}): CourseFacts {
 function facts(fields: Partial<SessionFacts> = {}): SessionFacts {
   return {
     today: TODAY,
-    session: { startedOn: TODAY, finished: false, selfRating: null },
+    session: {
+      startedOn: TODAY,
+      finished: false,
+      selfRating: null,
+      chapterRead: false,
+    },
     quick: [],
     chapter: null,
     tasks: [],
     course: course(),
-    readChapter: false,
-    preparation: "idle",
+    preparation: { status: "idle", need: null },
     ...fields,
   };
 }
@@ -99,7 +105,7 @@ describe("nextStep", () => {
     const reading = nextStep(facts({ quick: [quick("q", true)], chapter }));
     expect(reading.step).toEqual({ kind: "chapter", chapterId: "ch" });
     expect(reading.needs).toEqual([
-      { kind: "tasks", groups: [["A"], ["B"], ["C"]], earlier: false },
+      { kind: "tasks", groups: [["A", "B"], ["C"]], earlier: false },
     ]);
   });
 
@@ -154,7 +160,12 @@ describe("nextStep", () => {
       })),
     });
     const later = facts({
-      session: { startedOn: "2026-12-12", finished: false, selfRating: null },
+      session: {
+        startedOn: "2026-12-12",
+        finished: false,
+        selfRating: null,
+        chapterRead: false,
+      },
       quick: [quick("q", false)],
       course: due,
     });
@@ -190,7 +201,12 @@ describe("nextStep", () => {
     });
     const tomorrow = nextStep(
       facts({
-        session: { startedOn: "2026-12-12", finished: false, selfRating: null },
+        session: {
+          startedOn: "2026-12-12",
+          finished: false,
+          selfRating: null,
+          chapterRead: false,
+        },
         course: base,
         tasks: [task({ id: "e", earlier: true, kcIds: ["A"] })],
       }),
@@ -210,7 +226,12 @@ describe("nextStep", () => {
 
   test("“I can do this” gets a task instead of a chapter; right moves on, wrong brings the chapter", () => {
     const rated = facts({
-      session: { startedOn: TODAY, finished: false, selfRating: "can_do" },
+      session: {
+        startedOn: TODAY,
+        finished: false,
+        selfRating: "can_do",
+        chapterRead: false,
+      },
       quick: [quick("q", true)],
     });
     expect(nextStep(rated).needs).toEqual([
@@ -273,8 +294,113 @@ describe("nextStep", () => {
       taskId: "own",
       passage: null,
     });
-    expect(nextStep(facts({ preparation: "failed" })).step).toEqual({
-      kind: "failed",
+    const failed = (need: Need | null) =>
+      facts({ preparation: { status: "failed", need } });
+    expect(nextStep(failed(null)).step).toEqual({ kind: "failed" });
+    expect(
+      nextStep(failed({ kind: "quick", next: [], basics: [] })).step,
+    ).toEqual({ kind: "failed" });
+  });
+
+  test("a failure for another need is not the step", () => {
+    const reading = facts({
+      quick: [quick("q", true)],
+      chapter,
+      preparation: {
+        status: "failed",
+        need: { kind: "tasks", groups: [["A"]], earlier: true },
+      },
     });
+    const read = { ...reading.session, chapterRead: true };
+    expect(nextStep({ ...reading, session: read }).step).toEqual({
+      kind: "preparing",
+      what: "tasks",
+    });
+    const own = facts({
+      tasks: [task({ id: "own", kind: "own", ready: false })],
+      preparation: { status: "failed", need: { kind: "own", taskId: "other" } },
+    });
+    expect(nextStep(own).step).toEqual({ kind: "preparing", what: "tasks" });
+  });
+
+  test("Continue after reading goes to the tasks, not the chapter", () => {
+    const read = facts({
+      quick: [quick("q", true)],
+      chapter,
+      tasks: [task({ id: "t1", kcIds: ["A", "B"] })],
+      session: {
+        startedOn: TODAY,
+        finished: false,
+        selfRating: null,
+        chapterRead: true,
+      },
+    });
+    expect(nextStep(read).step).toEqual({
+      kind: "task",
+      taskId: "t1",
+      passage: null,
+    });
+  });
+
+  test("six KCs in unrelated Topics get four tasks of one; two stay untested", () => {
+    const ids = ["A", "B", "C", "D", "E", "F"];
+    const six = course({
+      kcs: ids.map((id) => ({
+        id,
+        name: id,
+        materialIds: [],
+        topicIds: [id],
+      })),
+      entries: ids.map((kcId) => ({ kcId, priority: 1, learned: false })),
+    });
+    const next = nextStep(
+      facts({
+        quick: [quick("q", true)],
+        chapter: { id: "ch", kcIds: ids },
+        course: six,
+      }),
+    );
+    expect(next.needs).toEqual([
+      { kind: "tasks", groups: [["A"], ["B"], ["C"], ["D"]], earlier: false },
+    ]);
+  });
+
+  test("a KC with only an open verdict comes back the day after its chapter was read", () => {
+    const open = course({
+      chapterOf: new Map([["A", "old"]]),
+      readOn: new Map([["A", "2026-12-12"]]),
+      entries: course().entries.map((e) => ({ ...e, learned: true })),
+    });
+    expect(nextStep(facts({ course: open })).needs).toEqual([
+      { kind: "tasks", groups: [["A"]], earlier: true },
+    ]);
+    const sameDay = { ...open, readOn: new Map([["A", TODAY]]) };
+    expect(nextStep(facts({ course: sameDay })).needs).toEqual([]);
+  });
+
+  test("help on a KC brings one short question first, Alone or New", () => {
+    const helped = (level: KcState["level"]): KcState => ({
+      level,
+      due: level === "alone" ? "2026-12-20" : null,
+      followUp: "short",
+      wrongInARow: 0,
+      untestable: false,
+    });
+    const due = course({
+      states: new Map([
+        ["A", alone("2026-12-13")],
+        ["B", helped("alone")],
+        ["C", helped("with_help")],
+      ]),
+      entries: course().entries.map((e) => ({ ...e, learned: true })),
+    });
+    expect(nextStep(facts({ course: due })).needs).toEqual([
+      {
+        kind: "tasks",
+        groups: [["B"], ["C"], ["A"]],
+        earlier: true,
+        short: ["B", "C"],
+      },
+    ]);
   });
 });

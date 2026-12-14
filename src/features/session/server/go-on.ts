@@ -19,7 +19,8 @@ export type SessionStep = { sessionId: string; step: Step };
  * The next step of the Course's open session on the Student's local day
  * `today`; null when none is open. It starts preparing what the next steps
  * lack, and at the end finishes the session: see `finishSession`.
- * `readChapter`: the Student pressed on from the chapter to its tasks.
+ * `readChapter`: the Student pressed on from the chapter to its tasks,
+ * which the session stores.
  */
 export async function goOn(
   supabase: Supabase,
@@ -27,23 +28,35 @@ export async function goOn(
   today: string,
   { readChapter = false, retry = false } = {},
 ): Promise<SessionStep | null> {
-  const session = await loadOpenSessionRow(supabase, courseId);
-  if (!session) return null;
-  const facts = await loadSessionFacts(supabase, session, today, readChapter);
+  const open = await loadOpenSessionRow(supabase, courseId);
+  if (!open) return null;
+  const session =
+    readChapter && open.chapter_id && !open.chapter_read_at
+      ? await markChapterRead(supabase, open)
+      : open;
+  const facts = await loadSessionFacts(supabase, session, today);
   const next = nextStep(facts);
   if (next.step.kind === "end") {
     await finishSession(supabase, session, today);
   } else {
-    await preparePending(
-      supabase,
-      courseId,
-      today,
-      next,
-      facts.preparation,
-      retry,
-    );
+    await preparePending(supabase, courseId, today, next, retry);
   }
   return { sessionId: session.id, step: next.step };
+}
+
+/** Stores that the Student pressed on from the session's chapter to its tasks. */
+async function markChapterRead(
+  supabase: Supabase,
+  session: SessionRow,
+): Promise<SessionRow> {
+  const chapterReadAt = new Date().toISOString();
+  const { error } = await supabase
+    .from("sessions")
+    .update({ chapter_read_at: chapterReadAt })
+    .eq("id", session.id)
+    .is("chapter_read_at", null);
+  if (error) failed("Storing that the chapter was read", error);
+  return { ...session, chapter_read_at: chapterReadAt };
 }
 
 /**
@@ -74,7 +87,6 @@ async function finishSession(
     session.course_id,
     tomorrow,
     nextStep(facts),
-    facts.preparation,
     true,
   );
 }

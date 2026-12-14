@@ -29,6 +29,7 @@ import { mathRunner } from "@/features/tasks/server/math-runner";
 import { resolveAnswers } from "@/features/tasks/server/program-answers";
 import {
   earlierTasks,
+  helpedSpot,
   pagesText,
 } from "@/features/tasks/workflows/prepare-input";
 import {
@@ -58,6 +59,8 @@ export type PrepareRequest = {
   groups: string[][];
   /** The groups come from earlier days. */
   earlier?: boolean;
+  /** KCs whose group of one is a short question on the spot that needed help. */
+  short?: string[];
   /** An own task of the session, stored as sent, whose steps are still missing. */
   ownTaskId?: string;
 };
@@ -65,11 +68,14 @@ export type PrepareRequest = {
 /** The Student's own exercise, stored with its statement. */
 type OwnChoice = { kind: "own"; taskId: string; statement: string };
 
+/** One short question on the spot where a KC needed help last time. */
+type ShortChoice = { kind: "short"; about: string };
+
 /** One task to prepare. */
 export type Job = {
   /** The KCs the task tests: the group's, or all of the Exercise's. */
   kcIds: string[];
-  choice: TaskChoice | OwnChoice;
+  choice: TaskChoice | OwnChoice | ShortChoice;
   /** Why the last draft was not used; null on the first try. */
   retry: string | null;
   /** The last round: drafted without a program and without final answers. */
@@ -180,7 +186,25 @@ export async function chooseJobs(
   const usedIds = new Set(used.data.flatMap((row) => row.exercise_id ?? []));
   const taughtIds = new Set(taught.data.map((row) => row.kc_id));
   const exercise = new Map(sources.exercises.map((e) => [e.id, e]));
-  return groups.map((kcIds) => {
+  const spots = new Map(
+    await Promise.all(
+      groups
+        .filter((g) => g.length === 1 && request.short?.includes(g[0]!))
+        .map(
+          async ([kcId]) =>
+            [kcId!, await helpedSpot(supabase, courseId, kcId!)] as const,
+        ),
+    ),
+  );
+  return groups.map((kcIds): Job => {
+    const about = spots.get(kcIds[0]!);
+    if (kcIds.length === 1 && about)
+      return {
+        kcIds,
+        choice: { kind: "short", about },
+        retry: null,
+        earlier: true,
+      };
     const choice = chooseTask({
       kcIds,
       exercises: sources.exercises,
@@ -202,6 +226,25 @@ export async function chooseJobs(
   });
 }
 chooseJobs.maxRetries = RATE_LIMITED_STEP_RETRIES;
+
+/**
+ * Stores how far the session's preparation is with its tasks: drafting
+ * them, or checking them with `solve`.
+ */
+export async function markStage(
+  sessionId: string,
+  stage: "writing" | "checking",
+): Promise<void> {
+  "use step";
+  const supabase = createAdminClient();
+  const session = await loadSession(supabase, sessionId);
+  const { error } = await supabase
+    .from("session_preparations")
+    .update({ stage })
+    .eq("course_id", session.course_id)
+    .eq("status", "preparing");
+  if (error) failed("Storing the preparation's stage", error);
+}
 
 /**
  * Drafts every job with one `tasks` call and computes each draft's numbers
@@ -244,6 +287,9 @@ export async function draftTasks(
     };
     if (job.choice.kind === "own") {
       return { ...base, kind: "own", statement: job.choice.statement };
+    }
+    if (job.choice.kind === "short") {
+      return { ...base, kind: "short", about: job.choice.about };
     }
     if (job.choice.kind === "exercise") {
       const printed = exercise.get(job.choice.exerciseId)!;
@@ -330,7 +376,7 @@ async function toDraft(
     ? "own"
     : printed
       ? "exercise"
-      : task.short
+      : job.choice.kind === "short" || task.short
         ? "short"
         : "new";
   const exerciseId =

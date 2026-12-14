@@ -119,6 +119,25 @@ export function kcStates(
   return states;
 }
 
+/**
+ * The KCs a chapter taught that no task really tested yet: no verdict other
+ * than open. Each is due the day after its chapter was read. `readOn`: the
+ * day each KC's chapter was read.
+ */
+export function untestedDue(
+  states: ReadonlyMap<string, KcState>,
+  readOn: ReadonlyMap<string, string>,
+): Map<string, string> {
+  const due = new Map<string, string>();
+  for (const [kcId, day] of readOn) {
+    const state = stateOf(states, kcId);
+    const tested =
+      state.level !== "new" || state.followUp !== null || state.untestable;
+    if (!tested) due.set(kcId, addDays(day, 1));
+  }
+  return due;
+}
+
 /** A KC's state, New when it has no results. */
 export function stateOf(
   states: ReadonlyMap<string, KcState>,

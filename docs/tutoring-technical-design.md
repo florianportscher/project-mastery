@@ -124,14 +124,14 @@ Anki asks for every card alone and in the same words each time. Here, what is Al
 
 One session has one chapter:
 
-| The Student                                                      | Meanwhile in the background                                                           |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| **1.** answers one or two quick questions about what comes next  |                                                                                       |
-| **2.** solves up to five tasks from earlier days                 | The chapter is written and checked                                                    |
-| **3.** reads the chapter                                         | Its tasks are prepared                                                                |
-| **4.** adds the new ideas to their graph, if they like           |                                                                                       |
-| **5.** solves the chapter's tasks                                |                                                                                       |
-| **6.** sees what they can do alone now, and what comes back when | The next session is prepared: its quick questions and the tasks for what is due first |
+| The Student                                                             | Meanwhile in the background                                                           |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| **1.** answers one or two quick questions about what comes next         |                                                                                       |
+| **2.** solves up to five tasks from earlier days, short questions first | The chapter is written and checked                                                    |
+| **3.** reads the chapter                                                | Its tasks are prepared                                                                |
+| **4.** adds the new ideas to their graph, if they like                  |                                                                                       |
+| **5.** solves the chapter's tasks                                       |                                                                                       |
+| **6.** sees what they can do alone now, and what comes back when        | The next session is prepared: its quick questions and the tasks for what is due first |
 
 **A quick question** is a short multiple-choice question that finds out what the Student already knows about the next KCs and what they build on. For example: "A matrix turns the arrow (1, 0) into (3, 0). What is the eigenvalue?"
 
@@ -143,9 +143,11 @@ One session has one chapter:
 
 The quick questions come first because the chapter depends on them. In the first session there are no earlier tasks, so the chapter follows directly and appears while it is being written.
 
+- **Reading counts.** Going on from the chapter to its tasks is stored: Continue then opens the next task, not the chapter.
 - **Stopping.** The Student can stop at any time. The session stays open and goes on at the same place. If that is on a later day, the tasks due by then come first. Whoever wants more starts the next session right away.
 - **Already knowing the next KCs.** The Student gets a task instead of a chapter, and the session moves on to the KCs after them, with new quick questions. It goes on like this until some KCs need a chapter or the Student stops.
 - **Arriving with something of their own.** The Student types a question on the plan page: the reply comes from the Materials and offers a chapter about it. A photo of an exercise becomes a task.
+- **Preparing ahead.** What a later step needs is prepared while the Student is busy. If that fails, it is tried again when they get there; only a failure of what they wait for offers Try again.
 
 ## 1. Read
 
@@ -227,6 +229,8 @@ It uses React Flow, which the app already has for the map. A large graph needs a
 1. **A real Exercise** that the Student hasn't solved here and whose KCs were all taught. Exercise sheets and old exams count the same. If several fit, the one with the most due KCs wins, then the one with the highest Priority.
 2. **A new task by the AI,** if there is none, with a real Exercise as its model.
 
+A chapter's tasks are at most four, each for one KC or two that belong together (a shared Exercise, Topic or Prerequisite). A KC that fits in none, or that no task really tested, comes back with the tasks from earlier days from the day after its chapter was read. What needed help comes back as one short question about exactly that spot: the mistake, or the step that was hinted.
+
 Materials that the Brief excludes and old exams that it keeps unseen are never used. For what has to be known by heart, a task is a handful of short questions. If a KC can't be tested in writing at all, the app says so and leaves it out.
 
 ### What a task holds
@@ -284,15 +288,15 @@ erDiagram
   KC ||--o{ RESULT : "known from"
 ```
 
-| Table       | Holds                                                                                                                                                                      |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sessions`  | Its chapter if it has one, the day it started, whether it is finished, and the Student's rating from 1 to 5 if they gave one. Where the Student stands in it is calculated |
-| `chapters`  | Its KCs, the text, the text before the last change, the last question with its reply, and how far it is                                                                    |
-| `graphs`    | One for each Course: boxes, groups, arrows and the last comparison                                                                                                         |
-| `tasks`     | The statement or the Exercise it uses, the steps and the final result. A quick question is a row here too, with its choices                                                |
-| `answers`   | The text, or what the AI read from the photo, the help used and the feedback                                                                                               |
-| `results`   | KC, verdict, day, and what went wrong in one line. Only added to                                                                                                           |
-| `exam_runs` | A Mock exam: which old exam, how many minutes, when it started and was handed in                                                                                           |
+| Table       | Holds                                                                                                                                                                                           |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sessions`  | Its chapter if it has one and when it was read, the day it started, whether it is finished, and the Student's rating from 1 to 5 if they gave one. Where the Student stands in it is calculated |
+| `chapters`  | Its KCs, the text, the text before the last change, the last question with its reply, and how far it is                                                                                         |
+| `graphs`    | One for each Course: boxes, groups, arrows and the last comparison                                                                                                                              |
+| `tasks`     | The statement or the Exercise it uses, the steps and the final result. A quick question is a row here too, with its choices                                                                     |
+| `answers`   | The text, or what the AI read from the photo, the help used and the feedback                                                                                                                    |
+| `results`   | KC, verdict, day, and what went wrong in one line. Only added to                                                                                                                                |
+| `exam_runs` | A Mock exam: which old exam, how many minutes, when it started and was handed in                                                                                                                |
 
 New fields: the bounds of pictures in what the parse stores, and similarity and the share for the goal in `briefs`.
 

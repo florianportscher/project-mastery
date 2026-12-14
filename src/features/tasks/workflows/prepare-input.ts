@@ -41,3 +41,40 @@ export function pagesText(sources: CourseSources): string {
     )
     .join("\n\n");
 }
+
+/**
+ * The spot where a KC needed help last time: the mistake of its last With
+ * help verdict, else what its steps of that task had to show. Null when
+ * none is found.
+ */
+export async function helpedSpot(
+  supabase: AdminSupabase,
+  courseId: string,
+  kcId: string,
+): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("results")
+    .select("mistake, answers(tasks(steps))")
+    .eq("course_id", courseId)
+    .eq("kc_id", kcId)
+    .eq("verdict", "with_help")
+    .eq("disputed", false)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) failed("Loading where the KC needed help", error);
+  if (!data) return null;
+  if (data.mistake?.trim()) return data.mistake.trim();
+  const steps = data.answers?.tasks?.steps;
+  const shows = (Array.isArray(steps) ? steps : []).flatMap((step) =>
+    step &&
+    typeof step === "object" &&
+    "kcId" in step &&
+    step.kcId === kcId &&
+    "shows" in step &&
+    typeof step.shows === "string"
+      ? [step.shows]
+      : [],
+  );
+  return shows.join(" ") || null;
+}

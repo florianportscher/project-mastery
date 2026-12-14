@@ -3,6 +3,8 @@ import { buildPlan, type Verdict } from "@/features/plan";
 import { loadKcStates, loadPlanInput } from "@/features/plan/server";
 import type {
   CourseFacts,
+  Need,
+  Preparation,
   SessionFacts,
   TaskFact,
 } from "@/features/session/domain/next-step";
@@ -18,10 +20,11 @@ export type SessionRow = {
   started_on: string;
   finished_at: string | null;
   self_rating: string | null;
+  chapter_read_at: string | null;
 };
 
 const SESSION_COLUMNS =
-  "id, owner, course_id, chapter_id, started_on, finished_at, self_rating";
+  "id, owner, course_id, chapter_id, started_on, finished_at, self_rating, chapter_read_at";
 
 /** The Course's open session; null when none is open. */
 export async function loadOpenSessionRow(
@@ -49,7 +52,7 @@ async function loadCourseFacts(
   today: string,
 ): Promise<CourseFacts> {
   const { input, examDate } = await loadPlanInput(supabase, courseId);
-  const [states, taught, judged] = await Promise.all([
+  const [states, taught, judged, read] = await Promise.all([
     loadKcStates(supabase, courseId, examDate),
     supabase
       .from("chapter_kcs")
@@ -61,9 +64,27 @@ async function loadCourseFacts(
       .eq("course_id", courseId)
       .eq("day", today)
       .eq("disputed", false),
+    supabase
+      .from("sessions")
+      .select("chapter_id, started_on")
+      .eq("course_id", courseId)
+      .not("chapter_read_at", "is", null),
   ]);
   if (taught.error) failed("Loading the taught KCs", taught.error);
   if (judged.error) failed("Loading today's verdicts", judged.error);
+  if (read.error) failed("Loading the read chapters", read.error);
+  // A chapter counts as read on its session's day.
+  const readDay = new Map(
+    read.data.flatMap((row) =>
+      row.chapter_id ? [[row.chapter_id, row.started_on] as const] : [],
+    ),
+  );
+  const readOn = new Map<string, string>();
+  for (const row of taught.data) {
+    const day = readDay.get(row.chapter_id);
+    const earlier = readOn.get(row.kc_id);
+    if (day && (!earlier || day < earlier)) readOn.set(row.kc_id, day);
+  }
   const learned = new Set(
     [...states]
       .filter(([, s]) => s.level === "alone" || s.level === "kept")
@@ -80,6 +101,7 @@ async function loadCourseFacts(
     })),
     states,
     chapterOf: new Map(taught.data.map((row) => [row.kc_id, row.chapter_id])),
+    readOn,
     judgedToday: new Set(judged.data.map((row) => row.kc_id)),
   };
 }
@@ -88,26 +110,28 @@ async function loadCourseFacts(
 async function loadPreparation(
   supabase: Supabase,
   courseId: string,
-): Promise<SessionFacts["preparation"]> {
+): Promise<Preparation> {
   const { data, error } = await supabase
     .from("session_preparations")
-    .select("status")
+    .select("status, need")
     .eq("course_id", courseId)
     .maybeSingle();
   if (error) failed("Loading the preparation", error);
-  if (data?.status === "preparing") return "preparing";
-  return data?.status === "failed" ? "failed" : "idle";
+  const status =
+    data?.status === "preparing" || data?.status === "failed"
+      ? data.status
+      : "idle";
+  // Written by the workflow from a `Need`.
+  return { status, need: (data?.need as Need | null) ?? null };
 }
 
 /**
- * Everything the next step of a session is calculated from. `readChapter`:
- * the Student pressed on from the chapter to its tasks.
+ * Everything the next step of a session is calculated from.
  */
 export async function loadSessionFacts(
   supabase: Supabase,
   session: SessionRow,
   today: string,
-  readChapter = false,
 ): Promise<SessionFacts> {
   const [quick, tasks, chapter, course, preparation] = await Promise.all([
     supabase
@@ -144,6 +168,7 @@ export async function loadSessionFacts(
       startedOn: session.started_on,
       finished: session.finished_at !== null,
       selfRating: session.self_rating as SessionFacts["session"]["selfRating"],
+      chapterRead: session.chapter_read_at !== null,
     },
     quick: quick.data.map((task) => {
       const answer = task.answers[0];
@@ -183,7 +208,6 @@ export async function loadSessionFacts(
       };
     }),
     course,
-    readChapter,
     preparation,
   };
 }
