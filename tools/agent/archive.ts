@@ -458,6 +458,7 @@ export function writeManifest(
   message: string,
   env: Env,
 ): void {
+  if (!CASE_ID.test(caseId)) throw new AgentError(`Not a case id: ${caseId}`);
   const dir = real(casesDir(env));
   const relative = path.join("cases", caseId, "manifest.json");
   writeFileSync(

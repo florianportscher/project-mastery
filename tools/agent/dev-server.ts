@@ -9,6 +9,7 @@ import {
   DEFAULT_PORT,
   ROOT,
   readState,
+  safePort,
   writeState,
 } from "./config";
 import { readFrom } from "./fs";
@@ -24,7 +25,7 @@ const STANDALONE_SERVER = path.join(STANDALONE_BUILD, "standalone");
 /** Whether something on the port answers HTTP, whatever it says. */
 async function answers(port: number) {
   try {
-    await fetch(`http://localhost:${port}/login`, {
+    await fetch(`http://localhost:${safePort(port)}/login`, {
       redirect: "manual",
       signal: AbortSignal.timeout(3000),
     });

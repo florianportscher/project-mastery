@@ -1,4 +1,4 @@
-import { AgentError } from "./config";
+import { AgentError, safePort } from "./config";
 
 /**
  * Calls a tool of the dev server's built-in MCP endpoint (`/_next/mcp`), which
@@ -9,7 +9,7 @@ export async function callNextTool<T>(
   name: string,
   { timeoutMs = 10_000 } = {},
 ): Promise<T> {
-  const response = await fetch(`http://localhost:${port}/_next/mcp`, {
+  const response = await fetch(`http://localhost:${safePort(port)}/_next/mcp`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
