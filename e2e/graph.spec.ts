@@ -52,7 +52,8 @@ test("a Student builds a small graph, compares it and finds it after a reload", 
 
   await page.getByRole("button", { name: "Add Vectors to the graph" }).click();
   await page.getByRole("button", { name: "Add Matrices to the graph" }).click();
-  await page.getByLabel("Draw an arrow to").selectOption({ label: "Vectors" });
+  await page.getByLabel("Draw an arrow to").click();
+  await page.getByRole("option", { name: "Vectors" }).click();
   await page.getByLabel("What does this arrow mean?").fill("builds on");
   await expect(compare).toBeEnabled();
   await compare.click();
@@ -69,6 +70,8 @@ test("a Student builds a small graph, compares it and finds it after a reload", 
 
   await page.setViewportSize({ width: 390, height: 800 });
   await expect(page.getByText("can only be viewed")).toBeVisible();
+  const canvas = await page.getByLabel("Graph", { exact: true }).boundingBox();
+  expect(canvas!.height).toBeGreaterThanOrEqual(400);
   await expect(page.getByRole("button", { name: "Compare" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "New ideas" })).toHaveCount(0);
 });

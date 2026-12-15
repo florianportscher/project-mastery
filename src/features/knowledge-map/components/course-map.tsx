@@ -3,7 +3,7 @@
 import { WaypointsIcon } from "lucide-react";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
-import { PageHeader } from "@/components/page-header";
+import { PageFrame } from "@/components/page-frame";
 import { Button } from "@/components/ui/button";
 import type {
   KnowledgeMapView,
@@ -60,18 +60,15 @@ export function CourseMap({
   );
 
   return (
-    <div className="flex min-h-0 w-full flex-1 flex-col gap-6 px-4 pt-8 pb-4 sm:px-6">
-      <div className="flex flex-col gap-3">
-        <PageHeader title={courseName} />
-        {!showsBuildPanel && (
-          <MapNotice
-            courseId={map.courseId}
-            build={map.build}
-            needsUpdate={map.needsUpdate}
-            canBuild={map.canBuild}
-          />
-        )}
-      </div>
+    <PageFrame variant="canvas" title={courseName}>
+      {!showsBuildPanel && (
+        <MapNotice
+          courseId={map.courseId}
+          build={map.build}
+          needsUpdate={map.needsUpdate}
+          canBuild={map.canBuild}
+        />
+      )}
 
       {showsBuildPanel && map.build ? (
         <div className="flex min-h-0 flex-1">
@@ -90,7 +87,7 @@ export function CourseMap({
           />
         </div>
       ) : kcs.length === 0 ? (
-        <div className="max-w-3xl">
+        <div className="max-w-2xl">
           <EmptyState
             icon={<WaypointsIcon />}
             title="No map yet"
@@ -107,7 +104,7 @@ export function CourseMap({
           />
         </div>
       ) : topics.length === 0 ? (
-        <div className="max-w-3xl">
+        <div className="max-w-2xl">
           <EmptyState
             icon={<WaypointsIcon />}
             title="Update map to finish your Topics"
@@ -120,6 +117,6 @@ export function CourseMap({
           <CourseMapGraph map={map} topics={topics} />
         </div>
       )}
-    </div>
+    </PageFrame>
   );
 }

@@ -20,7 +20,12 @@ const scrollsSideways = (page: Page) =>
 
 test("the pages fit a phone", async ({ page, student, course }) => {
   await seedKc(student.id, course.id);
-  const pages = [`/courses/${course.id}`];
+  const pages = [
+    `/courses/${course.id}`,
+    `/courses/${course.id}/summary`,
+    `/courses/${course.id}/graph`,
+    `/courses/${course.id}/map`,
+  ];
   for (const path of pages) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

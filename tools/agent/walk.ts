@@ -213,6 +213,8 @@ async function shoot(dir: string, name: string) {
     await browser(["set", "viewport", String(size.width), String(size.height)]);
     for (const theme of THEMES) {
       await browser(["set", "media", theme]);
+      // A page laid out at another size is not what a Student at this size sees.
+      await browser(["reload"]);
       await browser(["wait", "300"]);
       await browser(["eval", UNCLIP]);
       await browser([

@@ -1,9 +1,10 @@
 import { BookOpenIcon } from "lucide-react";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
-import { PageHeader } from "@/components/page-header";
+import { PageFrame } from "@/components/page-frame";
 import { Button } from "@/components/ui/button";
 import { ChapterText } from "@/features/chapters/components/chapter-text";
+import { MissingChapters } from "@/features/chapters/components/missing-chapters";
 import type { SummaryView } from "@/features/chapters/server/queries";
 
 /**
@@ -20,8 +21,7 @@ export function SummaryPage({
   const { chapters, missing } = summary;
   if (chapters.length === 0) {
     return (
-      <div className="flex flex-col gap-6">
-        <PageHeader title="Summary" />
+      <PageFrame title="Summary">
         <EmptyState
           icon={<BookOpenIcon className="size-6" />}
           title="No chapter yet"
@@ -32,17 +32,12 @@ export function SummaryPage({
             </Button>
           }
         />
-      </div>
+      </PageFrame>
     );
   }
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6">
-      <PageHeader title="Summary" />
-      {missing.length > 0 && (
-        <p className="text-sm text-muted-foreground">
-          No chapter yet about: {missing.join(", ")}
-        </p>
-      )}
+    <PageFrame title="Summary">
+      {missing.length > 0 && <MissingChapters missing={missing} />}
       <nav aria-label="Table of contents">
         <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm">
           {chapters.map((chapter) => (
@@ -67,6 +62,6 @@ export function SummaryPage({
           />
         </article>
       ))}
-    </div>
+    </PageFrame>
   );
 }

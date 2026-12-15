@@ -23,6 +23,9 @@ afterEach(() => {
 });
 
 beforeAll(() => {
+  // What the Select needs of a browser.
+  Element.prototype.hasPointerCapture = () => false;
+  Element.prototype.scrollIntoView = () => {};
   globalThis.ResizeObserver = class {
     observe() {}
     unobserve() {}
@@ -54,6 +57,14 @@ const page: GraphPage = {
   canCompare: false,
 };
 
+/** Opens a Select by its label and picks an option, by keyboard. */
+function choose(label: string, option: string) {
+  fireEvent.keyDown(screen.getByLabelText(label), { key: "Enter" });
+  fireEvent.keyDown(screen.getByRole("option", { name: option }), {
+    key: "Enter",
+  });
+}
+
 test("a loose box joins a group, an arrow gets its text and is deleted, all saved", async () => {
   save.mockImplementation(({ version }: { version: number }) =>
     Promise.resolve({
@@ -67,15 +78,11 @@ test("a loose box joins a group, an arrow gets its text and is deleted, all save
   );
   render(<GraphEditor courseId="c1" page={page} />);
 
-  fireEvent.change(screen.getByLabelText("Add Null hypothesis to a group"), {
-    target: { value: "g1" },
-  });
+  choose("Add Null hypothesis to a group", "Tests");
   fireEvent.click(
     screen.getByRole("button", { name: "Add p-value to the graph" }),
   );
-  fireEvent.change(screen.getByLabelText("Draw an arrow to"), {
-    target: { value: "a" },
-  });
+  choose("Draw an arrow to", "Null hypothesis");
   fireEvent.change(screen.getByLabelText("What does this arrow mean?"), {
     target: { value: "is rejected by" },
   });
