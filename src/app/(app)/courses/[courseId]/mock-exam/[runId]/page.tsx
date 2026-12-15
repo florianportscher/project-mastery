@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { PageFrame } from "@/components/page-frame";
 import { planPath } from "@/features/plan";
 import { MockExamRun } from "@/features/tasks";
 import { getMockExamRunPage } from "@/features/tasks/server";
@@ -15,12 +16,12 @@ export default async function MockExamRunRoute({
   const run = await getMockExamRunPage(courseId, runId);
   if (!run) notFound();
   return (
-    <div className="min-w-0 flex-1 overflow-y-auto">
+    <PageFrame title={`Mock exam: ${run.examName}`}>
       <MockExamRun
         courseId={courseId}
         planHref={planPath(courseId)}
         run={run}
       />
-    </div>
+    </PageFrame>
   );
 }

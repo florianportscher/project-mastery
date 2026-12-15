@@ -4,6 +4,7 @@ import { BookOpenIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { EmptyState } from "@/components/empty-state";
+import { PageFrame } from "@/components/page-frame";
 import { PageHeader } from "@/components/page-header";
 import { RowActionsMenu } from "@/components/row-actions-menu";
 import { Button } from "@/components/ui/button";
@@ -41,7 +42,7 @@ export function CourseList({
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-4 py-8 sm:px-6">
+    <PageFrame variant="wide" className="gap-8">
       <PageHeader
         title="Courses"
         description="Each course keeps the materials for one exam."
@@ -79,7 +80,7 @@ export function CourseList({
         placeholder={COURSE_NAME_PLACEHOLDER}
         onSave={(name) => createCourse({ name })}
       />
-    </div>
+    </PageFrame>
   );
 }
 
@@ -109,7 +110,7 @@ function CourseListEntry({
         {/* The link covers the card; the menu sits above it. */}
         <Link
           href={coursePath(course.id)}
-          className="truncate font-medium outline-none after:absolute after:inset-0 after:rounded-xl"
+          className="font-medium break-words outline-none after:absolute after:inset-0 after:rounded-xl"
         >
           {course.name}
         </Link>

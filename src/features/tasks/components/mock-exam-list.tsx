@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
 import { mockExamRunPath } from "@/features/tasks/domain/exam-paths";
 import { prepareExam } from "@/features/tasks/server/actions";
 import type { getMockExamList } from "@/features/tasks/server/exam-page";
@@ -34,13 +36,13 @@ export function MockExamList({
 
   if (exams.length === 0)
     return (
-      <Page>
+      <>
         <p className="text-sm text-muted-foreground">
           A Mock exam needs an old exam. Add one in Materials and say in the
           Brief that it is an old exam.
         </p>
         <PastResults courseId={courseId} results={results} />
-      </Page>
+      </>
     );
 
   const prepare = () =>
@@ -60,7 +62,7 @@ export function MockExamList({
     });
 
   return (
-    <Page>
+    <>
       {open && (
         <p className="rounded-md border bg-muted/40 p-3 text-sm">
           {running
@@ -77,29 +79,30 @@ export function MockExamList({
       )}
       <fieldset className="flex flex-col gap-2" disabled={running || pending}>
         <legend className="mb-1 text-sm font-semibold">Old exams</legend>
-        {exams.map((exam) => (
-          <label
-            key={exam.id}
-            className="flex cursor-pointer items-start gap-3 rounded-md border p-3 text-sm has-checked:border-primary"
-          >
-            <input
-              type="radio"
-              name="exam"
-              className="mt-1"
-              checked={chosen === exam.id}
-              onChange={() => setChosen(exam.id)}
-            />
-            <span className="flex flex-col">
-              <span className="font-medium">{exam.name}</span>
-              <span className="text-muted-foreground">
-                {exam.unseen
-                  ? "Kept unseen"
-                  : `${exam.solved} of ${exam.exercises} tasks solved already`}
-                {exam.seen && " · you sat it once"}
+        <RadioGroup
+          aria-label="Old exams"
+          value={chosen ?? ""}
+          onValueChange={setChosen}
+          disabled={running || pending}
+        >
+          {exams.map((exam) => (
+            <Label
+              key={exam.id}
+              className="flex cursor-pointer items-start gap-3 rounded-md border p-3 font-normal has-data-[state=checked]:border-primary"
+            >
+              <RadioGroupItem value={exam.id} className="mt-1" />
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="font-medium break-words">{exam.name}</span>
+                <span className="text-muted-foreground">
+                  {exam.unseen
+                    ? "Kept unseen"
+                    : `${exam.solved} of ${exam.exercises} tasks solved already`}
+                  {exam.seen && " · you sat it once"}
+                </span>
               </span>
-            </span>
-          </label>
-        ))}
+            </Label>
+          ))}
+        </RadioGroup>
         <label className="mt-2 flex items-center gap-2 text-sm">
           Minutes
           <Input
@@ -129,20 +132,7 @@ export function MockExamList({
         </p>
       )}
       <PastResults courseId={courseId} results={results} />
-    </Page>
-  );
-}
-
-function Page({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-6">
-      <h1 className="text-lg font-semibold">Mock exam</h1>
-      <p className="text-sm text-muted-foreground">
-        Sit an old exam on time and without help. The feedback comes after you
-        hand in.
-      </p>
-      {children}
-    </div>
+    </>
   );
 }
 

@@ -1,8 +1,9 @@
 "use client";
 
-import { Loader2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { ErrorState } from "@/components/error-state";
+import { WaitingState } from "@/components/waiting-state";
 import { Button } from "@/components/ui/button";
 import { MockExamResult } from "@/features/tasks/components/mock-exam-result";
 import { MockExamSitting } from "@/features/tasks/components/mock-exam-sitting";
@@ -55,52 +56,41 @@ export function MockExamRun({
     });
 
   const shell = (children: React.ReactNode) => (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6">
-      <h1 className="text-lg font-semibold">Mock exam: {run.examName}</h1>
+    <>
       {children}
       {message && (
         <p role="alert" className="text-sm text-destructive">
           {message}
         </p>
       )}
-    </div>
+    </>
   );
 
   if (run.preparationFailed)
     return shell(
-      <>
-        <p className="text-sm">The Mock exam could not be prepared.</p>
-        <div>
-          <Button
-            disabled={pending}
-            onClick={() =>
-              act(async () => {
-                const result = await prepareExam({
-                  courseId,
-                  examId: run.examId,
-                  minutes: run.minutes,
-                });
-                if (result.ok)
-                  router.replace(
-                    `${mockExamPath(courseId)}/${result.data.runId}`,
-                  );
-                return result;
-              })
-            }
-          >
-            Prepare again
-          </Button>
-        </div>
-      </>,
+      <ErrorState
+        title="The Mock exam could not be prepared"
+        onRetry={() =>
+          act(async () => {
+            const result = await prepareExam({
+              courseId,
+              examId: run.examId,
+              minutes: run.minutes,
+            });
+            if (result.ok)
+              router.replace(`${mockExamPath(courseId)}/${result.data.runId}`);
+            return result;
+          })
+        }
+      />,
     );
 
   if (!run.prepared)
     return shell(
-      <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2Icon className="size-4 animate-spin" />
-        Preparing the Mock exam. It takes a few minutes, and you can leave this
-        page meanwhile.
-      </p>,
+      <WaitingState
+        title="Preparing the Mock exam"
+        description="It takes a few minutes, and you can leave this page meanwhile."
+      />,
     );
 
   if (!run.startedAt)

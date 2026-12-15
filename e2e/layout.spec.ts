@@ -25,6 +25,10 @@ test("the pages fit a phone", async ({ page, student, course }) => {
     `/courses/${course.id}/summary`,
     `/courses/${course.id}/graph`,
     `/courses/${course.id}/map`,
+    `/courses/${course.id}/mock-exam`,
+    `/courses/${course.id}/materials`,
+    `/courses/${course.id}/brief`,
+    "/courses",
   ];
   for (const path of pages) {
     await page.goto(path);

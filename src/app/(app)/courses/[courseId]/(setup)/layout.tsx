@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/page-header";
 import { LinkTabs } from "@/components/link-tabs";
 import { briefPath } from "@/features/brief";
 import { getIntakeDone } from "@/features/brief/server";
@@ -17,8 +18,8 @@ export default async function SetupLayout({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="mx-auto flex w-full max-w-5xl shrink-0 flex-col gap-4 px-4 pt-8 sm:px-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Setup</h1>
+      <div className="mx-auto flex w-full max-w-6xl shrink-0 flex-col gap-4 px-4 pt-6 sm:px-6 sm:pt-8">
+        <PageHeader title="Setup" />
         <LinkTabs
           label="Setup"
           tabs={[

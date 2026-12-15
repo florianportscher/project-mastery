@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { PageFrame } from "@/components/page-frame";
 import { ExamsFoundNotice } from "@/features/brief";
 import { getUnansweredExamCount } from "@/features/brief/server";
 import { MockExamList } from "@/features/tasks";
@@ -17,11 +18,12 @@ export default async function MockExamRoute({
   if (!listing) notFound();
   const unanswered = await getUnansweredExamCount(courseId);
   return (
-    <div className="min-w-0 flex-1 overflow-y-auto">
-      <div className="mx-auto w-full max-w-2xl px-4 pt-6 empty:hidden">
-        <ExamsFoundNotice courseId={courseId} count={unanswered} />
-      </div>
+    <PageFrame
+      title="Mock exam"
+      description="Sit an old exam on time and without help. The feedback comes after you hand in."
+    >
+      <ExamsFoundNotice courseId={courseId} count={unanswered} />
       <MockExamList courseId={courseId} {...listing} />
-    </div>
+    </PageFrame>
   );
 }

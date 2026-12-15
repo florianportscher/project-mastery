@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Markdown } from "@/components/markdown";
+import { WaitingState } from "@/components/waiting-state";
 import { Button } from "@/components/ui/button";
 import { TaskFeedback } from "@/features/tasks/components/task-feedback";
 import { UNSURE_MESSAGE } from "@/features/tasks/domain/feedback-parts";
@@ -44,10 +45,10 @@ export function MockExamResult({
 
   if (!run.gradedAt)
     return (
-      <p role="status" className="text-sm text-muted-foreground">
-        Handed in. The feedback comes in a few minutes, and you can leave this
-        page meanwhile.
-      </p>
+      <WaitingState
+        title="Handed in"
+        description="The feedback comes in a few minutes, and you can leave this page meanwhile."
+      />
     );
 
   const right = run.tasks.filter(
