@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { PageFrame } from "@/components/page-frame";
-import { PageHeader } from "@/components/page-header";
 import { RowActionsMenu } from "@/components/row-actions-menu";
 import { Button } from "@/components/ui/button";
 import { NameDialog } from "@/components/name-dialog";
@@ -42,13 +41,13 @@ export function CourseList({
   );
 
   return (
-    <PageFrame variant="wide" className="gap-8">
-      <PageHeader
-        title="Courses"
-        description="Each course keeps the materials for one exam."
-        actions={courses.length > 0 && newCourseButton}
-      />
-
+    <PageFrame
+      variant="wide"
+      className="gap-8"
+      title="Courses"
+      description="Each course keeps the materials for one exam."
+      actions={courses.length > 0 && newCourseButton}
+    >
       {courses.length === 0 ? (
         <EmptyState
           icon={<BookOpenIcon />}

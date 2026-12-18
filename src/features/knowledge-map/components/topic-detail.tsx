@@ -1,7 +1,7 @@
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { PageHeader } from "@/components/page-header";
+import { PageFrame } from "@/components/page-frame";
 import { topicPath } from "@/features/knowledge-map/domain/map-paths";
 import { restrictMapToTopic } from "@/features/knowledge-map/domain/topic-map";
 import type {
@@ -49,13 +49,13 @@ export function TopicDetail({
     topics.find(({ kcs }) => kcs.some(({ id }) => id === kcId));
 
   return (
-    <div className="flex min-h-0 w-full flex-1 flex-col gap-6 px-4 pt-8 pb-4 sm:px-6">
-      <PageHeader
-        title={topic.name}
-        description={
-          topic.centralQuestion ?? (parent && `Part of ${parent.name}`)
-        }
-      />
+    <PageFrame
+      variant="wide"
+      title={topic.name}
+      description={
+        topic.centralQuestion ?? (parent && `Part of ${parent.name}`)
+      }
+    >
       <div className="flex max-w-3xl flex-col gap-4 text-sm">
         {children.length > 0 && (
           <Section title="Topics inside">
@@ -166,7 +166,7 @@ export function TopicDetail({
           />
         </div>
       )}
-    </div>
+    </PageFrame>
   );
 }
 
