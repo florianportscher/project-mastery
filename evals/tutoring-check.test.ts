@@ -29,6 +29,12 @@ describe("fingerprint", () => {
       fingerprint(file(PROMPT)),
     );
   });
+
+  test("a line break inside a prompt changes it", () => {
+    expect(fingerprint(file(PROMPT.replace("Check it", "Check\nit")))).not.toBe(
+      fingerprint(file(PROMPT)),
+    );
+  });
 });
 
 describe("uncovered", () => {

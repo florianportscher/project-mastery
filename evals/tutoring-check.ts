@@ -50,11 +50,26 @@ const isTest = (path: string) =>
  */
 function printed(path: string, text: string): string {
   const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest);
-  return ts
+  const literals: string[] = [];
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isStringLiteral(node) ||
+      ts.isNoSubstitutionTemplateLiteral(node) ||
+      ts.isTemplateHead(node) ||
+      ts.isTemplateMiddle(node) ||
+      ts.isTemplateTail(node)
+    )
+      literals.push(node.text);
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  const code = ts
     .createPrinter({ removeComments: true })
     .printFile(source)
     .replaceAll(/\s+/g, " ")
     .replaceAll(/,(\s*[)\]}])/g, "$1");
+  // Literal text as written: a prompt's line breaks are what the model reads.
+  return `${code}\n${JSON.stringify(literals)}`;
 }
 
 /** The hash of what the files do, with their paths. */

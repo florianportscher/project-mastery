@@ -8,7 +8,7 @@
         "src/features/plan/server/queries.ts",
         "src/features/plan/server/sources.ts"
       ],
-      "hash": "5ddaadec6c9103a1"
+      "hash": "4ddef973f9226825"
     },
     "own": {
       "sources": [
@@ -16,7 +16,7 @@
         "src/features/chapters/server/own-start.ts",
         "src/features/session/server/own-start.ts"
       ],
-      "hash": "3deedac0530ec86a"
+      "hash": "aac6f6842f0dca40"
     },
     "next": {
       "sources": [
@@ -26,7 +26,7 @@
         "src/features/session/server/queries.ts",
         "src/features/session/server/session-facts.ts"
       ],
-      "hash": "74bb9a932b829663"
+      "hash": "735454607546eb4c"
     },
     "prepare": {
       "sources": [
@@ -35,7 +35,7 @@
         "src/features/session/workflows/prepare-session.ts",
         "src/features/session/workflows/prepare-steps.ts"
       ],
-      "hash": "d04bd16d0a26698b"
+      "hash": "4ff9d055ff1148c7"
     },
     "quick": {
       "sources": [
@@ -44,7 +44,7 @@
         "src/features/tasks/domain/task-limits.ts",
         "src/features/tasks/server/quick-questions.ts"
       ],
-      "hash": "f565b23dc91b2916"
+      "hash": "b4978c925822e5da"
     },
     "chapter": {
       "sources": [
@@ -61,7 +61,7 @@
         "src/features/chapters/workflows/chapter-steps.ts",
         "src/features/chapters/workflows/write-chapter.ts"
       ],
-      "hash": "b676e938d9232301"
+      "hash": "973a58da6418eaf9"
     },
     "ask": {
       "sources": [
@@ -75,7 +75,7 @@
         "src/features/tasks/domain/task-limits.ts",
         "src/features/tasks/server/mistakes.ts"
       ],
-      "hash": "0e325cf42c84da1c"
+      "hash": "47f370b6cfb991db"
     },
     "graph": {
       "sources": [
@@ -84,7 +84,7 @@
         "src/features/chapters/domain/graph.ts",
         "src/features/chapters/server/graph.ts"
       ],
-      "hash": "8134abc94f8fb6e8"
+      "hash": "adfc768ae476b337"
     },
     "task": {
       "sources": [
@@ -102,7 +102,7 @@
         "src/features/tasks/server/task-answer.ts",
         "src/features/tasks/workflows/photo-expiry.ts"
       ],
-      "hash": "ff9af7372be78bfc"
+      "hash": "a76599b8b09e9285"
     },
     "tasks": {
       "sources": [
@@ -121,7 +121,7 @@
         "src/features/tasks/workflows/prepare-steps.ts",
         "src/features/tasks/workflows/prepare-tasks.ts"
       ],
-      "hash": "0ca261e0fc4d2e5f"
+      "hash": "5ef4be9ef5098df5"
     },
     "levels": {
       "sources": [
@@ -129,7 +129,7 @@
         "src/features/plan/domain/levels.ts",
         "src/features/plan/domain/mixing.ts"
       ],
-      "hash": "0cd50e71f51daa4c"
+      "hash": "957e32dfa4d55c15"
     },
     "route": {
       "sources": [
@@ -148,7 +148,7 @@
         "src/lib/ai/rate-limit.ts",
         "src/lib/ai/strict-schema.ts"
       ],
-      "hash": "b8a81a261c303661"
+      "hash": "03666bd68aaf6726"
     },
     "brief": {
       "sources": [
@@ -158,7 +158,7 @@
         "src/features/brief/server/handler.ts",
         "src/lib/ai/reply.ts"
       ],
-      "hash": "d8be598c6adab539"
+      "hash": "80995aec9462df7b"
     }
   },
   "ignored": {
