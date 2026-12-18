@@ -69,7 +69,7 @@ test("a Material uploaded before parsing existed is parsed with Parse", async ({
   await expect(entry.getByRole("button", { name: "Parse" })).toHaveCount(0);
 });
 
-test("a failed parse shows its reason, and Retry finishes it", async ({
+test("a failed parse shows its reason, and Try again finishes it", async ({
   page,
   student,
   course,
@@ -92,7 +92,7 @@ test("a failed parse shows its reason, and Retry finishes it", async ({
   await expectParsed(entry);
 });
 
-test("a parse without a heartbeat for 30 minutes shows it stopped, and Retry finishes it", async ({
+test("a parse without a heartbeat for 30 minutes shows it stopped, and Try again finishes it", async ({
   page,
   student,
   course,

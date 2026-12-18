@@ -48,7 +48,9 @@ test("a Student goes through a session from the chapter to its end", async ({
   await page.getByRole("link", { name: "Back to the session" }).click();
 
   await expect(page).toHaveURL(/\/tasks\//, { timeout: 60_000 });
-  await expect(page.getByText(/^Task 1 of \d+$/)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /^Task 1 of \d+$/ }),
+  ).toBeVisible();
   // A reload and the session path both lead to the tasks, not the chapter.
   await page.goto(`/courses/${course.id}/session`);
   await expect(page).toHaveURL(/\/tasks\//);
