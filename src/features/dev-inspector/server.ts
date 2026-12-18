@@ -10,5 +10,5 @@ export {
   getCourseName,
   getDeveloperCourses,
   getSessionList,
-  getSessionTimeline,
 } from "./server/sessions";
+export { getSessionStory } from "./server/session-page";

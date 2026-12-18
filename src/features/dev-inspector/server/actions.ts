@@ -8,8 +8,11 @@ import {
 } from "@/features/dev-inspector/schemas";
 import { isDeveloper } from "@/features/dev-inspector/server/access";
 import { addFlag } from "@/features/dev-inspector/server/developer-flags";
-import { getCallDetail } from "@/features/dev-inspector/server/calls";
-import type { DevCallDetail } from "@/features/dev-inspector/types";
+import {
+  getCallImages,
+  getCallReading,
+} from "@/features/dev-inspector/server/calls";
+import type { CallReading } from "@/features/dev-inspector/domain/call-reading";
 import { getChunkMarkdown } from "@/features/dev-inspector/server/snapshot";
 import { getUser } from "@/lib/auth/user";
 import {
@@ -74,16 +77,38 @@ export async function sendToDeveloper(input: {
  */
 export async function loadCallDetail(input: {
   callId: string;
-}): Promise<ActionResult<DevCallDetail>> {
+}): Promise<ActionResult<CallReading>> {
   if (!(await getUser())) {
     return signedOut;
   }
   const parsed = parseActionInput(callDetailSchema, input);
   if (!parsed.ok) return parsed;
   if (!(await isDeveloper())) return NOT_FOUND;
+  return fromLangfuse(() => getCallReading(parsed.data.callId));
+}
+
+/**
+ * Links to the images one model call was sent, by their id. Not found under
+ * the same conditions as `loadCallDetail`.
+ */
+export async function loadCallImages(input: {
+  callId: string;
+}): Promise<ActionResult<Record<string, string>>> {
+  if (!(await getUser())) {
+    return signedOut;
+  }
+  const parsed = parseActionInput(callDetailSchema, input);
+  if (!parsed.ok) return parsed;
+  if (!(await isDeveloper())) return NOT_FOUND;
+  return fromLangfuse(() => getCallImages(parsed.data.callId));
+}
+
+async function fromLangfuse<T>(
+  read: () => Promise<T | null>,
+): Promise<ActionResult<T>> {
   try {
-    const call = await getCallDetail(parsed.data.callId);
-    return call === null ? NOT_FOUND : { ok: true, data: call };
+    const found = await read();
+    return found === null ? NOT_FOUND : { ok: true, data: found };
   } catch (error) {
     console.error("Reading a call from Langfuse failed:", error);
     return { ok: false, message: "Langfuse did not answer." };

@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Flag } from "@/features/dev-inspector/components/inspector-parts";
+import { cents } from "@/features/dev-inspector/components/origins";
 import { devSessionPath } from "@/features/dev-inspector/domain/dev-paths";
 import type { DevCalls, DevSessionRow } from "@/features/dev-inspector/types";
 
-const cost = (value: number | null) =>
-  value === null ? "–" : `$${value.toFixed(4)}`;
+const cost = (value: number | null) => (value === null ? "–" : cents(value));
 
 /** The Course's sessions, newest first, with their calls and cost. */
 export function SessionList({

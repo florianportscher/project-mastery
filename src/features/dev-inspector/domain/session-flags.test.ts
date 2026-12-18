@@ -1,53 +1,20 @@
 import { describe, expect, test } from "vitest";
-import type { SessionData } from "@/features/dev-inspector/domain/session-events";
+import { unreadCall } from "@/features/dev-inspector/domain/call-reading";
+import type { SessionData } from "@/features/dev-inspector/domain/session-data";
 import { sessionFlags } from "@/features/dev-inspector/domain/session-flags";
+import {
+  devCall,
+  emptySession as base,
+  sessionAnswer,
+  sessionTask,
+} from "@/features/dev-inspector/domain/testing";
 import type { DevCall } from "@/features/dev-inspector/types";
 
-const base: SessionData = {
-  session: {
-    id: "s1",
-    startedAt: "2026-12-01T10:00:00Z",
-    finishedAt: null,
-    rating: null,
-    ratingNote: null,
-    question: null,
-  },
-  chapter: null,
-  tasks: [],
-  answers: [],
-  results: [],
-  kcNames: new Map([["k1", "Addition"]]),
-};
-const task = (id: string, kind = "new"): SessionData["tasks"][number] => ({
-  id,
-  kind,
-  earlier: false,
-  statement: "Add",
-  choices: null,
-  correctChoice: null,
-  steps: [{}],
-  solution: null,
-  finalAnswers: null,
-  unsure: null,
-  createdAt: "",
-  kcIds: ["k1"],
-});
+const task = (id: string, kind = "new") => sessionTask({ id, kind });
 const answer = (
   id: string,
   extra: Partial<SessionData["answers"][number]> = {},
-): SessionData["answers"][number] => ({
-  id,
-  taskId: "t1",
-  choice: null,
-  text: "x",
-  read: null,
-  help: null,
-  judgement: null,
-  correction: null,
-  correctedJudgement: null,
-  createdAt: "",
-  ...extra,
-});
+) => sessionAnswer({ id, taskId: "t1", ...extra });
 const result = (
   id: string,
   extra: Partial<SessionData["results"][number]> = {},
@@ -74,7 +41,7 @@ const chapter = (status: string): NonNullable<SessionData["chapter"]> => ({
   kcIds: [],
 });
 const found = (data: SessionData, calls: DevCall[] = []) =>
-  sessionFlags(data, calls).map((f) => `${f.rowId}: ${f.text}`);
+  sessionFlags(data, calls.map(unreadCall)).map((f) => `${f.rowId}: ${f.text}`);
 
 describe("sessionFlags", () => {
   test("a clean session has none", () => {
@@ -112,7 +79,7 @@ describe("sessionFlags", () => {
   test("an answer without results, but not for a quick question", () => {
     const open = { ...base, tasks: [task("t1")], answers: [answer("a1")] };
     expect(found(open)).toEqual([
-      expect.stringContaining("answer-a1: Task (new)"),
+      expect.stringContaining("task-t1: Task (new)"),
     ]);
     expect(found({ ...open, tasks: [task("t1", "quick")] })).toEqual([]);
   });
@@ -130,7 +97,7 @@ describe("sessionFlags", () => {
         ],
       }),
     ).toEqual([
-      expect.stringContaining("result-r1"),
+      expect.stringContaining("results-a1"),
       expect.stringContaining("Addition stays untestable"),
       expect.stringContaining("Addition stays open"),
     ]);
@@ -166,7 +133,15 @@ describe("sessionFlags", () => {
   });
 
   test("a failed call", () => {
-    const call = { id: "c1", name: "feedback", level: "ERROR" } as DevCall;
-    expect(found(base, [call])).toEqual(["call-c1: Call feedback error"]);
+    const call = devCall({ id: "c1", name: "feedback", level: "ERROR" });
+    expect(found(base, [call])).toEqual(['call-c1: "Judge the answer" failed']);
+  });
+
+  test("tasks prepared again and again, and none came of it", () => {
+    const calls = ["a", "b"].map((id) => devCall({ id, name: "tasks" }));
+    expect(found(base, calls)).toEqual([
+      "prepare: 2 calls prepared tasks, and the session has none",
+    ]);
+    expect(found({ ...base, tasks: [task("t1")] }, calls)).toEqual([]);
   });
 });

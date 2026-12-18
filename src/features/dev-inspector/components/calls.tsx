@@ -1,4 +1,4 @@
-import { CallDetail } from "@/features/dev-inspector/components/call-detail";
+import { CallDetail } from "@/features/dev-inspector/components/call-view";
 import {
   Flag,
   Ref,

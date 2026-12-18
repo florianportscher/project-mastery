@@ -60,6 +60,8 @@ vi.mock("next/navigation", () => ({
 // Langfuse: one call per Course, its id the Course's.
 vi.mock("@/lib/tracing/observations", () => ({
   listTracedCalls: async () => null,
+  getTracedCalls: async () => [],
+  getTracedMediaUrl: async (id: string) => `https://media.test/${id}`,
   getTracedCall: async (id: string) => ({
     id,
     name: "extract-chapter",
@@ -72,16 +74,25 @@ vi.mock("@/lib/tracing/observations", () => ({
     outputTokens: 1,
     cost: null,
     metadata: { courseId: id, unitKey: "c/content/0" },
-    input: "prompt",
+    input: [
+      {
+        role: "user",
+        parts: [
+          { type: "text", content: "prompt" },
+          { type: "blob", content: "|id=m1|" },
+        ],
+      },
+    ],
     output: "answer",
   }),
 }));
 
 const { requireDeveloper } = await import("./access");
-const { loadCallDetail, loadChunkMarkdown } = await import("./actions");
+const { loadCallDetail, loadCallImages, loadChunkMarkdown } =
+  await import("./actions");
 const { getCourseInspection } = await import("./snapshot");
-const { getCourseName, getSessionList, getSessionTimeline } =
-  await import("./sessions");
+const { getCourseName, getSessionList } = await import("./sessions");
+const { getSessionStory } = await import("./session-page");
 
 beforeEach(() => {
   signedIn = DEV;
@@ -113,7 +124,11 @@ describe("the developer view's access", () => {
       loadCallDetail({ callId: "course-dev" }),
     ).resolves.toMatchObject({
       ok: true,
-      data: { input: "prompt", output: "answer", unitKey: "c/content/0" },
+      data: {
+        call: { unitKey: "c/content/0" },
+        parts: [{ text: "prompt" }, { images: ["m1"] }],
+        answer: "answer",
+      },
     });
     await expect(loadCallDetail({ callId: "course-student" })).resolves.toEqual(
       { ok: false, message: "Not found." },
@@ -122,6 +137,16 @@ describe("the developer view's access", () => {
     await expect(loadCallDetail({ callId: "course-student" })).resolves.toEqual(
       { ok: false, message: "Not found." },
     );
+  });
+
+  test("a call's images are only for who can read its Course", async () => {
+    await expect(loadCallImages({ callId: "course-student" })).resolves.toEqual(
+      { ok: false, message: "Not found." },
+    );
+    await expect(loadCallImages({ callId: "course-dev" })).resolves.toEqual({
+      ok: true,
+      data: { m1: "https://media.test/m1" },
+    });
   });
 
   test("a malformed or unknown Course id is not found", async () => {
@@ -164,10 +189,10 @@ describe("the developer area's pages", () => {
       await expect(requireDeveloper(path)).rejects.toThrow("notFound");
   });
 
-  test("another Student's Course has no timeline or name", async () => {
+  test("another Student's Course has no session or name", async () => {
     signedIn = STUDENT;
     await expect(
-      getSessionTimeline("course-dev", "bbbbbbbb-0000-4000-8000-0000000000bb"),
+      getSessionStory("course-dev", "bbbbbbbb-0000-4000-8000-0000000000bb"),
     ).resolves.toBeNull();
     await expect(getCourseName("course-dev")).resolves.toBeNull();
   });

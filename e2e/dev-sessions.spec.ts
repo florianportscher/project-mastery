@@ -1,6 +1,6 @@
 import { adminClient, expect, test } from "./fixtures";
 
-/** A finished session on the mock, read as a developer on its timeline. */
+/** A finished session on the mock, read as a developer as a report. */
 test("a developer sees a finished session's tasks, a result and a level change", async ({
   page,
   student,
@@ -61,13 +61,20 @@ test("a developer sees a finished session's tasks, a result and a level change",
     .getByRole("link")
     .click();
 
-  const rows = page.getByRole("listitem");
-  await expect(rows.filter({ hasText: "Session finished" })).toBeVisible();
   await expect(
-    rows.filter({ hasText: /^\s*\+.*Task \(/ }).first(),
+    page.getByRole("heading", { name: "Before the chapter" }),
   ).toBeVisible();
-  // A result row shows the level before → after.
+  await expect(page.getByRole("heading", { name: "Task 1" })).toBeVisible();
+  const items = page.getByRole("listitem");
   await expect(
-    rows.filter({ hasText: /Result Vectors: .* → / }).first(),
+    items
+      .filter({ hasText: "Handed in" })
+      .filter({ hasText: "(4, 6)" })
+      .first(),
   ).toBeVisible();
+  // What a result counts for shows the level before → after.
+  await expect(
+    items.filter({ hasText: /What it counts for.*Vectors.* → / }).first(),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "The end" })).toBeVisible();
 });

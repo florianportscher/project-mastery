@@ -138,8 +138,14 @@ export type DevCall = {
   level: string;
   statusMessage: string | null;
   inputTokens: number;
+  /** Input tokens read from the cache, not counted in `inputTokens`. */
+  cachedTokens: number;
+  /** All output, reasoning included. */
   outputTokens: number;
+  reasoningTokens: number | null;
   cost: number | null;
+  inputCost: number | null;
+  outputCost: number | null;
   materialId: string | null;
   unitKey: string | null;
   /** Whether the call ran in a session rather than the parse or build. */
@@ -187,13 +193,12 @@ export type DevSessionRow = {
   totals: CallTotals;
 };
 
-/** The top of a session's timeline. */
+/** The top of a session's page. */
 export type DevSessionHeader = {
   id: string;
   startedAt: string;
   finishedAt: string | null;
   rating: number | null;
-  ratingNote: string | null;
   totals: CallTotals;
   /** The next step; null once the session is finished. */
   now: SessionNow | null;

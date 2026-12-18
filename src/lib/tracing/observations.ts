@@ -19,9 +19,16 @@ export type TracedCall = {
   level: string;
   statusMessage: string | null;
   inputTokens: number;
+  /** Input tokens read from the cache, not counted in `inputTokens`. */
+  cachedTokens: number;
+  /** All output, reasoning included. */
   outputTokens: number;
+  /** Null when the model reported none. */
+  reasoningTokens: number | null;
   /** In USD; null when Langfuse knows no price. */
   cost: number | null;
+  inputCost: number | null;
+  outputCost: number | null;
   /** The call's string metadata, such as `courseId`. */
   metadata: Record<string, string>;
 };
@@ -33,6 +40,8 @@ export type TracedCalls = { calls: TracedCall[]; truncated: boolean };
 
 const PAGE_SIZE = 1000;
 const MAX_PAGES = 10;
+/** Calls read with input and output in one request. */
+const DETAIL_BATCH = 25;
 const LIST_FIELDS = "core,basic,usage,model,metadata";
 
 type Observation = Awaited<
@@ -101,21 +110,55 @@ export async function listTracedCalls(
 export async function getTracedCall(
   id: string,
 ): Promise<TracedCallDetail | null> {
-  if (!isLangfuseConfigured()) return null;
-  const response = await new LangfuseClient().api.observations.getMany({
-    fields: `${LIST_FIELDS},io`,
-    limit: 1,
-    filter: JSON.stringify([
-      { type: "string", column: "id", operator: "=", value: id },
-    ]),
-  });
-  const observation = response.data[0];
-  if (!observation) return null;
-  return {
-    ...toCall(observation),
-    input: observation.input,
-    output: observation.output,
-  };
+  return (await getTracedCalls([id]))[0] ?? null;
+}
+
+/**
+ * These calls with their inputs and outputs, oldest first. Unknown ids are
+ * left out; none are found when no Langfuse keys are set.
+ */
+export async function getTracedCalls(
+  ids: readonly string[],
+): Promise<TracedCallDetail[]> {
+  if (!isLangfuseConfigured() || ids.length === 0) return [];
+  const client = new LangfuseClient();
+  const batches = Array.from(
+    { length: Math.ceil(ids.length / DETAIL_BATCH) },
+    (_, i) => ids.slice(i * DETAIL_BATCH, (i + 1) * DETAIL_BATCH),
+  );
+  const responses = await Promise.all(
+    batches.map((batch) =>
+      client.api.observations.getMany({
+        fields: `${LIST_FIELDS},io`,
+        limit: batch.length,
+        filter: JSON.stringify([
+          {
+            type: "stringOptions",
+            column: "id",
+            operator: "any of",
+            value: batch,
+          },
+        ]),
+      }),
+    ),
+  );
+  return responses
+    .flatMap((response) => response.data)
+    .map((observation) => ({
+      ...toCall(observation),
+      input: observation.input,
+      output: observation.output,
+    }))
+    .toSorted((a, b) => a.startTime.localeCompare(b.startTime));
+}
+
+/**
+ * A link to an image a traced input holds, valid for about an hour. Langfuse
+ * stores images apart and leaves `@@@langfuseMedia:…|id=<mediaId>|…@@@` in
+ * the input.
+ */
+export async function getTracedMediaUrl(mediaId: string): Promise<string> {
+  return (await new LangfuseClient().api.media.get(mediaId)).url;
 }
 
 function toCall(observation: Observation): TracedCall {
@@ -134,8 +177,12 @@ function toCall(observation: Observation): TracedCall {
     level: observation.level ?? "DEFAULT",
     statusMessage: observation.statusMessage || null,
     inputTokens: observation.usageDetails?.input ?? 0,
+    cachedTokens: observation.usageDetails?.input_cached_tokens ?? 0,
     outputTokens: observation.usageDetails?.output ?? 0,
+    reasoningTokens: observation.usageDetails?.output_reasoning_tokens ?? null,
     cost: observation.totalCost ?? null,
+    inputCost: observation.costDetails?.input ?? null,
+    outputCost: observation.costDetails?.output ?? null,
     metadata,
   };
 }

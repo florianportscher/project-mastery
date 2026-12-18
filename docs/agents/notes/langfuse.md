@@ -9,3 +9,5 @@ Verified 2026-11-20 with a probe span, `@langfuse/*` 6.1.1.
 - Results come newest first; `limit` is at most 1000, with `meta.cursor` for the next page. Add `io` to `fields` only when the input and output are needed.
 - A new observation takes up to a minute before the API returns it.
 - A model call's `usageDetails` are `input` (fresh), `input_cached_tokens`, `output` (all output, reasoning included) and, when the model reported any, `output_reasoning_tokens` (a part of `output`) with an explicit `total`, since Langfuse sums every key otherwise (`lib/tracing/ai-sdk-telemetry.ts`). Calls before 2026-12-05 have no reasoning count.
+- Several calls by id in one request: `{"type":"stringOptions","column":"id","operator":"any of","value":["…"]}` (2026-12-18).
+- Images in an input are stored apart: the part's content is `@@@langfuseMedia:type=image/jpeg|id=<mediaId>|source=bytes@@@`, and `GET /api/public/media/<mediaId>` (`api.media.get`) returns a signed `url` valid for about an hour (2026-12-18).

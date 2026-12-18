@@ -16,7 +16,7 @@ export default async function DevCourseLayout({
   const name = (await isDeveloper()) ? await getCourseName(courseId) : null;
   if (name === null) return children;
   return (
-    <div className="mx-auto max-w-5xl space-y-3 px-4 pt-4">
+    <div className="mx-auto w-full max-w-5xl space-y-3 px-4 pt-4">
       <Link
         href={courseMapPath(courseId)}
         className="text-xs text-muted-foreground"
