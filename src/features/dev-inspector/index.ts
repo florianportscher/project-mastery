@@ -8,4 +8,5 @@ export { devCoursePath } from "./domain/dev-paths";
 export { DevTabs } from "./components/dev-tabs";
 export { DeveloperCourses } from "./components/developer-courses";
 export { SessionList } from "./components/session-list";
-export { DEV_PATH, devSessionsPath } from "./domain/dev-paths";
+export { SessionTimeline } from "./components/session-timeline";
+export { DEV_PATH, devSessionPath, devSessionsPath } from "./domain/dev-paths";

@@ -1,0 +1,30 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { SessionTimeline, devSessionPath } from "@/features/dev-inspector";
+import {
+  getCourseName,
+  getSessionTimeline,
+  requireDeveloper,
+} from "@/features/dev-inspector/server";
+import { getTimeZone } from "@/lib/time-zone-server";
+
+export const metadata: Metadata = {
+  title: "Session · Developer",
+};
+
+/** One session as a timeline of its rows and calls, for a developer. */
+export default async function DevSessionPage({
+  params,
+}: PageProps<"/dev/courses/[courseId]/sessions/[sessionId]">) {
+  const { courseId, sessionId } = await params;
+  await requireDeveloper(devSessionPath(courseId, sessionId));
+  if ((await getCourseName(courseId)) === null) notFound();
+  const [timeline, timeZone] = await Promise.all([
+    getSessionTimeline(courseId, sessionId),
+    getTimeZone(),
+  ]);
+  if (!timeline) notFound();
+  return (
+    <SessionTimeline courseId={courseId} {...timeline} timeZone={timeZone} />
+  );
+}

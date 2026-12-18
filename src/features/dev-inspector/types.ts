@@ -184,3 +184,13 @@ export type DevSessionRow = {
   answers: number;
   totals: CallTotals;
 };
+
+/** The top of a session's timeline. */
+export type DevSessionHeader = {
+  id: string;
+  startedAt: string;
+  finishedAt: string | null;
+  rating: number | null;
+  ratingNote: string | null;
+  totals: CallTotals;
+};
