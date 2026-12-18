@@ -2,6 +2,7 @@
 
 import { PanelRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { FrameBand } from "@/components/page-frame";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -28,7 +29,7 @@ export function BriefLayout({
   const isWide = useIsWide();
 
   return (
-    <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col px-4 sm:px-6 lg:flex-row">
+    <FrameBand className="min-h-0 flex-1 lg:flex-row">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col pt-4 sm:pr-4">
         {/* Hidden up to hydration on wide screens, so it never flashes. */}
         <div className="flex pb-2 lg:hidden">
@@ -62,6 +63,6 @@ export function BriefLayout({
           {panel}
         </aside>
       )}
-    </div>
+    </FrameBand>
   );
 }

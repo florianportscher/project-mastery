@@ -87,7 +87,7 @@ test("a failed parse shows its reason, and Retry finishes it", async ({
   await page.goto(`/courses/${course.id}/materials`);
   const entry = materialEntry(page, "Broken lecture");
   await expect(entry.getByText("Failed: Daily limit reached")).toBeVisible();
-  await entry.getByRole("button", { name: "Retry" }).click();
+  await entry.getByRole("button", { name: "Try again" }).click();
 
   await expectParsed(entry);
 });
@@ -112,7 +112,7 @@ test("a parse without a heartbeat for 30 minutes shows it stopped, and Retry fin
   await expect(
     entry.getByText("Failed: The parse stopped. Parse again."),
   ).toBeVisible();
-  await entry.getByRole("button", { name: "Retry" }).click();
+  await entry.getByRole("button", { name: "Try again" }).click();
 
   await expectParsed(entry);
 });

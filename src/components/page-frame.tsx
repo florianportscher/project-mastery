@@ -33,6 +33,33 @@ type PageFrameProps = {
 };
 
 /**
+ * A strip of a page that sits outside the frame's scroll area, such as the
+ * Setup tabs or the Brief's conversation: the same width and side margins as
+ * the frame, so it lines up with the page below it.
+ */
+export function FrameBand({
+  variant = "wide",
+  className,
+  children,
+}: {
+  variant?: Exclude<Variant, "canvas">;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "mx-auto flex w-full min-w-0 flex-col px-4 sm:px-6",
+        WIDTH[variant],
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
  * The frame of every page inside the app: its scroll area, width, margins,
  * heading and the place for its actions. Pages set none of these
  * themselves, so every page lines up with the others.
@@ -59,7 +86,7 @@ export function PageFrame({
       <div
         data-frame="canvas"
         className={cn(
-          "flex min-h-0 min-w-0 flex-1 flex-col gap-4 px-4 pt-6 pb-4 sm:px-6",
+          "flex min-h-0 min-w-0 flex-1 flex-col gap-4 px-4 pt-6 pb-4 sm:px-6 sm:pt-8",
           className,
         )}
       >

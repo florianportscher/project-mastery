@@ -234,7 +234,7 @@ function UploadEntry({
       {upload.status === "failed" && upload.canRetry && (
         <Button variant="ghost" size="sm" onClick={onRetry}>
           <RotateCwIcon data-icon="inline-start" />
-          Retry
+          Try again
         </Button>
       )}
       {(upload.status !== "registering" || upload.materialId) && (
@@ -318,7 +318,7 @@ function unreadablePagesText(pages: number[]): string {
 }
 
 /**
- * Starts a Material's parse: Retry after a failed one, Parse for one never
+ * Starts a Material's parse: Try again after a failed one, Parse for one never
  * parsed or never started. A retry resumes where the last parse stopped.
  */
 function ParseButton({
@@ -331,7 +331,7 @@ function ParseButton({
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const label = status === "failed" ? "Retry" : "Parse";
+  const label = status === "failed" ? "Try again" : "Parse";
 
   return (
     <>

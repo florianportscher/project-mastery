@@ -1,7 +1,7 @@
 import { ArrowLeftIcon } from "lucide-react";
 import Link from "next/link";
 import { Markdown } from "@/components/markdown";
-import { PageHeader } from "@/components/page-header";
+import { PageFrame } from "@/components/page-frame";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { chunkAnchor } from "@/features/ingestion/domain/chunk-anchor";
@@ -43,19 +43,17 @@ export function ChunkList({
   materialHref,
 }: ChunkListProps) {
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6">
-      <PageHeader
-        eyebrow={
-          <Button variant="ghost" size="sm" className="-ml-2.5 w-fit" asChild>
-            <Link href={backHref}>
-              <ArrowLeftIcon data-icon="inline-start" />
-              Materials
-            </Link>
-          </Button>
-        }
-        title={material.name}
-      />
-
+    <PageFrame
+      eyebrow={
+        <Button variant="ghost" size="sm" className="-ml-2.5 w-fit" asChild>
+          <Link href={backHref}>
+            <ArrowLeftIcon data-icon="inline-start" />
+            Materials
+          </Link>
+        </Button>
+      }
+      title={material.name}
+    >
       {material.chunks.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {material.parseStatus === "parsed"
@@ -71,7 +69,7 @@ export function ChunkList({
           ))}
         </ol>
       )}
-    </div>
+    </PageFrame>
   );
 }
 

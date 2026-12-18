@@ -90,7 +90,7 @@ test("an empty reply says so and offers Retry", async () => {
   expect(
     await screen.findByText("The AI sent no answer. Try again."),
   ).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
 });
 
 test("after a reload, a Student message without a reply says so, and Retry answers it", async () => {
@@ -126,7 +126,7 @@ test("after a reload, a Student message without a reply says so, and Retry answe
 
   expect(screen.getByText("The AI sent no answer. Try again.")).toBeTruthy();
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   });
 
   const body = JSON.parse(fetchMock.mock.calls[0]![1].body as string) as {

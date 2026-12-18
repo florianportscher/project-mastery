@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, seedKc, test } from "./fixtures";
+import { adminClient, expect, seedKc, test } from "./fixtures";
 
 /**
  * Every page fits a phone: nothing scrolls sideways at 390 px. Each page
@@ -61,4 +61,43 @@ test("a session's pages fit a phone", async ({ page, student, course }) => {
   await page.getByRole("button", { name: "Go on to the tasks" }).click();
   await expect(page).toHaveURL(/\/tasks\//, { timeout: 60_000 });
   expect(await scrollsSideways(page), "task").toBe(false);
+});
+
+test("the graph fills half a phone's screen", async ({
+  page,
+  student,
+  course,
+}) => {
+  const admin = adminClient();
+  const owned = { owner: student.id, course_id: course.id };
+  const kc = crypto.randomUUID();
+  const chapter = crypto.randomUUID();
+  const rows = [
+    admin.from("kcs").insert({
+      ...owned,
+      id: kc,
+      name: "Vectors",
+      description: "Vectors are basic.",
+      origin: "content",
+      position: 0,
+    }),
+    admin
+      .from("chapters")
+      .insert({ ...owned, id: chapter, text: "A chapter.", status: "checked" }),
+  ];
+  for (const insert of rows) expect((await insert).error).toBeNull();
+  expect(
+    (
+      await admin
+        .from("chapter_kcs")
+        .insert({ ...owned, chapter_id: chapter, kc_id: kc, position: 0 })
+    ).error,
+  ).toBeNull();
+
+  await page.goto(`/courses/${course.id}/graph`);
+  const canvas = page.getByLabel("Graph", { exact: true });
+  await expect(canvas).toBeVisible();
+  const box = await canvas.boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(844 / 2);
+  expect(await scrollsSideways(page), "graph").toBe(false);
 });

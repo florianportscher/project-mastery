@@ -1,3 +1,4 @@
+import { FrameBand } from "@/components/page-frame";
 import { PageHeader } from "@/components/page-header";
 import { LinkTabs } from "@/components/link-tabs";
 import { briefPath } from "@/features/brief";
@@ -18,7 +19,7 @@ export default async function SetupLayout({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="mx-auto flex w-full max-w-6xl shrink-0 flex-col gap-4 px-4 pt-6 sm:px-6 sm:pt-8">
+      <FrameBand className="shrink-0 gap-4 pt-6 sm:pt-8">
         <PageHeader title="Setup" />
         <LinkTabs
           label="Setup"
@@ -27,7 +28,7 @@ export default async function SetupLayout({
             { href: briefPath(courseId), label: "Brief", dot: !intakeDone },
           ]}
         />
-      </div>
+      </FrameBand>
       <div className="flex min-h-0 flex-1 flex-col">{children}</div>
     </div>
   );

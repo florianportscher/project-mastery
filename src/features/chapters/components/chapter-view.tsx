@@ -142,6 +142,7 @@ export function ChapterView({
 
       {chapter.status === "failed" ? (
         <ErrorState
+          heading="h1"
           title="The chapter could not be written."
           onRetry={async () => {
             const result = await tryChapterAgain(ids);
@@ -151,6 +152,7 @@ export function ChapterView({
         />
       ) : waiting ? (
         <WaitingState
+          heading="h1"
           title="The chapter is being written"
           description="The text appears in a few seconds."
         >

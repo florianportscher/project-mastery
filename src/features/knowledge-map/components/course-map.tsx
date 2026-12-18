@@ -87,31 +87,27 @@ export function CourseMap({
           />
         </div>
       ) : kcs.length === 0 ? (
-        <div className="max-w-2xl">
-          <EmptyState
-            icon={<WaypointsIcon />}
-            title="No map yet"
-            description="Build the map of what your materials teach."
-            action={
-              map.canBuild ? (
-                buildButton
-              ) : (
-                <Button asChild size="sm">
-                  <Link href={materialsHref}>Upload materials</Link>
-                </Button>
-              )
-            }
-          />
-        </div>
+        <EmptyState
+          icon={<WaypointsIcon />}
+          title="No map yet"
+          description="Build the map of what your materials teach."
+          action={
+            map.canBuild ? (
+              buildButton
+            ) : (
+              <Button asChild>
+                <Link href={materialsHref}>Upload materials</Link>
+              </Button>
+            )
+          }
+        />
       ) : topics.length === 0 ? (
-        <div className="max-w-2xl">
-          <EmptyState
-            icon={<WaypointsIcon />}
-            title="Update map to finish your Topics"
-            description="The last update stopped before it grouped what you'll learn into Topics."
-            action={buildButton}
-          />
-        </div>
+        <EmptyState
+          icon={<WaypointsIcon />}
+          title="Update map to finish your Topics"
+          description="The last update stopped before it grouped what you'll learn into Topics."
+          action={buildButton}
+        />
       ) : (
         <div className="min-h-96 flex-1">
           <CourseMapGraph map={map} topics={topics} />

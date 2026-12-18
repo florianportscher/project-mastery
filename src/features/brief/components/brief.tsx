@@ -168,7 +168,7 @@ export function Brief({ brief, dailyLimit: initialDailyLimit }: BriefProps) {
                   onClick={() => void regenerate()}
                 >
                   <RotateCcwIcon />
-                  Retry
+                  Try again
                 </Button>
               </AlertAction>
             </Alert>

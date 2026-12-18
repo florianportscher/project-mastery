@@ -199,7 +199,7 @@ export function TaskView({
                 </div>
                 {!result.disputed && result.verdict !== "untestable" && (
                   <Button
-                    variant="ghost"
+                    variant="outline"
                     size="sm"
                     className="self-start sm:self-auto"
                     disabled={busy}
