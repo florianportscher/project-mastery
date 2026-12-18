@@ -100,4 +100,13 @@ test("a developer sees a finished session's tasks, a result and a level change",
   await expect(panel.getByText("chapter", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Harness" }).click();
   await expect(page.getByText("brief-reply").first()).toBeVisible();
+  // Every tutoring call says "None" under tools; the Brief's call lists some.
+  const calls = page.getByRole("region", { name: "Calls" });
+  await expect(calls.getByText("None", { exact: true }).first()).toBeVisible();
+  const brief = calls.getByRole("listitem").filter({ hasText: "brief-reply" });
+  await expect(brief.getByText("None", { exact: true })).toHaveCount(0);
+  // A table says what it holds, who writes it and who reads it.
+  await page.getByText("answers", { exact: true }).first().click();
+  await expect(page.getByText("Written by").first()).toBeVisible();
+  await expect(page.getByText("Read by").first()).toBeVisible();
 });
