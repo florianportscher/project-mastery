@@ -5,3 +5,7 @@ export { CourseInspector } from "./components/course-inspector";
 export { DevLink } from "./components/dev-link";
 export { SendToDeveloper } from "./components/send-to-developer";
 export { devCoursePath } from "./domain/dev-paths";
+export { DevTabs } from "./components/dev-tabs";
+export { DeveloperCourses } from "./components/developer-courses";
+export { SessionList } from "./components/session-list";
+export { DEV_PATH, devSessionsPath } from "./domain/dev-paths";

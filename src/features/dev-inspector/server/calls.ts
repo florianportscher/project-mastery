@@ -60,6 +60,9 @@ function toDevCall(call: TracedCall): DevCall {
     ...rest,
     materialId: metadata.materialId ?? null,
     unitKey: metadata.unitKey ?? null,
+    refs: ["sessionId", "chapterId", "taskId"].flatMap((key) =>
+      metadata[key] ? [metadata[key]] : [],
+    ),
     inSession: "attributes.langfuse.session.id" in metadata,
   };
 }

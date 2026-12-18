@@ -15,6 +15,7 @@ const call = (over: Partial<DevCall> & { id: string }): DevCall => ({
   materialId: null,
   unitKey: null,
   inSession: false,
+  refs: [],
   ...over,
 });
 

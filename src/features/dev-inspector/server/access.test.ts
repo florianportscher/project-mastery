@@ -11,6 +11,21 @@ const db = fakeSupabase({
   tables: {
     developers: [{ user_id: DEV }],
     chunks: [{ id: CHUNK, owner: DEV, markdown: "A vector." }],
+    sessions: [
+      {
+        id: "s1",
+        owner: DEV,
+        course_id: "course-dev",
+        chapter_id: null,
+        started_at: "2026-12-01T10:00:00Z",
+        finished_at: null,
+        rating: null,
+      },
+    ],
+    tasks: [
+      { id: "t1", owner: DEV, course_id: "course-dev", session_id: "s1" },
+    ],
+    answers: [{ id: "a1", owner: DEV, course_id: "course-dev", task_id: "t1" }],
     courses: [
       { id: "course-dev", owner: DEV },
       { id: "course-student", owner: STUDENT },
@@ -44,6 +59,7 @@ vi.mock("next/navigation", () => ({
 
 // Langfuse: one call per Course, its id the Course's.
 vi.mock("@/lib/tracing/observations", () => ({
+  listTracedCalls: async () => null,
   getTracedCall: async (id: string) => ({
     id,
     name: "extract-chapter",
@@ -64,6 +80,7 @@ vi.mock("@/lib/tracing/observations", () => ({
 const { requireDeveloper } = await import("./access");
 const { loadCallDetail, loadChunkMarkdown } = await import("./actions");
 const { getCourseInspection } = await import("./snapshot");
+const { getCourseName, getSessionList } = await import("./sessions");
 
 beforeEach(() => {
   signedIn = DEV;
@@ -119,5 +136,15 @@ describe("the developer view's access", () => {
     await expect(loadChunkMarkdown({ chunkId: CHUNK })).resolves.toMatchObject({
       ok: false,
     });
+  });
+});
+
+describe("the Sessions list", () => {
+  test("counts a developer's own tasks and answers, and nothing of another Course", async () => {
+    await expect(getSessionList("course-dev")).resolves.toMatchObject({
+      sessions: [{ id: "s1", tasks: 1, answers: 1, finishedAt: null }],
+      calls: { status: "untraced" },
+    });
+    await expect(getCourseName("course-student")).resolves.toBeNull();
   });
 });

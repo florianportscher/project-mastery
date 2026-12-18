@@ -7,7 +7,6 @@ import {
   isBuildFlagged,
   requireDeveloper,
 } from "@/features/dev-inspector/server";
-import { courseMapPath } from "@/features/knowledge-map";
 
 export const metadata: Metadata = {
   title: "Developer view",
@@ -29,11 +28,6 @@ export default async function DevCoursePage({
   const { build } = inspection.snapshot;
   const buildSent = build ? await isBuildFlagged(courseId, build) : null;
   return (
-    <CourseInspector
-      {...inspection}
-      calls={calls}
-      buildSent={buildSent}
-      backHref={courseMapPath(courseId)}
-    />
+    <CourseInspector {...inspection} calls={calls} buildSent={buildSent} />
   );
 }
