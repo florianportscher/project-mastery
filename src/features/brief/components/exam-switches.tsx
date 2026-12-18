@@ -1,6 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { setExam } from "@/features/brief/server/actions";
 import type { BriefWithMessages } from "@/features/brief/types";
 
@@ -25,13 +26,11 @@ function Switch({
 }) {
   return (
     <label className="flex items-center gap-2 text-sm">
-      <input
-        type="checkbox"
+      <Checkbox
         role="switch"
         checked={checked}
         disabled={disabled}
-        onChange={(event) => onChange(event.target.checked)}
-        className="size-4 accent-primary"
+        onCheckedChange={(value) => onChange(value === true)}
       />
       {label}
     </label>

@@ -128,8 +128,164 @@ export function ChapterView({
   const ids = { courseId, chapterId: chapter.id };
 
   const waiting = chapter.text === "" && working;
+  const footer =
+    chapter.text !== "" && chapter.status !== "failed" ? (
+      <>
+        {chapter.reply && replyOpen && (
+          <section
+            aria-label="Reply"
+            className="absolute inset-x-0 bottom-full mb-2 flex max-h-[40vh] flex-col gap-1 overflow-y-auto rounded-md border bg-background p-3 text-sm shadow-lg"
+          >
+            <div className="flex items-start gap-2">
+              {chapter.question && (
+                <p className="min-w-0 flex-1 font-medium">{chapter.question}</p>
+              )}
+              <button
+                type="button"
+                aria-label="Close the reply"
+                className="ml-auto"
+                onClick={() => setReplyOpen(false)}
+              >
+                <XIcon className="size-4" />
+              </button>
+            </div>
+            <ChapterText
+              text={chapter.reply}
+              materials={chapter.materials}
+              pictures={chapter.pictures}
+            />
+          </section>
+        )}
+        <form
+          className="flex flex-col gap-2"
+          onFocus={() => setFocused(true)}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget))
+              setFocused(false);
+          }}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!question.trim()) return;
+            run(
+              () => askAboutChapter({ ...ids, question, passage }),
+              () => {
+                setQuestion("");
+                setPassage(null);
+                setReplyOpen(true);
+              },
+            );
+          }}
+        >
+          {passage && (
+            <p className="flex items-start gap-2 rounded-md border px-2 py-1 text-xs text-muted-foreground">
+              <span className="min-w-0 flex-1 truncate">
+                Marked: “{passage}”
+              </span>
+              <button
+                type="button"
+                aria-label="Clear the marked passage"
+                onClick={() => setPassage(null)}
+              >
+                <XIcon className="size-3" />
+              </button>
+            </p>
+          )}
+          <div className="flex items-end gap-2">
+            <Textarea
+              ref={field}
+              value={question}
+              onChange={(event) => setQuestion(event.target.value)}
+              placeholder={
+                passage
+                  ? "Ask about the marked passage"
+                  : "Ask about the chapter, or mark a passage first"
+              }
+              aria-label="Your question"
+              rows={expanded ? 3 : 1}
+              className="min-h-0 resize-none"
+              disabled={working}
+            />
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={pending || working || !question.trim()}
+            >
+              {pending ? <Loader2Icon className="animate-spin" /> : null}
+              Ask
+            </Button>
+          </div>
+          {/* Undo and Last reply come first: focus makes Shorter and More detail appear after them, and a button that moves under the pointer swallows the click. */}
+          {(expanded || chapter.canUndo || (chapter.reply && !replyOpen)) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {chapter.canUndo && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={pending}
+                  onClick={() => run(() => undoChapterChange(ids))}
+                >
+                  <Undo2Icon />
+                  Undo
+                </Button>
+              )}
+              {chapter.reply && !replyOpen && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setReplyOpen(true)}
+                >
+                  <CornerDownRightIcon />
+                  Last reply
+                </Button>
+              )}
+              {expanded && (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={pending || working}
+                    onClick={() =>
+                      run(
+                        () =>
+                          improveChapter({
+                            ...ids,
+                            wish: "shorter",
+                            passage,
+                          }),
+                        () => setPassage(null),
+                      )
+                    }
+                  >
+                    Shorter
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={pending || working}
+                    onClick={() =>
+                      run(
+                        () =>
+                          improveChapter({ ...ids, wish: "longer", passage }),
+                        () => setPassage(null),
+                      )
+                    }
+                  >
+                    More detail
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
+          {message && (
+            <p role="alert" className="text-sm text-destructive">
+              {message}
+            </p>
+          )}
+        </form>
+      </>
+    ) : undefined;
   return (
-    <PageFrame>
+    <PageFrame footer={footer}>
       {chapter.status !== "failed" && !waiting && (
         <p
           role="status"
@@ -208,164 +364,6 @@ export function ChapterView({
           <MessageSquareIcon />
           Ask about this
         </Button>
-      )}
-
-      {chapter.text !== "" && chapter.status !== "failed" && (
-        <div className="sticky bottom-0 z-20 -mx-4 -mb-6 border-t bg-background px-4 py-2 sm:-mx-6 sm:-mb-8 sm:px-6">
-          {chapter.reply && replyOpen && (
-            <section
-              aria-label="Reply"
-              className="absolute inset-x-4 bottom-full mb-2 flex max-h-[40vh] flex-col gap-1 overflow-y-auto rounded-md border bg-background p-3 text-sm shadow-lg sm:inset-x-6"
-            >
-              <div className="flex items-start gap-2">
-                {chapter.question && (
-                  <p className="min-w-0 flex-1 font-medium">
-                    {chapter.question}
-                  </p>
-                )}
-                <button
-                  type="button"
-                  aria-label="Close the reply"
-                  className="ml-auto"
-                  onClick={() => setReplyOpen(false)}
-                >
-                  <XIcon className="size-4" />
-                </button>
-              </div>
-              <ChapterText
-                text={chapter.reply}
-                materials={chapter.materials}
-                pictures={chapter.pictures}
-              />
-            </section>
-          )}
-          <form
-            className="flex flex-col gap-2"
-            onFocus={() => setFocused(true)}
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget))
-                setFocused(false);
-            }}
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!question.trim()) return;
-              run(
-                () => askAboutChapter({ ...ids, question, passage }),
-                () => {
-                  setQuestion("");
-                  setPassage(null);
-                  setReplyOpen(true);
-                },
-              );
-            }}
-          >
-            {passage && (
-              <p className="flex items-start gap-2 rounded-md border px-2 py-1 text-xs text-muted-foreground">
-                <span className="min-w-0 flex-1 truncate">
-                  Marked: “{passage}”
-                </span>
-                <button
-                  type="button"
-                  aria-label="Clear the marked passage"
-                  onClick={() => setPassage(null)}
-                >
-                  <XIcon className="size-3" />
-                </button>
-              </p>
-            )}
-            <div className="flex items-end gap-2">
-              <Textarea
-                ref={field}
-                value={question}
-                onChange={(event) => setQuestion(event.target.value)}
-                placeholder={
-                  passage
-                    ? "Ask about the marked passage"
-                    : "Ask about the chapter, or mark a passage first"
-                }
-                aria-label="Your question"
-                rows={expanded ? 3 : 1}
-                className="min-h-0 resize-none"
-                disabled={working}
-              />
-              <Button
-                type="submit"
-                variant="outline"
-                disabled={pending || working || !question.trim()}
-              >
-                {pending ? <Loader2Icon className="animate-spin" /> : null}
-                Ask
-              </Button>
-            </div>
-            {/* Undo and Last reply come first: focus makes Shorter and More detail appear after them, and a button that moves under the pointer swallows the click. */}
-            {(expanded || chapter.canUndo || (chapter.reply && !replyOpen)) && (
-              <div className="flex flex-wrap items-center gap-2">
-                {chapter.canUndo && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    disabled={pending}
-                    onClick={() => run(() => undoChapterChange(ids))}
-                  >
-                    <Undo2Icon />
-                    Undo
-                  </Button>
-                )}
-                {chapter.reply && !replyOpen && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => setReplyOpen(true)}
-                  >
-                    <CornerDownRightIcon />
-                    Last reply
-                  </Button>
-                )}
-                {expanded && (
-                  <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={pending || working}
-                      onClick={() =>
-                        run(
-                          () =>
-                            improveChapter({
-                              ...ids,
-                              wish: "shorter",
-                              passage,
-                            }),
-                          () => setPassage(null),
-                        )
-                      }
-                    >
-                      Shorter
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={pending || working}
-                      onClick={() =>
-                        run(
-                          () =>
-                            improveChapter({ ...ids, wish: "longer", passage }),
-                          () => setPassage(null),
-                        )
-                      }
-                    >
-                      More detail
-                    </Button>
-                  </>
-                )}
-              </div>
-            )}
-            {message && (
-              <p role="alert" className="text-sm text-destructive">
-                {message}
-              </p>
-            )}
-          </form>
-        </div>
       )}
     </PageFrame>
   );

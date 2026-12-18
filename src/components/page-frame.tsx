@@ -28,6 +28,8 @@ type PageFrameProps = {
   actions?: ReactNode;
   /** Above the title, such as a back link. */
   eyebrow?: ReactNode;
+  /** A bar under the scrolling page that stays at the bottom, such as a field to ask in. */
+  footer?: ReactNode;
   children?: ReactNode;
   className?: string;
 };
@@ -70,6 +72,7 @@ export function PageFrame({
   description,
   actions,
   eyebrow,
+  footer,
   children,
   className,
 }: PageFrameProps) {
@@ -95,7 +98,7 @@ export function PageFrame({
       </div>
     );
   }
-  return (
+  const body = (
     <div
       data-frame={variant}
       className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
@@ -110,6 +113,17 @@ export function PageFrame({
       >
         {header}
         {children}
+      </div>
+    </div>
+  );
+  if (!footer) return body;
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {body}
+      <div className="border-t bg-background">
+        <FrameBand variant={variant} className="relative py-2">
+          {footer}
+        </FrameBand>
       </div>
     </div>
   );
