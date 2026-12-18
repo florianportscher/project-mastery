@@ -15,18 +15,18 @@ const HEADINGS = { 3: "Learn first", 2: "Then", 1: "Last" } as const;
 /** Why the ideas of a section stand there, from what was counted. */
 const WHY: Record<Counted, Record<3 | 2 | 1, string>> = {
   "old-exams": {
-    3: "Asked in two or more old exam tasks, or the exam stresses them",
-    2: "Asked in one old exam task, or in two or more other Exercises",
+    3: "Asked in two or more old exam tasks, or the exam stresses them, or needed for one of these",
+    2: "Asked in one old exam task, or in two or more other Exercises, or needed for a higher idea",
     1: "Not asked in the old exams",
   },
   "old-exams-only": {
-    3: "Asked in two or more old exam tasks, or the exam stresses them",
-    2: "Asked in one old exam task",
+    3: "Asked in two or more old exam tasks, or the exam stresses them, or needed for one of these",
+    2: "Asked in one old exam task, or needed for a higher idea",
     1: "Not asked in the old exams",
   },
   exercises: {
-    3: "The exam stresses them",
-    2: "In two or more Exercises",
+    3: "The exam stresses them, or they are needed for one of these",
+    2: "In two or more Exercises, or needed for a higher idea",
     1: "In fewer than two Exercises",
   },
 };
