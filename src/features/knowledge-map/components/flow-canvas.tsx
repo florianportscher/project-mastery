@@ -12,6 +12,7 @@ import {
   type ReactFlowProps,
 } from "@xyflow/react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { OpenReadable } from "./open-readable";
 import { FIT_VIEW, ZoomControls } from "./zoom-controls";
 
 export function Handles({ source = true }: { source?: boolean }) {
@@ -48,6 +49,7 @@ export function FlowCanvas({
   edges,
   nodeTypes,
   flow,
+  readableZoom,
 }: {
   label: string;
   laidOut: boolean;
@@ -56,6 +58,8 @@ export function FlowCanvas({
   edges: Edge[];
   nodeTypes: NodeTypes;
   flow?: Pick<ReactFlowProps, "onNodeClick" | "onPaneClick">;
+  /** Opens no smaller than this zoom, from the top, instead of fitting everything. */
+  readableZoom?: number;
 }) {
   if (failed) {
     return (
@@ -84,7 +88,7 @@ export function FlowCanvas({
       nodesDraggable={false}
       nodesConnectable={false}
       elementsSelectable={false}
-      fitView
+      fitView={readableZoom === undefined}
       fitViewOptions={FIT_VIEW}
       minZoom={0.1}
       proOptions={{ hideAttribution: true }}
@@ -93,6 +97,7 @@ export function FlowCanvas({
     >
       <Background />
       <ZoomControls />
+      {readableZoom !== undefined && <OpenReadable zoom={readableZoom} />}
     </ReactFlow>
   );
 }

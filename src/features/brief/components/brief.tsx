@@ -123,7 +123,7 @@ export function Brief({ brief, dailyLimit: initialDailyLimit }: BriefProps) {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 px-4 pb-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-4 pb-4">
       <Conversation className="min-h-0">
         <ConversationContent className="mx-auto w-full max-w-3xl px-0">
           {messages.filter(isShown).map((message) => (
@@ -168,7 +168,7 @@ export function Brief({ brief, dailyLimit: initialDailyLimit }: BriefProps) {
                   onClick={() => void regenerate()}
                 >
                   <RotateCcwIcon />
-                  Retry
+                  Try again
                 </Button>
               </AlertAction>
             </Alert>

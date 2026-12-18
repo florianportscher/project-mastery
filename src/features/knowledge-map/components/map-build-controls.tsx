@@ -2,13 +2,7 @@
 
 import { RotateCwIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import {
-  type ComponentProps,
-  type ReactNode,
-  useEffect,
-  useState,
-  useTransition,
-} from "react";
+import { type ComponentProps, useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -52,15 +46,6 @@ export function MapBuildState({
   const failed = build?.status === "failed";
   const hasMap = build?.finishedAt != null;
   useBuildPolling(building);
-  const updateButton = (
-    <BuildButton
-      courseId={map.courseId}
-      hasMap
-      disabled={!map.canBuild}
-      size="sm"
-      variant="outline"
-    />
-  );
 
   return (
     <section
@@ -111,11 +96,7 @@ export function MapBuildState({
         </div>
       )}
       {!building && (
-        <MapCheck
-          report={map.checkReport}
-          details={checkDetails}
-          updateButton={updateButton}
-        />
+        <MapCheck report={map.checkReport} details={checkDetails} />
       )}
     </section>
   );
@@ -123,17 +104,15 @@ export function MapBuildState({
 
 /**
  * What the last build's check report says of a weak map: one line when it
- * left pages unread or parts covered only in part, with Update map, and
+ * left pages unread or parts covered only in part, and
  * with `details` (outside production) its full lists.
  */
 function MapCheck({
   report,
   details,
-  updateButton,
 }: {
   report: KnowledgeMapView["checkReport"];
   details: boolean;
-  updateButton: ReactNode;
 }) {
   if (!report) return null;
   const line = checkReportLine(report);
@@ -160,12 +139,7 @@ function MapCheck({
       aria-label="Map check"
       className="flex flex-col gap-2 text-sm text-muted-foreground"
     >
-      {line && (
-        <div className="flex flex-wrap items-center gap-3">
-          <p>{line}.</p>
-          {updateButton}
-        </div>
-      )}
+      {line && <p>{line}.</p>}
       {details && lists.length > 0 && (
         <details>
           <summary className="cursor-pointer">Check report</summary>

@@ -73,7 +73,7 @@ export function MockExamSitting({
 
   return (
     <>
-      <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b bg-background py-2">
+      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b bg-background py-2">
         <div>
           <p
             role="timer"
@@ -85,7 +85,7 @@ export function MockExamSitting({
           <p className="text-xs text-muted-foreground">Aids: {run.aids}</p>
         </div>
         {confirming ? (
-          <div className="flex items-center gap-2 text-sm">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
             Hand in now? Nothing can be changed afterwards.
             <Button disabled={handing} onClick={() => void handIn()}>
               Yes, hand in

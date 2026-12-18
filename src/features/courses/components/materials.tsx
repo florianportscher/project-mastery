@@ -19,6 +19,7 @@ import {
   useTransition,
 } from "react";
 import { EmptyState } from "@/components/empty-state";
+import { PageFrame } from "@/components/page-frame";
 import { PageHeader } from "@/components/page-header";
 import { RowActionsMenu } from "@/components/row-actions-menu";
 import { Button } from "@/components/ui/button";
@@ -99,7 +100,7 @@ export function Materials({
   return (
     <div
       className={cn(
-        "mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6",
+        "flex min-h-0 flex-1 flex-col",
         dragging && "rounded-xl bg-muted/50 ring-2 ring-primary ring-inset",
       )}
       onDragOver={(event) => {
@@ -114,78 +115,80 @@ export function Materials({
       }}
       onDrop={handleDrop}
     >
-      <PageHeader
-        level={2}
-        title="Materials"
-        description="Slides, scripts, exercise sheets and old exams the AI teaches you from."
-        actions={
-          <>
-            <Button onClick={() => input.current?.click()}>
-              <UploadIcon data-icon="inline-start" />
-              Upload files
-            </Button>
-            <input
-              ref={input}
-              type="file"
-              multiple
-              accept={MATERIAL_MEDIA_TYPES.join(",")}
-              // Opened by the buttons on this page.
-              hidden
-              onChange={(event) => {
-                if (event.target.files) add(event.target.files);
-                event.target.value = "";
-              }}
-            />
-          </>
-        }
-      />
-
-      {status}
-
-      {uploads.length > 0 && (
-        <ul aria-label="Uploads" className="flex flex-col gap-2">
-          {uploads.map((upload) => (
-            <UploadEntry
-              key={upload.key}
-              upload={upload}
-              onRetry={() => retry(upload.key)}
-              onRemove={() => remove(upload.key)}
-            />
-          ))}
-        </ul>
-      )}
-
-      {materials.length === 0 ? (
-        <EmptyState
-          icon={<UploadIcon />}
-          title="No materials yet"
-          description="Drop slides, scripts, exercise sheets or old exams here, as PDFs or images up to 20 MB each."
-          action={
-            <Button variant="outline" onClick={() => input.current?.click()}>
-              Choose files
-            </Button>
+      <PageFrame variant="wide">
+        <PageHeader
+          level={2}
+          title="Materials"
+          description="Slides, scripts, exercise sheets and old exams the AI teaches you from."
+          actions={
+            <>
+              <Button onClick={() => input.current?.click()}>
+                <UploadIcon data-icon="inline-start" />
+                Upload files
+              </Button>
+              <input
+                ref={input}
+                type="file"
+                multiple
+                accept={MATERIAL_MEDIA_TYPES.join(",")}
+                // Opened by the buttons on this page.
+                hidden
+                onChange={(event) => {
+                  if (event.target.files) add(event.target.files);
+                  event.target.value = "";
+                }}
+              />
+            </>
           }
         />
-      ) : (
-        <ul
-          aria-label="Materials"
-          className="flex flex-col divide-y overflow-hidden rounded-xl border bg-card"
-        >
-          {materials.map((material, index) => (
-            <MaterialEntry
-              key={material.id}
-              courseId={courseId}
-              developer={developer}
-              material={material}
-              canMoveUp={index > 0}
-              canMoveDown={index < materials.length - 1}
-              onOpen={() => setOpened(material)}
-            />
-          ))}
-        </ul>
-      )}
 
-      <MaterialViewer material={opened} onClose={() => setOpened(null)} />
+        {status}
+
+        {uploads.length > 0 && (
+          <ul aria-label="Uploads" className="flex flex-col gap-2">
+            {uploads.map((upload) => (
+              <UploadEntry
+                key={upload.key}
+                upload={upload}
+                onRetry={() => retry(upload.key)}
+                onRemove={() => remove(upload.key)}
+              />
+            ))}
+          </ul>
+        )}
+
+        {materials.length === 0 ? (
+          <EmptyState
+            icon={<UploadIcon />}
+            title="No materials yet"
+            description="Drop slides, scripts, exercise sheets or old exams here, as PDFs or images up to 20 MB each."
+            action={
+              <Button variant="outline" onClick={() => input.current?.click()}>
+                Choose files
+              </Button>
+            }
+          />
+        ) : (
+          <ul
+            aria-label="Materials"
+            className="flex flex-col divide-y overflow-hidden rounded-xl border bg-card"
+          >
+            {materials.map((material, index) => (
+              <MaterialEntry
+                key={material.id}
+                courseId={courseId}
+                developer={developer}
+                material={material}
+                canMoveUp={index > 0}
+                canMoveDown={index < materials.length - 1}
+                onOpen={() => setOpened(material)}
+              />
+            ))}
+          </ul>
+        )}
+
+        <MaterialViewer material={opened} onClose={() => setOpened(null)} />
+      </PageFrame>
     </div>
   );
 }
@@ -231,7 +234,7 @@ function UploadEntry({
       {upload.status === "failed" && upload.canRetry && (
         <Button variant="ghost" size="sm" onClick={onRetry}>
           <RotateCwIcon data-icon="inline-start" />
-          Retry
+          Try again
         </Button>
       )}
       {(upload.status !== "registering" || upload.materialId) && (
@@ -315,7 +318,7 @@ function unreadablePagesText(pages: number[]): string {
 }
 
 /**
- * Starts a Material's parse: Retry after a failed one, Parse for one never
+ * Starts a Material's parse: Try again after a failed one, Parse for one never
  * parsed or never started. A retry resumes where the last parse stopped.
  */
 function ParseButton({
@@ -328,7 +331,7 @@ function ParseButton({
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const label = status === "failed" ? "Retry" : "Parse";
+  const label = status === "failed" ? "Try again" : "Parse";
 
   return (
     <>

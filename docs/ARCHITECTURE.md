@@ -119,6 +119,10 @@ features/<feature>/
 
 Only the folders a feature needs exist. Inside a feature, files import each other freely; imports from other folders use the `@/` alias, never `../`. Entry files list their exports by name (no `export *`), so the public API stays deliberate. Unit tests sit next to the file they test as `*.test.ts(x)`.
 
+### Pages
+
+Every page inside the app renders in `PageFrame` (`components/page-frame.tsx`), which owns the scroll area, width, margins, heading and the place for the page's actions: `reading` for one narrow column of text and lists, `wide` for tables and panels side by side, `canvas` for a graph or map that fills the area. A strip outside the scroll area, such as the Setup tabs, uses `FrameBand` to line up with it, and a bar that stays at the bottom, such as the chapter's field to ask in, goes in the frame's `footer`. No page sets its own outer padding or `max-w-*`. Waiting, empty and failed states use `WaitingState`, `EmptyState` and `ErrorState` (with Try again), lists use `ListRow`, and a KC's level shows with `Level`. Controls come from `components/ui` (shadcn/ui), adding a missing one with its CLI. `pnpm -s agent walk <dir> --shots` takes a screenshot of every page and state on a computer and a phone, light and dark, to look at after a change.
+
 ### How data moves
 
 - **Reads:** a page (Server Component) calls a query in the feature's `server/`. The query checks the user (`requireUser`), reads with the Supabase server client, so Row Level Security applies, and returns only the fields the UI needs.

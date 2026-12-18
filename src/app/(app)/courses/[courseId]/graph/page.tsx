@@ -17,12 +17,10 @@ export default async function GraphRoute({
   const graph = await getGraphPage(courseId);
   if (!graph) notFound();
   return (
-    <div className="min-w-0 flex-1 overflow-y-auto">
-      <GraphScreen
-        courseId={courseId}
-        graph={graph}
-        backHref={from === "session" ? sessionPath(courseId) : null}
-      />
-    </div>
+    <GraphScreen
+      courseId={courseId}
+      graph={graph}
+      backHref={from === "session" ? sessionPath(courseId) : null}
+    />
   );
 }

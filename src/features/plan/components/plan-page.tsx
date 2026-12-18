@@ -2,21 +2,40 @@ import { ListChecksIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/empty-state";
-import { PageHeader } from "@/components/page-header";
+import { ListRow } from "@/components/list-row";
+import { PageFrame } from "@/components/page-frame";
 import { Button } from "@/components/ui/button";
-import type { Plan, PlanEntry } from "@/features/plan/domain/plan";
+import { PlanSection } from "@/features/plan/components/plan-section";
+import type { Plan } from "@/features/plan/domain/plan";
+import type { Counted } from "@/features/plan/domain/priority";
 
-const HEADINGS = {
-  3: "Priority 3",
-  2: "Priority 2",
-  1: "Priority 1",
-} as const;
+/** Each Priority's section, highest first. */
+const HEADINGS = { 3: "Learn first", 2: "Then", 1: "Last" } as const;
+
+/** Why the ideas of a section stand there, from what was counted. */
+const WHY: Record<Counted, Record<3 | 2 | 1, string>> = {
+  "old-exams": {
+    3: "Asked in two or more old exam tasks, or the exam stresses them, or needed for one of these",
+    2: "Asked in one old exam task, or in two or more other Exercises, or needed for a higher idea",
+    1: "Not asked in the old exams",
+  },
+  "old-exams-only": {
+    3: "Asked in two or more old exam tasks, or the exam stresses them, or needed for one of these",
+    2: "Asked in one old exam task, or needed for a higher idea",
+    1: "Not asked in the old exams",
+  },
+  exercises: {
+    3: "The exam stresses them, or they are needed for one of these",
+    2: "In two or more Exercises, or needed for a higher idea",
+    1: "In fewer than two Exercises",
+  },
+};
 
 /**
- * A Course's Plan: what is learned of what counts, the days until the exam,
- * then the KCs in order under their Priority, each with its reason. The
- * goal's line stands between two of them, and what the Brief leaves out at
- * the end with a link to it.
+ * A Course's Plan: at the top what comes next with Start, and asking or
+ * sending something of one's own beside it; below, the ideas in order in
+ * three sections, each with why, and the goal's line between two of them.
+ * What the Brief leaves out comes last, with a link to it.
  */
 export function PlanPage({
   courseName,
@@ -26,6 +45,7 @@ export function PlanPage({
   courseMapHref,
   welcome,
   start,
+  continuing = false,
   levels,
   own,
   notice,
@@ -38,23 +58,24 @@ export function PlanPage({
   courseMapHref: string;
   /** The demo account's welcome, shown above the plan. */
   welcome?: ReactNode;
-  /** Start, or Continue with an open session, under the header. */
+  /** Start, or Continue with an open session. */
   start?: ReactNode;
+  /** A session is open and begun: Start is Continue. */
+  continuing?: boolean;
   /** Each KC's level and when it comes back. */
   levels: Record<string, string>;
-  /** The own question and photo, under the plan. */
+  /** The own question and photo, beside Start. */
   own?: ReactNode;
   /** What waits for an answer, such as exams found, under the header. */
   notice?: ReactNode;
 }) {
   if (plan.total === 0 && plan.leftOut.length === 0) {
     return (
-      <div className="flex flex-col gap-6">
+      <PageFrame title={courseName}>
         {welcome}
-        <PageHeader title={courseName} />
         {notice}
         <EmptyState
-          icon={<ListChecksIcon className="size-6" />}
+          icon={<ListChecksIcon />}
           title="No plan yet"
           description="The plan appears once the Course map is built."
           action={
@@ -63,102 +84,94 @@ export function PlanPage({
             </Button>
           }
         />
-      </div>
+      </PageFrame>
     );
   }
-  const groups = ([3, 2, 1] as const).flatMap((priority) => {
-    const entries = plan.entries
-      .map((entry, position) => ({ entry, position }))
-      .filter(({ entry }) => entry.priority === priority);
-    return entries.length > 0 ? [{ priority, entries }] : [];
+  const goal = plan.goalLine
+    ? `Your goal, about ${plan.goalLine.share}% of the exam, is roughly here${plan.goalLine.guessed ? " (the app's guess: tell the Brief to change it)" : ""}`
+    : "";
+  const sections = ([3, 2, 1] as const).flatMap((priority) => {
+    const rows = plan.entries.flatMap((entry, position) =>
+      entry.priority === priority
+        ? [
+            {
+              entry,
+              level: levels[entry.kcId],
+              goalAfter: plan.goalLine?.after === position + 1,
+            },
+          ]
+        : [],
+    );
+    return rows.length > 0 ? [{ priority, rows }] : [];
   });
+  const next = plan.entries.find((entry) => !entry.learned);
 
   return (
-    <div className="flex flex-col gap-6">
+    <PageFrame
+      title={courseName}
+      description={
+        <>
+          <span>
+            {plan.learned} of {plan.total} learned
+          </span>
+          {" · "}
+          <span>{examLine}</span>
+        </>
+      }
+    >
       {welcome}
-      <PageHeader
-        title={courseName}
-        description={
-          <>
-            <span>
-              {plan.learned} of {plan.total} learned
-            </span>
-            {" · "}
-            <span>{examLine}</span>
-          </>
-        }
-      />
       {notice}
-      {start}
-      {groups.map(({ priority, entries }) => (
-        <section key={priority} className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold">{HEADINGS[priority]}</h2>
-          <ol className="flex flex-col gap-1">
-            {entries.map(({ entry, position }) => (
-              <li key={entry.kcId} className="flex flex-col gap-1">
-                <EntryRow entry={entry} level={levels[entry.kcId]} />
-                {plan.goalLine?.after === position + 1 && (
-                  <GoalLine {...plan.goalLine} />
-                )}
-              </li>
-            ))}
-          </ol>
+      {plan.total > 0 && (
+        <section
+          aria-label="Next"
+          className="flex flex-col gap-4 rounded-xl border bg-card p-4 sm:flex-row sm:items-end sm:justify-between sm:p-5"
+        >
+          <div className="flex min-w-0 flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <p className="text-sm text-muted-foreground">
+                {continuing ? "Your session is open" : "Next"}
+              </p>
+              <p className="text-lg font-semibold break-words">
+                {continuing
+                  ? "Go on where you stopped"
+                  : (next?.name ?? "Everything in the plan is learned")}
+              </p>
+            </div>
+            {start}
+          </div>
+          {own && <div className="sm:shrink-0">{own}</div>}
         </section>
+      )}
+      {sections.map(({ priority, rows }) => (
+        <PlanSection
+          key={priority}
+          heading={HEADINGS[priority]}
+          why={WHY[plan.counted][priority]}
+          rows={rows}
+          goal={goal}
+        />
       ))}
       {plan.leftOut.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold">Left out</h2>
-          <p className="text-sm text-muted-foreground">
-            You left these out in the{" "}
-            <Link href={briefHref} className="underline">
-              Brief
-            </Link>
-            . Change it there to bring them back.
-          </p>
-          <ul className="flex flex-col gap-1">
+        <section className="flex flex-col gap-3">
+          <div className="flex flex-col gap-0.5">
+            <h2 className="text-base font-semibold">Left out</h2>
+            <p className="text-sm text-muted-foreground">
+              You left these out in the{" "}
+              <Link href={briefHref} className="underline">
+                Brief
+              </Link>
+              . Change it there to bring them back.
+            </p>
+          </div>
+          <ul className="flex flex-col gap-2">
             {plan.leftOut.map(({ kcId, name }) => (
-              <li
-                key={kcId}
-                className="flex items-baseline justify-between gap-4 rounded-md border border-dashed px-3 py-2 text-sm"
-              >
-                <span>{name}</span>
-                <span className="text-muted-foreground">You left this out</span>
+              <li key={kcId}>
+                <ListRow dashed title={name} meta="You left this out" />
               </li>
             ))}
           </ul>
         </section>
       )}
-      {own}
-    </div>
-  );
-}
-
-function EntryRow({
-  entry,
-  level,
-}: {
-  entry: PlanEntry;
-  level: string | undefined;
-}) {
-  return (
-    <div className="flex items-baseline justify-between gap-4 rounded-md border px-3 py-2 text-sm">
-      <span className="font-medium">{entry.name}</span>
-      <span className="text-muted-foreground">
-        {level && <span className="mr-3 font-medium">{level}</span>}
-        {entry.reason}
-      </span>
-    </div>
-  );
-}
-
-function GoalLine({ share, guessed }: { share: number; guessed: boolean }) {
-  return (
-    <p
-      role="separator"
-      className="border-t-2 border-primary pt-1 text-sm text-primary"
-    >
-      Your goal, about {share}% of the exam, is roughly here
-      {guessed && " (the app's guess: tell the Brief to change it)"}
-    </p>
+    </PageFrame>
   );
 }

@@ -3,8 +3,9 @@
 import { Loader2Icon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { Markdown } from "@/components/markdown";
+import { PageFrame } from "@/components/page-frame";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { MaterialPicture } from "@/features/courses";
@@ -44,6 +45,7 @@ export function TaskView({
   sessionHref,
   progress,
   task,
+  developer,
 }: {
   courseId: string;
   planHref: string;
@@ -52,6 +54,8 @@ export function TaskView({
   /** Null for a task outside the open session. */
   progress: { index: number; total: number; last: boolean } | null;
   task: TaskPage;
+  /** Send to developer, for developers only. */
+  developer?: ReactNode;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -80,14 +84,11 @@ export function TaskView({
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6">
-      <header className="flex flex-col gap-2">
-        {progress && (
-          <p className="text-xs font-medium">
-            Task {progress.index} of {progress.total}
-          </p>
-        )}
-        <p className="text-xs text-muted-foreground">{task.origin}</p>
+    <PageFrame
+      title={progress ? `Task ${progress.index} of ${progress.total}` : "Task"}
+      description={task.origin}
+    >
+      <div className="flex flex-col gap-3">
         <article aria-label="Task" className="text-sm">
           <Markdown>{task.statement}</Markdown>
         </article>
@@ -104,7 +105,7 @@ export function TaskView({
             />
           </div>
         ))}
-      </header>
+      </div>
 
       {task.help.length > 0 && (
         <section aria-label="Help" className="flex flex-col gap-2">
@@ -182,9 +183,9 @@ export function TaskView({
             {task.results.map((result) => (
               <li
                 key={result.id}
-                className="flex flex-wrap items-baseline justify-between gap-2 rounded-md border px-3 py-2 text-sm"
+                className="flex flex-col gap-2 rounded-lg border px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between"
               >
-                <span>
+                <div className="min-w-0">
                   <span className="font-medium">{result.name}</span>
                   {": "}
                   {result.disputed
@@ -195,11 +196,12 @@ export function TaskView({
                       <Markdown>{result.mistake}</Markdown>
                     </div>
                   )}
-                </span>
+                </div>
                 {!result.disputed && result.verdict !== "untestable" && (
                   <Button
-                    variant="ghost"
+                    variant="outline"
                     size="sm"
+                    className="self-start sm:self-auto"
                     disabled={busy}
                     onClick={() =>
                       run(() => disputeVerdict({ ...ids, resultId: result.id }))
@@ -343,12 +345,13 @@ export function TaskView({
         </div>
       )}
 
+      {developer}
       {message && (
         <p role="alert" className="text-sm text-destructive">
           {message}
         </p>
       )}
-    </div>
+    </PageFrame>
   );
 }
 

@@ -103,4 +103,14 @@ test("a Course opens on its plan in order, with the reasons", async ({
   await expect(
     page.getByText(/Your goal, about 70% of the exam/),
   ).toBeVisible();
+  await expect(page.getByRole("region", { name: "Next" })).toContainText(
+    "Vectors",
+  );
+  await expect(
+    page.getByRole("heading", { name: "Learn first" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Asked in two or more old exam tasks", { exact: false }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Last" })).toBeVisible();
 });

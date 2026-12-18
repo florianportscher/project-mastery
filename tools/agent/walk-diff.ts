@@ -44,7 +44,10 @@ function listPages(dir: string, prefix = ""): string[] {
 export function diffWalks(a: string, b: string) {
   for (const dir of [a, b])
     if (!existsSync(dir)) throw new AgentError(`No walk in ${dir}.`);
-  const pages = [...new Set([...listPages(a), ...listPages(b)])].sort();
+  // Screenshots differ in every walk; only the text snapshots are compared.
+  const pages = [...new Set([...listPages(a), ...listPages(b)])]
+    .filter((page) => page.endsWith(".txt"))
+    .sort();
   const changes: string[] = [];
   for (const page of pages) {
     const left = existsSync(path.join(a, page))

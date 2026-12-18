@@ -39,35 +39,34 @@ export default async function CoursePage({
 
   return (
     <WithSourcePane courseId={courseId}>
-      <div className="min-w-0 flex-1 overflow-y-auto">
-        <PlanPage
-          courseName={course.name}
-          plan={view.plan}
-          examLine={examCountdown(view.examDate, new Date(), timeZone)}
-          briefHref={briefPath(courseId)}
-          courseMapHref={courseMapPath(courseId)}
-          levels={view.levels}
-          welcome={
-            demo && (
-              <DemoWelcome
-                courseName={course.name}
-                materialsHref={materialsPath(courseId)}
-                briefHref={briefPath(courseId)}
-              />
-            )
-          }
-          start={
-            view.plan.entries.length > 0 && (
-              <StartButton
-                courseId={courseId}
-                sessionHref={session?.begun ? sessionPath(courseId) : null}
-              />
-            )
-          }
-          notice={<ExamsFoundNotice courseId={courseId} count={unanswered} />}
-          own={<OwnStart courseId={courseId} owner={user.id} />}
-        />
-      </div>
+      <PlanPage
+        courseName={course.name}
+        plan={view.plan}
+        examLine={examCountdown(view.examDate, new Date(), timeZone)}
+        briefHref={briefPath(courseId)}
+        courseMapHref={courseMapPath(courseId)}
+        continuing={Boolean(session?.begun)}
+        levels={view.levels}
+        welcome={
+          demo && (
+            <DemoWelcome
+              courseName={course.name}
+              materialsHref={materialsPath(courseId)}
+              briefHref={briefPath(courseId)}
+            />
+          )
+        }
+        start={
+          view.plan.entries.length > 0 && (
+            <StartButton
+              courseId={courseId}
+              sessionHref={session?.begun ? sessionPath(courseId) : null}
+            />
+          )
+        }
+        notice={<ExamsFoundNotice courseId={courseId} count={unanswered} />}
+        own={<OwnStart courseId={courseId} owner={user.id} />}
+      />
     </WithSourcePane>
   );
 }

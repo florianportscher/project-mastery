@@ -3,7 +3,7 @@
 import { WaypointsIcon } from "lucide-react";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
-import { PageHeader } from "@/components/page-header";
+import { PageFrame } from "@/components/page-frame";
 import { Button } from "@/components/ui/button";
 import type {
   KnowledgeMapView,
@@ -60,18 +60,15 @@ export function CourseMap({
   );
 
   return (
-    <div className="flex min-h-0 w-full flex-1 flex-col gap-6 px-4 pt-8 pb-4 sm:px-6">
-      <div className="flex flex-col gap-3">
-        <PageHeader title={courseName} />
-        {!showsBuildPanel && (
-          <MapNotice
-            courseId={map.courseId}
-            build={map.build}
-            needsUpdate={map.needsUpdate}
-            canBuild={map.canBuild}
-          />
-        )}
-      </div>
+    <PageFrame variant="canvas" title={courseName}>
+      {!showsBuildPanel && (
+        <MapNotice
+          courseId={map.courseId}
+          build={map.build}
+          needsUpdate={map.needsUpdate}
+          canBuild={map.canBuild}
+        />
+      )}
 
       {showsBuildPanel && map.build ? (
         <div className="flex min-h-0 flex-1">
@@ -90,36 +87,32 @@ export function CourseMap({
           />
         </div>
       ) : kcs.length === 0 ? (
-        <div className="max-w-3xl">
-          <EmptyState
-            icon={<WaypointsIcon />}
-            title="No map yet"
-            description="Build the map of what your materials teach."
-            action={
-              map.canBuild ? (
-                buildButton
-              ) : (
-                <Button asChild size="sm">
-                  <Link href={materialsHref}>Upload materials</Link>
-                </Button>
-              )
-            }
-          />
-        </div>
+        <EmptyState
+          icon={<WaypointsIcon />}
+          title="No map yet"
+          description="Build the map of what your materials teach."
+          action={
+            map.canBuild ? (
+              buildButton
+            ) : (
+              <Button asChild>
+                <Link href={materialsHref}>Upload materials</Link>
+              </Button>
+            )
+          }
+        />
       ) : topics.length === 0 ? (
-        <div className="max-w-3xl">
-          <EmptyState
-            icon={<WaypointsIcon />}
-            title="Update map to finish your Topics"
-            description="The last update stopped before it grouped what you'll learn into Topics."
-            action={buildButton}
-          />
-        </div>
+        <EmptyState
+          icon={<WaypointsIcon />}
+          title="Update map to finish your Topics"
+          description="The last update stopped before it grouped what you'll learn into Topics."
+          action={buildButton}
+        />
       ) : (
         <div className="min-h-96 flex-1">
           <CourseMapGraph map={map} topics={topics} />
         </div>
       )}
-    </div>
+    </PageFrame>
   );
 }

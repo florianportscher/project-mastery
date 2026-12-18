@@ -142,9 +142,14 @@ export function flowEdges(
       target: arrow.to,
       sourceHandle: sides.source,
       targetHandle: sides.target,
-      label: wrongReason.has(arrow.id)
-        ? `${arrow.text} (contradicts the Materials)`.trim()
-        : arrow.text,
+      label: shortLabel(
+        wrongReason.has(arrow.id) ? `${arrow.text} (wrong)`.trim() : arrow.text,
+        selected?.kind === "arrow" && selected.id === arrow.id,
+      ),
+      labelStyle: { fontSize: 11 },
+      labelBgStyle: { fill: "var(--background)", fillOpacity: 0.95 },
+      labelBgPadding: [4, 2],
+      labelBgBorderRadius: 4,
       ariaLabel: `${names[arrow.from] ?? ""} to ${names[arrow.to] ?? ""}: ${arrow.text}`,
       markerEnd: { type: MarkerType.ArrowClosed },
       selected: selected?.kind === "arrow" && selected.id === arrow.id,
@@ -156,4 +161,13 @@ export function flowEdges(
       }),
     };
   });
+}
+
+const LABEL_LENGTH = 22;
+
+/** An arrow's text kept short on the canvas so it does not cover boxes; the whole text shows when the arrow is selected. */
+function shortLabel(text: string, whole: boolean) {
+  return whole || text.length <= LABEL_LENGTH
+    ? text
+    : `${text.slice(0, LABEL_LENGTH - 1)}…`;
 }

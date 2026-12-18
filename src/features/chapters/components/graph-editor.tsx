@@ -299,11 +299,33 @@ function Editor({ courseId, page }: { courseId: string; page: GraphPage }) {
   const placed = new Set(edit.boxes.map((box) => box.kcId));
   const loose = Object.keys(names).filter((kcId) => !placed.has(kcId));
 
+  const canvas = useRef<HTMLDivElement>(null);
+  const touched = useRef(false);
+  // The view fits the graph again while the canvas settles to its size, until
+  // the Student moves it.
+  useEffect(() => {
+    const element = canvas.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => {
+      if (!touched.current) void flow.fitView({ maxZoom: 1, padding: "10%" });
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [flow, wide]);
+  const landed = useRef(false);
+  // A new idea lands in view: the view fits the whole graph once it is placed.
+  useEffect(() => {
+    if (!landed.current) return;
+    landed.current = false;
+    void flow.fitView({ maxZoom: 1, padding: "10%", duration: 200 });
+  }, [edit, flow]);
+
   /** Puts a loose box on the canvas and selects it. */
   const place = (
     kcId: string,
     where?: { at?: { x: number; y: number }; groupId?: string },
   ) => {
+    landed.current = true;
     change((current) => placeBox(current, kcId, where));
     setSelected({ kind: "box", id: kcId });
   };
@@ -312,21 +334,53 @@ function Editor({ courseId, page }: { courseId: string; page: GraphPage }) {
     return (
       <div
         aria-hidden
-        className="h-[70vh] min-h-96 animate-pulse rounded-xl border bg-muted/30"
+        className="min-h-96 flex-1 animate-pulse rounded-xl border bg-muted/30"
       />
     );
 
+  const findings = (
+    <>
+      {notice && (
+        <p role="alert" className="text-sm text-destructive">
+          {notice}
+        </p>
+      )}
+      <Findings
+        wrong={marks.wrong.flatMap((w) => {
+          const arrow = edit.arrows.find((a) => a.id === w.arrowId);
+          return arrow
+            ? [
+                {
+                  id: w.arrowId,
+                  from: name(arrow.from),
+                  to: name(arrow.to),
+                  text: arrow.text,
+                  reason: w.reason,
+                },
+              ]
+            : [];
+        })}
+        missing={marks.missing.map((m) => ({
+          from: name(m.from),
+          to: name(m.to),
+          text: m.text,
+        }))}
+      />
+    </>
+  );
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto lg:overflow-visible">
       {wide === false && (
         <p className="rounded-md border px-3 py-2 text-sm text-muted-foreground">
           The graph can only be viewed on a small screen. New ideas wait until
           you open it on a larger one.
         </p>
       )}
-      <div className="flex flex-col gap-4 lg:flex-row">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row">
         <div
-          className="h-[70vh] min-h-96 min-w-0 flex-1"
+          ref={canvas}
+          className="min-h-[55svh] min-w-0 flex-1 lg:min-h-0"
           onDragOver={(event) => {
             if (editable) event.preventDefault();
           }}
@@ -374,7 +428,10 @@ function Editor({ courseId, page }: { courseId: string; page: GraphPage }) {
             nodesFocusable
             edgesFocusable
             fitView
-            fitViewOptions={{ maxZoom: 1 }}
+            fitViewOptions={{ maxZoom: 1, padding: "10%" }}
+            onMoveStart={(event) => {
+              if (event) touched.current = true;
+            }}
             minZoom={0.1}
             proOptions={{ hideAttribution: true }}
             className="rounded-xl border"
@@ -384,8 +441,25 @@ function Editor({ courseId, page }: { courseId: string; page: GraphPage }) {
           </ReactFlow>
         </div>
 
-        {wide && (
-          <aside className="flex w-full flex-col gap-4 lg:w-72">
+        {wide ? (
+          <aside className="flex w-full flex-col gap-4 lg:w-80 lg:shrink-0 lg:overflow-y-auto">
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                disabled={comparing || !marks.canCompare}
+                onClick={() => void compare()}
+              >
+                {comparing && <Loader2Icon className="animate-spin" />}
+                Compare
+              </Button>
+              <p role="status" className="text-sm text-muted-foreground">
+                {saveState === "saving"
+                  ? "Saving…"
+                  : saveState === "failed"
+                    ? "Could not be saved. It is tried again with your next change."
+                    : "Saved"}
+              </p>
+            </div>
+            {findings}
             <NewIdeas
               edit={edit}
               name={name}
@@ -408,53 +482,10 @@ function Editor({ courseId, page }: { courseId: string; page: GraphPage }) {
               wrongReason={wrongReason}
             />
           </aside>
+        ) : (
+          findings
         )}
       </div>
-
-      {wide && (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            disabled={comparing || !marks.canCompare}
-            onClick={() => void compare()}
-          >
-            {comparing && <Loader2Icon className="animate-spin" />}
-            Compare
-          </Button>
-          <p role="status" className="text-sm text-muted-foreground">
-            {saveState === "saving"
-              ? "Saving…"
-              : saveState === "failed"
-                ? "Could not be saved. It is tried again with your next change."
-                : "Saved"}
-          </p>
-        </div>
-      )}
-      {notice && (
-        <p role="alert" className="text-sm text-destructive">
-          {notice}
-        </p>
-      )}
-      <Findings
-        wrong={marks.wrong.flatMap((w) => {
-          const arrow = edit.arrows.find((a) => a.id === w.arrowId);
-          return arrow
-            ? [
-                {
-                  id: w.arrowId,
-                  from: name(arrow.from),
-                  to: name(arrow.to),
-                  text: arrow.text,
-                  reason: w.reason,
-                },
-              ]
-            : [];
-        })}
-        missing={marks.missing.map((m) => ({
-          from: name(m.from),
-          to: name(m.to),
-          text: m.text,
-        }))}
-      />
     </div>
   );
 }

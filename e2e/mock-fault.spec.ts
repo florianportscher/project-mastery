@@ -15,5 +15,5 @@ test("with every AI call failing, the Brief shows the error state", async ({
   await expect(
     log.getByText("The AI could not reply. Please try again."),
   ).toBeVisible();
-  await expect(log.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(log.getByRole("button", { name: "Try again" })).toBeVisible();
 });

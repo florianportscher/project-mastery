@@ -24,18 +24,20 @@ export default async function ChapterPage({
     : null;
   return (
     <WithSourcePane courseId={courseId}>
-      <div className="min-w-0 flex-1 overflow-y-auto">
-        <ChapterView courseId={courseId} chapter={chapter} goOn={goOnToTasks} />
-        {sessionId && (
-          <div className="px-4 pb-6">
+      <ChapterView
+        courseId={courseId}
+        chapter={chapter}
+        goOn={goOnToTasks}
+        developer={
+          sessionId && (
             <SendToDeveloper
               courseId={courseId}
               sessionId={sessionId}
               sent={false}
             />
-          </div>
-        )}
-      </div>
+          )
+        }
+      />
     </WithSourcePane>
   );
 }

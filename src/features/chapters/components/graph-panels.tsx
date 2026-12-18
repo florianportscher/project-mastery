@@ -1,5 +1,12 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { GraphEdit } from "@/features/chapters/domain/graph";
 import {
   changeGroup,
@@ -24,7 +31,46 @@ type PanelProps = {
   select: (selection: Selection) => void;
 };
 
-const SELECT = "h-8 rounded-md border bg-background px-2 text-sm";
+const NO_GROUP = "none";
+
+/** A choice among named options; `value` "" shows the placeholder. */
+function Choice({
+  value,
+  placeholder,
+  options,
+  disabled,
+  label,
+  onChange,
+}: {
+  value: string;
+  placeholder: string;
+  options: Array<{ value: string; label: string }>;
+  disabled: boolean;
+  label?: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Select value={value} disabled={disabled} onValueChange={onChange}>
+      <SelectTrigger aria-label={label} className="w-full min-w-0">
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+const groupOptions = (edit: GraphEdit) =>
+  edit.groups.map((group) => ({
+    value: group.id,
+    label: group.name || "Group",
+  }));
+
 const PANEL = "flex flex-col gap-2 rounded-md border p-3 text-sm";
 
 /** The loose boxes beside the graph, and Add a group. */
@@ -70,23 +116,14 @@ export function NewIdeas({
                   Add
                 </Button>
                 {edit.groups.length > 0 && (
-                  <select
-                    aria-label={`Add ${name(kcId)} to a group`}
-                    disabled={!editable}
+                  <Choice
+                    label={`Add ${name(kcId)} to a group`}
                     value=""
-                    className={SELECT}
-                    onChange={(event) =>
-                      event.target.value &&
-                      place(kcId, { groupId: event.target.value })
-                    }
-                  >
-                    <option value="">Add to group…</option>
-                    {edit.groups.map((group) => (
-                      <option key={group.id} value={group.id}>
-                        {group.name || "Group"}
-                      </option>
-                    ))}
-                  </select>
+                    placeholder="Add to group…"
+                    disabled={!editable}
+                    options={groupOptions(edit)}
+                    onChange={(groupId) => place(kcId, { groupId })}
+                  />
                 )}
               </span>
             </li>
@@ -119,47 +156,43 @@ export function SelectedPanel({
         <h2 className="font-semibold">{name(box.kcId)}</h2>
         <label className="flex flex-col gap-1">
           Group
-          <select
+          <Choice
+            value={box.groupId ?? NO_GROUP}
+            placeholder="No group"
             disabled={!editable}
-            value={box.groupId ?? ""}
-            className={SELECT}
-            onChange={(event) =>
+            options={[
+              { value: NO_GROUP, label: "No group" },
+              ...groupOptions(edit),
+            ]}
+            onChange={(value) =>
               change((current) =>
-                moveToGroup(current, box.kcId, event.target.value || null),
+                moveToGroup(
+                  current,
+                  box.kcId,
+                  value === NO_GROUP ? null : value,
+                ),
               )
             }
-          >
-            <option value="">No group</option>
-            {edit.groups.map((group) => (
-              <option key={group.id} value={group.id}>
-                {group.name || "Group"}
-              </option>
-            ))}
-          </select>
+          />
         </label>
         <label className="flex flex-col gap-1">
           Draw an arrow to
-          <select
-            disabled={!editable}
+          <Choice
             value=""
-            className={SELECT}
-            onChange={(event) => {
-              const to = event.target.value;
-              if (!to) return;
+            placeholder="Choose an idea…"
+            disabled={!editable}
+            options={edit.boxes
+              .filter((other) => other.kcId !== box.kcId)
+              .map((other) => ({
+                value: other.kcId,
+                label: name(other.kcId),
+              }))}
+            onChange={(to) => {
               const id = crypto.randomUUID();
               change((current) => connect(current, id, box.kcId, to));
               select({ kind: "arrow", id });
             }}
-          >
-            <option value="">Choose an idea…</option>
-            {edit.boxes
-              .filter((other) => other.kcId !== box.kcId)
-              .map((other) => (
-                <option key={other.kcId} value={other.kcId}>
-                  {name(other.kcId)}
-                </option>
-              ))}
-          </select>
+          />
         </label>
         <Button
           variant="outline"

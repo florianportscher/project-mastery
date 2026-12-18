@@ -70,6 +70,31 @@ export function leftOutKcIds(input: PlanInput): Set<string> {
   );
 }
 
+/** The Exercises Priority counts: none printed in an excluded Material. */
+function countedExercises(input: PlanInput): PlanExercise[] {
+  const excludedMaterials = new Set(input.excludedMaterialIds);
+  return input.exercises.filter(
+    (exercise) =>
+      exercise.materialId === null ||
+      !excludedMaterials.has(exercise.materialId),
+  );
+}
+
+/**
+ * What the Priorities were counted from, for the words the plan puts under
+ * each Priority: old-exam tasks (with `same`, those alone), or all
+ * Exercises alike when there are no old exams or they are only a rough
+ * guide.
+ */
+export type Counted = "old-exams" | "old-exams-only" | "exercises";
+
+export function countedFrom(input: PlanInput): Counted {
+  const hasOldExams = countedExercises(input).some((e) => e.oldExam);
+  const similarity = input.similarity ?? "similar";
+  if (!hasOldExams || similarity === "rough") return "exercises";
+  return similarity === "same" ? "old-exams-only" : "old-exams";
+}
+
 const plural = (n: number) => `${n} old exam ${n === 1 ? "task" : "tasks"}`;
 
 /**
@@ -83,17 +108,12 @@ export function computePriorities(
   input: PlanInput,
   leftOut: ReadonlySet<string>,
 ): Map<string, KcPriority> {
-  const excludedMaterials = new Set(input.excludedMaterialIds);
   const emphasizedTopics = new Set(
     input.examScopes
       .filter(({ scope }) => scope === "emphasized")
       .map(({ topicId }) => topicId),
   );
-  const counted = input.exercises.filter(
-    (exercise) =>
-      exercise.materialId === null ||
-      !excludedMaterials.has(exercise.materialId),
-  );
+  const counted = countedExercises(input);
   const hasOldExams = counted.some((exercise) => exercise.oldExam);
   const similarity = input.similarity ?? "similar";
 

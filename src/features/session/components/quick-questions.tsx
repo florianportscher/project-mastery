@@ -3,7 +3,10 @@
 import { Loader2Icon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Markdown } from "@/components/markdown";
+import { PageFrame } from "@/components/page-frame";
 import { answerQuickQuestions } from "@/features/session/server/actions";
 import type { SessionQuestions } from "@/features/session/server/queries";
 
@@ -52,52 +55,60 @@ export function QuickQuestions({
     });
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6">
-      <div>
-        <h1 className="text-lg font-semibold">Before the chapter</h1>
-        <p className="text-sm text-muted-foreground">
-          These only shape the chapter. There is no wrong answer.
-        </p>
-      </div>
+    <PageFrame
+      title="Before the chapter"
+      description="These only shape the chapter. There is no wrong answer."
+    >
       {session.questions.length === 0 && (
         <p className="text-sm text-muted-foreground">
           The questions could not be made. Say how well you know it instead.
         </p>
       )}
       {question && (
-        <fieldset key={question.id} className="flex flex-col gap-2">
-          <legend className="mb-1 text-sm font-medium">
+        <fieldset key={question.id} className="flex min-w-0 flex-col gap-3">
+          <legend className="mb-3 text-sm font-medium">
             <Markdown>{question.statement}</Markdown>
           </legend>
-          {[...question.choices, "I don't know"].map((choice, index) => {
-            const value = index === question.choices.length ? -1 : index;
-            return (
-              <label
-                key={index}
-                className="flex cursor-pointer items-start gap-2 rounded-md border px-3 py-2 text-sm has-[:checked]:border-primary"
-              >
-                <input
-                  type="radio"
-                  name={question.id}
-                  checked={chosen[question.id] === value}
-                  onChange={() =>
-                    setChosen((current) => ({
-                      ...current,
-                      [question.id]: value,
-                    }))
-                  }
-                  className="mt-1"
-                />
-                <Markdown>{choice}</Markdown>
-              </label>
-            );
-          })}
+          <RadioGroup
+            aria-label="Your answer"
+            value={
+              chosen[question.id] === undefined
+                ? ""
+                : String(chosen[question.id])
+            }
+            onValueChange={(value) =>
+              setChosen((current) => ({
+                ...current,
+                [question.id]: Number(value),
+              }))
+            }
+          >
+            {[...question.choices, "I don't know"].map((choice, index) => {
+              const value = index === question.choices.length ? -1 : index;
+              const id = `${question.id}-${value}`;
+              return (
+                <Label
+                  key={id}
+                  htmlFor={id}
+                  className="cursor-pointer items-start rounded-lg border px-3 py-2.5 leading-normal font-normal has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/5"
+                >
+                  <RadioGroupItem
+                    id={id}
+                    value={String(value)}
+                    className="mt-0.5"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <Markdown>{choice}</Markdown>
+                  </span>
+                </Label>
+              );
+            })}
+          </RadioGroup>
         </fieldset>
       )}
       {question && (
         <div className="flex items-center gap-3">
           <Button
-            className="self-start"
             disabled={pending || chosen[question.id] === undefined}
             onClick={() => (last ? send(null) : setAt(at + 1))}
           >
@@ -131,6 +142,6 @@ export function QuickQuestions({
           {message}
         </p>
       )}
-    </div>
+    </PageFrame>
   );
 }

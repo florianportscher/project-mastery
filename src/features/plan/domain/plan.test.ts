@@ -225,3 +225,18 @@ test("without old exams the line counts all KCs, with the share from the goal", 
 test("an empty plan has no line", () => {
   expect(buildPlan(input({})).goalLine).toBeNull();
 });
+
+test("the plan says what its Priorities were counted from", () => {
+  const counted = (extra: Partial<PlanInput>) =>
+    buildPlan(input({ kcs: [kc("a")], ...extra })).counted;
+  const old = [exercise(["a"], true)];
+  expect(counted({})).toBe("exercises");
+  expect(counted({ exercises: old })).toBe("old-exams");
+  expect(counted({ exercises: old, similarity: "same" })).toBe(
+    "old-exams-only",
+  );
+  expect(counted({ exercises: old, similarity: "rough" })).toBe("exercises");
+  expect(counted({ exercises: old, excludedMaterialIds: ["m1"] })).toBe(
+    "exercises",
+  );
+});

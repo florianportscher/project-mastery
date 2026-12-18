@@ -1,10 +1,17 @@
 "use client";
 
+import { ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Markdown } from "@/components/markdown";
+import { WaitingState } from "@/components/waiting-state";
 import { Button } from "@/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { TaskFeedback } from "@/features/tasks/components/task-feedback";
 import { UNSURE_MESSAGE } from "@/features/tasks/domain/feedback-parts";
 import { tryFeedbackAgain } from "@/features/tasks/server/actions";
@@ -44,10 +51,10 @@ export function MockExamResult({
 
   if (!run.gradedAt)
     return (
-      <p role="status" className="text-sm text-muted-foreground">
-        Handed in. The feedback comes in a few minutes, and you can leave this
-        page meanwhile.
-      </p>
+      <WaitingState
+        title="Handed in"
+        description="The feedback comes in a few minutes, and you can leave this page meanwhile."
+      />
     );
 
   const right = run.tasks.filter(
@@ -77,17 +84,17 @@ export function MockExamResult({
         </Link>
       </p>
       {run.tasks.map((task, index) => (
-        <details
-          key={task.id}
-          aria-label={`Task ${index + 1} result`}
-          className="rounded-md border p-4"
-        >
-          <summary className="cursor-pointer">
-            <h3 className="inline text-sm font-semibold">
+        <Collapsible key={task.id} className="rounded-lg border text-sm">
+          <h3 className="font-semibold">
+            <CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-left">
+              <ChevronRightIcon
+                aria-hidden
+                className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90"
+              />
               Task {index + 1}: {label(task)}
-            </h3>
-          </summary>
-          <div className="mt-3 flex flex-col gap-3">
+            </CollapsibleTrigger>
+          </h3>
+          <CollapsibleContent className="flex flex-col gap-3 border-t px-4 py-3">
             <article className="text-sm">
               <Markdown>{task.statement}</Markdown>
             </article>
@@ -138,8 +145,8 @@ export function MockExamResult({
                 </Button>
               </div>
             )}
-          </div>
-        </details>
+          </CollapsibleContent>
+        </Collapsible>
       ))}
       {message && (
         <p role="alert" className="text-sm text-destructive">

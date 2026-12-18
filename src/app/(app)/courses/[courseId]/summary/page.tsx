@@ -19,9 +19,7 @@ export default async function SummaryRoute({
   if (!summary) notFound();
   return (
     <WithSourcePane courseId={courseId}>
-      <div className="min-w-0 flex-1 overflow-y-auto">
-        <SummaryPage summary={summary} planHref={planPath(courseId)} />
-      </div>
+      <SummaryPage summary={summary} planHref={planPath(courseId)} />
     </WithSourcePane>
   );
 }

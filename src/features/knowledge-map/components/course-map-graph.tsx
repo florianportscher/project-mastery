@@ -45,10 +45,10 @@ function TopicNodeView({ data }: NodeProps<TopicNode>) {
         // dragged or selected; the card is a link, so it turns them on.
         className="pointer-events-auto flex size-full flex-col gap-1 rounded-lg border bg-card px-3 py-2 text-left text-sm shadow-xs transition-colors hover:border-ring"
       >
-        <div className="line-clamp-2 font-medium">
+        <div className="line-clamp-2 text-base font-medium">
           <Markdown>{topic.name}</Markdown>
         </div>
-        <div className="line-clamp-2 text-xs text-muted-foreground">
+        <div className="line-clamp-3 text-sm text-muted-foreground">
           <Markdown>{topic.centralQuestion ?? ""}</Markdown>
         </div>
       </Link>
@@ -158,6 +158,7 @@ export function CourseMapGraph({
   return (
     <FlowCanvas
       label="Course map graph"
+      readableZoom={0.7}
       laidOut={laidOut !== null}
       failed={failed}
       nodes={nodes}
