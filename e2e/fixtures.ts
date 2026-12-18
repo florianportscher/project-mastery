@@ -236,7 +236,7 @@ export async function seedMaterial(
 export async function seedKc(
   owner: string,
   courseId: string,
-): Promise<{ name: string; topicId: string }> {
+): Promise<{ name: string; topicId: string; materialId: string }> {
   const admin = adminClient();
   const owned = { owner, course_id: courseId };
   const name = "Thrust equation";
@@ -296,7 +296,7 @@ export async function seedKc(
     .from("kc_sources")
     .insert({ ...owned, kc_id: kc.data.id, chunk_id: chunk.data.id });
   if (source.error) throw new Error(source.error.message);
-  return { name, topicId: topic.data.id };
+  return { name, topicId: topic.data.id, materialId: material.id };
 }
 
 export const test = base.extend<{
