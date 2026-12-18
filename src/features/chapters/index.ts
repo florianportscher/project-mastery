@@ -14,3 +14,11 @@ export {
 export { GraphScreen } from "./components/graph-page";
 export { GraphLink } from "./components/graph-link";
 export { GraphOffer } from "./components/graph-offer";
+// The developer area puts the chapter's limits into its rules.
+export {
+  MAX_ASK_RUNS,
+  MAX_CHECK_IMAGES,
+  MAX_FIX_RUNS,
+} from "./domain/chapter-limits";
+export { CHAPTER_SIZE } from "./domain/chapter-kcs";
+export { MOST_MISSING } from "./domain/graph";

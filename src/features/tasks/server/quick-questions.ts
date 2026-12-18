@@ -3,15 +3,14 @@ import {
   quickQuestionsSchema,
   quickQuestionsSettings,
 } from "@/features/tasks/ai/quick-questions";
+import {
+  MOST_QUESTIONS,
+  MOST_WRONG,
+} from "@/features/tasks/domain/task-limits";
 import { loadCourseLanguage } from "@/features/ingestion/server";
 import { meteredStream } from "@/features/usage/server";
 import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
-
-/** The most quick questions before a chapter. */
-const MOST_QUESTIONS = 2;
-/** The most wrong choices; with the right one and "I don't know", five. */
-const MOST_WRONG = 3;
 
 export type QuickQuestionsRequest = {
   studentId: string;

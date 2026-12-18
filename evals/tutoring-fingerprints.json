@@ -1,0 +1,182 @@
+{
+  "boxes": {
+    "plan": {
+      "sources": [
+        "src/features/plan/domain/plan.ts",
+        "src/features/plan/domain/priority.ts",
+        "src/features/plan/server/plan-input.ts",
+        "src/features/plan/server/queries.ts",
+        "src/features/plan/server/sources.ts"
+      ],
+      "hash": "4ddef973f9226825"
+    },
+    "own": {
+      "sources": [
+        "src/features/chapters/ai/own-start.ts",
+        "src/features/chapters/server/own-start.ts",
+        "src/features/session/server/own-start.ts"
+      ],
+      "hash": "aac6f6842f0dca40"
+    },
+    "next": {
+      "sources": [
+        "src/features/session/domain/next-step.ts",
+        "src/features/session/server/actions.ts",
+        "src/features/session/server/go-on.ts",
+        "src/features/session/server/queries.ts",
+        "src/features/session/server/session-facts.ts"
+      ],
+      "hash": "735454607546eb4c"
+    },
+    "prepare": {
+      "sources": [
+        "src/features/session/domain/session-limits.ts",
+        "src/features/session/server/prepare.ts",
+        "src/features/session/workflows/prepare-session.ts",
+        "src/features/session/workflows/prepare-steps.ts"
+      ],
+      "hash": "4ff9d055ff1148c7"
+    },
+    "quick": {
+      "sources": [
+        "src/features/chapters/domain/chapter-kcs.ts",
+        "src/features/tasks/ai/quick-questions.ts",
+        "src/features/tasks/domain/task-limits.ts",
+        "src/features/tasks/server/quick-questions.ts"
+      ],
+      "hash": "b4978c925822e5da"
+    },
+    "chapter": {
+      "sources": [
+        "src/features/chapters/ai/chapter.ts",
+        "src/features/chapters/ai/check.ts",
+        "src/features/chapters/ai/fix.ts",
+        "src/features/chapters/domain/chapter-limits.ts",
+        "src/features/chapters/domain/form-check.ts",
+        "src/features/chapters/domain/paragraphs.ts",
+        "src/features/chapters/domain/references.ts",
+        "src/features/chapters/server/queries.ts",
+        "src/features/chapters/server/start-chapter.ts",
+        "src/features/chapters/workflows/chapter-input.ts",
+        "src/features/chapters/workflows/chapter-steps.ts",
+        "src/features/chapters/workflows/write-chapter.ts"
+      ],
+      "hash": "973a58da6418eaf9"
+    },
+    "ask": {
+      "sources": [
+        "src/features/chapters/ai/ask.ts",
+        "src/features/chapters/domain/chapter-limits.ts",
+        "src/features/chapters/domain/display-text.ts",
+        "src/features/chapters/domain/marks.ts",
+        "src/features/chapters/domain/passage.ts",
+        "src/features/chapters/server/actions.ts",
+        "src/features/chapters/server/improve.ts",
+        "src/features/tasks/domain/task-limits.ts",
+        "src/features/tasks/server/mistakes.ts"
+      ],
+      "hash": "47f370b6cfb991db"
+    },
+    "graph": {
+      "sources": [
+        "src/features/chapters/ai/graph.ts",
+        "src/features/chapters/domain/graph-edit.ts",
+        "src/features/chapters/domain/graph.ts",
+        "src/features/chapters/server/graph.ts"
+      ],
+      "hash": "adfc768ae476b337"
+    },
+    "task": {
+      "sources": [
+        "src/features/tasks/ai/feedback.ts",
+        "src/features/tasks/ai/help.ts",
+        "src/features/tasks/domain/feedback-parts.ts",
+        "src/features/tasks/domain/photo-size.ts",
+        "src/features/tasks/domain/task-limits.ts",
+        "src/features/tasks/domain/verdicts.ts",
+        "src/features/tasks/server/actions.ts",
+        "src/features/tasks/server/answers.ts",
+        "src/features/tasks/server/help.ts",
+        "src/features/tasks/server/photo-expiry.ts",
+        "src/features/tasks/server/queries.ts",
+        "src/features/tasks/server/task-answer.ts",
+        "src/features/tasks/workflows/photo-expiry.ts"
+      ],
+      "hash": "a76599b8b09e9285"
+    },
+    "tasks": {
+      "sources": [
+        "src/features/plan/domain/task-choice.ts",
+        "src/features/tasks/ai/solve.ts",
+        "src/features/tasks/ai/tasks.ts",
+        "src/features/tasks/domain/damaged-words.ts",
+        "src/features/tasks/domain/placeholders.ts",
+        "src/features/tasks/domain/shown-statement.ts",
+        "src/features/tasks/domain/task-limits.ts",
+        "src/features/tasks/server/math-runner.ts",
+        "src/features/tasks/server/program-answers.ts",
+        "src/features/tasks/workflows/prepare-holder.ts",
+        "src/features/tasks/workflows/prepare-input.ts",
+        "src/features/tasks/workflows/prepare-solve.ts",
+        "src/features/tasks/workflows/prepare-steps.ts",
+        "src/features/tasks/workflows/prepare-tasks.ts"
+      ],
+      "hash": "5ef4be9ef5098df5"
+    },
+    "levels": {
+      "sources": [
+        "src/features/plan/domain/level-line.ts",
+        "src/features/plan/domain/levels.ts",
+        "src/features/plan/domain/mixing.ts"
+      ],
+      "hash": "957e32dfa4d55c15"
+    },
+    "route": {
+      "sources": [
+        "src/features/usage/domain/daily-limit.ts",
+        "src/features/usage/server/daily-limit-env.ts",
+        "src/features/usage/server/daily-limit.ts",
+        "src/features/usage/server/metered-call.ts",
+        "src/features/usage/server/reply-usage.ts",
+        "src/features/usage/server/usage-store.ts",
+        "src/lib/ai/call-timeout.ts",
+        "src/lib/ai/cost.ts",
+        "src/lib/ai/env.ts",
+        "src/lib/ai/models.ts",
+        "src/lib/ai/pacing.ts",
+        "src/lib/ai/prices.ts",
+        "src/lib/ai/rate-limit.ts",
+        "src/lib/ai/strict-schema.ts"
+      ],
+      "hash": "03666bd68aaf6726"
+    },
+    "brief": {
+      "sources": [
+        "src/features/brief/ai/reply.ts",
+        "src/features/brief/ai/tools.ts",
+        "src/features/brief/server/brief-tools.ts",
+        "src/features/brief/server/handler.ts",
+        "src/lib/ai/reply.ts"
+      ],
+      "hash": "80995aec9462df7b"
+    }
+  },
+  "ignored": {
+    "src/features/chapters/domain/chapter-paths.ts": "Only builds page addresses.",
+    "src/features/plan/domain/plan-paths.ts": "Only builds page addresses.",
+    "src/features/session/domain/session-paths.ts": "Only builds page addresses.",
+    "src/features/tasks/domain/exam-paths.ts": "Only builds page addresses.",
+    "src/features/tasks/domain/task-paths.ts": "Only builds page addresses.",
+    "src/features/tasks/domain/exam.ts": "The Mock exam, which How tutoring works leaves out.",
+    "src/features/tasks/server/exam-grading.ts": "The Mock exam, which How tutoring works leaves out.",
+    "src/features/tasks/server/exam-page.ts": "The Mock exam, which How tutoring works leaves out.",
+    "src/features/tasks/server/exam-queries.ts": "The Mock exam, which How tutoring works leaves out.",
+    "src/features/tasks/server/exam-runs.ts": "The Mock exam, which How tutoring works leaves out.",
+    "src/features/tasks/workflows/exam-clock.ts": "The Mock exam, which How tutoring works leaves out.",
+    "src/features/tasks/workflows/exam-steps.ts": "The Mock exam, which How tutoring works leaves out.",
+    "src/features/tasks/workflows/prepare-exam.ts": "The Mock exam, which How tutoring works leaves out.",
+    "src/lib/ai/mock-provider.ts": "The mock model of tests and local runs, never a Student's.",
+    "src/lib/ai/prompt-digest.ts": "Only the map build reuses answers by their prompt's digest.",
+    "src/features/usage/server/actions.ts": "The page's refresh of the Daily limit status; no call goes through it."
+  }
+}

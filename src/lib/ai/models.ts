@@ -90,7 +90,7 @@ export const EMBED_AS_DOCUMENTS = {
  * Retries per call for retryable errors such as `429` from rate limits. The
  * AI SDK backs off exponentially and honors `retry-after`.
  */
-const AI_MAX_RETRIES = 3;
+export const AI_MAX_RETRIES = 3;
 
 /**
  * Models that take only `toolChoice: "auto"`. Verified live on 2026-11-12:

@@ -1,3 +1,4 @@
+import { MOST_ROUNDS } from "@/features/tasks/domain/task-limits";
 import {
   chooseJobs,
   draftTasks,
@@ -7,9 +8,6 @@ import {
   type PrepareRequest,
 } from "@/features/tasks/workflows/prepare-steps";
 import { solveDraft } from "@/features/tasks/workflows/prepare-solve";
-
-/** A job's first draft, its retry and its last round without a program. */
-const MOST_ROUNDS = 3;
 
 /**
  * Prepares up to four tasks of a session: picks a real Exercise or a

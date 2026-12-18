@@ -262,6 +262,9 @@ export function graphView(
   };
 }
 
+/** The most missing connections a comparison names. */
+export const MOST_MISSING = 2;
+
 /** What the `graph` call answered, in the graph's own ids. */
 export type CallVerdict = {
   wrong: Array<{ arrowId: string; reason: string }>;
@@ -300,7 +303,7 @@ export function keepKnown(
           !drawn.has(`${m.from}>${m.to}`),
       ),
       (m) => [m.from, m.to].toSorted().join(),
-    ).slice(0, 2),
+    ).slice(0, MOST_MISSING),
   };
 }
 

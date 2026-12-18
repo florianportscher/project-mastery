@@ -13,3 +13,10 @@ export { askOwnQuestion, readOwnExercise } from "./server/own-start";
 export { getGraphPage } from "./server/queries";
 // The graph smoke check saves a small graph and compares it.
 export { compareGraph, getGraph, saveGraph } from "./server/graph";
+// The developer area shows each call's settings, prompt and answer form.
+export { chapterSettings } from "./ai/chapter";
+export { checkSchema, checkSettings } from "./ai/check";
+export { fixSchema, fixSettings } from "./ai/fix";
+export { askSchema, askSettings } from "./ai/ask";
+export { graphCallSchema, graphSettings } from "./ai/graph";
+export { ownStartSchema, ownStartSettings } from "./ai/own-start";

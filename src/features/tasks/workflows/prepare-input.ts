@@ -1,10 +1,8 @@
 import "server-only";
 import type { CourseSources } from "@/features/plan/server";
+import { EARLIER_TASKS_SEEN } from "@/features/tasks/domain/task-limits";
 import { failed } from "@/lib/supabase/failed";
 import type { AdminSupabase } from "@/lib/supabase/types";
-
-/** How many earlier tasks on the same KCs the `tasks` call sees. */
-const EARLIER_TASKS = 2;
 
 /**
  * The last tasks on any of the KCs, newest first. Only a session's tasks count;
@@ -26,7 +24,7 @@ export async function earlierTasks(
     .neq("kind", "quick")
     .not("session_id", "is", null)
     .order("created_at", { ascending: false })
-    .limit(EARLIER_TASKS);
+    .limit(EARLIER_TASKS_SEEN);
   if (tasks.error) failed("Loading the earlier tasks", tasks.error);
   return tasks.data.map((task) => task.statement);
 }

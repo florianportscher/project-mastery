@@ -39,6 +39,7 @@ import {
 import { paceCall } from "@/lib/ai/pacing";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { failed } from "@/lib/supabase/failed";
+import { MOST_TASKS } from "@/features/tasks/domain/task-limits";
 import {
   call,
   callScope,
@@ -49,9 +50,6 @@ import {
 
 /** Calls a Student doesn't wait for leave this many of each minute free. */
 const LEFT_FREE = 2;
-
-/** `tasks` prepares at most this many at once. */
-const MOST_TASKS = 4;
 
 export type PrepareRequest = {
   sessionId: string;

@@ -32,7 +32,7 @@ export type Plan = {
   goalLine: GoalLine | null;
 };
 
-const GOAL_SHARE = { pass: 70, good_grade: 90, master_everything: 100 };
+export const GOAL_SHARE = { pass: 70, good_grade: 90, master_everything: 100 };
 
 /**
  * The Course's plan: each KC's Priority, the order (the highest Priority

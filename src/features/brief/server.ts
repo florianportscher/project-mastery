@@ -12,3 +12,7 @@ export {
 export { loadBrief } from "./server/brief-store";
 export { loadExamScopes } from "./server/exam-scopes";
 export { loadExcludedMaterialIds } from "./server/excluded-materials";
+
+// The developer area describes the Brief's call from its live settings.
+export { briefReplySettings } from "./ai/reply";
+export { briefTools } from "./ai/tools";
