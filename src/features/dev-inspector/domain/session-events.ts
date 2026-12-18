@@ -9,7 +9,6 @@ export type SessionData = {
     finishedAt: string | null;
     rating: number | null;
     ratingNote: string | null;
-    selfRating: string | null;
     question: string | null;
   };
   chapter: {
@@ -17,7 +16,6 @@ export type SessionData = {
     status: string;
     version: number;
     text: string;
-    previousText: string | null;
     question: string | null;
     reply: string | null;
     createdAt: string;
@@ -126,10 +124,7 @@ export function sessionEvents(
       kind: "start",
       time: session.startedAt,
       summary: "Session started",
-      parts: [
-        ...part("Own question", session.question),
-        ...part("Self-rating", session.selfRating),
-      ],
+      parts: [...part("Own question", session.question)],
     },
   ];
   if (chapter) {
@@ -138,10 +133,7 @@ export function sessionEvents(
       kind: "chapter",
       time: chapter.createdAt,
       summary: `Chapter (${chapter.status}, version ${chapter.version}) on ${names(chapter.kcIds)}`,
-      parts: [
-        ...part("Text", chapter.text),
-        ...part("Text before the last change", chapter.previousText),
-      ],
+      parts: part("Text", chapter.text),
     });
     if (chapter.question) {
       events.push({

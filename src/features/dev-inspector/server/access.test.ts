@@ -80,7 +80,8 @@ vi.mock("@/lib/tracing/observations", () => ({
 const { requireDeveloper } = await import("./access");
 const { loadCallDetail, loadChunkMarkdown } = await import("./actions");
 const { getCourseInspection } = await import("./snapshot");
-const { getCourseName, getSessionList } = await import("./sessions");
+const { getCourseName, getSessionList, getSessionTimeline } =
+  await import("./sessions");
 
 beforeEach(() => {
   signedIn = DEV;
@@ -146,5 +147,28 @@ describe("the Sessions list", () => {
       calls: { status: "untraced" },
     });
     await expect(getCourseName("course-student")).resolves.toBeNull();
+  });
+});
+
+describe("the developer area's pages", () => {
+  const paths = [
+    "/dev",
+    "/dev/courses/course-dev",
+    "/dev/courses/course-dev/sessions",
+    "/dev/courses/course-dev/sessions/s1",
+  ];
+
+  test("each answers 404 for a non-developer", async () => {
+    signedIn = STUDENT;
+    for (const path of paths)
+      await expect(requireDeveloper(path)).rejects.toThrow("notFound");
+  });
+
+  test("another Student's Course has no timeline or name", async () => {
+    signedIn = STUDENT;
+    await expect(
+      getSessionTimeline("course-dev", "bbbbbbbb-0000-4000-8000-0000000000bb"),
+    ).resolves.toBeNull();
+    await expect(getCourseName("course-dev")).resolves.toBeNull();
   });
 });

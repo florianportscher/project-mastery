@@ -15,7 +15,6 @@ const data: SessionData = {
     finishedAt: at(5),
     rating: 2,
     ratingNote: "too long",
-    selfRating: null,
     question: null,
   },
   chapter: null,

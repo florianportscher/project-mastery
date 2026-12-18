@@ -72,19 +72,28 @@ export async function getSessionList(
       .select("id, chapter_id, started_at, finished_at, rating")
       .eq("course_id", courseId)
       .order("started_at", { ascending: false }),
-    supabase
-      .from("tasks")
-      .select("id, session_id")
-      .eq("course_id", courseId)
-      .not("session_id", "is", null),
-    supabase.from("answers").select("task_id").eq("course_id", courseId),
+    allRows("Reading the tasks", (from, to) =>
+      supabase
+        .from("tasks")
+        .select("id, session_id")
+        .eq("course_id", courseId)
+        .not("session_id", "is", null)
+        .order("id")
+        .range(from, to),
+    ),
+    allRows("Reading the answers", (from, to) =>
+      supabase
+        .from("answers")
+        .select("id, task_id")
+        .eq("course_id", courseId)
+        .order("id")
+        .range(from, to),
+    ),
     getCourseCalls(courseId),
   ]);
   if (sessions.error) failed("Reading the sessions", sessions.error);
-  if (tasks.error) failed("Reading the tasks", tasks.error);
-  if (answers.error) failed("Reading the answers", answers.error);
-  const taskIds = Map.groupBy(tasks.data, (t) => t.session_id!);
-  const answered = Map.groupBy(answers.data, (a) => a.task_id);
+  const taskIds = Map.groupBy(tasks, (t) => t.session_id!);
+  const answered = Map.groupBy(answers, (a) => a.task_id);
   const totals = sessionCallTotals(
     sessions.data.map((s) => ({
       id: s.id,
@@ -136,7 +145,7 @@ export async function getSessionTimeline(
       ? supabase
           .from("chapters")
           .select(
-            "id, status, version, text, previous_text, question, reply, created_at, updated_at",
+            "id, status, version, text, question, reply, created_at, updated_at",
           )
           .eq("id", session.chapter_id)
           .maybeSingle()
@@ -156,19 +165,29 @@ export async function getSessionTimeline(
       .eq("session_id", sessionId)
       .order("created_at")
       .order("id"),
-    supabase
-      .from("task_kcs")
-      .select("task_id, kc_id")
-      .eq("course_id", courseId),
-    supabase.from("kcs").select("id, name").eq("course_id", courseId),
+    allRows("Reading the task KCs", (from, to) =>
+      supabase
+        .from("task_kcs")
+        .select("task_id, kc_id")
+        .eq("course_id", courseId)
+        .order("task_id")
+        .order("kc_id")
+        .range(from, to),
+    ),
+    allRows("Reading the KCs", (from, to) =>
+      supabase
+        .from("kcs")
+        .select("id, name")
+        .eq("course_id", courseId)
+        .order("id")
+        .range(from, to),
+    ),
     getCourseCalls(courseId),
   ]);
   for (const [what, r] of [
     ["chapter", chapter],
     ["chapter KCs", chapterKcs],
     ["tasks", tasks],
-    ["task KCs", taskKcs],
-    ["KCs", kcs],
   ] as const) {
     if (r.error) failed(`Reading the session's ${what}`, r.error);
   }
@@ -224,7 +243,6 @@ export async function getSessionTimeline(
       finishedAt: session.finished_at,
       rating: session.rating,
       ratingNote: session.rating_note,
-      selfRating: session.self_rating,
       question: session.question,
     },
     chapter: chapter.data && {
@@ -232,7 +250,6 @@ export async function getSessionTimeline(
       status: chapter.data.status,
       version: chapter.data.version,
       text: chapter.data.text,
-      previousText: chapter.data.previous_text,
       question: chapter.data.question,
       reply: chapter.data.reply,
       createdAt: chapter.data.created_at,
@@ -251,9 +268,7 @@ export async function getSessionTimeline(
       finalAnswers: t.final_answers,
       unsure: t.unsure,
       createdAt: t.created_at,
-      kcIds: taskKcs
-        .data!.filter((k) => k.task_id === t.id)
-        .map((k) => k.kc_id),
+      kcIds: taskKcs.filter((k) => k.task_id === t.id).map((k) => k.kc_id),
     })),
     answers: answers.data.map((a) => ({
       id: a.id,
@@ -279,7 +294,7 @@ export async function getSessionTimeline(
         change: changes.get(r.id) ?? null,
         createdAt: r.created_at,
       })),
-    kcNames: new Map(kcs.data!.map((k) => [k.id, k.name])),
+    kcNames: new Map(kcs.map((k) => [k.id, k.name])),
   };
   const own = callsOfSession(
     { id: session.id, chapterId: session.chapter_id, taskIds },
