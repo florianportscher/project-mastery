@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { type ReactNode, useEffect, useState, useTransition } from "react";
 import {
   DevText,
   ExactText,
@@ -280,10 +280,13 @@ function CallBody({ reading }: { reading: CallReading }) {
 export function CallCard({
   reading,
   full,
+  how,
 }: {
   reading: CallReading;
   /** The cost of the session's dearest call: a full bar. */
   full: number;
+  /** The link to how this call's step works. */
+  how?: ReactNode;
 }) {
   const { call, outcome, shares } = reading;
   const { title, does } = callName(call.name);
@@ -315,6 +318,7 @@ export function CallCard({
                 .filter(Boolean)
                 .join(" · ")}
             </span>
+            {how}
           </span>
           {redoneBecause.map((reason) => (
             <span key={reason} className="block text-xs">

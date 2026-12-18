@@ -2,9 +2,11 @@ import Link from "next/link";
 import { BoxSheet } from "@/features/dev-inspector/components/box-sheet";
 import { Fold } from "@/features/dev-inspector/components/fold";
 import { ORIGINS } from "@/features/dev-inspector/components/origins";
+import { blueprintLink } from "@/features/dev-inspector/domain/blueprint-links";
 import { BOXES } from "@/features/dev-inspector/domain/tutoring-boxes";
 import { HARNESS_PARTS } from "@/features/dev-inspector/domain/tutoring-harness";
 import {
+  changesSince,
   type HarnessPart,
   prUrl,
   recentChanges,
@@ -104,15 +106,32 @@ function BoxPanel({
   id,
   calls,
   changes,
+  since,
 }: {
   id: BoxId;
   calls: CallDescription[];
   /** This box's change lines, newest first. */
   changes: BoxChange[];
+  /** This box's changes since the session the panel was opened from. */
+  since: BoxChange[];
 }) {
   const box = BOXES[id];
   return (
     <div className="space-y-3">
+      {since.length > 0 && (
+        <div className="rounded border border-amber-300 bg-amber-50 p-2 text-sm dark:border-amber-800 dark:bg-amber-950">
+          <p className="font-medium">
+            Changed since this session: it may have run before this change.
+          </p>
+          <ul className="mt-1 space-y-1">
+            {since.map((change) => (
+              <li key={`${change.date} ${change.text}`}>
+                {change.date}: {change.text} <PrLink pr={change.pr} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <p className="text-sm">{box.line}</p>
       {box.plain.map((sentence) => (
         <p key={sentence} className="text-sm text-muted-foreground">
@@ -164,6 +183,14 @@ function BoxPanel({
           </Fold>
         )}
       </div>
+      <a
+        href={blueprintLink(id)}
+        target="_blank"
+        rel="noreferrer"
+        className="block text-xs text-muted-foreground hover:underline"
+      >
+        How it should work, in the blueprint ↗
+      </a>
       {sessionNames(id).length > 0 && (
         <p className="text-xs text-muted-foreground">
           In the code: {sessionNames(id).join(", ")}
@@ -291,15 +318,20 @@ export function SessionView({
   );
 }
 
-/** The open box's panel beside the page, with its change lines. */
+/**
+ * The open box's panel beside the page, with its change lines; opened from
+ * a session report, also the changes since the day that session started.
+ */
 export function OpenBox({
   id,
   calls,
   changes,
+  sessionDay,
 }: {
   id: BoxId;
   calls: CallDescription[];
   changes: readonly BoxChange[];
+  sessionDay?: string;
 }) {
   return (
     <BoxSheet title={BOXES[id].title} mark={<Mark by={BOXES[id].by} />}>
@@ -307,7 +339,41 @@ export function OpenBox({
         id={id}
         calls={calls}
         changes={recentChanges(changes.filter((change) => change.box === id))}
+        since={sessionDay ? changesSince(changes, id, sessionDay) : []}
       />
     </BoxSheet>
+  );
+}
+
+/**
+ * A session report's link to the panel of a step, on its phase or call;
+ * it says when the step changed since the day the session started.
+ */
+export function HowThisWorks({
+  box,
+  sessionDay,
+  changes,
+}: {
+  /** The step; none for a phase or call of no step. */
+  box: BoxId | null;
+  sessionDay: string;
+  changes: readonly BoxChange[];
+}) {
+  if (box === null) return null;
+  const changed = changesSince(changes, box, sessionDay).length > 0;
+  return (
+    <Link
+      href={`?box=${box}`}
+      scroll={false}
+      className="text-xs text-muted-foreground hover:underline"
+    >
+      How this works
+      {changed && (
+        <span className="text-amber-800 dark:text-amber-300">
+          {" "}
+          · changed since
+        </span>
+      )}
+    </Link>
   );
 }

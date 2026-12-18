@@ -9,7 +9,7 @@ import {
   TUTORING_CHANGES,
   TutoringViews,
   devTutoringPath,
-  type BoxId,
+  isBox,
 } from "@/features/dev-inspector";
 import {
   describeCalls,
@@ -20,9 +20,6 @@ import {
 export const metadata: Metadata = {
   title: "How tutoring works · Developer",
 };
-
-const isBox = (value: unknown): value is BoxId =>
-  typeof value === "string" && Object.hasOwn(BOXES, value);
 
 /** How tutoring works as built: the same for every Course. */
 export default async function DevTutoringPage({

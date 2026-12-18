@@ -11,6 +11,8 @@ The maintainer reviews on GitHub: they read the PR, try it on its Vercel preview
 - **Body:** write it with the Write tool into your scratchpad and pass it with `--body-file`, also for `gh pr edit`. Multi-line `--body` strings break on shell quoting.
 - **Opening:** a long run pushes as it goes and opens the PR once, when done, with `tools/build/ready.sh`; there is no draft, with one exception: a build whose checks stay red after the finish job and one CI-fix round opens `--draft`, without auto-merge, labelled `maintainer`, with a comment naming the red check and the last 30 lines of its output. The maintainer decides what happens to it.
 
+- **Tutoring code:** a PR that changes the code behind a box of How tutoring works fails `evals/tutoring-check.test.ts` until the box is confirmed: `pnpm tutoring:confirm <box> "<what changed>" --pr <n>`, or `--unchanged` ([tutoring.md](../features/tutoring.md#how-tutoring-works-in-the-developer-area)). An open tutoring PR confirms again after it rebases onto `main`.
+
 ## Body
 
 Start with one or two sentences on why the change exists, then use these headings, leaving out any that would be empty:

@@ -8,11 +8,16 @@ import {
   Legend,
 } from "@/features/dev-inspector/components/origins";
 import { StoryItemView } from "@/features/dev-inspector/components/story-item";
-import { blueprintLink } from "@/features/dev-inspector/domain/blueprint-links";
+import { HowThisWorks } from "@/features/dev-inspector/components/how-tutoring-works";
 import { sumShares } from "@/features/dev-inspector/domain/call-reading";
 import { devSessionsPath } from "@/features/dev-inspector/domain/dev-paths";
 import type { SessionNow } from "@/features/dev-inspector/domain/session-now";
 import type { StoryPhase } from "@/features/dev-inspector/domain/session-story";
+import {
+  phaseBox,
+  TUTORING_CHANGES,
+} from "@/features/dev-inspector/domain/tutoring-system";
+import { localDay } from "@/lib/time-zone";
 import type {
   DevCalls,
   DevSessionHeader,
@@ -55,6 +60,7 @@ export function SessionReport({
   }).format(start);
   const readings = phases.flatMap((p) => p.readings);
   const dearest = Math.max(0, ...readings.map((r) => r.call.cost ?? 0));
+  const sessionDay = localDay(header.startedAt, timeZone);
   return (
     <div className="gap-8 lg:grid lg:grid-cols-[11rem_minmax(0,1fr)]">
       <nav
@@ -122,14 +128,13 @@ export function SessionReport({
             <header className="flex flex-wrap items-baseline gap-x-3 border-t-2 pt-3 pb-4">
               <h3 className="text-lg font-semibold">{phase.title}</h3>
               <p className="text-sm text-muted-foreground">{phase.about}</p>
-              <a
-                href={blueprintLink(phase.kind)}
-                target="_blank"
-                rel="noreferrer"
-                className="ml-auto text-xs text-muted-foreground hover:underline"
-              >
-                How it should work ↗
-              </a>
+              <span className="ml-auto">
+                <HowThisWorks
+                  box={phaseBox(phase.kind)}
+                  sessionDay={sessionDay}
+                  changes={TUTORING_CHANGES}
+                />
+              </span>
             </header>
             <ol className="space-y-3">
               {phase.items.map((item) => (
@@ -138,6 +143,7 @@ export function SessionReport({
                   item={item}
                   since={since(item.time)}
                   full={dearest}
+                  sessionDay={sessionDay}
                 />
               ))}
             </ol>

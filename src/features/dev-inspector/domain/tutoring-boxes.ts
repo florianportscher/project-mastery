@@ -475,3 +475,13 @@ export const BOXES: Record<BoxId, Box> = {
     table: levelTable(),
   },
 };
+
+/** The box a call belongs to, by its trace name; null for another call. */
+export const callBox = (name: string): BoxId | null =>
+  (Object.keys(BOXES) as BoxId[]).find((id) =>
+    (BOXES[id].calls as string[]).includes(name),
+  ) ?? null;
+
+/** Whether a value, such as `?box=` of a URL, names a box. */
+export const isBox = (value: unknown): value is BoxId =>
+  typeof value === "string" && Object.hasOwn(BOXES, value);

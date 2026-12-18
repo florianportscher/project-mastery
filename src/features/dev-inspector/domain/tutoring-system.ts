@@ -131,6 +131,22 @@ const RECENT = 10;
 export const recentChanges = (changes: readonly BoxChange[]): BoxChange[] =>
   changes.toSorted((a, b) => b.date.localeCompare(a.date)).slice(0, RECENT);
 
+/** The box a phase of a session report belongs to; null for none. */
+export const phaseBox = (kind: PhaseKind): BoxId | null => PHASE_BOXES[kind];
+
+/**
+ * A box's changes dated on or after the day a session started, newest
+ * first: that session may have run before them.
+ */
+export const changesSince = (
+  changes: readonly BoxChange[],
+  box: BoxId,
+  day: string,
+): BoxChange[] =>
+  changes
+    .filter((change) => change.box === box && change.date >= day)
+    .toSorted((a, b) => b.date.localeCompare(a.date));
+
 /** What the session report says of a box: its steps, needs and phases. */
 export function sessionNames(box: BoxId): string[] {
   const of = (record: Record<string, BoxId | null>, label: string) =>
