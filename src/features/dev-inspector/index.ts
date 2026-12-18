@@ -13,6 +13,6 @@ export { DEV_PATH, devSessionPath, devSessionsPath } from "./domain/dev-paths";
 export { devTutoringPath } from "./domain/dev-paths";
 export { OpenBox, SessionView } from "./components/how-tutoring-works";
 export { BOXES, isBox } from "./domain/tutoring-boxes";
-export { TUTORING_CHANGES, type BoxId } from "./domain/tutoring-system";
+export { TUTORING_CHANGES } from "./domain/tutoring-system";
 export { HarnessView, TutoringViews } from "./components/tutoring-harness";
 export { CALL_ROUTES } from "./domain/tutoring-harness";

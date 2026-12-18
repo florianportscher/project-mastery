@@ -26,7 +26,7 @@ export type BoxId =
   | "levels";
 
 /** A tutoring call, by its trace name. */
-export type TutoringCall =
+type TutoringCall =
   | "chapter"
   | "check"
   | "fix"
