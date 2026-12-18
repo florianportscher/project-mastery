@@ -52,22 +52,24 @@ export function CallImages({
   callId: string;
   ids?: string[];
 }) {
-  const [urls, setUrls] = useState<Record<string, string> | string | null>(
-    null,
-  );
+  const [urls, setUrls] = useState<Record<string, string> | null>(null);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let current = true;
     void loadCallImages({ callId }).then((result) => {
-      if (current) setUrls(result.ok ? result.data : result.message);
+      if (!current) return;
+      if (result.ok) setUrls(result.data);
+      else setError(result.message);
     });
     return () => {
       current = false;
     };
   }, [callId]);
+  if (error)
+    return <p className="text-xs text-red-700 dark:text-red-300">{error}</p>;
   if (urls === null)
     return <p className="text-xs text-muted-foreground">Loading images…</p>;
-  if (typeof urls === "string")
-    return <p className="text-xs text-red-700 dark:text-red-300">{urls}</p>;
+
   return (
     <div className="flex flex-wrap gap-2">
       {(ids ?? Object.keys(urls)).map((id, i) =>
