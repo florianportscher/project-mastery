@@ -1,5 +1,7 @@
-import { MAX_CHECK_IMAGES, MAX_FIX_RUNS } from "@/features/chapters";
 import type { Origin } from "@/features/dev-inspector/domain/prompt-parts";
+import type { PhaseKind } from "@/features/dev-inspector/domain/session-story";
+import changeLines from "@/features/dev-inspector/domain/tutoring-changes.json";
+import type { Need, Step } from "@/features/session";
 
 /**
  * How tutoring works as built, in plain words: the steps of a session as
@@ -9,11 +11,33 @@ import type { Origin } from "@/features/dev-inspector/domain/prompt-parts";
  * code changed. The calls' prompts and settings are read live, not copied.
  */
 
-/** A step of the session. */
-export type BoxId = "chapter";
+/** A step of the session, or the work in the background below one. */
+export type BoxId =
+  | "plan"
+  | "own"
+  | "next"
+  | "prepare"
+  | "quick"
+  | "chapter"
+  | "ask"
+  | "graph"
+  | "task"
+  | "tasks"
+  | "levels";
 
 /** A tutoring call, by its trace name. */
-export type TutoringCall = "chapter" | "check" | "fix";
+export type TutoringCall =
+  | "chapter"
+  | "check"
+  | "fix"
+  | "ask"
+  | "graph"
+  | "own-start"
+  | "quick-questions"
+  | "tasks"
+  | "solve"
+  | "feedback"
+  | "help";
 
 /** Who does a step: code calculates, the AI writes or judges. */
 type Doer = "code" | "ai";
@@ -21,6 +45,8 @@ type Doer = "code" | "ai";
 export type Box = {
   title: string;
   by: Doer;
+  /** Work in the background, drawn below the step it prepares. */
+  below?: BoxId;
   /** What the step does, in one sentence. */
   line: string;
   /** How it works, in plain sentences. */
@@ -32,6 +58,8 @@ export type Box = {
   /** Where the code differs from the blueprint and the technical design. */
   differences: string[];
   calls: TutoringCall[];
+  /** Examples code calculated, shown as a table. */
+  table?: { head: string[]; rows: string[][] };
 };
 
 /** A call as its live settings describe it. */
@@ -49,40 +77,67 @@ export type CallDescription = {
   answerForm: unknown;
 };
 
-export const BOXES: Record<BoxId, Box> = {
-  chapter: {
-    title: "Chapter",
-    by: "ai",
-    line: "The AI writes a chapter for the step's KCs, checks it once and fixes what the check found.",
-    plain: [
-      "One call writes the chapter from the KCs, the pages of the Materials about them, the Exercises that test them and what is known about the Student.",
-      "The Student reads it while it is written. Then a second call checks every claim that could be wrong against the pages, and a third corrects the paragraphs with mistakes.",
-      "The Student can ask for the whole chapter again, shorter or in more detail.",
-    ],
-    rules: [
-      "The text is stored while it is written, so the page shows it growing.",
-      `The check sees the pages the chapter links as images, at most ${MAX_CHECK_IMAGES}; the other pages go as text.`,
-      "Code adds what is broken in the form: a fold that isn't closed or has no bold question before it, a formula KaTeX can't read, a link or picture that doesn't exist, a drawing outside its code block, the label \"Answer\" in a chapter that isn't English.",
-      "When neither the check nor code finds anything, the chapter is checked without a fix.",
-      "The fix returns whole paragraphs, and code swaps only those. The text before stays, for the marks of what changed and for Undo.",
-      `When the chapter changed during the fix, the fix runs again on the new version, at most ${MAX_FIX_RUNS} times in all.`,
-      "Shorter or in more detail: the chapter call writes it again from the earlier version, which stays for Undo, and the check and fix follow.",
-      "What is known about the Student: how they rated themselves or answered the quick questions, the question they asked, and the Brief's notes.",
-      "The Materials come through the one reader, without excluded Materials and Reserved exams.",
-    ],
-    failures: [
-      "The chapter call times out, answers nothing or meets the Daily limit: the chapter fails, and the page offers Try again.",
-      "The check or the fix fails: the chapter stays readable as unchecked.",
-      "The workflow can't start: the chapter fails.",
-    ],
-    stored: [
-      "chapters: the text, the text before it, the version and the status (writing, checking, checked, unchecked, failed).",
-      "chapter_kcs: the KCs the chapter teaches, in order.",
-      "The check's mistakes are not stored; they only go to the fix.",
-    ],
-    differences: [
-      `The design has one fix and no further round. The code runs the fix again, up to ${MAX_FIX_RUNS} times, when the chapter changed while it ran.`,
-    ],
-    calls: ["chapter", "check", "fix"],
-  },
+/** The box of each step the session can be at. */
+const STEP_BOXES: Record<Step["kind"], BoxId> = {
+  quick: "quick",
+  task: "task",
+  chapter: "chapter",
+  preparing: "prepare",
+  failed: "prepare",
+  end: "next",
 };
+
+/** The box that fills each need of the preparation. */
+const NEED_BOXES: Record<Need["kind"], BoxId> = {
+  quick: "quick",
+  chapter: "chapter",
+  tasks: "tasks",
+  own: "tasks",
+};
+
+/** The box of each phase of a session report; null for none. */
+const PHASE_BOXES: Record<PhaseKind, BoxId | null> = {
+  own: "own",
+  quick: "quick",
+  chapter: "chapter",
+  prepare: "tasks",
+  task: "task",
+  graph: "graph",
+  other: null,
+  end: "next",
+};
+
+/** A change to a box, as `pnpm tutoring:confirm` writes it. */
+export type BoxChange = {
+  box: string;
+  date: string;
+  text: string;
+  pr: number | null;
+};
+
+/** The change lines, as `pnpm tutoring:confirm` writes them. */
+export const TUTORING_CHANGES: readonly BoxChange[] = changeLines;
+
+/** How many changes "Recently changed" lists. */
+const RECENT = 10;
+
+/** The latest changes, newest first. */
+export const recentChanges = (changes: readonly BoxChange[]): BoxChange[] =>
+  changes.toSorted((a, b) => b.date.localeCompare(a.date)).slice(0, RECENT);
+
+/** What the session report says of a box: its steps, needs and phases. */
+export function sessionNames(box: BoxId): string[] {
+  const of = (record: Record<string, BoxId | null>, label: string) =>
+    Object.entries(record)
+      .filter(([, id]) => id === box)
+      .map(([name]) => `${label} ${name}`);
+  return [
+    ...of(STEP_BOXES, "step"),
+    ...of(NEED_BOXES, "need"),
+    ...of(PHASE_BOXES, "report phase"),
+  ];
+}
+
+/** The pull request a change line names. */
+export const prUrl = (pr: number) =>
+  `https://github.com/florianportscher/project-mastery/pull/${pr}`;

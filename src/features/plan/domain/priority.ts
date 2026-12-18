@@ -36,6 +36,11 @@ export type PlanInput = {
 
 type Priority = 1 | 2 | 3;
 
+/** Old-exam Exercises that give a KC Priority 3. */
+export const OLD_EXAMS_FOR_3 = 2;
+/** Other Exercises that give a KC Priority 2. */
+export const OTHERS_FOR_2 = 2;
+
 export type KcPriority = {
   priority: Priority;
   reason: string;
@@ -103,10 +108,11 @@ export function computePriorities(
     const oldCount = rough ? 0 : oldExamTasks;
     const otherCount = rough ? tested.length : otherTasks;
     const priority: Priority =
-      oldCount >= 2 || stressed
+      oldCount >= OLD_EXAMS_FOR_3 || stressed
         ? 3
-        : oldCount === 1 ||
-            (otherCount >= 2 && !(similarity === "same" && hasOldExams))
+        : oldCount >= 1 ||
+            (otherCount >= OTHERS_FOR_2 &&
+              !(similarity === "same" && hasOldExams))
           ? 2
           : 1;
     own.set(kc.id, {

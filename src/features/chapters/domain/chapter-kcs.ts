@@ -27,7 +27,13 @@ export type Knowledge =
   /** No chapter, only a task; if that goes wrong, "nothing-special". */
   | { kind: "can-do" };
 
-const MOST = { missing: 2, "nothing-special": 4, part: 4, "can-do": 0 };
+/** The most KCs a chapter takes, by what the quick questions show. */
+export const CHAPTER_SIZE = {
+  missing: 2,
+  "nothing-special": 4,
+  part: 4,
+  "can-do": 0,
+};
 
 /** The next KCs, the first without a chapter and its related ones, up to `most`. */
 function nextKcs(input: ChapterKcsInput, most: number): string[] {
@@ -53,14 +59,15 @@ export function chapterKcs(
   input: ChapterKcsInput,
   knowledge: Knowledge,
 ): string[] {
-  if (knowledge.kind !== "missing") return nextKcs(input, MOST[knowledge.kind]);
+  if (knowledge.kind !== "missing")
+    return nextKcs(input, CHAPTER_SIZE[knowledge.kind]);
   const missing = new Set(knowledge.prerequisites);
   const basics = input.order.filter(
     (id) => missing.has(id) && !input.taught.has(id),
   );
-  return [...basics, ...nextKcs(input, MOST.missing)]
+  return [...basics, ...nextKcs(input, CHAPTER_SIZE.missing)]
     .filter((id, index, all) => all.indexOf(id) === index)
-    .slice(0, MOST.missing);
+    .slice(0, CHAPTER_SIZE.missing);
 }
 
 /**
@@ -71,7 +78,7 @@ export function quickQuestionKcs(input: ChapterKcsInput): {
   next: string[];
   basics: string[];
 } {
-  const next = nextKcs(input, MOST.part);
+  const next = nextKcs(input, CHAPTER_SIZE.part);
   const basics = input.prerequisites
     .filter(({ from, to }) => next.includes(to) && !next.includes(from))
     .map(({ from }) => from)

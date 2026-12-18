@@ -1,3 +1,4 @@
+import { NEED_TRIES } from "@/features/session/domain/session-limits";
 import type { Need } from "@/features/session/domain/next-step";
 import {
   endPreparation,
@@ -8,8 +9,6 @@ import {
   type PreparationRequest,
 } from "@/features/session/workflows/prepare-steps";
 
-/** Each need is tried this often before the preparation gives it up. */
-const TRIES = 2;
 /** A run fills at most this many needs; the next page view starts another. */
 const MOST_FILLS = 8;
 
@@ -44,7 +43,7 @@ export async function prepareSession(
       tries = key === last ? tries + 1 : 1;
       last = key;
       current = found;
-      if (tries > TRIES) {
+      if (tries > NEED_TRIES) {
         await giveUp();
         return;
       }

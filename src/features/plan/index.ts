@@ -15,3 +15,13 @@ export {
   type Verdict,
 } from "./domain/levels";
 export type { PlanInput } from "./domain/priority";
+// The developer area puts the plan's numbers into its rules.
+export { GOAL_SHARE } from "./domain/plan";
+export { OLD_EXAMS_FOR_3, OTHERS_FOR_2 } from "./domain/priority";
+export { KEPT_GAPS } from "./domain/levels";
+export {
+  COMES_ALONG_DAYS,
+  KCS_PER_CHAPTER_TASK,
+  KCS_PER_TASK,
+  TASKS_PER_SESSION,
+} from "./domain/mixing";

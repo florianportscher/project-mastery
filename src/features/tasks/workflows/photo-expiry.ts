@@ -1,10 +1,8 @@
 import { sleep } from "workflow";
+import { PHOTO_DAYS } from "@/features/tasks/domain/task-limits";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { MATERIALS_BUCKET } from "@/lib/supabase/buckets";
 import { failed } from "@/lib/supabase/failed";
-
-/** A photo of an answer goes at the latest after this many days. */
-const PHOTO_DAYS = 7;
 
 /**
  * Deletes the photos still left on an answer a week after they were sent:

@@ -3,11 +3,11 @@ import type { PlanInput } from "@/features/plan/domain/priority";
 import { addDays } from "@/lib/time-zone";
 
 /** At most this many KCs share one task. */
-const KCS_PER_TASK = 4;
+export const KCS_PER_TASK = 4;
 /** A session brings at most this many tasks from earlier days. */
-const TASKS_PER_SESSION = 5;
+export const TASKS_PER_SESSION = 5;
 /** A KC due within this many days comes along. */
-const COMES_ALONG_DAYS = 3;
+export const COMES_ALONG_DAYS = 3;
 
 export type MixInput = Pick<
   PlanInput,
@@ -63,7 +63,7 @@ export function mixDueKcs(input: MixInput): string[][] {
 }
 
 /** A chapter's tasks test at most this many KCs each. */
-const KCS_PER_CHAPTER_TASK = 2;
+export const KCS_PER_CHAPTER_TASK = 2;
 
 /**
  * A chapter's KCs as tasks, in their order: each with the next KC that

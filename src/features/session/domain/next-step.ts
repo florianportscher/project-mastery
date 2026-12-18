@@ -22,9 +22,9 @@ import {
  */
 
 /** A session brings at most this many tasks from earlier days a day. */
-const EARLIER_TASKS = 5;
+export const EARLIER_TASKS = 5;
 /** A chapter's tasks are at most this many. */
-const CHAPTER_TASKS = 4;
+export const CHAPTER_TASKS = 4;
 
 /** A quick question of the session. */
 type QuickFact = {

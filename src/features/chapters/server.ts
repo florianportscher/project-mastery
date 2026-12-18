@@ -17,3 +17,6 @@ export { compareGraph, getGraph, saveGraph } from "./server/graph";
 export { chapterSettings } from "./ai/chapter";
 export { checkSchema, checkSettings } from "./ai/check";
 export { fixSchema, fixSettings } from "./ai/fix";
+export { askSchema, askSettings } from "./ai/ask";
+export { graphCallSchema, graphSettings } from "./ai/graph";
+export { ownStartSchema, ownStartSettings } from "./ai/own-start";

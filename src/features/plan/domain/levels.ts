@@ -30,7 +30,7 @@ export type KcState = {
 };
 
 /** The gaps of a Kept KC, in days; the last one repeats. */
-const KEPT_GAPS = [3, 7, 14, 30];
+export const KEPT_GAPS = [3, 7, 14, 30];
 
 const NEW_STATE: KcState = {
   level: "new",

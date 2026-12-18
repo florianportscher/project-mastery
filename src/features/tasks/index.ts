@@ -10,3 +10,14 @@ export { MockExamLink } from "./components/mock-exam-link";
 export { MockExamList } from "./components/mock-exam-list";
 export { MockExamRun } from "./components/mock-exam-run";
 export { mockExamPath } from "./domain/exam-paths";
+// The developer area puts the tasks' limits into its rules.
+export {
+  EARLIER_TASKS_SEEN,
+  MOST_QUESTIONS,
+  MOST_ROUNDS,
+  MOST_TASKS,
+  MOST_WRONG,
+  PHOTO_DAYS,
+  WRONG_IN_A_ROW,
+} from "./domain/task-limits";
+export { MOST_PHOTOS } from "./domain/photo-size";

@@ -16,6 +16,7 @@ import {
   loadChapterSources,
   type ChapterRow,
 } from "@/features/chapters/workflows/chapter-input";
+import { MAX_ASK_RUNS } from "@/features/chapters/domain/chapter-limits";
 import { writeChapter } from "@/features/chapters/workflows/write-chapter";
 import { meteredStream } from "@/features/usage/server";
 import { failed } from "@/lib/supabase/failed";
@@ -29,9 +30,6 @@ import type { Supabase } from "@/lib/supabase/types";
  * or the admin client for background work, and applies to the version it
  * was read from.
  */
-
-/** How often `ask` runs again when the chapter changed meanwhile. */
-const MAX_ASK_RUNS = 3;
 
 /** A chapter can be asked about once its text is written. */
 const ASKABLE = new Set(["checking", "checked", "unchecked"]);

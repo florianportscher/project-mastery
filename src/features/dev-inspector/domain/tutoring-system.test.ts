@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test, vi } from "vitest";
-import { BOXES } from "@/features/dev-inspector/domain/tutoring-system";
+import { PROMPT_SECTIONS } from "@/features/dev-inspector/domain/prompt-parts";
+import {
+  BOXES,
+  levelTable,
+} from "@/features/dev-inspector/domain/tutoring-boxes";
+import { recentChanges } from "@/features/dev-inspector/domain/tutoring-system";
 import changes from "@/features/dev-inspector/domain/tutoring-changes.json";
 
 vi.mock("server-only", () => ({}));
@@ -13,6 +18,49 @@ describe("How tutoring works", () => {
     expect(Object.keys(fingerprints.boxes).toSorted()).toEqual(
       Object.keys(BOXES).toSorted(),
     );
+  });
+
+  test("every tutoring call belongs to exactly one box", () => {
+    const calls = Object.values(BOXES).flatMap((box) => box.calls);
+    expect(calls.toSorted()).toEqual(Object.keys(PROMPT_SECTIONS).toSorted());
+  });
+
+  test("a background box sits below a step of the path", () => {
+    for (const box of Object.values(BOXES))
+      if (box.below) expect(BOXES[box.below].below).toBeUndefined();
+  });
+
+  test("the levels table is what the levels calculate", () => {
+    const row = (results: string) =>
+      levelTable().rows.find((cells) => cells[0] === results);
+    expect(row("day 1 right")).toEqual([
+      "day 1 right",
+      "Alone",
+      "next day",
+      "—",
+    ]);
+    expect(row("day 1 right, day 2 right")?.slice(1, 3)).toEqual([
+      "Kept",
+      "after 3 days",
+    ]);
+    expect(row("day 1 right, day 2 right, exam 4 days later")?.[2]).toBe(
+      "after 2 days",
+    );
+    expect(row("day 1 with help")?.slice(1)).toEqual([
+      "With help",
+      "—",
+      "a short question",
+    ]);
+  });
+
+  test("recently changed lists the newest changes first", () => {
+    const line = (date: string) => ({ box: "plan", date, text: date, pr: 1 });
+    const many = Array.from({ length: 12 }, (_, i) =>
+      line(`2027-01-${String(i + 1).padStart(2, "0")}`),
+    );
+    const recent = recentChanges(many);
+    expect(recent).toHaveLength(10);
+    expect(recent[0]?.date).toBe("2027-01-12");
   });
 
   test("each change line names its box, date and, in CI, its PR", () => {

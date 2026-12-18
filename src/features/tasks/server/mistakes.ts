@@ -1,6 +1,7 @@
 import "server-only";
 import { askChapter } from "@/features/chapters/server";
 import { loadKcStates } from "@/features/plan/server";
+import { WRONG_IN_A_ROW } from "@/features/tasks/domain/task-limits";
 import { loadTask } from "@/features/tasks/server/task-answer";
 import { paceCall } from "@/lib/ai/pacing";
 import { failed } from "@/lib/supabase/failed";
@@ -12,9 +13,6 @@ import type { Supabase } from "@/lib/supabase/types";
 
 /** Leave this many calls a minute free for what a Student waits for. */
 const LEFT_FREE = 2;
-
-/** Wrong verdicts in a row after which the KC is explained in another way. */
-const WRONG_IN_A_ROW = 3;
 
 /**
  * After a settled answer, improves the passage of each KC judged wrong:

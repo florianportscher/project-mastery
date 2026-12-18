@@ -22,3 +22,12 @@ export { getMockExamList, getMockExamRunPage } from "./server/exam-page";
 // The `mock` smoke check runs the workflows without the runtime.
 export { gradeExamRun } from "./workflows/exam-clock";
 export { prepareExamRun } from "./workflows/prepare-exam";
+// The developer area shows each call's settings, prompt and answer form.
+export {
+  quickQuestionsSchema,
+  quickQuestionsSettings,
+} from "./ai/quick-questions";
+export { tasksSchema, tasksSettings } from "./ai/tasks";
+export { solveSchema, solveSettings } from "./ai/solve";
+export { feedbackSchema, feedbackSettings } from "./ai/feedback";
+export { helpSchema, helpSettings } from "./ai/help";
