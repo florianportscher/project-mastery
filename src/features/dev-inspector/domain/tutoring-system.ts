@@ -39,6 +39,12 @@ export type TutoringCall =
   | "feedback"
   | "help";
 
+/** Every call the Harness view lists: tutoring's, and the Brief's reply. */
+export type HarnessCall = TutoringCall | "brief-reply";
+
+/** A part of the Harness view with code of its own to keep true. */
+export type HarnessPart = "route" | "brief";
+
 /** Who does a step: code calculates, the AI writes or judges. */
 type Doer = "code" | "ai";
 
@@ -64,7 +70,7 @@ export type Box = {
 
 /** A call as its live settings describe it. */
 export type CallDescription = {
-  name: TutoringCall;
+  name: HarnessCall;
   model: string;
   reasoning: string;
   tools: string[];

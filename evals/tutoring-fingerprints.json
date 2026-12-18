@@ -130,6 +130,35 @@
         "src/features/plan/domain/mixing.ts"
       ],
       "hash": "0cd50e71f51daa4c"
+    },
+    "route": {
+      "sources": [
+        "src/features/usage/domain/daily-limit.ts",
+        "src/features/usage/server/daily-limit-env.ts",
+        "src/features/usage/server/daily-limit.ts",
+        "src/features/usage/server/metered-call.ts",
+        "src/features/usage/server/reply-usage.ts",
+        "src/features/usage/server/usage-store.ts",
+        "src/lib/ai/call-timeout.ts",
+        "src/lib/ai/cost.ts",
+        "src/lib/ai/env.ts",
+        "src/lib/ai/models.ts",
+        "src/lib/ai/pacing.ts",
+        "src/lib/ai/prices.ts",
+        "src/lib/ai/rate-limit.ts",
+        "src/lib/ai/strict-schema.ts"
+      ],
+      "hash": "b8a81a261c303661"
+    },
+    "brief": {
+      "sources": [
+        "src/features/brief/ai/reply.ts",
+        "src/features/brief/ai/tools.ts",
+        "src/features/brief/server/brief-tools.ts",
+        "src/features/brief/server/handler.ts",
+        "src/lib/ai/reply.ts"
+      ],
+      "hash": "d8be598c6adab539"
     }
   },
   "ignored": {
@@ -146,27 +175,8 @@
     "src/features/tasks/workflows/exam-clock.ts": "The Mock exam, which How tutoring works leaves out.",
     "src/features/tasks/workflows/exam-steps.ts": "The Mock exam, which How tutoring works leaves out.",
     "src/features/tasks/workflows/prepare-exam.ts": "The Mock exam, which How tutoring works leaves out.",
-    "src/lib/ai/mock-provider.ts": "The mock model of tests and local runs, never a Student's."
-  },
-  "notYetDescribed": [
-    "src/features/brief/ai/reply.ts",
-    "src/features/brief/ai/tools.ts",
-    "src/features/usage/domain/daily-limit.ts",
-    "src/features/usage/server/actions.ts",
-    "src/features/usage/server/daily-limit-env.ts",
-    "src/features/usage/server/daily-limit.ts",
-    "src/features/usage/server/metered-call.ts",
-    "src/features/usage/server/reply-usage.ts",
-    "src/features/usage/server/usage-store.ts",
-    "src/lib/ai/call-timeout.ts",
-    "src/lib/ai/cost.ts",
-    "src/lib/ai/env.ts",
-    "src/lib/ai/models.ts",
-    "src/lib/ai/pacing.ts",
-    "src/lib/ai/prices.ts",
-    "src/lib/ai/prompt-digest.ts",
-    "src/lib/ai/reply.ts",
-    "src/lib/ai/rate-limit.ts",
-    "src/lib/ai/strict-schema.ts"
-  ]
+    "src/lib/ai/mock-provider.ts": "The mock model of tests and local runs, never a Student's.",
+    "src/lib/ai/prompt-digest.ts": "Only the map build reuses answers by their prompt's digest.",
+    "src/features/usage/server/actions.ts": "The page's refresh of the Daily limit status; no call goes through it."
+  }
 }

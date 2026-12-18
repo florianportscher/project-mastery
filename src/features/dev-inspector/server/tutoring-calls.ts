@@ -25,12 +25,13 @@ import {
   tasksSchema,
   tasksSettings,
 } from "@/features/tasks/server";
+import { briefReplySettings, briefTools } from "@/features/brief/server";
 import { PROMPT_SECTIONS } from "@/features/dev-inspector/domain/prompt-parts";
 import type {
   CallDescription,
-  TutoringCall,
+  HarnessCall,
 } from "@/features/dev-inspector/domain/tutoring-system";
-import { modelIdFor } from "@/lib/ai/models";
+import { modelIdFor, type AiTask } from "@/lib/ai/models";
 
 /** A small sample input, so each prompt shows its shape. */
 const PAGE = {
@@ -58,10 +59,59 @@ type Settings = {
   }>;
 };
 
+/** A Brief early on: the date asked, nothing found yet. */
+const BRIEF = {
+  fields: {
+    examDate: "2027-02-15",
+    goal: null,
+    openBook: null,
+    formulaSheet: null,
+    calculator: null,
+    similarity: null,
+    goalShare: null,
+    scopeConfirmed: false,
+  },
+  notes: null,
+  mapBuilt: true,
+  materials: [{ id: "m1", name: "Lecture 1", excluded: false }],
+  foundExams: [
+    {
+      id: "e1",
+      name: "Exam 2025",
+      confirmed: null,
+      asked: false,
+      reserved: false,
+    },
+  ],
+  exams: [],
+  reservedExam: { answered: false, examIds: [] },
+  language: { name: "English", source: "materials" },
+  topics: [{ id: "t1", name: "Statistics", depth: 0 }],
+  examScopes: [],
+  adminTexts: [],
+} satisfies Parameters<typeof briefReplySettings>[0];
+
+/** The Brief's tools as its call gets them; the developer area runs none. */
+const UNUSED = async () => "Not saved: only described here.";
+
 const SETTINGS: Record<
-  TutoringCall,
-  { settings: () => Settings; schema: z.ZodType | null }
+  HarnessCall,
+  { settings: () => Settings; schema: z.ZodType | null; task?: AiTask }
 > = {
+  "brief-reply": {
+    settings: () => ({
+      ...briefReplySettings(BRIEF, "/courses/sample"),
+      tools: briefTools({
+        saveBrief: UNUSED,
+        addNote: UNUSED,
+        setExamScope: UNUSED,
+      }),
+      prompt:
+        "The conversation so far, as the Student's and the AI's messages.",
+    }),
+    schema: null,
+    task: "brief",
+  },
   chapter: {
     settings: () =>
       chapterSettings({
@@ -220,14 +270,14 @@ function promptOf(settings: Settings): string {
 
 /** Each call as its settings are today: nothing is copied. */
 export function describeCalls(
-  names: readonly TutoringCall[],
+  names: readonly HarnessCall[],
 ): CallDescription[] {
   return names.map((name) => {
-    const { settings, schema } = SETTINGS[name];
+    const { settings, schema, task = "tutoring" } = SETTINGS[name];
     const built = settings();
     return {
       name,
-      model: modelIdFor("tutoring"),
+      model: modelIdFor(task),
       reasoning: built.reasoning ?? "default",
       tools: Object.keys(built.tools ?? {}),
       instructions: built.instructions ?? "",

@@ -5,6 +5,7 @@ import {
   BOXES,
   levelTable,
 } from "@/features/dev-inspector/domain/tutoring-boxes";
+import { HARNESS_PARTS } from "@/features/dev-inspector/domain/tutoring-harness";
 import { recentChanges } from "@/features/dev-inspector/domain/tutoring-system";
 import changes from "@/features/dev-inspector/domain/tutoring-changes.json";
 
@@ -16,7 +17,7 @@ describe("How tutoring works", () => {
       readFileSync("evals/tutoring-fingerprints.json", "utf8"),
     ) as { boxes: Record<string, unknown> };
     expect(Object.keys(fingerprints.boxes).toSorted()).toEqual(
-      Object.keys(BOXES).toSorted(),
+      [...Object.keys(BOXES), ...Object.keys(HARNESS_PARTS)].toSorted(),
     );
   });
 
@@ -65,7 +66,9 @@ describe("How tutoring works", () => {
 
   test("each change line names its box, date and, in CI, its PR", () => {
     for (const change of changes as Array<Record<string, unknown>>) {
-      expect(Object.keys(BOXES)).toContain(change.box);
+      expect([...Object.keys(BOXES), ...Object.keys(HARNESS_PARTS)]).toContain(
+        change.box,
+      );
       expect(change.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(String(change.text).trim()).not.toBe("");
       if (process.env.CI)

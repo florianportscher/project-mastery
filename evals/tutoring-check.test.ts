@@ -34,10 +34,9 @@ describe("fingerprint", () => {
 describe("uncovered", () => {
   test("names a file no box lists and no list ignores", () => {
     expect(
-      uncovered(["a.ts", "b.ts", "c.ts", "d.ts"], {
+      uncovered(["a.ts", "b.ts", "d.ts"], {
         boxes: { x: { sources: ["a.ts"], hash: null } },
         ignored: { "b.ts": "A reason." },
-        notYetDescribed: ["c.ts"],
       }),
     ).toEqual(["d.ts"]);
   });

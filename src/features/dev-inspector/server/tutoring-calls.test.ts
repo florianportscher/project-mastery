@@ -15,4 +15,13 @@ describe("describeCalls", () => {
       expect(call.tools, call.name).toEqual([]);
     }
   });
+
+  test("the Brief's call lists its three tools and runs the brief task's model", () => {
+    vi.stubEnv("AI_PROVIDER", "mock");
+    vi.stubEnv("AI_MODEL_BRIEF", "google/gemini-3.5-flash-lite");
+    const [brief] = describeCalls(["brief-reply"]);
+    expect(brief?.tools).toEqual(["saveBrief", "addNote", "setExamScope"]);
+    expect(brief?.model).toBe("google/gemini-3.5-flash-lite");
+    expect(brief?.instructions).toContain("saveBrief");
+  });
 });

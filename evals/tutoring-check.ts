@@ -31,8 +31,6 @@ export type Fingerprints = {
   boxes: Record<string, { sources: string[]; hash: string | null }>;
   /** Files no box describes, each with why. */
   ignored: Record<string, string>;
-  /** Files the boxes of the next slices of #657 describe. */
-  notYetDescribed: string[];
 };
 
 type Change = {
@@ -105,7 +103,6 @@ export function uncovered(
   const known = new Set([
     ...Object.values(fingerprints.boxes).flatMap((box) => box.sources),
     ...Object.keys(fingerprints.ignored),
-    ...fingerprints.notYetDescribed,
   ]);
   return files.filter((file) => !known.has(file));
 }

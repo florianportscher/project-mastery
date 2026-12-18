@@ -3,7 +3,9 @@ import { BoxSheet } from "@/features/dev-inspector/components/box-sheet";
 import { Fold } from "@/features/dev-inspector/components/fold";
 import { ORIGINS } from "@/features/dev-inspector/components/origins";
 import { BOXES } from "@/features/dev-inspector/domain/tutoring-boxes";
+import { HARNESS_PARTS } from "@/features/dev-inspector/domain/tutoring-harness";
 import {
+  type HarnessPart,
   prUrl,
   recentChanges,
   sessionNames,
@@ -54,7 +56,7 @@ function PrLink({ pr }: { pr: number | null }) {
   );
 }
 
-function CallPanel({ call }: { call: CallDescription }) {
+export function CallPanel({ call }: { call: CallDescription }) {
   return (
     <Fold
       summary={<code className="text-sm">{call.name}</code>}
@@ -244,13 +246,20 @@ export function SessionView({
             {recent.map((change) => (
               <li key={`${change.box} ${change.date} ${change.text}`}>
                 <span className="text-muted-foreground">{change.date}</span>{" "}
-                <Link
-                  href={`?box=${change.box}`}
-                  scroll={false}
-                  className="underline"
-                >
-                  {BOXES[change.box as BoxId]?.title ?? change.box}
-                </Link>
+                {Object.hasOwn(BOXES, change.box) ? (
+                  <Link
+                    href={`?box=${change.box}`}
+                    scroll={false}
+                    className="underline"
+                  >
+                    {BOXES[change.box as BoxId].title}
+                  </Link>
+                ) : (
+                  <Link href="?view=harness" className="underline">
+                    {HARNESS_PARTS[change.box as HarnessPart]?.title ??
+                      change.box}
+                  </Link>
+                )}
                 : {change.text} <PrLink pr={change.pr} />
               </li>
             ))}
