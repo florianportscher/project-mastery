@@ -181,6 +181,7 @@ describe("the developer area's pages", () => {
     "/dev/courses/course-dev",
     "/dev/courses/course-dev/sessions",
     "/dev/courses/course-dev/sessions/s1",
+    "/dev/courses/course-dev/tutoring",
   ];
 
   test("each answers 404 for a non-developer", async () => {

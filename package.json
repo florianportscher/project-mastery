@@ -43,7 +43,8 @@
     "retro": "tsx tools/retro/cli.ts",
     "garden": "sh -c 'exec claude --model sonnet \"/garden $*\"' --",
     "garden:areas": "tsx tools/garden/cli.ts",
-    "leak-guard": "tsx tools/leak-guard/cli.ts"
+    "leak-guard": "tsx tools/leak-guard/cli.ts",
+    "tutoring:confirm": "tsx evals/tutoring-confirm.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.132",

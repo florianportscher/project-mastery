@@ -10,6 +10,7 @@ import {
   type CheckImage,
 } from "@/features/chapters/ai/check";
 import { fixSchema, fixSettings } from "@/features/chapters/ai/fix";
+import { MAX_CHECK_IMAGES } from "@/features/chapters/domain/chapter-limits";
 import { formFailures } from "@/features/chapters/domain/form-check";
 import {
   numberedParagraphs,
@@ -43,9 +44,6 @@ const LEFT_FREE = 2;
 
 /** How often the text is stored while it is written. */
 const STORE_EVERY_MS = 1000;
-
-/** The most pages the check sees as images; the others go as text. */
-const MAX_CHECK_IMAGES = 20;
 
 type Status = "writing" | "checking" | "checked" | "unchecked" | "failed";
 

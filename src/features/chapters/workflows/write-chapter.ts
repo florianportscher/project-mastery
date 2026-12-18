@@ -5,9 +5,7 @@ import {
   fixChapter,
   writeChapterText,
 } from "@/features/chapters/workflows/chapter-steps";
-
-/** How often a fix runs again when the chapter changed meanwhile. */
-const MAX_FIX_RUNS = 3;
+import { MAX_FIX_RUNS } from "@/features/chapters/domain/chapter-limits";
 
 /**
  * Writes a chapter, checks it once and fixes it once: `chapter`

@@ -4,3 +4,5 @@ export const devSessionsPath = (courseId: string) =>
   `${devCoursePath(courseId)}/sessions`;
 export const devSessionPath = (courseId: string, sessionId: string) =>
   `${devSessionsPath(courseId)}/${sessionId}`;
+export const devTutoringPath = (courseId: string) =>
+  `${devCoursePath(courseId)}/tutoring`;

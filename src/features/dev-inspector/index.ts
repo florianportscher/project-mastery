@@ -10,3 +10,6 @@ export { DeveloperCourses } from "./components/developer-courses";
 export { SessionList } from "./components/session-list";
 export { SessionReport } from "./components/session-report";
 export { DEV_PATH, devSessionPath, devSessionsPath } from "./domain/dev-paths";
+export { devTutoringPath } from "./domain/dev-paths";
+export { TutoringBox } from "./components/how-tutoring-works";
+export { BOXES } from "./domain/tutoring-system";
