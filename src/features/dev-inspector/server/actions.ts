@@ -98,7 +98,7 @@ export async function loadCallImages(input: {
     return signedOut;
   }
   const parsed = parseActionInput(callDetailSchema, input);
-  if (!parsed.ok) return parsed;
+  if (!parsed.ok) return NOT_FOUND;
   if (!(await isDeveloper())) return NOT_FOUND;
   return fromLangfuse(() => getCallImages(parsed.data.callId));
 }
