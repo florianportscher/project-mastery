@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CallDetail } from "@/features/dev-inspector/components/call-detail";
 import { Flag } from "@/features/dev-inspector/components/inspector-parts";
+import { blueprintLink } from "@/features/dev-inspector/domain/blueprint-links";
 import { devSessionsPath } from "@/features/dev-inspector/domain/dev-paths";
 import type { SessionEvent } from "@/features/dev-inspector/domain/session-events";
 import type {
@@ -70,6 +71,49 @@ export function SessionTimeline({
           </p>
         )}
       </header>
+      {header.flags.length > 0 && (
+        <section className="space-y-1 text-sm">
+          <h3 className="font-medium">Worth a look</h3>
+          <ul className="list-disc pl-5">
+            {header.flags.map((flag) => (
+              <li key={`${flag.rowId}-${flag.text}`}>
+                <a href={`#${flag.rowId}`} className="underline">
+                  {flag.text}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {header.now && (
+        <section className="space-y-1 text-sm">
+          <h3 className="font-medium">Now: {header.now.step}</h3>
+          {header.now.kcs.length > 0 && (
+            <table className="text-xs">
+              <thead>
+                <tr className="text-left text-muted-foreground">
+                  <th className="pr-3">KC</th>
+                  <th className="pr-3">Priority</th>
+                  <th className="pr-3">Level</th>
+                  <th className="pr-3">Due</th>
+                  <th>Follow-up</th>
+                </tr>
+              </thead>
+              <tbody>
+                {header.now.kcs.map((kc) => (
+                  <tr key={kc.name}>
+                    <td className="pr-3">{kc.name}</td>
+                    <td className="pr-3">{kc.priority ?? "–"}</td>
+                    <td className="pr-3">{kc.level.replace("_", " ")}</td>
+                    <td className="pr-3">{kc.due ?? "–"}</td>
+                    <td>{kc.followUp ?? "–"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
       <ol className="space-y-1">
         {events.map((event) => (
           <li
@@ -85,6 +129,14 @@ export function SessionTimeline({
                 {event.summary}
               </summary>
               <div className="mt-1 space-y-2">
+                <a
+                  href={blueprintLink(event.kind)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-xs text-muted-foreground underline"
+                >
+                  Tutoring blueprint
+                </a>
                 {event.parts.map((p) => (
                   <div key={p.label}>
                     <div className="text-xs text-muted-foreground">

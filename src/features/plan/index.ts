@@ -8,6 +8,7 @@ export { buildPlan } from "./domain/plan";
 export { groupChapterKcs, mixDueKcs } from "./domain/mixing";
 export { levelLine } from "./domain/level-line";
 export {
+  kcStates,
   stateOf,
   untestedDue,
   type KcState,

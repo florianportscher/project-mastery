@@ -1,4 +1,6 @@
 import type { CallTotals } from "@/features/dev-inspector/domain/session-calls";
+import type { SessionFlag } from "@/features/dev-inspector/domain/session-flags";
+import type { SessionNow } from "@/features/dev-inspector/domain/session-now";
 
 /**
  * What `course_build_snapshot` returns: everything the parse and build
@@ -193,4 +195,7 @@ export type DevSessionHeader = {
   rating: number | null;
   ratingNote: string | null;
   totals: CallTotals;
+  /** The next step; null once the session is finished. */
+  now: SessionNow | null;
+  flags: SessionFlag[];
 };

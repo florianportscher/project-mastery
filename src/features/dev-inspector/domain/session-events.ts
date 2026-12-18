@@ -1,3 +1,4 @@
+import type { LevelChange } from "@/features/dev-inspector/domain/level-replay";
 import type { DevCall } from "@/features/dev-inspector/types";
 
 /** A session as stored, with the KC names its rows show. */
@@ -57,6 +58,8 @@ export type SessionData = {
     verdict: string;
     disputed: boolean;
     mistake: string | null;
+    /** How it moved the KC; null when it does not count. */
+    change: LevelChange | null;
     createdAt: string;
   }>;
   kcNames: ReadonlyMap<string, string>;
@@ -94,6 +97,12 @@ const clip = (text: string, max = 100) => {
 
 const json = (value: unknown) =>
   typeof value === "string" ? value : JSON.stringify(value, null, 2);
+
+const state = (s: LevelChange["before"]) =>
+  `${s.level.replace("_", " ")}${s.due ? ` (due ${s.due})` : ""}`;
+
+const moved = ({ before, after }: LevelChange) =>
+  `${state(before)} → ${state(after)}`;
 
 const part = (label: string, value: unknown) =>
   value == null || value === "" ? [] : [{ label, text: json(value) }];
@@ -191,7 +200,7 @@ export function sessionEvents(
       id: `result-${r.id}`,
       kind: "result",
       time: r.createdAt,
-      summary: `Result ${kcNames.get(r.kcId) ?? r.kcId.slice(0, 8)}: ${r.verdict}${r.disputed ? " (disputed)" : ""}`,
+      summary: `Result ${kcNames.get(r.kcId) ?? r.kcId.slice(0, 8)}: ${r.verdict}${r.disputed ? " (disputed)" : ""}${r.change ? ` · ${moved(r.change)}` : ""}`,
       parts: [
         ...part("Mistake", r.mistake),
         ...part("Answer", answerOf.get(r.answerId)?.text),

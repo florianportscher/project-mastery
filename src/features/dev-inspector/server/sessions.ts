@@ -15,8 +15,19 @@ import type {
   DevSessionHeader,
   DevSessionRow,
 } from "@/features/dev-inspector/types";
+import { levelChanges } from "@/features/dev-inspector/domain/level-replay";
+import { sessionFlags } from "@/features/dev-inspector/domain/session-flags";
+import {
+  sessionNow,
+  type SessionNow,
+} from "@/features/dev-inspector/domain/session-now";
+import type { Verdict } from "@/features/plan";
+import { loadSessionFacts, nextStep } from "@/features/session/server";
+import { allRows } from "@/lib/supabase/all-rows";
 import { failed } from "@/lib/supabase/failed";
 import { createClient } from "@/lib/supabase/server";
+import { localDay } from "@/lib/time-zone";
+import { getTimeZone } from "@/lib/time-zone-server";
 
 /**
  * The signed-in developer's Courses, by name. Callers check access with
@@ -113,7 +124,7 @@ export async function getSessionTimeline(
   const { data: session, error } = await supabase
     .from("sessions")
     .select(
-      "id, chapter_id, started_at, finished_at, rating, rating_note, self_rating, question",
+      "id, owner, course_id, chapter_id, started_at, started_on, finished_at, rating, rating_note, self_rating, question, chapter_read_on",
     )
     .eq("course_id", courseId)
     .eq("id", sessionId)
@@ -162,7 +173,7 @@ export async function getSessionTimeline(
     if (r.error) failed(`Reading the session's ${what}`, r.error);
   }
   const taskIds = tasks.data!.map((t) => t.id);
-  const [answers, results] = await Promise.all([
+  const [answers, results, brief] = await Promise.all([
     supabase
       .from("answers")
       .select(
@@ -171,16 +182,41 @@ export async function getSessionTimeline(
       .in("task_id", taskIds)
       .order("created_at")
       .order("id"),
+    allRows("Reading the results", (from, to) =>
+      supabase
+        .from("results")
+        .select(
+          "id, answer_id, kc_id, verdict, day, disputed, mistake, created_at",
+        )
+        .eq("course_id", courseId)
+        .order("created_at")
+        .order("id")
+        .range(from, to),
+    ),
     supabase
-      .from("results")
-      .select("id, answer_id, kc_id, verdict, disputed, mistake, created_at")
+      .from("briefs")
+      .select("exam_date")
       .eq("course_id", courseId)
-      .order("created_at")
-      .order("id"),
+      .maybeSingle(),
   ]);
   if (answers.error) failed("Reading the session's answers", answers.error);
-  if (results.error) failed("Reading the session's results", results.error);
+  if (brief.error) failed("Reading the Brief", brief.error);
   const answerIds = new Set(answers.data.map((a) => a.id));
+  const changes = levelChanges(
+    results.map((r) => ({
+      id: r.id,
+      kcId: r.kc_id,
+      verdict: r.verdict as Verdict,
+      day: r.day,
+      disputed: r.disputed,
+    })),
+    new Set(
+      results
+        .filter((r) => answerIds.has(r.answer_id) && !r.disputed)
+        .map((r) => r.id),
+    ),
+    brief.data?.exam_date ?? null,
+  );
   const data: SessionData = {
     session: {
       id: session.id,
@@ -231,7 +267,7 @@ export async function getSessionTimeline(
       correctedJudgement: a.corrected_judgement,
       createdAt: a.created_at,
     })),
-    results: results.data
+    results: results
       .filter((r) => answerIds.has(r.answer_id))
       .map((r) => ({
         id: r.id,
@@ -240,6 +276,7 @@ export async function getSessionTimeline(
         verdict: r.verdict,
         disputed: r.disputed,
         mistake: r.mistake,
+        change: changes.get(r.id) ?? null,
         createdAt: r.created_at,
       })),
     kcNames: new Map(kcs.data!.map((k) => [k.id, k.name])),
@@ -252,8 +289,22 @@ export async function getSessionTimeline(
     [{ id: session.id, chapterId: session.chapter_id, taskIds }],
     own,
   ).get(session.id)!;
+  let now: SessionNow | null = null;
+  if (!session.finished_at) {
+    const facts = await loadSessionFacts(
+      supabase,
+      session,
+      localDay(new Date(), await getTimeZone()),
+    );
+    now = sessionNow(facts, nextStep(facts));
+  }
   return {
-    header: { ...data.session, totals },
+    header: {
+      ...data.session,
+      totals,
+      now,
+      flags: sessionFlags(data, own),
+    },
     events: sessionEvents(data, own),
     calls,
   };

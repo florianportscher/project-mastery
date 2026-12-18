@@ -3,6 +3,7 @@ import {
   sessionEvents,
   type SessionData,
 } from "@/features/dev-inspector/domain/session-events";
+import { sessionFlags } from "@/features/dev-inspector/domain/session-flags";
 import type { DevCall } from "@/features/dev-inspector/types";
 
 const at = (m: number) => `2026-12-01T10:0${m}:00Z`;
@@ -56,6 +57,10 @@ const data: SessionData = {
       verdict: "right",
       disputed: false,
       mistake: null,
+      change: {
+        before: { level: "new", due: null },
+        after: { level: "alone", due: "2026-12-02" },
+      },
       createdAt: at(2),
     },
   ],
@@ -98,5 +103,25 @@ describe("sessionEvents", () => {
     const task = sessionEvents(data, []).find((e) => e.id === "task-t1")!;
     expect(task.summary).toContain("Quick question on Addition");
     expect(task.parts).toContainEqual({ label: "Choices", text: "0 1\n1 * 2" });
+  });
+});
+
+describe("level change and flags", () => {
+  test("a result row shows the level before → after", () => {
+    const result = sessionEvents(data, []).find((e) => e.id === "result-r1")!;
+    expect(result.summary).toContain("new → alone (due 2026-12-02)");
+  });
+
+  test("a low rating and an unjudged task are flagged with their rows", () => {
+    const flags = sessionFlags(
+      { ...data, tasks: [{ ...data.tasks[0]!, kind: "new" }], answers: [] },
+      [],
+    );
+    expect(flags.map((f) => f.rowId)).toEqual([
+      "finish",
+      "task-t1",
+      "task-t1",
+      "rating",
+    ]);
   });
 });
