@@ -56,7 +56,10 @@ test("a developer sees a finished session's tasks, a result and a level change",
   await expect(page.getByRole("link", { name: "Map build" })).toBeVisible();
   await page.getByRole("link", { name: "Sessions" }).click();
   await expect(page.getByRole("cell", { name: "finished" })).toBeVisible();
-  await page.getByRole("table").getByRole("link").first().click();
+  await page
+    .getByRole("row", { name: /finished/ })
+    .getByRole("link")
+    .click();
 
   const rows = page.getByRole("listitem");
   await expect(rows.filter({ hasText: "Session finished" })).toBeVisible();
