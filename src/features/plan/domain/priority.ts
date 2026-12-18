@@ -110,7 +110,7 @@ export function computePriorities(
     const priority: Priority =
       oldCount >= OLD_EXAMS_FOR_3 || stressed
         ? 3
-        : oldCount >= 1 ||
+        : oldCount === 1 ||
             (otherCount >= OTHERS_FOR_2 &&
               !(similarity === "same" && hasOldExams))
           ? 2
