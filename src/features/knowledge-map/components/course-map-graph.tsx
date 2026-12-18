@@ -158,6 +158,7 @@ export function CourseMapGraph({
   return (
     <FlowCanvas
       label="Course map graph"
+      readableZoom={0.7}
       laidOut={laidOut !== null}
       failed={failed}
       nodes={nodes}
