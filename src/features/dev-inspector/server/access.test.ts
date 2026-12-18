@@ -11,6 +11,21 @@ const db = fakeSupabase({
   tables: {
     developers: [{ user_id: DEV }],
     chunks: [{ id: CHUNK, owner: DEV, markdown: "A vector." }],
+    sessions: [
+      {
+        id: "s1",
+        owner: DEV,
+        course_id: "course-dev",
+        chapter_id: null,
+        started_at: "2026-12-01T10:00:00Z",
+        finished_at: null,
+        rating: null,
+      },
+    ],
+    tasks: [
+      { id: "t1", owner: DEV, course_id: "course-dev", session_id: "s1" },
+    ],
+    answers: [{ id: "a1", owner: DEV, course_id: "course-dev", task_id: "t1" }],
     courses: [
       { id: "course-dev", owner: DEV },
       { id: "course-student", owner: STUDENT },
@@ -44,6 +59,9 @@ vi.mock("next/navigation", () => ({
 
 // Langfuse: one call per Course, its id the Course's.
 vi.mock("@/lib/tracing/observations", () => ({
+  listTracedCalls: async () => null,
+  getTracedCalls: async () => [],
+  getTracedMediaUrl: async (id: string) => `https://media.test/${id}`,
   getTracedCall: async (id: string) => ({
     id,
     name: "extract-chapter",
@@ -56,14 +74,25 @@ vi.mock("@/lib/tracing/observations", () => ({
     outputTokens: 1,
     cost: null,
     metadata: { courseId: id, unitKey: "c/content/0" },
-    input: "prompt",
+    input: [
+      {
+        role: "user",
+        parts: [
+          { type: "text", content: "prompt" },
+          { type: "blob", content: "|id=m1|" },
+        ],
+      },
+    ],
     output: "answer",
   }),
 }));
 
 const { requireDeveloper } = await import("./access");
-const { loadCallDetail, loadChunkMarkdown } = await import("./actions");
+const { loadCallDetail, loadCallImages, loadChunkMarkdown } =
+  await import("./actions");
 const { getCourseInspection } = await import("./snapshot");
+const { getCourseName, getSessionList } = await import("./sessions");
+const { getSessionStory } = await import("./session-page");
 
 beforeEach(() => {
   signedIn = DEV;
@@ -95,7 +124,11 @@ describe("the developer view's access", () => {
       loadCallDetail({ callId: "course-dev" }),
     ).resolves.toMatchObject({
       ok: true,
-      data: { input: "prompt", output: "answer", unitKey: "c/content/0" },
+      data: {
+        call: { unitKey: "c/content/0" },
+        parts: [{ text: "prompt" }, { images: ["m1"] }],
+        answer: "answer",
+      },
     });
     await expect(loadCallDetail({ callId: "course-student" })).resolves.toEqual(
       { ok: false, message: "Not found." },
@@ -104,6 +137,16 @@ describe("the developer view's access", () => {
     await expect(loadCallDetail({ callId: "course-student" })).resolves.toEqual(
       { ok: false, message: "Not found." },
     );
+  });
+
+  test("a call's images are only for who can read its Course", async () => {
+    await expect(loadCallImages({ callId: "course-student" })).resolves.toEqual(
+      { ok: false, message: "Not found." },
+    );
+    await expect(loadCallImages({ callId: "course-dev" })).resolves.toEqual({
+      ok: true,
+      data: { m1: "https://media.test/m1" },
+    });
   });
 
   test("a malformed or unknown Course id is not found", async () => {
@@ -119,5 +162,38 @@ describe("the developer view's access", () => {
     await expect(loadChunkMarkdown({ chunkId: CHUNK })).resolves.toMatchObject({
       ok: false,
     });
+  });
+});
+
+describe("the Sessions list", () => {
+  test("counts a developer's own tasks and answers, and nothing of another Course", async () => {
+    await expect(getSessionList("course-dev")).resolves.toMatchObject({
+      sessions: [{ id: "s1", tasks: 1, answers: 1, finishedAt: null }],
+      calls: { status: "untraced" },
+    });
+    await expect(getCourseName("course-student")).resolves.toBeNull();
+  });
+});
+
+describe("the developer area's pages", () => {
+  const paths = [
+    "/dev",
+    "/dev/courses/course-dev",
+    "/dev/courses/course-dev/sessions",
+    "/dev/courses/course-dev/sessions/s1",
+  ];
+
+  test("each answers 404 for a non-developer", async () => {
+    signedIn = STUDENT;
+    for (const path of paths)
+      await expect(requireDeveloper(path)).rejects.toThrow("notFound");
+  });
+
+  test("another Student's Course has no session or name", async () => {
+    signedIn = STUDENT;
+    await expect(
+      getSessionStory("course-dev", "bbbbbbbb-0000-4000-8000-0000000000bb"),
+    ).resolves.toBeNull();
+    await expect(getCourseName("course-dev")).resolves.toBeNull();
   });
 });

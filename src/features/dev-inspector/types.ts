@@ -1,3 +1,7 @@
+import type { CallTotals } from "@/features/dev-inspector/domain/session-calls";
+import type { SessionFlag } from "@/features/dev-inspector/domain/session-flags";
+import type { SessionNow } from "@/features/dev-inspector/domain/session-now";
+
 /**
  * What `course_build_snapshot` returns: everything the parse and build
  * stored for one Course, without chunk Markdown. The SQL function defines
@@ -134,12 +138,20 @@ export type DevCall = {
   level: string;
   statusMessage: string | null;
   inputTokens: number;
+  /** Input tokens read from the cache, not counted in `inputTokens`. */
+  cachedTokens: number;
+  /** All output, reasoning included. */
   outputTokens: number;
+  reasoningTokens: number | null;
   cost: number | null;
+  inputCost: number | null;
+  outputCost: number | null;
   materialId: string | null;
   unitKey: string | null;
   /** Whether the call ran in a session rather than the parse or build. */
   inSession: boolean;
+  /** The ids its metadata names as sessionId, chapterId or taskId. */
+  refs: string[];
 };
 
 /**
@@ -167,4 +179,28 @@ export type Flags = {
   unitsBelowCoverage: Map<string, number>;
   /** Pages read without units, as `pageKey`. */
   unreadPages: Set<string>;
+};
+
+/** One line of the Sessions list. */
+export type DevSessionRow = {
+  id: string;
+  startedAt: string;
+  /** Null while the session is open. */
+  finishedAt: string | null;
+  rating: number | null;
+  tasks: number;
+  answers: number;
+  totals: CallTotals;
+};
+
+/** The top of a session's page. */
+export type DevSessionHeader = {
+  id: string;
+  startedAt: string;
+  finishedAt: string | null;
+  rating: number | null;
+  totals: CallTotals;
+  /** The next step; null once the session is finished. */
+  now: SessionNow | null;
+  flags: SessionFlag[];
 };

@@ -1,22 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { callFlags, callsByUnit } from "@/features/dev-inspector/domain/calls";
-import type { DevCall } from "@/features/dev-inspector/types";
-
-const call = (over: Partial<DevCall> & { id: string }): DevCall => ({
-  name: "extract-chapter",
-  model: null,
-  startTime: "2026-11-20T10:00:00Z",
-  endTime: null,
-  level: "DEFAULT",
-  statusMessage: null,
-  inputTokens: 0,
-  outputTokens: 0,
-  cost: null,
-  materialId: null,
-  unitKey: null,
-  inSession: false,
-  ...over,
-});
+import { devCall as call } from "@/features/dev-inspector/domain/testing";
 
 describe("callFlags", () => {
   it("marks error calls as failed", () => {
