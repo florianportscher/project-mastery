@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 You coordinate the build of issues into PRs ready for review, one at a time. The user is away: where something is open, decide and note it for the PR. `builder` agents write all code. You start them, check their results and run git and GitHub, following [docs/agents/pull-requests.md](../../../docs/agents/pull-requests.md). Every handoff stays in your context, so keep your own messages to a line or two.
 
-Builders and the reviewer read the issue and their own instructions themselves. A prompt holds what its step names here, verbatim, and nothing of your own: a rule you add replaces theirs, and an added "no live AI calls" once cost a build its smoke check.
+Builders and the reviewer read the issue and their own instructions themselves. A prompt holds what its step names here, verbatim, and nothing of your own: a rule you add replaces theirs, so even "no live AI calls" would cost the build its smoke check.
 
 ## Queue
 
