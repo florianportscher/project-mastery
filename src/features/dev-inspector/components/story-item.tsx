@@ -11,7 +11,6 @@ import { Verdict } from "@/features/dev-inspector/components/verdict";
 import type { LevelChange } from "@/features/dev-inspector/domain/level-replay";
 import type { StoryItem } from "@/features/dev-inspector/domain/session-story";
 import { callBox } from "@/features/dev-inspector/domain/tutoring-boxes";
-import { TUTORING_CHANGES } from "@/features/dev-inspector/domain/tutoring-system";
 import { cn } from "@/lib/utils";
 
 /** What the Student did stands to the right in blue, as in a chat. */
@@ -43,28 +42,14 @@ function Title({ who, children }: { who: string; children: ReactNode }) {
 const state = ({ level, due }: LevelChange["before"]) =>
   `${level.replace("_", " ")}${due ? `, due ${due}` : ""}`;
 
-function ItemBody({
-  item,
-  full,
-  sessionDay,
-}: {
-  item: StoryItem;
-  full: number;
-  sessionDay: string;
-}) {
+function ItemBody({ item, full }: { item: StoryItem; full: number }) {
   switch (item.kind) {
     case "call":
       return (
         <CallCard
           reading={item.reading}
           full={full}
-          how={
-            <HowThisWorks
-              box={callBox(item.reading.call.name)}
-              sessionDay={sessionDay}
-              changes={TUTORING_CHANGES}
-            />
-          }
+          how={<HowThisWorks box={callBox(item.reading.call.name)} />}
         />
       );
     case "student":
@@ -257,13 +242,10 @@ export function StoryItemView({
   item,
   since,
   full,
-  sessionDay,
 }: {
   item: StoryItem;
   since: string | null;
   full: number;
-  /** The day the session started, to mark steps changed since. */
-  sessionDay: string;
 }) {
   return (
     <li
@@ -273,7 +255,7 @@ export function StoryItemView({
       <span className="pt-2.5 text-right font-mono text-[0.7rem] text-muted-foreground">
         {since}
       </span>
-      <ItemBody item={item} full={full} sessionDay={sessionDay} />
+      <ItemBody item={item} full={full} />
     </li>
   );
 }

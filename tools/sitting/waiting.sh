@@ -15,8 +15,7 @@
 # "**Maintainer" holds the maintainer's words, taken down in /sitting: it counts
 # as theirs, not as an answer.
 #
-# The one-line summary of each PR and whether a reality check is due are in
-# tools/sitting/brief.sh.
+# Issues that wait are in tools/sitting/brief.sh.
 set -euo pipefail
 
 repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)

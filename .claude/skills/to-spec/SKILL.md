@@ -19,9 +19,9 @@ A spec has two halves. The **top half**, down to `Try it`, is the user's: what t
 
 3. **Cut the scope.** List everything the spec would build beyond what was asked: extra states, retries, concurrency guards, caches, polish, data no feature reads yet. Defer each item unless the change breaks without it, and give it a line in `Not building`, where the user can pull it back in. Storing or duplicating data, and adding a dependency, need an explicit yes even when requested.
 
-4. **Size and slice it.** Split the work into vertical slices in build order, each working and testable on its own across the layers it needs. A **small** spec is one slice, a **feature** two to four. Anything larger is a **bet**: spec only its thinnest version that works end to end, and leave the rest until the user has used that version. Slices run on Sonnet; mark a slice `opus` when it designs new structure, such as a new workflow, schema or model call. An `opus` slice holds only that structure and its tests; wiring it into callers, UI, tools, smoke checks and docs is the next slice, on Sonnet (Opus slices that did both cost $5–17 each, see docs/retros/2026-11-29.md).
+4. **Size and slice it.** Split the work into vertical slices in build order, each working and testable on its own across the layers it needs. A **small** spec is one slice, a **feature** two to four. All slices together stay within one PR of about 600 changed lines, deletions aside; more becomes several specs. Anything larger is a **bet**: spec only its thinnest version that works end to end, and leave the rest until the user has used that version. Slices run on Sonnet; mark a slice `opus` when it designs new structure, such as a new workflow, schema or model call. An `opus` slice holds only that structure and its tests; wiring it into callers, UI, tools, smoke checks and docs is the next slice, on Sonnet (Opus slices that did both cost $5–17 each).
 
-5. **Write the Try it steps.** At most five steps the user takes in a browser on the PR's preview, in under five minutes, each with what they should see, that together show the Goal is met. The preview runs on the staging project, where the user has their own Courses and the local test users do not exist. The user runs no command: a change with nothing to see in the app says so, and names what the builder runs and reports in the PR.
+5. **Write the Try it steps.** At most three steps the user takes in a browser on the PR's preview, in under five minutes, each with what they should see, that together show the Goal is met. The preview runs on the staging project, where the user has their own Courses and the local test users do not exist. The user runs no command: a change with nothing to see in the app says so, and names what the builder runs and reports in the PR.
 
 6. **Plan the smoke check.** When the change touches a model call, name the [smoke check](../../../docs/agents/live-ai.md) that runs it once on a small real input, for example `pnpm smoke parse e2e/files/lecture-notes.pdf`. A smoke check names plumbing invariants only (the path runs, rows are stored with the expected shape, calls are recorded with a cost, a repeat run makes 0 calls), never what the model chose to do: it runs on Gemini, so don't set `AI_SMOKE_MODEL`. How the deployed model behaves is for the maintainer to judge on the preview. If it or the `pnpm smoke` runner doesn't exist yet, building it belongs to the last slice. A build that runs live rounds (tuning against a judge, a research run) names their cap here: rounds, calls and judging agents. The slice commits and pushes after every round. The user queues such a spec last in a shift.
 
@@ -53,10 +53,6 @@ What was cut or deferred and why, one line each, so each can become its own issu
 ## Try it
 
 1. A step on the preview, and what the user should see.
-
-## Test run
-
-`Tutoring` or `Map build` on the first line, then one `Targets #n` line per observation the spec fixes and `Watch for:` lines in Student words for what the next run should show. `None` when the spec fixes no observation or changes neither tutoring nor map building. Observations never go in `Closes`.
 
 ## Build decisions
 

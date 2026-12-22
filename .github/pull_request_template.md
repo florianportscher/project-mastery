@@ -1,27 +1,17 @@
-<!-- One or two sentences on why the change exists. Leave out any heading that would be empty. -->
+<!-- At most five lines: why, what is different now, choices the maintainer might want otherwise. Leave out any heading that would be empty; docs/agents/pull-requests.md explains each. -->
 
-## What changes
-
--
-
-## Decisions
-
-## Deploying needs
-
-<!-- Migrations, environment variables, provider settings, or "Nothing beyond the code". -->
+## Screenshots
 
 ## Try it
 
-<!-- Browser steps on the PR's preview, each with what you should see, or "Nothing to see in the app". No commands. -->
+<!-- At most three browser steps on the PR's preview, each with what you should see, or "Nothing to see in the app". -->
 
-## Checked
+## Deploying needs
 
-## Not verified
+<!-- Migrations, environment variables, provider settings. -->
 
-<!-- Each line ends in a Try it step or a reason it needs none. -->
+## Open
 
-## Filed
-
-<!-- Filed: #n for each inbox issue this work produced. -->
+<!-- One line each: findings not fixed, things not verified, Filed: #n. -->
 
 Closes #

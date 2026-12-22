@@ -21,7 +21,7 @@
     "test:run": "vitest run",
     "test:e2e": "e2e/build-if-stale.sh && playwright test",
     "langfuse:models": "tsx --env-file-if-exists=.env.local evals/langfuse-models.ts",
-    "check": "pnpm lint && pnpm typecheck && pnpm format:check && pnpm test:run && knip --no-progress",
+    "check": "tools/check.sh",
     "prepare": "husky",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
@@ -40,11 +40,7 @@
     "nit": "tools/sitting/nit.sh",
     "sitting": "sh -c 'exec claude --model sonnet \"/sitting $*\"' --",
     "shift": "sh -c 'exec claude --model haiku \"/build $*\"' --",
-    "retro": "tsx tools/retro/cli.ts",
-    "garden": "sh -c 'exec claude --model sonnet \"/garden $*\"' --",
-    "garden:areas": "tsx tools/garden/cli.ts",
-    "leak-guard": "tsx tools/leak-guard/cli.ts",
-    "tutoring:confirm": "tsx evals/tutoring-confirm.ts"
+    "leak-guard": "tsx tools/leak-guard/cli.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.132",
@@ -112,7 +108,6 @@
     "eslint-plugin-check-file": "^3.3.2",
     "eslint-plugin-import-x": "^4.19.0",
     "husky": "^9.1.7",
-    "jscpd": "5.4.3",
     "jsdom": "^31.1.0",
     "knip": "6.51.1",
     "lint-staged": "^17.6.3",

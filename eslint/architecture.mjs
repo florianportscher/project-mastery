@@ -38,16 +38,8 @@ const ALLOWED_FILES = [
   "evals/smoke/*.ts",
   // CLI that lets coding agents drive the running app (ADR 0015).
   "tools/agent/*.ts",
-  // Transcript digest for /retro.
-  "tools/retro/*.ts",
-  // Areas, numbers and ledger of /garden.
-  "tools/garden/*.ts",
   // Allowlist of document files and its hooks (leak guards for real Materials).
   "tools/leak-guard/*.ts",
-  // Merge script that moves observations to to-test and fills the test run issue.
-  "tools/test-run/*.ts",
-  // Session runner of the shift: one Claude Code session per job.
-  "tools/shift/*.ts",
 ];
 
 /** Unit tests sit next to the file they test, under the same name. */

@@ -83,8 +83,6 @@ export type State = {
   mockFault?: string;
   /** How `agent up` started the app: `next dev`, or a standalone build (`--standalone`). */
   mode?: "dev" | "standalone";
-  /** Signed in on staging (`login staging`): browser commands go there. */
-  staging?: boolean;
 };
 
 const STATE_FILE = path.join(CACHE_DIR, "state.json");

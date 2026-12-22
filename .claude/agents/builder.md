@@ -1,6 +1,6 @@
 ---
 name: builder
-description: Builds one slice of an issue in the /build worktree, finishes the build (review findings, full checks, live smoke check), or settles the open points of a waiting PR; in a /garden run it simplifies an area, tries to break the app or finishes the run. Spawned by /build and /garden, one at a time.
+description: Builds one slice of an issue in the /build worktree, finishes the build (review findings, full checks, live smoke check), or settles the open points of a waiting PR. Spawned by /build, one at a time.
 model: sonnet
 effort: medium
 ---
@@ -19,15 +19,11 @@ Fix model misbehaviour in prompts and tool messages, not with code that caps cal
 
 ## The `finish` job
 
-Each review finding is a claim: confirm it in the code, fix the real ones, and give a line on why each rejected one is not a bug. Remove each addition the Spec review lists as unasked, unless the change breaks without it. Then run `pnpm check`, `pnpm db:test`, `pnpm test:e2e` and the issue's smoke check, under [the live AI rules](../../docs/agents/live-ai.md), and walk the issue's `Try it` steps in the running app with `pnpm -s agent` (the `run-app` skill). For a change the Student sees, report what you saw in a `## Checked` section of your handoff, which goes into the PR body: a flicker or a wrong state no agent looked at costs review rounds. Run each smoke check once: no reruns to see how often it passes. A failing smoke check checks plumbing only, so treat it as a product bug until shown otherwise and fix it. Never mark a check "known failing" for the maintainer: a check still red after your fixes goes in your handoff with its name and last 30 lines of output, and `/build` opens the PR as a blocked draft. Commit.
+Each review finding is a claim: confirm it in the code and fix the real ones. List every finding you did not fix in one line, with the reason. Then run `pnpm check`, `pnpm db:test`, `pnpm test:e2e` and the issue's smoke check, under [the live AI rules](../../docs/agents/live-ai.md), and walk the issue's `Try it` steps in the running app with `pnpm -s agent` (the `run-app` skill): a flicker or a wrong state no agent looked at costs review rounds. For a visible change, commit screenshots as [pull-requests.md](../../docs/agents/pull-requests.md#screenshots) says and put their links in your handoff. Run each smoke check once: no reruns to see how often it passes. A failing smoke check checks plumbing only, so treat it as a product bug until shown otherwise and fix it. Never mark a check "known failing" for the maintainer: a check still red after your fixes goes in your handoff with its name and last 30 lines of output, and `/build` opens the PR as a blocked draft. Commit.
 
 ## A change request
 
-Your prompt gives the open points of a PR that waits for the maintainer: their comments, a failed check's log, a conflict with `main`. For a conflict, merge `origin/main` into the branch and keep what both sides meant. A comment of the maintainer is a decision already made: build it as written, and where it leaves the how open, pick the simplest option. On a PR of `/retro` or `/reality-check` (its report is in `docs/retros/` or `docs/reality-checks/`), the maintainer's comment holds their picks among the numbered proposals: apply only those, as the skill's apply step says, and mark in the report which were applied. Check a changed page in the running app with the `run-app` skill, and commit. Your handoff has one line per point: what you changed, or why it needed no change.
-
-## Garden jobs
-
-For the jobs `simplify`, `break` and `garden finish`, [.claude/skills/garden/jobs.md](../skills/garden/jobs.md) replaces the issue: read it before your first command.
+Your prompt gives the open points of a PR that waits for the maintainer: their comments, a failed check's log, a conflict with `main`. For a conflict, merge `origin/main` into the branch and keep what both sides meant. A comment of the maintainer is a decision already made: build it as written, and where it leaves the how open, pick the simplest option. Check a changed page in the running app with the `run-app` skill, and commit. Your handoff has one line per point: what you changed, or why it needed no change.
 
 ## Handoff
 

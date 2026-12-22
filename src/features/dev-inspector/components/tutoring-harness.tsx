@@ -12,28 +12,8 @@ import {
   HARNESS_PARTS,
   ROUTE,
 } from "@/features/dev-inspector/domain/tutoring-harness";
-import {
-  recentChanges,
-  type BoxChange,
-  type CallDescription,
-  type HarnessPart,
-} from "@/features/dev-inspector/domain/tutoring-system";
+import type { CallDescription } from "@/features/dev-inspector/domain/tutoring-system";
 import { cn } from "@/lib/utils";
-
-function Changed({
-  part,
-  changed,
-}: {
-  part: HarnessPart;
-  changed: Set<string>;
-}) {
-  if (!changed.has(part)) return null;
-  return (
-    <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-normal text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-      Changed
-    </span>
-  );
-}
 
 function Row({ label, children }: { label: string; children: string }) {
   return (
@@ -94,20 +74,11 @@ function CallRow({ call }: { call: CallDescription }) {
  * The harness around every model call: the route each takes, one row per
  * call, and the data tutoring stores, calculates and sends out.
  */
-export function HarnessView({
-  calls,
-  changes,
-}: {
-  calls: CallDescription[];
-  changes: readonly BoxChange[];
-}) {
-  const changed = new Set(recentChanges(changes).map((change) => change.box));
+export function HarnessView({ calls }: { calls: CallDescription[] }) {
   return (
     <div className="max-w-xl space-y-8">
       <section aria-label={HARNESS_PARTS.route.title} className="space-y-2">
-        <h2 className="flex items-center gap-2 font-medium">
-          {HARNESS_PARTS.route.title} <Changed part="route" changed={changed} />
-        </h2>
+        <h2 className="font-medium">{HARNESS_PARTS.route.title}</h2>
         <ol className="space-y-2">
           {ROUTE.map((stage, i) => (
             <li key={stage.title} className="rounded-md border p-3 text-sm">
@@ -123,9 +94,7 @@ export function HarnessView({
       </section>
 
       <section aria-label="Calls" className="space-y-2">
-        <h2 className="flex items-center gap-2 font-medium">
-          Calls <Changed part="brief" changed={changed} />
-        </h2>
+        <h2 className="font-medium">Calls</h2>
         <ul className="space-y-2">
           {calls.map((call) => (
             <CallRow key={call.name} call={call} />

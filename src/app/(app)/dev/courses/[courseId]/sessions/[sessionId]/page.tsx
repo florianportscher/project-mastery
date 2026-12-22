@@ -4,7 +4,6 @@ import {
   BOXES,
   OpenBox,
   SessionReport,
-  TUTORING_CHANGES,
   devSessionPath,
   isBox,
 } from "@/features/dev-inspector";
@@ -14,7 +13,6 @@ import {
   getSessionStory,
   requireDeveloper,
 } from "@/features/dev-inspector/server";
-import { localDay } from "@/lib/time-zone";
 import { getTimeZone } from "@/lib/time-zone-server";
 
 export const metadata: Metadata = {
@@ -42,12 +40,7 @@ export default async function DevSessionPage({
     <>
       <SessionReport courseId={courseId} {...story} timeZone={timeZone} />
       {isBox(box) && (
-        <OpenBox
-          id={box}
-          calls={describeCalls(BOXES[box].calls)}
-          changes={TUTORING_CHANGES}
-          sessionDay={localDay(story.header.startedAt, timeZone)}
-        />
+        <OpenBox id={box} calls={describeCalls(BOXES[box].calls)} />
       )}
     </>
   );

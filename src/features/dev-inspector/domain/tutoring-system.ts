@@ -1,14 +1,12 @@
 import type { Origin } from "@/features/dev-inspector/domain/prompt-parts";
 import type { PhaseKind } from "@/features/dev-inspector/domain/session-story";
-import changeLines from "@/features/dev-inspector/domain/tutoring-changes.json";
 import type { Need, Step } from "@/features/session";
 
 /**
  * How tutoring works as built, in plain words: the steps of a session as
  * boxes, each with what it does, its rules, what goes wrong, what is stored
  * and where it differs from the blueprint. Each statement is checked against
- * the code; the fingerprint check (`evals/tutoring-check.ts`) says when that
- * code changed. The calls' prompts and settings are read live, not copied.
+ * the code by hand. The calls' prompts and settings are read live, not copied.
  */
 
 /** A step of the session, or the work in the background below one. */
@@ -113,39 +111,8 @@ const PHASE_BOXES: Record<PhaseKind, BoxId | null> = {
   end: "next",
 };
 
-/** A change to a box, as `pnpm tutoring:confirm` writes it. */
-export type BoxChange = {
-  box: string;
-  date: string;
-  text: string;
-  pr: number | null;
-};
-
-/** The change lines, as `pnpm tutoring:confirm` writes them. */
-export const TUTORING_CHANGES: readonly BoxChange[] = changeLines;
-
-/** How many changes "Recently changed" lists. */
-const RECENT = 10;
-
-/** The latest changes, newest first. */
-export const recentChanges = (changes: readonly BoxChange[]): BoxChange[] =>
-  changes.toSorted((a, b) => b.date.localeCompare(a.date)).slice(0, RECENT);
-
 /** The box a phase of a session report belongs to; null for none. */
 export const phaseBox = (kind: PhaseKind): BoxId | null => PHASE_BOXES[kind];
-
-/**
- * A box's changes dated on or after the day a session started, newest
- * first: that session may have run before them.
- */
-export const changesSince = (
-  changes: readonly BoxChange[],
-  box: BoxId,
-  day: string,
-): BoxChange[] =>
-  changes
-    .filter((change) => change.box === box && change.date >= day)
-    .toSorted((a, b) => b.date.localeCompare(a.date));
 
 /** What the session report says of a box: its steps, needs and phases. */
 export function sessionNames(box: BoxId): string[] {
@@ -159,7 +126,3 @@ export function sessionNames(box: BoxId): string[] {
     ...of(PHASE_BOXES, "report phase"),
   ];
 }
-
-/** The pull request a change line names. */
-export const prUrl = (pr: number) =>
-  `https://github.com/florianportscher/project-mastery/pull/${pr}`;

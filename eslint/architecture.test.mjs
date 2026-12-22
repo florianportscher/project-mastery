@@ -224,7 +224,7 @@ const cases = {
   "file structure": [
     {
       name: "tools are TypeScript files in an allowed tools folder",
-      file: "tools/retro/example.ts",
+      file: "tools/agent/example.ts",
       code: "export const x = 1;",
       expected: [],
     },
