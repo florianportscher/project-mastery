@@ -93,7 +93,7 @@ Started in a Claude Code session. They live in `.claude/skills/`.
 | `/grilling`           | Stress-tests a plan or decision by questioning you                                                                                                    |
 | `/wait-what`          | Re-pitches the last message when it did not land                                                                                                      |
 | `/reality-check`      | Tests the product and `ROADMAP.md` against evidence, writes `docs/reality-checks/`                                                                    |
-| `/showcase`           | Brings README, screenshots, demo and repo description up to date                                                                                      |
+| `/showcase`           | Brings README, screenshots and repo description up to date                                                                                            |
 | `/run-app`            | Runs and drives the app with `pnpm -s agent`                                                                                                          |
 | `/domain-modeling`    | Edits `GLOSSARY.md` and the ADRs                                                                                                                      |
 | `/langfuse`           | Reads and changes Langfuse data and docs                                                                                                              |

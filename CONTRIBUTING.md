@@ -43,7 +43,7 @@ pnpm db:test                       # run the Row Level Security tests in supabas
 
 Every new table needs Row Level Security policies and pgTAP tests for them ([ADR 0003](docs/adr/0003-supabase-js-with-rls.md)). Commit the regenerated types with the migration; CI fails when they are out of date.
 
-Hosted databases are never migrated by hand: GitHub Actions applies a PR's migrations to staging when the PR is ready for review, and to production when the release PR is merged, once the maintainer approves the run ([ADR 0030](docs/adr/0030-migrations-from-github-actions.md)).
+Hosted databases are never migrated by hand: GitHub Actions applies a PR's migrations to staging when the PR is ready for review, and to production when the maintainer releases, once they approve the run ([ADR 0030](docs/adr/0030-migrations-from-github-actions.md)).
 
 ### AI, background jobs and tracing
 
@@ -78,19 +78,19 @@ The layers, the anatomy of a feature and the lint rules that enforce them are in
 2. Create a branch from `main`: `feat/12-user-profile`, `fix/34-login-redirect`, `chore/...`.
 3. Make your change with tests. Run `pnpm check` before pushing; a pre-commit hook lints and formats staged files.
 4. Open a pull request and link the issue (`Closes #12`). Vercel posts a preview URL.
-5. The PR title must follow [Conventional Commits](https://www.conventionalcommits.org) — PRs are squash-merged, so the title becomes the commit on `main` and feeds the changelog.
-6. Merging into `main` updates the release PR that release-please keeps open, with a generated changelog. Merging the release PR tags a version, migrates production and deploys it, once the maintainer approves the run ([ADR 0030](docs/adr/0030-migrations-from-github-actions.md)).
+5. The PR title must follow [Conventional Commits](https://www.conventionalcommits.org) — PRs are squash-merged, so the title becomes the commit on `main`.
+6. Merging into `main` releases nothing. The maintainer releases what is on `main` with Actions → Release → Run workflow, which migrates production, deploys it and writes GitHub release notes from the merged PRs ([ADR 0030](docs/adr/0030-migrations-from-github-actions.md)).
 
-| Prefix      | Use for                             | Version bump |
-| ----------- | ----------------------------------- | ------------ |
-| `feat:`     | New user-facing functionality       | minor        |
-| `fix:`      | Bug fixes                           | patch        |
-| `perf:`     | Performance improvements            | patch        |
-| `refactor:` | Code change without behavior change | —            |
-| `test:`     | Tests only                          | —            |
-| `docs:`     | Documentation only                  | —            |
-| `ci:`       | CI/CD configuration                 | —            |
-| `chore:`    | Tooling, dependencies, housekeeping | —            |
+| Prefix      | Use for                             |
+| ----------- | ----------------------------------- |
+| `feat:`     | New user-facing functionality       |
+| `fix:`      | Bug fixes                           |
+| `perf:`     | Performance improvements            |
+| `refactor:` | Code change without behavior change |
+| `test:`     | Tests only                          |
+| `docs:`     | Documentation only                  |
+| `ci:`       | CI/CD configuration                 |
+| `chore:`    | Tooling, dependencies, housekeeping |
 
 Add `!` (e.g. `feat!:`) for breaking changes.
 

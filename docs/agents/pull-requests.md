@@ -19,7 +19,7 @@ Start with one or two sentences on why the change exists, then use these heading
 
 - `## What changes`: the behaviour and structure that changed, grouped by topic, not by file.
 - `## Decisions`: choices the issue left open, and why each was made.
-- `## Deploying needs`: migrations (list them with `git diff --name-only origin/main...HEAD -- supabase/migrations`), environment variables and provider settings. Migrations apply themselves ([ADR 0030](../adr/0030-migrations-from-github-actions.md)): "Migrate staging" runs on the ready PR. Production changes only when the maintainer merges the release-please PR: "Migrate production", then "Deploy production", run behind the `database-production` approval, and nothing deploys if the migration fails. So a migration must stay backward compatible for one release cycle: no dropping or renaming a column or table the previous release reads. A PR that changes `.github/workflows/migrate.yml`, `migrate-staging.sh` or `release-please.yml` says so here. Write "Nothing beyond the code" if there are none.
+- `## Deploying needs`: migrations (list them with `git diff --name-only origin/main...HEAD -- supabase/migrations`), environment variables and provider settings. Migrations apply themselves ([ADR 0030](../adr/0030-migrations-from-github-actions.md)): "Migrate staging" runs on the ready PR. Production changes only when the maintainer releases (Actions → Release → Run workflow): "Migrate production", then "Deploy production", run behind the `database-production` approval, and nothing deploys if the migration fails. So a migration must stay backward compatible for one release cycle: no dropping or renaming a column or table the previous release reads. A PR that changes `.github/workflows/migrate.yml`, `migrate-staging.sh` or `release.yml` says so here. Write "Nothing beyond the code" if there are none.
 - `## Try it`: the steps the maintainer takes in a browser on the PR's preview before approving, each with what they should see. Start from the issue's `Try it` steps as they turned out, and add a step for whatever only the maintainer's eyes can judge. When the change shows nothing in the app, write "Nothing to see in the app" and they approve from reading.
 - `## Test run`: copied unchanged from the issue's `Test run` section, when it names targets. Merging the PR runs `tools/test-run/` on it ([issue-tracker.md](issue-tracker.md)).
 - `## Checked`: what ran and passed, with the result of each live check and command the issue names.
@@ -28,6 +28,6 @@ Start with one or two sentences on why the change exists, then use these heading
 
 End with `Closes #<n>` for every issue the PR resolves. Issues close when the PR merges, so leave them open.
 
-## Release app
+## Releases
 
-`release-please.yml` opens the release PR with a GitHub App token, so the PR's CI runs. Setup, by the maintainer: create a GitHub App with repository permissions contents, pull requests and issues set to read and write, install it on this repo, and add its ID and a generated private key as the repo secrets `RELEASE_APP_ID` and `RELEASE_APP_PRIVATE_KEY`. Until both exist, the release job fails on every push to `main`.
+Merging releases nothing. The maintainer releases what is on `main` with Actions → Release → Run workflow (`release.yml`, [ADR 0030](../adr/0030-migrations-from-github-actions.md)). Agents never start this workflow, neither with `gh workflow run` nor by re-running one of its runs.

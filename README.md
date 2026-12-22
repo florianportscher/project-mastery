@@ -5,8 +5,6 @@
 
 **A personal AI tutor that gets you ready for a university exam, from your own course materials.**
 
-**[▶ Try the live demo](https://project-mastery-dun.vercel.app/demo)**: no sign-up, opens a sample Linear Algebra course.
-
 Built by **Florian Portscher** with a team of Claude Code agents: I decide the product and architecture and review every change, and agents write the code ([how](#how-it-is-built-one-developer-a-team-of-agents)).
 
 ![The Course map: the course's Topics as a map in the order you need to learn them](docs/screenshots/map.png)
