@@ -2,7 +2,7 @@
 
 How the [tutoring blueprint](tutoring-blueprint.md) becomes a system: what code decides, what the AI is asked to do, what is stored, and how the parts connect. The blueprint says how tutoring behaves and why, and this document doesn't repeat the reasons.
 
-It is meant to be reviewed as a whole. The specs are written from it afterwards, and exact columns, prompts and screen layouts belong there. Nothing here is built, and the old tutoring was not used as a model. Every number is a first guess.
+It was written before the build ([#634](https://github.com/florianportscher/project-mastery/pull/634)), so every number started as a first guess. Exact columns, prompts and screen layouts are in the code; [tutoring.md](features/tutoring.md) says where.
 
 ## The whole system
 

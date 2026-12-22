@@ -40,8 +40,6 @@ const ALLOWED_FILES = [
   "tools/agent/*.ts",
   // Allowlist of document files and its hooks (leak guards for real Materials).
   "tools/leak-guard/*.ts",
-  // Session runner of the shift: one Claude Code session per job.
-  "tools/shift/*.ts",
 ];
 
 /** Unit tests sit next to the file they test, under the same name. */

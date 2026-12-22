@@ -49,7 +49,7 @@ Almost every commit comes from Claude Code agents in a workflow I designed. I ma
 flowchart LR
   idea(["Idea or bug"]) --> grill["/grilling<br/>agent interviews me<br/>until every decision is made"]
   grill --> spec["/to-spec<br/>one-page spec issue"]
-  spec --> build["/build<br/>builder agents per slice,<br/>reviewer agents, all checks,<br/>live smoke test"]
+  spec --> build["/build<br/>builder agents per slice,<br/>one reviewer, all checks,<br/>live smoke test"]
   build --> pr["Pull request<br/>+ Vercel preview"]
   pr --> review{"I try it<br/>on the preview"}
   review -- approve --> main(["merged to main"])
@@ -58,7 +58,7 @@ flowchart LR
 
 | You type     | What happens                                                                            |
 | ------------ | --------------------------------------------------------------------------------------- |
-| `/sitting`   | Goes through open PRs and the inbox with you, and lines up the next build queue         |
+| `/sitting`   | Tells you what changed, takes your decisions, and lines up the next build queue         |
 | `/grilling`  | Questions you about a plan until every decision is settled                              |
 | `/to-spec`   | Turns those decisions into a spec issue                                                 |
 | `/build <n>` | Builds queued specs end to end, each in its own git worktree, and opens one PR per spec |

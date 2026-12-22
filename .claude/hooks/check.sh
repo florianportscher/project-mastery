@@ -54,7 +54,7 @@ fi
 
 out=$(pnpm check 2>&1) ||
   block "pnpm check failed in $root. Fix the errors below before finishing:
-$(tail -n 80 <<<"$out")"
+$out"
 echo "$state" >"$state_stamp"
 [[ -z "$dirty" ]] && git rev-parse HEAD >"$stamp"
 exit 0

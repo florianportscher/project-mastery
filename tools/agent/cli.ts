@@ -11,7 +11,6 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { archive, archiveCourse } from "./archive";
-import { brief } from "./brief";
 import { caseCommand } from "./case";
 import { browser, react, settle, SHOT_DIR, snapshot } from "./browser";
 import {
@@ -111,10 +110,6 @@ Staging (real data; reads, and REST writes for testing; from .env.local, ADR 002
                          (STAGING_MAINTAINER_EMAIL) and each session flagged with
                          "Send to developer" that has no case; add the notes to their
                          cases and set the flags' case id
-  brief                  the /sitting briefing (Goal, Your turn, Since, Inbox) from
-                         GitHub, staging and origin/main; syncs one milestone per Now
-                         item of ROADMAP.md and marks the time in .git/sitting-last
-                         (also tools/sitting/brief.sh)
   case list              the archived cases, with their notes and observations
                          (also \`pnpm case\`; reads the cases repo only)
   case show <caseId> [section|calls|full]
@@ -403,8 +398,6 @@ async function run(
       return archive(args);
     case "case":
       return caseCommand(args);
-    case "brief":
-      return brief();
     case "inspect":
       return inspect(args);
     case "walk": {

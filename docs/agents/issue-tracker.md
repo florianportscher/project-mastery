@@ -2,7 +2,7 @@
 
 Specs and other issues live in GitHub Issues on `florianportscher/project-mastery`, created and read with `gh`, comments included.
 
-- **Spec** (`/to-spec`): one issue of about one page, labelled with the `type:` that fits (a refactor or chore is `type: task`) and `ready-for-agent`. `/build <spec>` implements it in one PR, and takes the label off when it opens that PR, so the label lists what still waits for a build. A spec that an agent writes without the maintainer in the session, such as the result of a research build, gets `status: triage` in place of `ready-for-agent`: the maintainer approves its top half in `/sitting`.
+- **Spec** (`/to-spec`): one issue of about one page that fits one PR ([size](pull-requests.md)), labelled with the `type:` that fits (a refactor or chore is `type: task`) and `ready-for-agent`. `/build <spec>` implements it in one PR, and takes the label off when it opens that PR, so the label lists what still waits for a build. A spec that an agent writes without the maintainer in the session, such as the result of a research build, gets `status: triage` in place of `ready-for-agent`: the maintainer approves its top half in `/sitting`.
 - **Labels**: one `type:` label per issue, plus `area:` and `priority:` when they are clear. Available:
   - `type: feature`, `type: bug`, `type: task`, `type: docs`
   - `area: ui`, `area: api`, `area: infra`

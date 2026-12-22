@@ -1,6 +1,6 @@
 # Tutoring blueprint
 
-How tutoring in Project Mastery behaves, from a Student's first minute with a topic to the exam. It describes behavior, not code. Nothing here is built yet.
+How tutoring in Project Mastery behaves, from a Student's first minute with a topic to the exam. It describes behavior, not code. It is built ([#634](https://github.com/florianportscher/project-mastery/pull/634)); [tutoring.md](features/tutoring.md) says where each part lives.
 
 **Decided by the maintainer:**
 
@@ -174,7 +174,7 @@ Every KC has a level. Only what the Student did moves it, never "got it".
 - Forgetting is normal: the KC goes back one level and returns sooner.
 - After three failed tasks, the AI changes the approach: another explanation, smaller pieces or a missing Prerequisite.
 
-Next, the specs for the rebuild are written from this document and the [technical design](tutoring-technical-design.md). The first real test is studying with the result.
+How it is built is in the [technical design](tutoring-technical-design.md).
 
 ## What it rests on
 

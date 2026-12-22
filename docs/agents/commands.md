@@ -4,15 +4,15 @@ Every command and slash skill of this repo, one line each, for the maintainer an
 
 ## Daily work
 
-| Command                              | What it does                                                             |
-| ------------------------------------ | ------------------------------------------------------------------------ |
-| `pnpm sitting`                       | Starts a `/sitting` session (Sonnet): PRs and inbox, then the next shift |
-| `pnpm shift <issues>`                | Starts a `/build` session (Haiku) on the given spec issues               |
-| `pnpm nit "<title>" [--body-file F]` | Files an inbox issue and lists similar open issues                       |
-| `pnpm check`                         | Lint, typecheck, format check, unit tests and knip: what a PR must pass  |
-| `pnpm dev`                           | Starts the dev server                                                    |
-| `pnpm build`                         | Production build                                                         |
-| `pnpm start`                         | Serves the production build                                              |
+| Command                              | What it does                                                              |
+| ------------------------------------ | ------------------------------------------------------------------------- |
+| `pnpm sitting`                       | Starts a `/sitting` session (Sonnet): news, decisions, next shift         |
+| `pnpm shift <issues>`                | Starts a `/build` session (Haiku) on the given spec issues                |
+| `pnpm nit "<title>" [--body-file F]` | Files an inbox issue and lists similar open issues                        |
+| `pnpm check`                         | Lint, types, format, unit tests and knip in parallel: what a PR must pass |
+| `pnpm dev`                           | Starts the dev server                                                     |
+| `pnpm build`                         | Production build                                                          |
+| `pnpm start`                         | Serves the production build                                               |
 
 ## Checks and tests
 
@@ -58,7 +58,7 @@ In an agent worktree the local database is shared: see [worktrees.md](worktrees.
 | `pnpm -s agent staging-reset-map <id>`                                      | Archive, then delete a Course's whole map build on staging; Materials and chunks stay                                                                                                                                                                          |
 | `pnpm archive course <courseId> [--note "…"]`                               | Keep a Course's current map build as a case in the private cases repo ([cases.md](cases.md))                                                                                                                                                                   |
 | `pnpm archive session <sessionId> [--note "…"]`                             | Keep a session with its chapter, tasks, answers, results and model calls as a case ([cases.md](cases.md))                                                                                                                                                      |
-| `pnpm archive runs`                                                         | Archive each finished map build of the maintainer (`STAGING_MAINTAINER_EMAIL`) and each flagged session without a case; add "Send to developer" notes to their cases; `/sitting` and `/analyze` run it first                                                   |
+| `pnpm archive runs`                                                         | Archive each finished map build of the maintainer (`STAGING_MAINTAINER_EMAIL`) and each flagged session without a case; add "Send to developer" notes to their cases; `/analyze` runs it first                                                                 |
 | `pnpm -s case list` · `show <caseId>` · `call <caseId> <callId>`            | Read archived cases: a map build as `inspect` shows it, a session with its chapter, tasks and calls, one call's prompt and answer                                                                                                                              |
 | `pnpm -s case scan <caseId>` · `trace <caseId> [--html]` · `cards <caseId>` | Read a session case: the spots worth a look, its events in time order, the chapter and tasks without solutions                                                                                                                                                 |
 | `pnpm -s case cite <caseId> <issue>…` · `analyzed <caseId>`                 | Record the observation issues a case shows in its manifest · set its `analyzedAt`                                                                                                                                                                              |
@@ -82,7 +82,7 @@ Started in a Claude Code session. They live in `.claude/skills/`.
 
 | Skill                 | What it does                                                                                                                  |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `/sitting`            | Goes through the PRs and the inbox with you and lines up the next shift                                                       |
+| `/sitting`            | Tells you what changed, takes your decisions and lines up the next shift                                                      |
 | `/to-spec`            | Turns a grilling session's decisions into a one-page spec issue                                                               |
 | `/analyze`            | Turns archived cases into observation issues with their layer, without fixes, and closes or reopens fixed observations (Opus) |
 | `/build`              | Builds queued issues end to end, one worktree each, and opens PRs                                                             |
@@ -97,8 +97,7 @@ Started in a Claude Code session. They live in `.claude/skills/`.
 | `tools/build/setup.sh <issue>`               | `/build`: prepares the worktree and branch                                                                                                                                                           |
 | `tools/build/ready.sh <pr> <body>`           | `/build`: marks a PR ready and arms auto-merge                                                                                                                                                       |
 | `tools/build/cleanup.sh [--dry] [issue ...]` | `/build`: removes worktrees and local branches whose PR is merged or closed, or whose upstream is gone with no PR; keeps any with changes, an open PR or a failed PR lookup; `--dry` removes nothing |
-| `tools/shift/session.sh <model> "<prompt>"`  | `/build`: runs a shift job (analysis) as its own session and prints its last message                                                                                                                 |
-| `tools/sitting/brief.sh [--dry]`             | `/sitting`: the opening briefing (Goal, Your turn, Since, Inbox); keeps one milestone per Now item of ROADMAP.md                                                                                     |
+| `tools/sitting/brief.sh`                     | `/sitting`: what merged since the last one, the decisions and inbox that wait, and the queue                                                                                                         |
 | `tools/sitting/waiting.sh [pr ...]`          | `/sitting`: what stands in the way of each waiting PR                                                                                                                                                |
 
 `pnpm prepare` installs the Git hooks and runs by itself on `pnpm install`.

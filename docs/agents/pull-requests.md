@@ -10,20 +10,26 @@ The maintainer reviews on GitHub: they read the PR, try it on its Vercel preview
 - **Title:** Conventional Commits, in lower case after the type (`feat: parse materials into chunks`). It becomes the commit on `main`.
 - **Body:** write it with the Write tool into your scratchpad and pass it with `--body-file`, also for `gh pr edit`. Multi-line `--body` strings break on shell quoting.
 - **Opening:** a long run pushes as it goes and opens the PR once, when done, with `tools/build/ready.sh`; there is no draft, with one exception: a build whose checks stay red after the finish job and one CI-fix round opens `--draft`, without auto-merge, labelled `maintainer`, with a comment naming the red check and the last 30 lines of its output. The maintainer decides what happens to it.
+- **Size:** about 600 changed lines, deletions aside. A change that needs more becomes several PRs, each working on its own.
 
 ## Body
 
-Start with one or two sentences on why the change exists, then use these headings, leaving out any that would be empty:
+The maintainer reads it in two minutes. Leave out any heading that would be empty.
 
-- `## What changes`: the behaviour and structure that changed, grouped by topic, not by file.
-- `## Decisions`: choices the issue left open, and why each was made.
-- `## Deploying needs`: migrations (list them with `git diff --name-only origin/main...HEAD -- supabase/migrations`), environment variables and provider settings. Migrations apply themselves ([ADR 0030](../adr/0030-migrations-from-github-actions.md)): "Migrate staging" runs on the ready PR. Production changes only when the maintainer merges the release-please PR: "Migrate production", then "Deploy production", run behind the `database-production` approval, and nothing deploys if the migration fails. So a migration must stay backward compatible for one release cycle: no dropping or renaming a column or table the previous release reads. A PR that changes `.github/workflows/migrate.yml`, `migrate-staging.sh` or `release-please.yml` says so here. Write "Nothing beyond the code" if there are none.
-- `## Try it`: the steps the maintainer takes in a browser on the PR's preview before approving, each with what they should see. Start from the issue's `Try it` steps as they turned out, and add a step for whatever only the maintainer's eyes can judge. When the change shows nothing in the app, write "Nothing to see in the app" and they approve from reading.
-- `## Checked`: what ran and passed, with the result of each live check and command the issue names.
-- `## Not verified`: what could not be checked, and why. Each line ends in a `Try it` step for the maintainer's eyes, or says why it needs none. What an agent could check with more time or a larger budget is a nit, listed under `## Filed`.
-- `## Filed`: `Filed: #n` for every inbox issue the work produced ([issue-tracker.md](issue-tracker.md)), in place of follow-ups in prose.
+1. **Summary**, without a heading, at most five lines: why the change exists, what is different now, and any choice the maintainer might want otherwise.
+2. `## Screenshots`: for anything visible, the changed pages, on a phone too when the layout changed.
+3. `## Try it`: at most three browser steps on the PR's preview, each with what they should see. Start from the issue's `Try it` as it turned out. When the change shows nothing in the app, write "Nothing to see in the app".
+4. `## Deploying needs`: migrations (list them with `git diff --name-only origin/main...HEAD -- supabase/migrations`), environment variables and provider settings.
+5. `## Open`: one line each for a review finding left unfixed, something not verified and why, and `Filed: #n` for each inbox issue the work produced.
+6. `Closes #<n>` for every issue the PR resolves. Issues close when the PR merges, so leave them open.
 
-End with `Closes #<n>` for every issue the PR resolves. Issues close when the PR merges, so leave them open.
+## Screenshots
+
+`gh` cannot upload images, so they travel through git: commit the PNGs under `screenshots/`, delete them in the next commit, and link the first commit: `![Plan](https://github.com/florianportscher/project-mastery/blob/<commit>/screenshots/plan.png?raw=true)`. The squash merge leaves them out of `main`. The repo is public: take them of the local test data, never of staging.
+
+## Migrations
+
+Migrations apply themselves ([ADR 0030](../adr/0030-migrations-from-github-actions.md)): "Migrate staging" runs on the ready PR. Production changes only when the maintainer merges the release-please PR: "Migrate production", then "Deploy production", run behind the `database-production` approval, and nothing deploys if the migration fails. So a migration must stay backward compatible for one release cycle: no dropping or renaming a column or table the previous release reads. A PR that changes `.github/workflows/migrate.yml`, `migrate-staging.sh` or `release-please.yml` says so under `## Deploying needs`.
 
 ## Release app
 

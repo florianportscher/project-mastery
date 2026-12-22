@@ -37,43 +37,6 @@ guard ALLOW_LIVE_AI \
   'pnpm\s+(-s\s+)?(run\s+)?smoke(:\S+)?\b|pnpm\s+(-s\s+)?(run\s+)?replay\b|(pnpm\s+exec\s+)?tsx\s+.*evals/smoke\S*\.ts|curl\s+.*(generativelanguage\.googleapis\.com|ai-gateway\.vercel\.sh)' \
   "Smoke checks and direct model calls spend the user's AI Gateway credit. Test with AI_PROVIDER=mock; what live calls are allowed is in docs/agents/live-ai.md."
 
-# Agent worktrees only: patch scripts get around Claude Code's worktree guard,
-# so Python writes are refused. Shell writes (sed -i, perl -i, cat >, tee) are
-# fine when every absolute path they name is in this worktree or /tmp/; lint
-# runs on them at commit (lint-staged) and in the Stop hook's check. An -i
-# option counts only within the sed or perl command, so `sed -n 1p f; grep -i x
-# f` reads. (Refusing every shell write cost about 100 turns in 12 build
-# shifts.)
-if [[ "$cwd" == */.claude/worktrees/* ]]; then
-  guard ALLOW_SHELL_WRITE \
-    'python3?\s+(-\s*)?<<|python3?\s+\S+\.py\b' \
-    "Python patch scripts can write outside the worktree. Use sed -i, perl -i or cat > on paths in this worktree, or the Edit tool."
-  root=$(sed -E 's#(/\.claude/worktrees/[^/]+).*#\1#' <<<"$cwd")
-  arg='[^;&|[:space:]]+\s+'
-  write="cat\s+([^|;&]*\s)?>>?\s*[^&[:space:]]|tee\s|sed\s+($arg)*-[a-zA-Z]*i|perl\s+($arg)*-[a-zA-Z]*i"
-  # A token counts as a path only when its first segment exists (/home, /etc),
-  # so sed regexes (/^-/d), JSDoc (/**) and `..` in text or imports pass; a
-  # path is normalised before the check. (Every one of 47 refusals of the
-  # looser check in seven runs was a false positive.)
-  if runs "$write" && ! allowed ALLOW_SHELL_WRITE "$write"; then
-    outside=""
-    while IFS= read -r token; do
-      first=${token#/}
-      first=${first%%/*}
-      [[ -n "$first" && -e "/$first" ]] || continue
-      path=$(realpath -m -- "$token")
-      if ! grep -qE "^(/tmp(/|$)|/dev/null$|${root}(/|$))" <<<"$path"; then
-        outside=$token
-        break
-      fi
-    done < <(grep -oE '(^|[[:space:]=>"'"'"'])/[^[:space:];&|"'"'"']+' <<<"$cmd" | sed -E 's#^[[:space:]=>"'"'"']##')
-    if [[ -n "$outside" ]]; then
-      echo "This shell write names a path outside the worktree ($root): $outside. Write only inside it or under /tmp/. Prefix ALLOW_SHELL_WRITE=1 only if the user or your prompt allowed it." >&2
-      exit 2
-    fi
-  fi
-fi
-
 # GitHub text is public: a `gh` command that creates or edits an issue, PR or
 # comment is refused when its text, inline or from a body file, quotes 8 or more
 # words of a real Material (#382). No ALLOW_ escape: rewrite the line.
