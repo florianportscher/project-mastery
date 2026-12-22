@@ -29,8 +29,8 @@ The maintainer reads it in two minutes. Leave out any heading that would be empt
 
 ## Migrations
 
-Migrations apply themselves ([ADR 0030](../adr/0030-migrations-from-github-actions.md)): "Migrate staging" runs on the ready PR. Production changes only when the maintainer merges the release-please PR: "Migrate production", then "Deploy production", run behind the `database-production` approval, and nothing deploys if the migration fails. So a migration must stay backward compatible for one release cycle: no dropping or renaming a column or table the previous release reads. A PR that changes `.github/workflows/migrate.yml`, `migrate-staging.sh` or `release-please.yml` says so under `## Deploying needs`.
+Migrations apply themselves ([ADR 0030](../adr/0030-migrations-from-github-actions.md)): "Migrate staging" runs on the ready PR. Production changes only when the maintainer releases (below): "Migrate production", then "Deploy production", run behind the `database-production` approval, and nothing deploys if the migration fails. So a migration must stay backward compatible for one release cycle: no dropping or renaming a column or table the previous release reads. A PR that changes `.github/workflows/migrate.yml`, `migrate-staging.sh` or `release.yml` says so under `## Deploying needs`.
 
-## Release app
+## Releases
 
-`release-please.yml` opens the release PR with a GitHub App token, so the PR's CI runs. Setup, by the maintainer: create a GitHub App with repository permissions contents, pull requests and issues set to read and write, install it on this repo, and add its ID and a generated private key as the repo secrets `RELEASE_APP_ID` and `RELEASE_APP_PRIVATE_KEY`. Until both exist, the release job fails on every push to `main`.
+Merging releases nothing. The maintainer releases what is on `main` with Actions → Release → Run workflow (`release.yml`, [ADR 0030](../adr/0030-migrations-from-github-actions.md)). Agents never start this workflow, neither with `gh workflow run` nor by re-running one of its runs.
