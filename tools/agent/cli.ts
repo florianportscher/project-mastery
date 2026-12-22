@@ -40,7 +40,6 @@ import {
   resetStagingMap,
   writeStaging,
 } from "./staging";
-import { stagingAppEnv, targetUrl } from "./staging-app";
 import { formatSqlResult } from "./sql-format";
 import {
   ensurePersonas,
@@ -50,7 +49,6 @@ import {
   startSupabase,
 } from "./supabase";
 import { walk } from "./walk";
-import { diffWalks } from "./walk-diff";
 
 const HELP = `pnpm -s agent <command>   (local stack, except \`staging\`)
 
@@ -65,10 +63,6 @@ Setup
 
 Browser (one session per checkout, login survives restarts)
   login [persona]        sign in through the login form (default: student)
-  login staging          sign in on the staging deployment (STAGING_APP_URL) as the agent's
-                         own Student (STAGING_AGENT_*, past Vercel's login with
-                         VERCEL_PROTECTION_BYPASS); open, look and act then go there,
-                         until \`login <persona>\` or \`logout\` (ADR 0036)
   logout                 clear the session cookies
   open <path|url>        navigate; print URL, page snapshot and new errors
   look                   print URL, page snapshot and new errors
@@ -85,7 +79,6 @@ Diagnostics
 Walk (replaces the test users' data with seeded data; needs the app on the mock AI)
   walk <dir> [--shots]   open every page as student, the main pages as classmate; write one normalized text snapshot each;
                          --shots also saves each student page at 1280x800 and 390x844, light and dark, in <dir>/shots
-  walk diff <a> <b>      \`same: N pages\` when two walks match, else each changed page's diff
 
 Data
   sql "<query>" [--as student|classmate|anon|<email>] [--all]
@@ -118,7 +111,7 @@ Staging (real data; reads, and REST writes for testing; from .env.local, ADR 002
                          (STAGING_MAINTAINER_EMAIL) and each session flagged with
                          "Send to developer" that has no case; add the notes to their
                          cases and set the flags' case id
-  brief                  the /sitting briefing (Goal, Your turn, Since, Due, Inbox) from
+  brief                  the /sitting briefing (Goal, Your turn, Since, Inbox) from
                          GitHub, staging and origin/main; syncs one milestone per Now
                          item of ROADMAP.md and marks the time in .git/sitting-last
                          (also tools/sitting/brief.sh)
@@ -144,15 +137,17 @@ Staging (real data; reads, and REST writes for testing; from .env.local, ADR 002
   inspect <courseId> call <callId>
                          one model call's input and output (needs Langfuse keys)`;
 
+/** A path on the app, or a full URL as given. */
+const targetUrl = (base: string, target: string) =>
+  /^https?:\/\//.test(target)
+    ? target
+    : `${base}${target.startsWith("/") ? "" : "/"}${target}`;
+
 const appUrl = (port: number, target: string) =>
   targetUrl(`http://localhost:${port}`, target);
 
-/**
- * Where browser commands go: the staging deployment after `login staging`,
- * else this checkout's dev server, whose port also reports its errors.
- */
+/** Where browser commands go: this checkout's dev server, whose port also reports its errors. */
 async function appTarget(): Promise<{ base: string; port?: number }> {
-  if (readState().staging) return { base: stagingAppEnv().url };
   const port = await requireDevServer();
   // A standalone build has no dev tools to report errors with.
   return {
@@ -245,27 +240,12 @@ async function status() {
 }
 
 async function login(name = "student") {
-  if (name === "staging") {
-    const staging = stagingAppEnv();
-    await browser(["cookies", "clear"]);
-    // The first request carries the bypass secret; Vercel answers with a cookie.
-    await browser([
-      "open",
-      targetUrl(staging.url, "/login"),
-      "--headers",
-      staging.bypassHeaders,
-    ]);
-    await signIn(staging.email, staging.password);
-    writeState({ staging: true });
-    return `signed in on staging as the agent (${staging.email}) · ${staging.url}`;
-  }
   const port = await requireDevServer();
   const { email } = persona(name);
   await ensurePersonas();
   await browser(["cookies", "clear"]);
   await browser(["open", appUrl(port, "/login")]);
   await signIn(email, PERSONA_PASSWORD);
-  writeState({ staging: false });
   return `signed in as ${name} (${email})`;
 }
 
@@ -355,7 +335,6 @@ async function run(
       return login(args[0]);
     case "logout":
       await browser(["cookies", "clear"]);
-      writeState({ staging: false });
       return "signed out";
     case "open": {
       if (!args[0]) throw new AgentError("Usage: agent open <path|url>");
@@ -429,11 +408,6 @@ async function run(
     case "inspect":
       return inspect(args);
     case "walk": {
-      if (args[0] === "diff") {
-        if (!args[1] || !args[2])
-          throw new AgentError("Usage: agent walk diff <dirA> <dirB>");
-        return diffWalks(path.resolve(args[1]), path.resolve(args[2]));
-      }
       const dir = args.find((arg) => !arg.startsWith("--"));
       if (!dir) throw new AgentError("Usage: agent walk <dir> [--shots]");
       return walk(path.resolve(dir), await requireDevServer(true), login, {

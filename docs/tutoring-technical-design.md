@@ -350,7 +350,7 @@ New fields: the bounds of pictures in what the parse stores, and similarity and 
 
 - **Stays:** Materials, the map and its page, the Brief, the Daily limit, the PDF viewer, search, and the parts that compute and compare numbers.
 - **Goes first:** the features `chat`, `study` and `priorities`, the spaced repetition library, and the old tutoring documents. New ADRs replace 0018, 0027 and 0028, and 0021 gets the second solving call. The glossary gets the words from the table above.
-- **Must be adapted:** the map page (levels instead of recall bands), the Brief page, and the agent tools that read Chats, such as the case archive, `/analyze` and the test runs.
+- **Must be adapted:** the map page (levels instead of recall bands), the Brief page, and the agent tools that read Chats, such as the case archive and `/analyze`.
 
 ## Build order
 

@@ -62,7 +62,6 @@ flowchart LR
 | `/grilling`  | Questions you about a plan until every decision is settled                              |
 | `/to-spec`   | Turns those decisions into a spec issue                                                 |
 | `/build <n>` | Builds queued specs end to end, each in its own git worktree, and opens one PR per spec |
-| `/garden`    | Simplifies the code areas that changed most and tries to break them                     |
 
 Agents verify their own work: they drive the running app in a real browser (`pnpm -s agent`), lint rules enforce the architecture's boundaries, and an agent cannot stop until `pnpm check` passes. The rules behind the setup are in [docs/agents/harness.md](docs/agents/harness.md), and all commands are listed in [commands.md](docs/agents/commands.md).
 

@@ -7,8 +7,7 @@ import type { Need, Step } from "@/features/session";
  * How tutoring works as built, in plain words: the steps of a session as
  * boxes, each with what it does, its rules, what goes wrong, what is stored
  * and where it differs from the blueprint. Each statement is checked against
- * the code; the fingerprint check (`evals/tutoring-check.ts`) says when that
- * code changed. The calls' prompts and settings are read live, not copied.
+ * the code by hand. The calls' prompts and settings are read live, not copied.
  */
 
 /** A step of the session, or the work in the background below one. */
@@ -113,7 +112,7 @@ const PHASE_BOXES: Record<PhaseKind, BoxId | null> = {
   end: "next",
 };
 
-/** A change to a box, as `pnpm tutoring:confirm` writes it. */
+/** A change to a box, as `tutoring-changes.json` holds it. */
 export type BoxChange = {
   box: string;
   date: string;
@@ -121,7 +120,7 @@ export type BoxChange = {
   pr: number | null;
 };
 
-/** The change lines, as `pnpm tutoring:confirm` writes them. */
+/** The change lines, listed under Recently changed. */
 export const TUTORING_CHANGES: readonly BoxChange[] = changeLines;
 
 /** How many changes "Recently changed" lists. */

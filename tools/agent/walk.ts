@@ -5,7 +5,7 @@ import { browser, settle, snapshot } from "./browser";
 import { AgentError, ROOT, supabaseEnv } from "./config";
 import { PERSONAS } from "./personas";
 import { runSql } from "./supabase";
-import { normalizeSnapshot } from "./walk-diff";
+import { normalizeSnapshot } from "./walk-snapshot";
 import { studentSeedSql, type StudentSeed } from "./walk-seed";
 
 type Seed = {

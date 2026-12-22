@@ -43,7 +43,7 @@ guard ALLOW_LIVE_AI \
 # runs on them at commit (lint-staged) and in the Stop hook's check. An -i
 # option counts only within the sed or perl command, so `sed -n 1p f; grep -i x
 # f` reads. (Refusing every shell write cost about 100 turns in 12 build
-# shifts, see docs/retros/2026-11-29.md.)
+# shifts.)
 if [[ "$cwd" == */.claude/worktrees/* ]]; then
   guard ALLOW_SHELL_WRITE \
     'python3?\s+(-\s*)?<<|python3?\s+\S+\.py\b' \
@@ -54,7 +54,7 @@ if [[ "$cwd" == */.claude/worktrees/* ]]; then
   # A token counts as a path only when its first segment exists (/home, /etc),
   # so sed regexes (/^-/d), JSDoc (/**) and `..` in text or imports pass; a
   # path is normalised before the check. (Every one of 47 refusals of the
-  # looser check in seven runs was a false positive: docs/retros/2026-12-07.md.)
+  # looser check in seven runs was a false positive.)
   if runs "$write" && ! allowed ALLOW_SHELL_WRITE "$write"; then
     outside=""
     while IFS= read -r token; do

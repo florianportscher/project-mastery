@@ -1,11 +1,10 @@
 # Third-party notices
 
-The agent skills in `.claude/skills/` listed below are third-party work, or adapted from it. They are distributed under the MIT License reproduced at the end of this file, with the copyright notices below, and are not covered by this repository's own license. Skills pinned in `skills-lock.json` are installed with the [`skills`](https://github.com/vercel-labs/skills) CLI; the skills adapted from mattpocock/skills are maintained here and no longer updated from upstream.
+The agent skills in `.claude/skills/` listed below are third-party work, or adapted from it. They are distributed under the MIT License reproduced at the end of this file, with the copyright notices below, and are not covered by this repository's own license. The skills adapted from mattpocock/skills are maintained here and no longer updated from upstream.
 
-| Skills                                                                                | Source                                                    | Copyright                        |
-| ------------------------------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------- |
-| `domain-modeling`, `grilling`, `to-spec`, `wait-what`, `writing-for-agents` (adapted) | [mattpocock/skills](https://github.com/mattpocock/skills) | Copyright (c) 2026 Matt Pocock   |
-| `langfuse`                                                                            | [langfuse/skills](https://github.com/langfuse/skills)     | Copyright (c) 2026 Langfuse GmbH |
+| Skills                                                | Source                                                    | Copyright                      |
+| ----------------------------------------------------- | --------------------------------------------------------- | ------------------------------ |
+| `grilling`, `to-spec`, `writing-for-agents` (adapted) | [mattpocock/skills](https://github.com/mattpocock/skills) | Copyright (c) 2026 Matt Pocock |
 
 ## MIT License
 

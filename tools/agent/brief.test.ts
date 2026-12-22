@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  dueLines,
   type Milestone,
   observationsSince,
   openObservations,
@@ -65,26 +64,6 @@ describe("planMilestones", () => {
   });
 });
 
-describe("dueLines", () => {
-  it("marks each routine due past its threshold, with its command", () => {
-    const lines = dueLines({
-      now: "2026-12-20T10:00:00Z",
-      retro: "2026-12-06",
-      reality: "2026-12-10",
-      mergedSinceReality: 15,
-      garden: "2026-11-23",
-      codeChangedSinceGarden: false,
-      featsSinceReadme: 10,
-    });
-    expect(lines[0]).toMatch(/14 days ago: due, routine \/retro/);
-    expect(lines[1]).toMatch(
-      /15 PRs merged since: due, routine \/reality-check/,
-    );
-    expect(lines[2]).toMatch(/no code changed since$/);
-    expect(lines[3]).toMatch(/: due, routine \/showcase/);
-  });
-});
-
 describe("observations", () => {
   const o = (number: number, rest: Partial<Observation>): Observation => ({
     number,
@@ -97,7 +76,7 @@ describe("observations", () => {
     ...rest,
   });
   const obs = [
-    o(1, { labels: ["observation", "to-test"] }),
+    o(1, {}),
     o(2, { title: "Map build: y" }),
     o(3, { state: "CLOSED", closedAt: "2026-11-25T00:00:00Z" }),
     o(4, {
@@ -112,7 +91,7 @@ describe("observations", () => {
   ];
 
   it("counts open ones per title prefix", () => {
-    expect(openObservations(obs)).toBe("Tutoring 3 (1 to-test), Map build 1");
+    expect(openObservations(obs)).toBe("Tutoring 3, Map build 1");
   });
   it("splits what runs showed since a time", () => {
     expect(observationsSince(obs, "2026-11-20T00:00:00Z")).toEqual({

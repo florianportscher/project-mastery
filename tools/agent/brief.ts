@@ -1,6 +1,6 @@
 /**
- * The facts `/sitting` opens with, in five parts: Goal, Your turn, Since the
- * last sitting, Due and Inbox (`tools/sitting/brief.sh`, issue #487).
+ * The facts `/sitting` opens with, in four parts: Goal, Your turn, Since the
+ * last sitting and Inbox (`tools/sitting/brief.sh`, issue #487).
  *
  *   tools/sitting/brief.sh     (runs `pnpm -s agent brief`)
  *
@@ -19,15 +19,6 @@ import { maintainerId } from "./archive";
 import { queryStagingSql } from "./staging";
 
 const DAY = 86_400_000;
-
-/** Due thresholds: days since the newest report, or PRs merged since. */
-const DUE = {
-  retroDays: 14,
-  realityDays: 14,
-  realityPrs: 15,
-  gardenDays: 14,
-  showcaseFeats: 10,
-};
 
 export type NowItem = { name: string; doneWhen: string };
 
@@ -101,60 +92,6 @@ function describeChange(c: MilestoneChange): string {
   return `milestone "${c.title}": ${what.join(", ")}`;
 }
 
-function daysBetween(from: string, to: string): number {
-  return Math.floor((Date.parse(to) - Date.parse(from)) / DAY);
-}
-
-export type DueFacts = {
-  /** ISO time of the briefing. */
-  now: string;
-  /** Newest report dates (YYYY-MM-DD), or undefined when there is none. */
-  retro?: string;
-  reality?: string;
-  mergedSinceReality: number;
-  garden?: string;
-  codeChangedSinceGarden: boolean;
-  featsSinceReadme: number;
-};
-
-/** One line per routine, ending in the routine to propose when due. */
-export function dueLines(f: DueFacts): string[] {
-  const age = (d: string) => daysBetween(`${d}T00:00:00Z`, f.now);
-  const line = (name: string, facts: string, due: boolean, run: string) =>
-    `  ${name.padEnd(14)}${facts}${due ? `: due, routine ${run}` : ""}`;
-  const since = (d: string | undefined, what: string) =>
-    d ? `newest ${d}, ${age(d)} days ago` : `no ${what} yet`;
-  return [
-    line(
-      "retro",
-      since(f.retro, "report"),
-      !f.retro || age(f.retro) >= DUE.retroDays,
-      "/retro",
-    ),
-    line(
-      "reality check",
-      `${since(f.reality, "report")}, ${f.mergedSinceReality} PRs merged since`,
-      !f.reality ||
-        age(f.reality) > DUE.realityDays ||
-        f.mergedSinceReality >= DUE.realityPrs,
-      "/reality-check",
-    ),
-    line(
-      "garden",
-      `${since(f.garden, "report")}${f.codeChangedSinceGarden ? ", code changed since" : ", no code changed since"}`,
-      f.codeChangedSinceGarden &&
-        (!f.garden || age(f.garden) >= DUE.gardenDays),
-      "/garden",
-    ),
-    line(
-      "showcase",
-      `${f.featsSinceReadme} feat PRs merged since README.md changed`,
-      f.featsSinceReadme >= DUE.showcaseFeats,
-      "/showcase",
-    ),
-  ];
-}
-
 export type Observation = {
   number: number;
   title: string;
@@ -168,21 +105,13 @@ export type Observation = {
 const prefix = (title: string) =>
   title.includes(":") ? title.slice(0, title.indexOf(":")).trim() : "Other";
 
-/** Open observations per title prefix, e.g. "Tutoring 9 (3 to-test)". */
+/** Open observations per title prefix, e.g. "Tutoring 9, Map build 1". */
 export function openObservations(obs: Observation[]): string {
-  const groups = new Map<string, { open: number; toTest: number }>();
-  for (const o of obs.filter((o) => o.state === "OPEN")) {
-    const g = groups.get(prefix(o.title)) ?? { open: 0, toTest: 0 };
-    g.open++;
-    if (o.labels.includes("to-test")) g.toTest++;
-    groups.set(prefix(o.title), g);
-  }
-  if (groups.size === 0) return "none open";
-  return [...groups]
-    .map(
-      ([p, g]) => `${p} ${g.open}${g.toTest ? ` (${g.toTest} to-test)` : ""}`,
-    )
-    .join(", ");
+  const open = new Map<string, number>();
+  for (const o of obs.filter((o) => o.state === "OPEN"))
+    open.set(prefix(o.title), (open.get(prefix(o.title)) ?? 0) + 1);
+  if (open.size === 0) return "none open";
+  return [...open].map(([p, n]) => `${p} ${n}`).join(", ");
 }
 
 /** What runs showed since a time: gone (closed), came back, new. */
@@ -209,7 +138,7 @@ type Pr = {
   preview?: string;
   labels: string[];
 };
-type Issue = { number: number; title: string; body: string };
+type Issue = { number: number; title: string };
 
 type Brief = {
   since: string;
@@ -220,11 +149,10 @@ type Brief = {
   ratings: Rating[] | string;
   observations: Observation[];
   prs: Pr[];
-  /** Open `maintainer` issues: test runs and decisions. */
+  /** Open `maintainer` issues: decisions. */
   maintainer: Issue[];
   merged: { number: number; title: string }[];
   roadmapAdded: string[];
-  due: string[];
   inbox: number[];
 };
 
@@ -270,11 +198,7 @@ function renderBrief(b: Brief): string[] {
   if (b.prs.length > 4) out.push(`  and ${b.prs.length - 4} more PRs`);
   if (b.prs.length === 0) out.push("  no PR waits for you");
   for (const i of b.maintainer.slice(0, 4)) {
-    if (i.title.startsWith("Test run:")) {
-      out.push(`  test run #${i.number} ${i.title.slice(9).trim()}, watch for`);
-      const watch = [...i.body.matchAll(/^- Watch for[^:]*:\s*(.+)$/gm)];
-      for (const w of watch.slice(0, 2)) out.push(`    - ${cut(w[1]!, 90)}`);
-    } else out.push(`  decision #${i.number} ${cut(i.title, 70)}`);
+    out.push(`  decision #${i.number} ${cut(i.title, 70)}`);
   }
   if (b.maintainer.length > 4)
     out.push(`  and ${b.maintainer.length - 4} more for you`);
@@ -294,9 +218,6 @@ function renderBrief(b: Brief): string[] {
     out.push(...b.roadmapAdded.slice(0, 5).map((l) => `    + ${cut(l, 90)}`));
   }
   out.push(
-    "",
-    "DUE",
-    ...b.due,
     "",
     `INBOX  ${b.inbox.length} issues, to split into yours and technical: ${refs(b.inbox.slice(0, 8))}${b.inbox.length > 8 ? " …" : ""}`,
   );
@@ -447,16 +368,6 @@ function mergedSince(iso: string) {
   ).filter((p) => !p.author.is_bot);
 }
 
-/** The newest `YYYY-MM-DD.md` report in a folder on `ref`. */
-function newestReport(ref: string, dir: string): string | undefined {
-  return git(["ls-tree", "--name-only", ref, `${dir}/`])
-    .split("\n")
-    .map((f) => /(\d{4}-\d{2}-\d{2})\.md$/.exec(f)?.[1])
-    .filter((d): d is string => !!d)
-    .sort()
-    .at(-1);
-}
-
 function roadmapAdded(ref: string, since: string): string[] {
   const base = git(["rev-list", "-1", `--before=${since}`, ref]);
   if (!base) return [];
@@ -499,12 +410,6 @@ export async function brief(): Promise<string> {
     existing = milestones();
   }
 
-  const reality = newestReport(ref, "docs/reality-checks");
-  const garden = newestReport(ref, "docs/garden");
-  const readme = git(["log", "-1", "--format=%cI", ref, "--", "README.md"]);
-  const gardenTime = garden
-    ? git(["log", "-1", "--format=%cI", ref, "--", `docs/garden/${garden}.md`])
-    : "";
   const observations = json<Observation[]>([
     "issue",
     "list",
@@ -538,31 +443,10 @@ export async function brief(): Promise<string> {
       "--state",
       "open",
       "--json",
-      "number,title,body",
+      "number,title",
     ]),
     merged: mergedSince(since),
     roadmapAdded: roadmapAdded(ref, since),
-    due: dueLines({
-      now: nowIso,
-      retro: newestReport(ref, "docs/retros"),
-      reality,
-      mergedSinceReality: reality ? mergedSince(reality).length : 0,
-      garden,
-      codeChangedSinceGarden:
-        !gardenTime ||
-        git([
-          "log",
-          "--format=%h",
-          `--since=${gardenTime}`,
-          ref,
-          "--",
-          "src",
-        ]) !== "",
-      featsSinceReadme: readme
-        ? mergedSince(readme).filter((p) => /^feat(\(|:|!)/.test(p.title))
-            .length
-        : 0,
-    }),
     inbox: json<{ number: number }[]>([
       "issue",
       "list",

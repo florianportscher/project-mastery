@@ -9,10 +9,10 @@ import { AI_MAX_RETRIES } from "@/lib/ai/models";
 /**
  * The Harness view of How tutoring works: the route every model call
  * takes, one row per call, and the data. Plain words checked against the
- * code; the fingerprint check names the parts whose code changed.
+ * code by hand.
  */
 
-/** A part of the Harness view, as its heading and the fingerprint name it. */
+/** A part of the Harness view, as its heading names it. */
 export const HARNESS_PARTS: Record<HarnessPart, { title: string }> = {
   route: { title: "The route of a call" },
   brief: { title: "The Brief's call" },

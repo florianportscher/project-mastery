@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, test, vi } from "vitest";
 import { PROMPT_SECTIONS } from "@/features/dev-inspector/domain/prompt-parts";
 import {
@@ -16,15 +15,6 @@ import changes from "@/features/dev-inspector/domain/tutoring-changes.json";
 vi.mock("server-only", () => ({}));
 
 describe("How tutoring works", () => {
-  test("every box has a fingerprint, and every fingerprint a box", () => {
-    const fingerprints = JSON.parse(
-      readFileSync("evals/tutoring-fingerprints.json", "utf8"),
-    ) as { boxes: Record<string, unknown> };
-    expect(Object.keys(fingerprints.boxes).toSorted()).toEqual(
-      [...Object.keys(BOXES), ...Object.keys(HARNESS_PARTS)].toSorted(),
-    );
-  });
-
   test("every tutoring call belongs to exactly one box", () => {
     const calls = Object.values(BOXES).flatMap((box) => box.calls);
     expect(calls.toSorted()).toEqual(Object.keys(PROMPT_SECTIONS).toSorted());

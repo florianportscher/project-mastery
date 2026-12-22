@@ -9,7 +9,7 @@
 #
 # CodeQL's check stays green when it opens a medium alert, so the open
 # code-scanning alerts on the PR are listed after the checks and fail the run
-# like a red check (the maintainer caught three, docs/retros/2026-12-07.md).
+# like a red check (the maintainer caught three).
 set -euo pipefail
 
 pr=$1

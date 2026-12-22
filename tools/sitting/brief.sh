@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The briefing /sitting opens with: Goal, Your turn, Since the last sitting,
-# Due and Inbox, in about 40 lines, from GitHub, staging and origin/main.
+# The briefing /sitting opens with: Goal, Your turn, Since the last sitting
+# and Inbox, in about 40 lines, from GitHub, staging and origin/main.
 #
 #   tools/sitting/brief.sh
 #
