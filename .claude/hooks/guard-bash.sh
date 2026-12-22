@@ -43,6 +43,11 @@ guard ALLOW_LIVE_AI \
 if runs 'gh\s+((issue|pr)\s+(create|edit|comment)|api\s)' &&
   { ! runs 'gh\s+api\s' || grep -qE '\s(-f|-F|--field|--raw-field|--input)(\s|=)' <<<"$cmd"; }; then
   files=$(grep -oE '(--body-file|--input|-F)[ =]+['"'"'"]?[^ '"'"'";&|]+|=@['"'"'"]?[^ '"'"'";&|]+' <<<"$cmd" |
+    if runs 'gh\s+api\s'; then
+      # In `gh api`, `-F key=value` is a plain field, not a file. A value the
+      # guard cannot see (quoted or a variable) stays refused, except for an id.
+      grep -vE '^-F[ =]+['"'"'"]?([^ =@/]+=[^@$]|[a-z_]*_id=[$])'
+    else cat; fi |
     sed -E "s/^(--body-file|--input|-F)[ =]+//; s/^.*=@//; s/^['\"]//")
   if [[ -n "$cwd" && -d "$cwd" ]]; then cd "$cwd" || true; fi
   text=$(
@@ -53,7 +58,7 @@ if runs 'gh\s+((issue|pr)\s+(create|edit|comment)|api\s)' &&
     done <<<"$files"
   )
   if grep -q '^UNREADABLE: ' <<<"$text"; then
-    echo "The leak guard cannot read a body file of this gh command: $(grep -m1 '^UNREADABLE: ' <<<"$text" | cut -d' ' -f2-). Write it first, or fix the path." >&2
+    echo "The leak guard cannot read a body file of this gh command: $(grep -m1 '^UNREADABLE: ' <<<"$text" | cut -d' ' -f2-). Write it first, and pass its literal path: the guard does not expand shell variables." >&2
     exit 2
   fi
   if ! reason=$(pnpm -s leak-guard check-text <<<"$text" 2>&1); then

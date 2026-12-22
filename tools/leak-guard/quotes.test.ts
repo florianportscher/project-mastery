@@ -101,6 +101,15 @@ describe("the gh hook in guard-bash.sh", () => {
     expect(run(`gh api repos/x/y/issues -F body=@${body}`).status).toBe(2);
   });
 
+  it("allows a plain gh api field and refuses a value it cannot see", () => {
+    const api = "gh api -X POST repos/x/y/issues/1/sub_issues";
+    expect(run(`${api} -F sub_issue_id=123`).status).toBe(0);
+    expect(run(`${api} -F sub_issue_id=$ID --jq .number`).status).toBe(0);
+    expect(run(`${api} -F body="@${body}"`).status).toBe(2);
+    expect(run(`${api} -F 'body=@${body}'`).status).toBe(2);
+    expect(run(`${api} -F body=$TEXT`).status).toBe(2);
+  });
+
   it("reads a relative body file from the command's directory and refuses an unreadable one", () => {
     const relative = run(
       `gh pr create --title t --body-file ${path.relative(path.join(import.meta.dirname, "../.."), body)}`,
