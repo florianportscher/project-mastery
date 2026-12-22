@@ -7,11 +7,11 @@ What comes in which order. [VISION.md](VISION.md) says what the product is.
 [#665](https://github.com/florianportscher/project-mastery/issues/665) has the days and the rules.
 
 1. **Tutoring lab** ([#669](https://github.com/florianportscher/project-mastery/issues/669)). Judge what the AI writes on real material before writing app code.
-   - Done when: one version clearly beats a normal chatbot with the same files. If none does, we rethink instead of building.
+   - Done when: one version clearly beats the usual way of studying (slides, exercises, old exams, and a chatbot when stuck). If none does, we rethink instead of building.
 2. **Build the winner.** A thin version that works from start to end first, then small PRs.
    - Done when: the maintainer can study a real course with it.
 3. **Daily use on several courses,** fixes, and the launch basics ([#670](https://github.com/florianportscher/project-mastery/issues/670)).
-   - Done when: the maintainer would choose it over a chatbot.
+   - Done when: the maintainer would choose it over their usual way of studying.
 4. **The first real user, then the others,** up to ten.
    - Done when: they study with it.
 
@@ -23,7 +23,7 @@ The maintainer prepares for all their exams with the app, in parallel, and the r
 
 ## Later: after the exams
 
-We ask the real users what the app did for them that their chatbot did not, and compare what it said they could do alone with how the exam went. Then we decide about more users, open sign-up and who pays.
+We ask the real users what the app did for them that their usual way of studying did not, and compare what it said they could do alone with how the exam went. Then we decide about more users, open sign-up and who pays.
 
 ## Not now
 

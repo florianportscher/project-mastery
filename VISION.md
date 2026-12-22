@@ -4,9 +4,11 @@
 
 Project Mastery gets university students ready for their exams, from their own course materials. It works out what the exam will probably ask, brings them to the point where they can solve it alone, and is honest about where they stand.
 
-## Why not a normal chatbot
+## What it has to beat
 
-Most students already study with one. It explains anything at any hour, but it doesn't know the exam, forgets last week, hands out solutions and says yes when asked "am I ready?". The hard parts stay with the student: finding what matters, doing the work themselves, coming back to it in time, and knowing where they really stand. The app has to be better at these four, or it has no reason to exist.
+Most students study the classical way: they go through slides and scripts, write summaries, solve exercises and old exams, and some ask a chatbot when they are stuck. Much of the time goes into sorting the material and into methods that don't last, such as rereading. The chatbot explains anything, but it doesn't know the exam, forgets last week and hands out solutions. The hard parts stay with the student: finding what matters, doing the work themselves, coming back to it in time, and knowing where they really stand.
+
+The app has to be better than this whole way of studying in the same time, not only better than the chatbot, or it has no reason to exist.
 
 ## Who it is for
 
@@ -53,6 +55,6 @@ After that, in this order:
 
 ## What success looks like
 
-- The maintainer chooses the app over a chatbot for their own courses, week after week.
+- The maintainer chooses the app over their usual way of studying, in their own courses, week after week.
 - Real users come back for a third session without being asked, and would be disappointed to lose the app after the exam.
 - What the app says a student can do alone is what they can do in the exam.
