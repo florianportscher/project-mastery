@@ -1,25 +1,30 @@
 # Roadmap
 
-The long-term plan. [VISION.md](VISION.md) says what the product is; this file says what comes in which order. `/reality-check` tests it against evidence.
+What comes in which order. [VISION.md](VISION.md) says what the product is.
 
-## Now
+## Now: the sprint until 3 January
 
-1. **Improve tutoring further and make it robust, on the maintainer's real university courses.** Build knowledge maps and study with the tutor on one real course, adding a second later, with zero data retention enabled at the model provider, and improve what gets in the way from the Student's side.
-   - Done when: the maintainer has rated three Sessions in a row on a real course 4 or 5, no tutoring observation is open, and checks by code work on a deployed preview.
+[#665](https://github.com/florianportscher/project-mastery/issues/665) has the days and the rules.
 
-## Next
+1. **Tutoring lab** ([#669](https://github.com/florianportscher/project-mastery/issues/669)). Judge what the AI writes on real material before writing app code.
+   - Done when: one version gets the maintainer to solving a task alone clearly faster than the usual way of studying (slides, exercises, old exams, and a chatbot when stuck). If none does, we rethink instead of building.
+2. **Build the winner.** A thin version that works from start to end first, then small PRs.
+   - Done when: the maintainer can study a real course with it.
+3. **Daily use on several courses,** fixes, and the launch basics ([#670](https://github.com/florianportscher/project-mastery/issues/670)).
+   - Done when: the maintainer learns faster with it than their usual way, and would choose it.
+4. **The first real user, then the others,** up to ten.
+   - Done when: they study with it.
 
-Not set yet.
+## Next: January until the exams in March
 
-## Later
+The maintainer prepares for all their exams with the app, in parallel, and the real users for theirs. What gets in the way in these sessions decides what gets built. In February, before the exams, we decide whether the Mock exam comes back.
 
-2. **Paid plan, with a few real Students.** Starts only once the maintainer is happy with the entire state of the app. Switch to a paid plan and give the app to a few real Students who use it in their real studies.
-   - Done when: Not set yet.
+- Done when: the maintainer has prepared for their exams with the app, and real users have come back for a third session without being asked.
 
-## Not doing
+## Later: after the exams
 
-Not set yet.
+We ask the real users what the app did for them that their usual way of studying did not, and compare what it said they could do alone with how the exam went. Then we decide about more users, open sign-up and who pays.
 
-## Bets
+## Not now
 
-Not set yet. A bet is an assumption the plan rests on, with what would show it wrong.
+The list is in [VISION.md](VISION.md#not-built-now).

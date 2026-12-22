@@ -129,7 +129,7 @@ Every page inside the app renders in `PageFrame` (`components/page-frame.tsx`), 
 - **Writes:** a form calls a Server Action in `server/actions.ts`, which validates the input with Zod, checks the user, writes, revalidates and returns an `ActionResult`.
 - **NUL characters:** Postgres rejects a NUL (`\u0000`) in text and jsonb, and a model or a PDF's text layer can produce one. The admin and server Supabase clients send their JSON bodies through `fetchWithoutNul` (`lib/supabase/without-nul.ts`), which drops them, so no write needs its own guard.
 - **AI streaming:** the Brief's `useChat` posts to a route handler in `app/api/`, which delegates to a handler exported from the feature's `server.ts`, which calls models through `aiTask`.
-- **Student's time zone:** days count in the Student's own zone ([ADR 0027](adr/0027-per-day-scheduling-and-one-ranking.md), kept by [ADR 0037](adr/0037-tutoring-from-chapters-tasks-and-calculated-state.md)). The root layout's `TimeZoneCookie` writes the browser's zone to a `tz` cookie on load and when it changes; server code reads it through `getTimeZone` (`lib/time-zone-server.ts`), which validates the name and falls back to UTC, and passes it to the domain, which counts with `localDay` (`lib/time-zone.ts`). The cookie only tells how to count days: it carries no identity and no authority. The Daily limit stays on UTC midnight, since it is a cost window.
+- **Student's time zone:** days count in the Student's own zone ([ADR 0037](adr/0037-tutoring-from-chapters-tasks-and-calculated-state.md)). The root layout's `TimeZoneCookie` writes the browser's zone to a `tz` cookie on load and when it changes; server code reads it through `getTimeZone` (`lib/time-zone-server.ts`), which validates the name and falls back to UTC, and passes it to the domain, which counts with `localDay` (`lib/time-zone.ts`). The cookie only tells how to count days: it carries no identity and no authority. The Daily limit stays on UTC midnight, since it is a cost window.
 - **File uploads:** Materials live in the private Storage bucket `course-files`, at `<owner id>/<course id>/<material id>`. The browser uploads the file straight to Storage, which its policies allow only under the Student's own id, then calls the `registerMaterial` Server Action in the `courses` feature, which checks the upload and stores the Material row. Files never pass through a server function, so their size is not bound by its request limit.
 - **Background jobs:** server code starts a workflow from the feature's `workflows/`. Steps that run without a user use the admin client and report progress to the database, where the UI reads it. A page may start a stalled workflow again; its steps are idempotent.
 - **Knowledge map:** the `knowledge-map` feature builds a Course's map from the chunks of its parsed Materials, which it reads through `ingestion`'s `server.ts` ([ADR 0023](adr/0023-knowledge-map-from-chapters.md), [ADR 0026](adr/0026-assumptions-as-text.md)). The `startKnowledgeMapBuild` Server Action queues the build through `queue_knowledge_map_build`, a conditional upsert, and starts the `buildKnowledgeMap` workflow. Each step stores its results through a `service_role` database function before it ends, so a stopped build resumes where it stopped, and KCs, Exercises and Topics keep their ids. [The Knowledge map](features/knowledge-map.md) describes all of it.
@@ -169,7 +169,7 @@ The configuration lives in `eslint/architecture.mjs`, with project-specific rule
 
 ## Decisions
 
-Each technical decision is an ADR in [adr/](adr/), with its context, the choice and its consequences. A decision changes through a PR that updates its ADR, or adds a new ADR that supersedes it.
+Each technical decision is an ADR in [adr/](adr/), with its context, the choice and its consequences. A decision changes through a PR that updates its ADR, or adds a new ADR and deletes the one it supersedes. Missing numbers are superseded ADRs; [their last version](https://github.com/florianportscher/project-mastery/tree/1cd7a951/docs/adr) is in the history.
 
 - [0001](adr/0001-hosted-only.md): Hosted only, no self-hosted version
 - [0002](adr/0002-supabase-backend.md): Supabase as the backend platform
@@ -180,7 +180,6 @@ Each technical decision is an ADR in [adr/](adr/), with its context, the choice 
 - [0007](adr/0007-ingest-each-upload-once.md): Ingestion: process every upload once (its pairing pass superseded by 0032)
 - [0008](adr/0008-workflows-by-default.md): Workflows by default, agents where they pay off
 - [0009](adr/0009-durable-background-jobs.md): Durable background jobs
-- [0010](adr/0010-fsrs-for-spaced-repetition.md): Spaced repetition: a review ladder now, FSRS later (superseded by 0019)
 - [0011](adr/0011-shadcn-ui-with-own-design.md): UI built on shadcn/ui with its own design
 - [0012](adr/0012-ai-observability-and-evals.md): Observability and quality of AI behavior
 - [0013](adr/0013-hosting-plans.md): Hosting plans
@@ -188,17 +187,11 @@ Each technical decision is an ADR in [adr/](adr/), with its context, the choice 
 - [0015](adr/0015-agent-cli-for-running-app.md): Agents verify changes in the running app through one CLI
 - [0016](adr/0016-gemini-api-for-local-development.md): Local development on the Gemini API free tier
 - [0017](adr/0017-react-flow-and-elk-for-the-knowledge-map-graph.md): React Flow and ELK for the Knowledge map graph
-- [0018](adr/0018-questions-as-first-class-objects.md): Questions as first-class objects; superseded by 0037
-- [0019](adr/0019-fsrs-replay.md): FSRS replay, superseding 0010; superseded by 0027
 - [0020](adr/0020-topics.md): Topics: stored, anchors and Reading sections derived on read; how they are made superseded by 0023
 - [0021](adr/0021-problem-verification.md): Problem verification: a math runner in its own process, `{{variable}}` placeholders, no second model
-- [0022](adr/0022-knowledge-map-from-parts.md): Knowledge map from Parts: bounded calls, stored per step; Parts, Big ideas and the naming call superseded by 0023
 - [0023](adr/0023-knowledge-map-from-chapters.md): Knowledge map from Chapters: page batches and an Outline per Material, extraction per Chapter unit with reasoning, one call for a nested Topic tree, old exams as Chapters that teach nothing (superseded by 0032); the Prerequisite check superseded by 0026; the Outline, Chapter units and Topics from Chapters superseded by 0033
-- [0024](adr/0024-kcs-without-sources.md): KCs without sources: what the Materials assume became KCs with no source chunks; superseded by 0026
 - [0025](adr/0025-staging-for-agent-review.md): Staging for agent review, superseding the staging clause of 0015
-- [0026](adr/0026-assumptions-as-text.md): Assumptions as text: what a KC assumes and no KC means stays as text on the KC, matched again when new KCs arrive; supersedes 0024
-- [0027](adr/0027-per-day-scheduling-and-one-ranking.md): Per-day scheduling and one ranking; supersedes 0019, superseded by 0037
-- [0028](adr/0028-one-study-session.md): One Study session; superseded by 0037
+- [0026](adr/0026-assumptions-as-text.md): Assumptions as text: what a KC assumes and no KC means stays as text on the KC, matched again when new KCs arrive
 - [0029](adr/0029-agent-writes-to-staging.md): Agent writes to staging: `staging-write` changes rows through the REST API for testing, tables only and filtered; supersedes the no-writes sentence of 0025
 - [0030](adr/0030-migrations-from-github-actions.md): Migrations from GitHub Actions: `migrate.yml` applies a ready PR's migrations to staging and, on a release and after the maintainer's approval, to production; supersedes "applied by hand" in 0025 and 0029
 - [0031](adr/0031-developer-view-outside-production.md): Developer view outside production: `/dev/…` pages for accounts with a `developers` row, 404 in production, reading one `course_build_snapshot` jsonb as the signed-in user
@@ -206,8 +199,7 @@ Each technical decision is an ADR in [adr/](adr/), with its context, the choice 
 - [0033](adr/0033-topics-from-kcs-and-parse-without-outline.md): Topics from KCs, parse without Outline: the tree call groups KCs by subject, chunks carry their heading, teaching batches per Material replace Chapter units; supersedes the Outline, Chapter units and Topics-from-Chapters parts of 0023
 - [0034](adr/0034-leak-guards-for-real-materials.md): Leak guards for real Materials: a document-file allowlist in the git hooks, 8-word fingerprints for pushes and `gh` calls, the private cases repo for everything derived
 - [0035](adr/0035-case-archive.md): Case archive: `pnpm archive` keeps a map build with its model calls in the private cases repo, labelled by case id, app commit and model; `staging-reset-map` archives first
-- [0036](adr/0036-agent-test-runs-on-staging.md): Agent test runs on staging: a shift job plays a Student on the agent's own staging account and example Courses, on Muse, to check fixed observations the maintainer's runs did not reach (its tooling is removed, #666)
-- [0037](adr/0037-tutoring-from-chapters-tasks-and-calculated-state.md): Tutoring from chapters, tasks and calculated state: one chapter per session, one graph per Course, Tasks with feedback, levels and dates calculated on every read, one AI task `tutoring`; supersedes 0018, 0027 and 0028
+- [0037](adr/0037-tutoring-from-chapters-tasks-and-calculated-state.md): Tutoring from chapters, tasks and calculated state: one chapter per session, one graph per Course, Tasks with feedback, levels and dates calculated on every read, one AI task `tutoring`
 
 ## Comments
 

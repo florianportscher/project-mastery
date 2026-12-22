@@ -5,7 +5,7 @@ An AI tutor that helps university students master their course material and prep
 ## Language
 
 **Student**:
-A person preparing for an exam with Project Mastery. "User" refers only to the sign-in account behind a Student.
+A person preparing for an exam with Project Mastery. "User" refers only to the sign-in account behind a Student; "real users", in planning, are the Students other than the maintainer.
 _Avoid_: User, learner
 
 **Course**:
