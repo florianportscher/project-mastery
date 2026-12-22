@@ -4,7 +4,7 @@
 
 > How Topics are made: superseded by [ADR 0023](0023-knowledge-map-from-chapters.md), where one tree call per build groups the Materials' Chapters into a nested Topic tree, Big ideas are gone and a Topic keeps its id while the call continues it, or, when the call forgets it, while a new Topic holds most of its Chapters (#249). Stored Topics, their order and the anchors and Reading sections derived on read are unchanged.
 
-**Context.** Learn sessions teach one Topic at a time (#170), so a Course needs Topics: units of a few KCs of one Big idea with a central question, that keep their identity as the map grows. Study sessions pointed at a `topic_id` (ADR 0018, gone since #248), and Topic notes and progress are stored against it. Regrouping every KC on each build would give Topics new ids and names each time, and the Student's work would lose its anchor.
+**Context.** Learn sessions teach one Topic at a time (#170), so a Course needs Topics: units of a few KCs of one Big idea with a central question, that keep their identity as the map grows. Study sessions pointed at a `topic_id` (gone since #248), and Topic notes and progress are stored against it. Regrouping every KC on each build would give Topics new ids and names each time, and the Student's work would lose its anchor.
 
 **Decision.** Topics are stored (#175): `topics` (name, central question, `position` in Course order, Big idea) and `topic_kcs` (a KC sits in at most one Topic, `position` in teaching order), owner-readable, written only by the build. Every build ended with a stage that grouped the KCs no Topic held, one `topic` call per Big idea with such a KC, so an unchanged Big idea cost nothing.
 

@@ -2,9 +2,7 @@
 
 > Amended by [ADR 0037](0037-tutoring-from-chapters-tasks-and-calculated-state.md): Topic state, the study plan and Readiness are gone; the plan is calculated from Priority, and what a Course assumes stays text on the KC.
 
-> Supersedes [ADR 0024](0024-kcs-without-sources.md).
-
-**Context.** ADR 0024 turned what the Materials assume but never explain into KCs without rows in `kc_sources`, so new knowledge had something to dock onto. The first Update map on a real Course (Linear Algebra I, #248) showed the cost. Such a KC needed its own rules in four places: `retire_unsourced_kcs` kept it while a live KC built on it, the Topic tree placed it by the KC that built on it, the Priority rule counted it, and the prompts and the KC panel marked it. It sat in Topic and Readiness state although the Student can learn nothing about it from the Materials, and it gave the tutor a KC with nothing to cite. The map's reason to exist is what the Materials teach.
+**Context.** An earlier decision turned what the Materials assume but never explain into KCs without rows in `kc_sources`, so new knowledge had something to dock onto. The first Update map on a real Course (Linear Algebra I, #248) showed the cost. Such a KC needed its own rules in four places: `retire_unsourced_kcs` kept it while a live KC built on it, the Topic tree placed it by the KC that built on it, the Priority rule counted it, and the prompts and the KC panel marked it. It sat in Topic and Readiness state although the Student can learn nothing about it from the Materials, and it gave the tutor a KC with nothing to cite. The map's reason to exist is what the Materials teach.
 
 **Decision.** A KC is something the Materials teach, and every live KC has at least one source. What a KC assumes and no KC means stays on the assuming KC as text.
 

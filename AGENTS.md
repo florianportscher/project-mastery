@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## What we build, and who decides
 
-- [VISION.md](VISION.md) says what the product is: read it before a product, UX or scope decision. The plan until 3 January is [#665](https://github.com/florianportscher/project-mastery/issues/665), and it goes before [ROADMAP.md](ROADMAP.md).
+- [VISION.md](VISION.md) says what the product is: read it before a product, UX or scope decision. [ROADMAP.md](ROADMAP.md) says what comes in which order; the sprint until 3 January is [#665](https://github.com/florianportscher/project-mastery/issues/665).
 - The maintainer decides what a Student sees or can do, what their data means, what the app costs to run, and what gets built in which order: ask about those. Decide everything else yourself with the simplest option that works, and report each choice in one line with its reason.
 - Every idea, problem or open question becomes an inbox issue the moment it comes up (`pnpm nit`, [issue-tracker.md](docs/agents/issue-tracker.md)); you stay on the task.
 

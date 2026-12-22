@@ -2,90 +2,57 @@
 
 > **The AI handles everything about learning except the learning itself.**
 
-## Mission
+Project Mastery gets university students ready for their exams, from their own course materials. It works out what the exam will probably ask, brings them to the point where they can solve it alone, and is honest about where they stand.
 
-Project Mastery gets students ready for their exams. They always know what matters, what to do today and how ready they are. Their study hours go into real understanding, so they walk in calm and the grade confirms it.
+## Why not a normal chatbot
 
-## The problem
+Most students already study with one. It explains anything at any hour, but it doesn't know the exam, forgets last week, hands out solutions and says yes when asked "am I ready?". The hard parts stay with the student: finding what matters, doing the work themselves, coming back to it in time, and knowing where they really stand. The app has to be better at these four, or it has no reason to exist.
 
-Students lose much of their study time to the bureaucracy of learning: finding what matters across slides, scripts and old exams, guessing what the examiner cares about, making a plan and sticking to it. Much of the remaining time goes into methods that feel productive but don't stick, such as rereading, highlighting and cramming. The strategies that work (building each idea on what you already know, then spaced retrieval, interleaving and active problem solving) are well known, but hard to sustain alone against human nature.
+## Who it is for
 
-Most students already study with a general AI chatbot. It explains anything at any hour. It also hands out solutions, forgets last week, does not know the exam and says yes when asked "am I ready?". It made the easy part of studying easier and left the hard parts where they were: knowing what matters, doing the work yourself, coming back tomorrow, and knowing honestly where you stand.
+1. **The maintainer, now:** several courses in parallel, with exams in March.
+2. **Five to ten real users, from January:** students of psychology, engineering, maths, physics and other subjects, invited by hand.
 
-This is what takes the fun out of studying: hours of effort with little visible progress, the feeling that everything slips away again, and growing anxiety as the exam gets closer. Studying isn't inherently boring. Inefficient studying is.
+Their normal case shapes the design: lectures are still running, new slides arrive every week, and often there are neither old exams nor exercises. Much of the content is explained and applied, not calculated. Every subject works the same way: what fails in one course is fixed in the general design, never with a special case. The interface is English; what a student learns with is in the language of their course.
 
 ## How it works
 
-A student gets something useful in the first five minutes, at any point of the semester: stuck on this week's exercise sheet, three weeks before the exam, or two days before it.
+1. **Upload.** Slides, scripts, exercises and old exams, whenever they come. New material joins the course, and no progress is lost.
+2. **The exam.** The student says what they know about it. Every question can be skipped.
+3. **What matters.** The app maps what the course teaches and puts first what the exam will probably ask. Without old exams it estimates from the material, and says so.
+4. **Learn.** The app proposes the next step, and the student can always start with something else. They understand an idea, use it and get feedback on their own work.
+5. **Keep.** What they solved comes back on later days, until it works without help.
 
-1. **Upload**: The student uploads course materials: slides, scripts, exercises, old exams.
-2. **Brief**: They tell the AI about the exam: date, format, what the lecturer emphasizes, what to skip, their goals and their current level. The Brief asks as it goes and blocks nothing.
-3. **Plan**: The AI analyzes the materials and old exams, works out what matters most, and builds a learning plan that follows the exam date, the goal and the student's preferences. The plan says honestly what it leaves out.
-4. **Learn**: The AI tutors the student through the plan, session by session, and keeps adapting it to what the student has mastered, struggles with or wants.
-5. **Ready**: Before the exam, the student practices on realistic mock exams and knows honestly how ready they are, topic by topic.
+Nice to have, not a goal now: starting on the first part of the map while the rest is being built.
 
 ## How learning works
 
-Every session serves two purposes: **encoding** a new idea, so the student understands it, and **consolidating** it, so it lasts and can be used in the exam. Feedback that repairs errors runs through both. They are purposes, not modes or phases: within a session the student understands an idea and then uses it; across sessions, recall comes first and only what is gone is explained again.
+A new idea builds on what the student already knows: one at a time, with the reason it exists, and a concrete case before the general statement. What they already know is not explained again. Then they use it, first with help, later without, on later days at growing gaps, in the form the exam asks. Feedback looks at the reasoning, not only the result, and an error is repaired at once and comes back later. The reward is the moment something confusing becomes clear, and finding next week that it still is.
 
-**Encoding: understanding at the lowest cost.** An idea's own difficulty is fixed; the effort its presentation adds is the app's job to cut, so none of the student's attention goes into decoding how something is shown. The AI docks each new idea onto what this student already knows, says why the idea exists (the problem it solves, the question it answers), and explains it in the easiest way it can be understood: one idea at a time, from a concrete case to the course's own statement, no term or step without its reason, nothing on the screen competing with it. What the student already knows is not explained again; that wastes their effort too. So an untaught topic starts with one short, ungraded check of what they know, then the explanation. The idea is made personally relevant where the app can do so honestly: what the exam asks, what builds on it, the student's own goals and studies. Right after the explanation the student uses the idea once, briefly and with help allowed. That light, ungraded step completes the understanding; it is not a test.
+Whether this is a chat, a written chapter or something else is open: what helps most on real material wins.
 
-**Consolidation: keeping and using.** Understanding fades unless it is retrieved. This is what exercises are for: active recall at growing gaps, later in the session and on later days, without help, mixed with ideas it is easily confused with, and in the form the exam asks, so the student trains using the idea, not reciting it.
+## What wins in a conflict
 
-**Feedback.** Every answer gets feedback on the reasoning. An error is repaired at once and comes back later.
+The exam sets the goal. What it probably asks comes before understanding everything, even if that leaves gaps. The rest is available, not pushed.
 
-**The feeling.** Learning is fun when the fog of war clears: confusion turns into "this makes sense, this feels easy". That moment is the reward, earned by the student's own work and shown by evidence of what they can now do alone. Smooth explanations do not produce it, and consolidation is meant to feel effortful: that effort is what makes the idea last.
+After that, in this order:
 
-## Principles
+1. **Never confidently wrong.** The course's materials are the source, cited by page, and anything beyond them is marked. When the app can't check something, it says so, and the session goes on.
+2. **Clear.** The student understands at once what is explained and what is asked. Clear beats complete.
+3. **The student does the thinking.** They try first, and help comes in small steps. Whoever is stuck, or asks, gets the answer, and it doesn't count as solved alone.
+4. **Nothing in the way.** No waiting, no setup, no required steps, no app vocabulary to learn. Work done by hand stays on paper; a photo is enough.
+5. **Cheap to run.** Between options that are equally good for the student, the cheaper one wins.
 
-1. **The student does the thinking; the AI makes it cheap.** The AI explains each new idea from what the student already knows, with its reason, so their effort goes into the idea and not into the presentation. Then the student uses it, and later recalls and applies it on their own: retrieval, problem solving, self-explanation. Explanations open the student's own work; they never replace it.
-2. **Learning science by default.** Ideas built on what the student knows, one at a time; worked examples that fade into independent practice; spaced retrieval; interleaving of problems that are easily confused; feedback on the reasoning and not just the final answer. Methods with evidence behind them, never learning styles or brain myths. The student never needs to know these terms; the app simply works this way.
-3. **The exam is the goal; lasting knowledge is how we get there.** The methods that hold up in the exam are the ones that last. The plan always fits the time that is left: with weeks to go it builds and spaces, with days to go it sorts by exam relevance × weakest mastery.
-4. **Grounded in the course.** The uploaded materials are the primary source, cited down to the slide or page. Questions that go deeper or beyond them are welcome and get answered, clearly marked as going beyond the course.
-5. **A tutor, not a supervisor.** The AI recommends what to do next. The student stays in control and can skip, reorder or redirect, and the plan adapts strongly to them.
-6. **Honest, not paternalistic.** Solutions are not locked away. The AI encourages the student's own attempt first and helps step by step. If the student takes shortcuts, the app makes it visible that no learning happened. Progress is shown as evidence, what the student has solved alone, and the app promises no grade.
-7. **The reward is understanding.** Learning is fun when it works. Motivation comes from the moment a confusing topic becomes clear and the student finds they can now do it, from knowledge that stays, and from progress made visible. Points and streaks for their own sake are not the goal.
-8. **Zero bureaucracy for the student.** Everything that isn't learning is the AI's job: finding content, analyzing old exams, planning, scheduling reviews. The app speaks the student's words and never asks them to learn its own.
-9. **The app helps the student show up.** The student sets when they study. The app reminds them at those times, keeps sessions short with a clear end, and makes starting easy.
-10. **Right, or it says it isn't sure.** A tutor that is confidently wrong is worse than none. Results are checked by code wherever they can be, generated problems are verified before a student sees them, and the app says so when it cannot check.
-11. **It works where the student works.** Work done by hand stays on paper. The student solves by hand and shows a photo, on the phone they have with them.
-12. **Any subject, any material.** The tutoring works by design for every subject and kind of course material. Its rules are stated in terms of the student's knowledge and the purpose of each step, never a subject, a type of material or one course, so it holds for a course nobody has tried yet. When it fails, the general rule or the design is fixed; no special case is added.
+## Not built now
 
-## Who it's for
+- **Planning and motivation:** reminders, study times, time estimates, readiness scores, a plan the student edits, points and streaks.
+- **Reach:** open sign-up, payments, minors, teachers, sharing, note-taking, other interface languages. The app is free for the users we invite, with a daily limit for each.
+- **Paused, though built:** the concept graph, the Mock exam and dictation. No work goes into them until studying with the app is good.
 
-- **MVP:** University students in math and STEM subjects, preparing for written exams. The interface is English; the tutoring is in the language of the course's materials from the first day. The tutoring's design depends on none of these subjects (principle 12).
-- **Later:** more subjects and exam formats, K-12 students, and interfaces in other languages.
-
-The MVP is built so it can expand in these directions, but none of this is built now.
-
-## Non-goals
-
-- **Never:** a homework or exam solver whose purpose is to skip the learning.
-- **Not in the MVP:**
-  - an open-ended general chatbot
-  - note-taking or document management
-  - tools for teachers or schools
-  - social or collaborative features
-  - users who are minors
-
-## Built to be sustainable
-
-Project Mastery should be cheap to run and light enough to use every day.
-
-- Quality comes first where the student feels it: the tutor's replies use a model good enough that a session beats a general chatbot. Everything the student never sees uses the cheapest model that works, and each upload is processed once and reused.
-- Every feature is designed with its cost per student in mind. Usage is metered and limited per account, so costs stay visible and heavy use cannot run away unnoticed.
-- Who pays stays open until students have shown they want the app; until then it is free for a limited number of testers.
+**Never:** a solver whose purpose is to skip the learning, or a promised grade.
 
 ## What success looks like
 
-**First exam period**
-
-- A new student is in a useful session within ten minutes of the first upload.
-- Students come back for a third session without being asked.
-- After the exam, most testers would be disappointed to lose the app and can say what it did that their chatbot did not.
-- They use it for the next exam.
-
-**Later**
-
-- What the app shows a student can do alone matches real exam results.
-- Grades improve.
+- The maintainer chooses the app over a chatbot for their own courses, week after week.
+- Real users come back for a third session without being asked, and would be disappointed to lose the app after the exam.
+- What the app says a student can do alone is what they can do in the exam.

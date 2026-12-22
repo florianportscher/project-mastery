@@ -178,7 +178,7 @@ How it is built is in the [technical design](tutoring-technical-design.md).
 
 ## What it rests on
 
-Ids point to claims in [docs/research](research/).
+Ids point to claims in the [research reports](https://github.com/florianportscher/project-mastery/tree/1cd7a951/docs/research), which were removed from the repo and stay in its history.
 
 - **Old exams:** practice helps most when it asks for the same kind of thinking as the exam, but someone who only drills old tasks can miss what a new exam asks differently (STU-8, LS-34).
 - **Staying close to the Materials:** in one small study, learners adopted about 65% of the false statements an AI gave them (LLM-11). AI tutors that worked had course material or solutions to check against (LLM-1, LLM-15).
