@@ -21,7 +21,7 @@ The maintainer reads it in two minutes. Leave out any heading that would be empt
 3. `## Try it`: at most three browser steps on the PR's preview, each with what they should see. Start from the issue's `Try it` as it turned out. When the change shows nothing in the app, write "Nothing to see in the app".
 4. `## Deploying needs`: migrations (list them with `git diff --name-only origin/main...HEAD -- supabase/migrations`), environment variables and provider settings.
 5. `## Open`: one line each for a review finding left unfixed, something not verified and why, and `Filed: #n` for each inbox issue the work produced.
-6. `Closes #<n>` for every issue the PR resolves. Issues close when the PR merges, so leave them open.
+6. `Closes #<n>` for every issue the PR resolves. Issues close when the PR merges, so leave them open. An observation the PR fixes stays out of `Closes`: comment `Fix in #<pr>` on it, where `/analyze` finds it.
 
 ## Screenshots
 

@@ -6,7 +6,6 @@ import {
   HarnessView,
   OpenBox,
   SessionView,
-  TUTORING_CHANGES,
   TutoringViews,
   devTutoringPath,
   isBox,
@@ -30,7 +29,6 @@ export default async function DevTutoringPage({
   const { box, view } = await searchParams;
   await requireDeveloper(devTutoringPath(courseId));
   if ((await getCourseName(courseId)) === null) notFound();
-  const changes = TUTORING_CHANGES;
   const open = isBox(box) ? box : null;
   const harness = view === "harness";
   return (
@@ -41,18 +39,11 @@ export default async function DevTutoringPage({
           calls={describeCalls(
             Object.keys(CALL_ROUTES) as Array<keyof typeof CALL_ROUTES>,
           )}
-          changes={changes}
         />
       ) : (
-        <SessionView openBox={open} changes={changes} />
+        <SessionView openBox={open} />
       )}
-      {open && (
-        <OpenBox
-          id={open}
-          calls={describeCalls(BOXES[open].calls)}
-          changes={changes}
-        />
-      )}
+      {open && <OpenBox id={open} calls={describeCalls(BOXES[open].calls)} />}
     </div>
   );
 }
