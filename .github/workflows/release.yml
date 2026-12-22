@@ -1,67 +1,40 @@
 name: Release
 
-# Merging to main only updates the release PR. Merging that PR creates the
-# release; then production is migrated first and deployed second, both behind
-# the maintainer's approval of the database-production environment (ADR 0030).
-# A release made with GITHUB_TOKEN triggers no `release` workflow, so the
-# migration and the deploy live here, gated on release_created. The release
-# PR is opened with a GitHub App token for the same reason: a PR opened with
-# GITHUB_TOKEN triggers no workflows, so its CI would wait at "action_required".
-# After a failure use "Re-run failed jobs": "Re-run all jobs" asks release-please
-# again, finds no new release, and skips both.
+# The maintainer releases what is on main with Actions > Release > Run workflow
+# (ADR 0030): production is migrated first and deployed second, both behind
+# their approval of the database-production environment, then the commit is
+# tagged and gets GitHub release notes. Nothing here runs on a push.
+# After a failure use "Re-run failed jobs": it keeps the commit and the jobs
+# that succeeded, and `supabase db push` skips the migrations that ran.
 
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: write
-  issues: write
+  contents: read
 
 jobs:
-  release-please:
+  check-branch:
+    name: Check branch
     runs-on: ubuntu-latest
-    outputs:
-      release_created: ${{ steps.release.outputs.release_created }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
-      - name: Check the release app secrets
-        env:
-          APP_ID: ${{ secrets.RELEASE_APP_ID }}
-          APP_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+      - name: Refuse every branch but main
         run: |
-          if [ -z "$APP_ID" ] || [ -z "$APP_KEY" ]; then
-            echo "::error::Secrets RELEASE_APP_ID and RELEASE_APP_PRIVATE_KEY are missing. Create the GitHub App and add them (setup: docs/agents/pull-requests.md, section Release app)."
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Release runs on main only, not on $GITHUB_REF."
             exit 1
           fi
-      - id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          app-id: ${{ secrets.RELEASE_APP_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-      - id: release
-        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
-        with:
-          token: ${{ steps.app-token.outputs.token }}
-          config-file: release-please-config.json
-          manifest-file: .release-please-manifest.json
 
   migrate-production:
     name: Migrate production
-    needs: release-please
-    if: needs.release-please.outputs.release_created == 'true'
+    needs: check-branch
     runs-on: ubuntu-latest
     environment: database-production
-    permissions:
-      contents: read
     concurrency:
       group: migrate-production
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.release-please.outputs.tag_name }}
       - name: Read the Supabase CLI version from the lockfile
         id: cli
         run: echo "version=$(grep -m1 -oP '^  supabase@\K[0-9][^:]*(?=:)' pnpm-lock.yaml)" >> "$GITHUB_OUTPUT"
@@ -71,14 +44,13 @@ jobs:
       - name: Apply migrations to production
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          TAG: ${{ needs.release-please.outputs.tag_name }}
         run: |
           set +e
           supabase db push --remote="$SUPABASE_DB_URL" --yes > push.log 2>&1
           status=$?
           cat push.log
           {
-            echo "### Migrate production ($TAG)"
+            echo "### Migrate production ($GITHUB_SHA)"
             if [ "$status" -eq 0 ]; then
               echo "Migrations applied:"
               grep -E '^Applying migration' push.log | sed 's/^/- /' || echo "- none (already up to date)"
@@ -93,11 +65,9 @@ jobs:
 
   deploy-production:
     name: Deploy production
-    needs: [release-please, migrate-production]
+    needs: migrate-production
     runs-on: ubuntu-latest
     environment: database-production
-    permissions:
-      contents: read
     concurrency:
       group: deploy-production
       cancel-in-progress: false
@@ -105,11 +75,8 @@ jobs:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-      TAG: ${{ needs.release-please.outputs.tag_name }}
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.release-please.outputs.tag_name }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@v7
         with:
@@ -123,6 +90,24 @@ jobs:
           url=$(npx --yes vercel@66.2.0 deploy --prebuilt --prod --token="$VERCEL_TOKEN")
           {
             echo "### Deploy production"
-            echo "Release: $TAG"
+            echo "Commit: $GITHUB_SHA"
             echo "Deployment: $url"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # Its own job, so a failure here is re-run without deploying again.
+  tag-release:
+    name: Tag and release notes
+    needs: deploy-production
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create the tag and the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="v$(date -u +%Y.%m.%d).$GITHUB_RUN_NUMBER"
+          previous=$(gh release view --json tagName --jq .tagName)
+          url=$(gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes --notes-start-tag "$previous")
+          echo "Released $tag: $url" >> "$GITHUB_STEP_SUMMARY"

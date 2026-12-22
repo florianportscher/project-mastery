@@ -1,7 +1,7 @@
 name: Migrate
 
 # Applies a PR's supabase/migrations to staging when the PR is ready for review
-# (ADR 0030). Production is migrated by release-please.yml on a release. Agents
+# (ADR 0030). Production is migrated by release.yml on a release. Agents
 # have no key that can change a production schema.
 #
 # Other PRs' migrations may already be on staging. The script writes an empty
