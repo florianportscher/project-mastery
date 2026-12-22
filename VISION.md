@@ -2,13 +2,13 @@
 
 > **The AI handles everything about learning except the learning itself.**
 
-Project Mastery gets university students ready for their exams, from their own course materials. It works out what the exam will probably ask, brings them to the point where they can solve it alone, and is honest about where they stand.
+Project Mastery gets university students ready for their exams in less time than studying the usual way, from their own course materials. It works out what the exam will probably ask, brings them to the point where they can solve it alone, and is honest about where they stand.
 
 ## What it has to beat
 
 Most students study the classical way: they go through slides and scripts, write summaries, solve exercises and old exams, and some ask a chatbot when they are stuck. Much of the time goes into sorting the material and into methods that don't last, such as rereading. The chatbot explains anything, but it doesn't know the exam, forgets last week and hands out solutions. The hard parts stay with the student: finding what matters, doing the work themselves, coming back to it in time, and knowing where they really stand.
 
-The app has to be better than this whole way of studying in the same time, not only better than the chatbot, or it has no reason to exist.
+The app has to be faster than this whole way of studying: as ready for the exam, in clearly less time. If it only keeps up, nobody needs it. The time that counts runs until the student can solve exam tasks alone, not until they have read everything.
 
 ## Who it is for
 
@@ -55,6 +55,6 @@ After that, in this order:
 
 ## What success looks like
 
-- The maintainer chooses the app over their usual way of studying, in their own courses, week after week.
+- The maintainer gets ready for their own exams in less time than with their usual way of studying, and chooses the app week after week.
 - Real users come back for a third session without being asked, and would be disappointed to lose the app after the exam.
 - What the app says a student can do alone is what they can do in the exam.
