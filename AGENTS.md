@@ -21,6 +21,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **Parsing or the map build:** [knowledge-map.md](docs/features/knowledge-map.md), updated in the same PR.
 - **Tutoring:** [the blueprint](docs/tutoring-blueprint.md), [the technical design](docs/tutoring-technical-design.md) and [tutoring.md](docs/features/tutoring.md) describe what is built today, and a PR that changes it updates them. What comes next is decided in the tutoring lab, [#669](https://github.com/florianportscher/project-mastery/issues/669).
 - **Libraries:** the installed version's docs, in `node_modules/ai/docs/`, `node_modules/@ai-sdk/<provider>/docs/`, `node_modules/workflow/docs/` and `node_modules/@supabase/supabase-js/AGENTS.md`. Verified gotchas are in `docs/agents/notes/<topic>.md`.
+- **Prompts, model calls, tools for a model, agents**, in the app or for coding agents: [agent-design.md](docs/agents/agent-design.md), what recent evidence says works, before you design or change one.
 - **Skills, agents, hooks, `tools/`:** [harness.md](docs/agents/harness.md).
 
 ## Working
