@@ -51,29 +51,3 @@ export function materialLanguageAndNotes(answers: readonly PageAnswer[]): {
     notes: notes.length > 0 ? cut : null,
   };
 }
-
-/** The Course language that the build writes the Knowledge map in. */
-export type CourseLanguage = {
-  /** An English name, such as German. */
-  name: string;
-  /** The Student's choice, the Materials' own, or English before any Material is parsed. */
-  source: "chosen" | "materials" | "fallback";
-};
-
-/**
- * The Course language and where it comes from: the `chosen` one from the
- * Brief, else the Materials' own, else English as the `fallback` while no
- * Material has a language yet.
- */
-export function courseLanguageWithSource(
-  chosen: string | null,
-  languages: ReadonlyArray<string | null>,
-): CourseLanguage {
-  if (chosen) return { name: chosen, source: "chosen" };
-  const name = mostCommon(
-    languages.flatMap((language) => (language ? [language] : [])),
-  );
-  return name
-    ? { name, source: "materials" }
-    : { name: "English", source: "fallback" };
-}

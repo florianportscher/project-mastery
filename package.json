@@ -22,7 +22,7 @@
     "test:e2e": "e2e/build-if-stale.sh && playwright test",
     "check": "tools/check.sh",
     "prepare": "husky",
-    "db:start": "supabase start",
+    "db:start": "supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,postgres-meta",
     "db:stop": "supabase stop",
     "db:status": "supabase status",
     "db:reset": "supabase db reset",

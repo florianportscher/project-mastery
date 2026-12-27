@@ -368,7 +368,7 @@ describe("the Daily limit", () => {
     vi.stubEnv("AI_DAILY_LIMIT_USD", "1");
     db.tables.ai_usage.push({
       owner: STUDENT,
-      task: "brief",
+      task: "other",
       cost_usd: 5,
       created_at: new Date().toISOString(),
     });

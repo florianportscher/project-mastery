@@ -93,7 +93,7 @@ const pageResult = (markdown: string, page = 1, pageTo = page) => ({
 
 type Answer = { units: unknown } | Error;
 
-/** A 429 of the provider's daily quota (docs/agents/live-ai.md). */
+/** A 429 of the provider's daily quota. */
 const dailyQuotaError = () =>
   new APICallError({
     message: "Quota exceeded",

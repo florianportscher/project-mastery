@@ -1,9 +1,5 @@
 import { describe, expect, test } from "vitest";
-import {
-  courseLanguageWithSource,
-  materialLanguageAndNotes,
-  MAX_NOTES_CHARS,
-} from "./language";
+import { materialLanguageAndNotes, MAX_NOTES_CHARS } from "./language";
 
 describe("materialLanguageAndNotes", () => {
   test("takes the language most pages name and each distinct note once", () => {
@@ -39,22 +35,5 @@ describe("materialLanguageAndNotes", () => {
     expect(
       materialLanguageAndNotes([{ language: "English", notes }]).notes,
     ).toBe(`${"n".repeat(MAX_NOTES_CHARS - 1)}𝔽`);
-  });
-});
-
-describe("courseLanguageWithSource", () => {
-  test("names the chosen, the Materials' own or the fallback", () => {
-    expect(courseLanguageWithSource("French", ["German"])).toEqual({
-      name: "French",
-      source: "chosen",
-    });
-    expect(courseLanguageWithSource(null, [null, "German"])).toEqual({
-      name: "German",
-      source: "materials",
-    });
-    expect(courseLanguageWithSource(null, [null])).toEqual({
-      name: "English",
-      source: "fallback",
-    });
   });
 });

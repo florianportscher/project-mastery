@@ -30,7 +30,7 @@ describe("gatewayRateLimitWaitMs", () => {
   });
 });
 
-/** A 429 from the Gemini API for the quota `quotaId` (see docs/agents/live-ai.md). */
+/** A 429 of a provider for the quota `quotaId`. */
 function quota429(quotaId: string) {
   return new APICallError({
     message: "You exceeded your current quota",

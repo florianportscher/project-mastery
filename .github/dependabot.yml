@@ -1,11 +1,13 @@
 version: 2
 updates:
+  # Once a month: one PR with all minor and patch updates, which merges itself
+  # (dependabot-automerge.yml), one for Next.js and React, and one per major.
+  # Security updates come at once, whatever the schedule.
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 10
+      interval: monthly
+    open-pull-requests-limit: 5
     commit-message:
       prefix: chore
       include: scope
@@ -13,31 +15,19 @@ updates:
       next-react:
         patterns:
           ["next", "eslint-config-next", "react", "react-dom", "@types/react*"]
-      testing:
-        patterns:
-          [
-            "vitest",
-            "@vitest/*",
-            "@testing-library/*",
-            "@playwright/test",
-            "jsdom",
-          ]
-      langfuse:
-        patterns: ["@langfuse/*"]
       minor-and-patch:
         update-types: [minor, patch]
     ignore:
       # These refuse to click, by ref, a link whose own ::after covers its
-      # card, so agents cannot open a Course. CI's agent smoke test now
-      # opens a Course by ref: remove this entry once a release passes it.
+      # card, so agents cannot open a Course. CI's agent smoke test opens a
+      # Course by ref: remove this entry once a release passes it.
       - dependency-name: agent-browser
         versions: ["0.44.x", "0.45.x"]
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     commit-message:
       prefix: ci
     groups:

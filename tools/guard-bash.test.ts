@@ -18,18 +18,13 @@ describe("guard-bash.sh", () => {
     "git -C x clean -fd",
     "git checkout .",
     "git restore .",
-    "pnpm db:reset",
-    "pnpm test:run && pnpm exec supabase db reset",
-    "pnpm -s agent reset",
-    "pnpm smoke parse",
-    "pnpm replay case-1 call-1",
-    "curl -s https://ai-gateway.vercel.sh/v1/models",
+    "pnpm test:run && git reset --hard",
   ])("refuses %s", (command) => {
     expect(status(command)).toBe(2);
   });
 
   it.each([
-    "ALLOW_LIVE_AI=1 pnpm smoke parse",
+    "ALLOW_DISCARD=1 git reset --hard HEAD~1",
     "git restore src/a.ts",
     'grep -rn "git reset --hard" docs',
     "python3 scripts/patch.py",

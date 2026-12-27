@@ -4,7 +4,7 @@
 
 ## Try it
 
-<!-- At most three browser steps on the PR's preview, each with what you should see, or "Nothing to see in the app". -->
+<!-- At most three browser steps on the preview, each with what you should see, or "Nothing to see in the app". -->
 
 ## Deploying needs
 
@@ -12,6 +12,4 @@
 
 ## Open
 
-<!-- One line each: findings not fixed, things not verified, Filed: #n. -->
-
-Closes #
+<!-- One line each: findings not fixed, things not verified, ideas that came up. -->
