@@ -17,8 +17,9 @@ Two minutes to read. Leave out a heading that would be empty.
 2. `## Screenshots` of every changed page, and on a phone when the layout changed.
 3. `## Try it`: at most three browser steps on the preview, each with what they should see. Otherwise "Nothing to see in the app".
 4. `## Deploying needs`: migrations, environment variables, provider settings.
-5. `## Open`: one line each for a review finding left unfixed, something not verified and why, and ideas that came up.
-6. `Closes #<n>` for each issue it resolves.
+5. `## Checks changed`: each test, lint rule, policy, hook or workflow that now catches less, and why. The maintainer decides on these, since they stand in for reading the code.
+6. `## Open`: one line each for a review finding left unfixed, something not verified and why, and ideas that came up.
+7. `Closes #<n>` for each issue it resolves.
 
 ## Screenshots
 

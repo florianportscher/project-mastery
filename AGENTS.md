@@ -12,7 +12,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - [VISION.md](VISION.md) says what the product is, [ROADMAP.md](ROADMAP.md) what comes in which order, and [docs/rebuild.md](docs/rebuild.md) what the current rebuild keeps, replaces and has learned. Read them before a product or scope decision.
 - The maintainer decides what a Student sees or can do, what their data means, what the app costs to run, and what gets built in which order: ask about those. Decide everything else yourself with the simplest option that works, and report each choice in one line with its reason.
-- No human reads this code. Whatever a person would catch by reading has to be caught by a test, a type, a lint rule or the reviewer.
+- No human reads this code. Whatever a person would catch by reading has to be caught by a test, a type, a lint rule or the reviewer. So a change that loosens one of these is named in the PR under `## Checks changed`.
 - What comes up on the way goes under `## Open` in the pull request. Make it an issue only when it must outlive the PR.
 
 ## When docs and code disagree
