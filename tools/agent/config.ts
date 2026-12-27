@@ -49,7 +49,6 @@ export function supabaseEnv() {
     secretKey: parsed.data.SUPABASE_SECRET_KEY,
     dbUrl: `postgresql://postgres:postgres@127.0.0.1:${ports.db ?? 54322}/postgres`,
     mailUrl: `http://127.0.0.1:${ports.local_smtp ?? ports.inbucket ?? 54324}`,
-    studioUrl: `http://127.0.0.1:${ports.studio ?? 54323}`,
   };
 }
 

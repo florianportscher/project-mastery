@@ -107,14 +107,10 @@ async function up(live: boolean, mockFault?: string) {
   const lines: string[] = [];
   const supabase = supabaseEnv();
   if (await isSupabaseUp()) {
-    lines.push(
-      `supabase  running · studio ${supabase.studioUrl} · mail ${supabase.mailUrl}`,
-    );
+    lines.push(`supabase  running · mail ${supabase.mailUrl}`);
   } else {
     await startSupabase();
-    lines.push(
-      `supabase  started · studio ${supabase.studioUrl} · mail ${supabase.mailUrl}`,
-    );
+    lines.push(`supabase  started · mail ${supabase.mailUrl}`);
   }
   await ensurePersonas();
   lines.push(

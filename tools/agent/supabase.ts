@@ -16,10 +16,10 @@ export async function isSupabaseUp() {
   }
 }
 
-/** Runs a Supabase CLI command, returning its output only when it fails. */
-function supabaseCli(args: string[]) {
+/** Runs a command quietly, showing its output only when it fails. */
+function run(command: string, args: string[]) {
   return new Promise<void>((resolve, reject) => {
-    const child = spawn(BIN("supabase"), args, { cwd: ROOT });
+    const child = spawn(command, args, { cwd: ROOT });
     let output = "";
     child.stdout.on("data", (chunk) => (output += chunk));
     child.stderr.on("data", (chunk) => (output += chunk));
@@ -30,15 +30,15 @@ function supabaseCli(args: string[]) {
       const hint = /permission denied.*docker\.sock/i.test(output)
         ? "\nThis shell is not in the docker group yet: start a new login shell (or restart Claude Code), or run `newgrp docker`."
         : "";
-      reject(
-        new AgentError(`supabase ${args.join(" ")} failed:\n${tail}${hint}`),
-      );
+      reject(new AgentError(`${args.join(" ")} failed:\n${tail}${hint}`));
     });
   });
 }
 
-export const startSupabase = () => supabaseCli(["start"]);
-export const resetDatabase = () => supabaseCli(["db", "reset", "--local"]);
+// The script leaves out the services nothing here uses, such as Studio.
+export const startSupabase = () => run("pnpm", ["run", "db:start"]);
+export const resetDatabase = () =>
+  run(BIN("supabase"), ["db", "reset", "--local"]);
 
 type AuthUser = { id: string; email?: string };
 

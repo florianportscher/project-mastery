@@ -68,6 +68,7 @@ Check all four before calling a change done:
 - Prefer snapshots (a few hundred tokens) to screenshots (about 1.5k tokens or more).
 - Use `shot` (or `shot --full`) only for layout and visual questions. It prints a PNG path; Read that file to look at it.
 - `look` re-reads the current page without acting.
+- `browser upload "input[type=file]" <file>` needs an absolute path; a relative one uploads an empty file.
 - Other browser commands go through `browser <command>`, for example: `type`, `press Enter`, `select @e4 "value"`, `check @e3`, `hover`, `scroll down 500`, `back`, `reload`, `get text @e5`, `wait --text "Saved"`, `find role button click --name "Save"`, `set viewport 390 844`. Run `browser --help` for the full list.
 
 ## Gotchas
