@@ -1,10 +1,5 @@
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, statSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import postgres from "postgres";
 import { ALLOWLIST_FILE, readAllowlist } from "./allowlist";
@@ -62,9 +57,9 @@ export async function writeFingerprints(env = process.env) {
       }
       const file = fingerprintsFile(env);
       const all = new Set(
-        existsSync(file)
-          ? readFileSync(file, "utf8").split("\n").filter(Boolean)
-          : [],
+        (await readFile(file, "utf8").catch(noFileYet))
+          .split("\n")
+          .filter(Boolean),
       );
       for (const courseId of real) {
         const chunks = await tx<{ markdown: string }[]>`
@@ -80,4 +75,10 @@ export async function writeFingerprints(env = process.env) {
   } finally {
     await sql.end();
   }
+}
+
+/** The first run finds no file; every other failure to read it is an error. */
+function noFileYet(error: NodeJS.ErrnoException): string {
+  if (error.code === "ENOENT") return "";
+  throw error;
 }
