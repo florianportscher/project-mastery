@@ -1,116 +1,42 @@
 # Contributing
 
-The [live deployment](https://project-mastery-dun.vercel.app) is the quickest way to try the app. This page is for running it locally and for changing it. The project's code is under the [PolyForm Noncommercial License](LICENSE).
+How to run the app on your computer and change it. The code is under the [PolyForm Noncommercial License](LICENSE).
 
 ## Run it locally
 
-Requires Node.js 24 (see `.nvmrc`) and pnpm (pinned via the `packageManager` field; `corepack enable` sets it up).
+You need Node.js 24 (`.nvmrc`), pnpm (`corepack enable`) and Docker, for example [OrbStack](https://orbstack.dev) or [Docker Desktop](https://docs.docker.com/desktop/).
 
 ```bash
-corepack enable
 pnpm install
 cp .env.example .env.local
+pnpm db:start    # Supabase in Docker, with all migrations
+pnpm db:status   # copy the URL, the publishable and the secret key into .env.local
+pnpm dev         # http://localhost:3000
 ```
 
-Then set up the database and the AI keys below, and start the app with `pnpm dev` at [http://localhost:3000](http://localhost:3000).
+Sign up at [/login](http://localhost:3000/login); the confirmation email lands in Mailpit at [127.0.0.1:54324](http://127.0.0.1:54324).
 
-### Local Supabase
-
-Auth, the database and file storage run locally with the Supabase CLI (installed with the dev dependencies). It needs Docker, for example [Docker Desktop](https://docs.docker.com/desktop/) or [OrbStack](https://orbstack.dev).
-
-```bash
-pnpm db:start   # start Supabase in Docker and apply the migrations
-pnpm db:status  # print the local URL and API keys
-```
-
-Copy the Project URL, the Publishable key and the Secret key from `pnpm db:status` into `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` in `.env.local`, then restart `pnpm dev`. Sign up at [/login](http://localhost:3000/login); confirmation and sign-in emails land in Mailpit at [http://127.0.0.1:54324](http://127.0.0.1:54324). Studio runs at [http://127.0.0.1:54323](http://127.0.0.1:54323).
+**AI:** set `AI_PROVIDER=mock` in `.env.local` to run without a key: every call gets an invented answer. For real answers, create an `AI_GATEWAY_API_KEY` in the [Vercel dashboard](https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai%2Fapi-keys). Use your own test materials, never personal data. `.env.example` explains the other variables; tracing with Langfuse is optional.
 
 <details>
 <summary>Docker on Linux, including an OrbStack Linux machine</summary>
 
-Install [Docker Engine](https://docs.docker.com/engine/install/) and add yourself to the `docker` group. If image pulls fail with "failed to convert whiteout file" on a btrfs root (as in OrbStack machines), set `{ "features": { "containerd-snapshotter": false }, "storage-driver": "btrfs" }` in `/etc/docker/daemon.json` and restart Docker.
+Install [Docker Engine](https://docs.docker.com/engine/install/) and add yourself to the `docker` group. If image pulls fail with "failed to convert whiteout file" on a btrfs root, set `{ "features": { "containerd-snapshotter": false }, "storage-driver": "btrfs" }` in `/etc/docker/daemon.json` and restart Docker.
 
 </details>
 
-Schema changes are SQL migrations in `supabase/migrations/`:
+## Change it
 
-```bash
-pnpm db:migration:new add_courses  # create an empty migration file
-pnpm db:reset                      # rebuild the local database from migrations
-pnpm db:types                      # regenerate src/lib/supabase/database.types.ts
-pnpm db:test                       # run the Row Level Security tests in supabase/tests/
-```
+1. Branch from `main`. [ARCHITECTURE.md](docs/ARCHITECTURE.md#project-structure) says where code goes, and ESLint holds you to it.
+2. Write the test with the change. Unit tests sit next to the file, browser tests in `e2e/`, database tests in `supabase/tests/`.
+3. Run `pnpm check` (lint, types, format, unit tests, unused code). For the others:
 
-Every new table needs Row Level Security policies and pgTAP tests for them ([ADR 0003](docs/adr/0003-supabase-js-with-rls.md)). Commit the regenerated types with the migration; CI fails when they are out of date.
+   ```bash
+   pnpm exec playwright install chromium   # once
+   pnpm test:e2e                           # builds the app when needed
+   pnpm db:test
+   ```
 
-Hosted databases are never migrated by hand: GitHub Actions applies a PR's migrations to staging when the PR is ready for review, and to production when the maintainer releases, once they approve the run ([ADR 0030](docs/adr/0030-migrations-from-github-actions.md)).
+4. Open a pull request with a [Conventional Commits](https://www.conventionalcommits.org) title. [pull-requests.md](docs/agents/pull-requests.md) says what its description holds.
 
-### AI, background jobs and tracing
-
-- **AI keys:** deployments call models through Vercel AI Gateway. Locally, the text tasks call the Gemini API directly: create a `GOOGLE_GENERATIVE_AI_API_KEY` in [Google AI Studio](https://aistudio.google.com/apikey) and set the `AI_MODEL_*` overrides in `.env.local` that `.env.example` lists, which point them at `google/gemini-3.5-flash-lite` ([ADR 0016](docs/adr/0016-gemini-api-for-local-development.md)). Embeddings still need an `AI_GATEWAY_API_KEY` from the [Vercel dashboard](https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai%2Fapi-keys), which every team gets a monthly free credit for. Use your own test materials and never personal data. Unit tests and CI use mock models and need no key. Models are configured per task in `src/lib/ai/models.ts`.
-- **Mock AI:** `AI_PROVIDER=mock` answers every AI call with a deterministic reply, streamed slowly enough to be stopped, without any key or network access. The Playwright suite runs the production build in this mode; it is refused on Vercel.
-- **Background jobs:** `pnpm dev` runs workflows locally with no setup (the local world stores runs in `.next/workflow-data`). Inspect runs with `pnpm exec workflow web` or `pnpm exec workflow inspect runs`.
-- **Tracing (optional):** create a project in [Langfuse EU cloud](https://cloud.langfuse.com) and set `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` to trace every real AI call (not the mock provider's). Without keys, tracing is off.
-- **AI quality:** there are no eval datasets or judges in the app ([ADR 0012](docs/adr/0012-ai-observability-and-evals.md)). `pnpm smoke <name>` runs one feature path on a real model, and quality is otherwise checked by hand and through archived cases ([docs/agents/cases.md](docs/agents/cases.md)).
-
-### Agent CLI
-
-`pnpm -s agent` lets coding agents (and you) drive the running app from the terminal: start the stack, sign in as a test user, open pages as compact accessibility snapshots, click and type, read errors as Next.js sees them, follow emails and run SQL with Row Level Security applied. It works only against the local stack. `pnpm -s agent help` lists the commands; the `run-app` skill in `.claude/skills/` teaches agents the workflow.
-
-```bash
-pnpm -s agent up              # start Supabase and the dev server, create test users
-pnpm -s agent login student   # sign in the browser session as a test user
-pnpm -s agent open /courses   # URL, page snapshot and new errors
-pnpm -s agent check           # compile issues, runtime and server errors
-```
-
-## Scripts
-
-Every `pnpm` script, the `pnpm -s agent` commands and the Claude Code slash skills are listed in [docs/agents/commands.md](docs/agents/commands.md). A test keeps that list complete.
-
-## Where code goes
-
-The layers, the anatomy of a feature and the lint rules that enforce them are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#project-structure). Read that section before creating files or folders.
-
-## Workflow
-
-1. Pick or open an issue. Use the templates — they keep acceptance criteria explicit.
-2. Create a branch from `main`: `feat/12-user-profile`, `fix/34-login-redirect`, `chore/...`.
-3. Make your change with tests. Run `pnpm check` before pushing; a pre-commit hook lints and formats staged files.
-4. Open a pull request and link the issue (`Closes #12`). Vercel posts a preview URL.
-5. The PR title must follow [Conventional Commits](https://www.conventionalcommits.org) — PRs are squash-merged, so the title becomes the commit on `main`.
-6. Merging into `main` releases nothing. The maintainer releases what is on `main` with Actions → Release → Run workflow, which migrates production, deploys it and writes GitHub release notes from the merged PRs ([ADR 0030](docs/adr/0030-migrations-from-github-actions.md)).
-
-| Prefix      | Use for                             |
-| ----------- | ----------------------------------- |
-| `feat:`     | New user-facing functionality       |
-| `fix:`      | Bug fixes                           |
-| `perf:`     | Performance improvements            |
-| `refactor:` | Code change without behavior change |
-| `test:`     | Tests only                          |
-| `docs:`     | Documentation only                  |
-| `ci:`       | CI/CD configuration                 |
-| `chore:`    | Tooling, dependencies, housekeeping |
-
-Add `!` (e.g. `feat!:`) for breaking changes.
-
-## Required checks
-
-`main` is protected. A PR can be merged only when these pass:
-
-- CI ok (lint, typecheck, unit tests, knip, build, e2e tests and the database checks)
-- Analyze (javascript-typescript), CodeQL
-- Analyze (actions), CodeQL
-- Conventional Commits
-- Vercel
-
-## Testing
-
-- **Unit / component tests** live next to the code as `*.test.ts(x)` and run with Vitest.
-- **End-to-end tests** live in `e2e/` and run with Playwright against the production build, with mock AI (`AI_PROVIDER=mock`) and local Supabase:
-  ```bash
-  pnpm exec playwright install chromium   # once
-  pnpm db:start
-  pnpm test:e2e   # rebuilds first when the code is newer than the last build
-  ```
-  For a signed-in test, import `test` and `expect` from `e2e/fixtures.ts` and use the `student` fixture: it creates a fresh Student through the local auth admin API and starts the test signed in. These tests skip when `PLAYWRIGHT_BASE_URL` points at a deployment.
+A schema change is a new migration (`pnpm db:migration:new <name>`), with Row Level Security and tests for every new table, and regenerated types (`pnpm db:types`). GitHub Actions applies it to the hosted databases ([ADR 0030](docs/adr/0030-migrations-from-github-actions.md)).

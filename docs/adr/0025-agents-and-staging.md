@@ -1,14 +1,12 @@
-# Staging for agent review
+# Agents may read and change staging, never production
 
-**Context.** [ADR 0015](0015-agent-cli-for-running-app.md) kept staging and production out of agents' reach, so every check ran on the local stack, with seeded test users and no real rows. The maintainer now wants agents to review real rows in the staging project. Staging holds no production data. Production stays out of reach.
+**Context.** Agents check their work on the local stack, with seeded test users and no real rows. Some problems only show on real Courses, which live in the staging project that previews use.
 
-**Decision.** The local stack stays the default for every command, tests and the run-app flow. Agents reach the staging project only to read, through two commands:
+**Decision.** Two commands reach staging, with keys from `.env.local`:
 
-- **REST reads.** `pnpm -s agent staging "<table>?<params>"` sends GET requests to the staging REST API with `STAGING_SUPABASE_URL` and `STAGING_SUPABASE_SECRET_KEY` from `.env.local`. It takes a table name and PostgREST parameters only, so `rpc/` functions and single-row paths are refused. A query returns 20 rows unless it sets `limit`, at most 200.
-- **SQL reads.** `pnpm -s agent staging-sql "<query>"` runs one read-only statement as a Postgres role that can only read, with `STAGING_DATABASE_URL` from `.env.local`. The statement runs in a read-only transaction, and output is capped at 200 rows.
+- **`pnpm -s agent staging-sql "<query>"`** runs one read-only statement as a Postgres role that can only read, inside a read-only transaction, with at most 200 rows of output.
+- **`pnpm -s agent staging-write "<POST|PATCH|DELETE> <table>?<params>" '<json>'`** changes rows through the REST API. It takes table names only, and `PATCH` and `DELETE` need a filter, so one call cannot rewrite or empty a table.
 
-**Amendment, 2026-11-13 (#277).** A third read path: `pnpm gold pull <slug>` reads one Course of the staging project (its rows and its Materials files in Storage) with `STAGING_SUPABASE_URL` and `STAGING_SUPABASE_SECRET_KEY`, and writes it to `evals/gold/<slug>/`, so the committed snapshot is a fixture that the tutoring scenarios seed locally. It sends GET requests only, and the key is used only by this command and `agent staging`.
+Schema changes reach staging only through migrations ([ADR 0030](0030-migrations-from-github-actions.md)). Agents have no key for production.
 
-Agents never write to staging (superseded by [ADR 0029](0029-agent-writes-to-staging.md): row writes through `staging-write`). Migrations reach staging the same way they always have: applied by hand (superseded by [ADR 0030](0030-migrations-from-github-actions.md): GitHub Actions applies them).
-
-**Consequences.** Agents can check behaviour against real rows, which the seeded local data cannot show. The secret key bypasses Row Level Security, so the REST reads rely on the CLI's GET-only rule. SQL is guarded by the database itself: the role has `select` grants only, and the read-only transaction and single-statement check are second layers. The role should also be able to see every row (it needs `bypassrls`, or policies that allow it), or reviews will show less than the database holds. Rows an agent reads enter the model context and the transcript, so the staging project should hold only data the maintainer accepts there. This supersedes the staging clause of ADR 0015; its rule for production stands.
+**Consequences.** `staging-write` bypasses Row Level Security and has no undo, so agents change only what the task needs and name it. Rows an agent reads enter its context and transcript, so staging holds only data the maintainer accepts there, and real course text from it must not reach this public repository ([ADR 0034](0034-leak-guards-for-real-materials.md)).

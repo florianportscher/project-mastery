@@ -6,9 +6,9 @@ What is easy to get wrong because it is recent, measured or against intuition. I
 
 **What this repo has decided** goes before anything below:
 
-- No evals, judges or scripted sessions ([live-ai.md](live-ai.md)). The measuring advice is for reading runs and for comparisons the maintainer asks for.
+- No evals, judges or scripted sessions in this repo ([ADR 0012](../adr/0012-ai-observability-and-evals.md)). The measuring advice is for reading runs and for comparisons the maintainer asks for.
 - When a model in the app misbehaves, fix the prompt, the tool description or the tool's message first. Code owns rights, limits, arithmetic and storage; it does not cap calls or compare wording to correct the model ([#263](https://github.com/florianportscher/project-mastery/pull/263)).
-- The guide's proposals for the tutoring are undecided. The lab decides ([#669](https://github.com/florianportscher/project-mastery/issues/669)).
+- What the tutoring lab found on our own material beats a number from elsewhere ([rebuild.md](../rebuild.md#what-it-has-shown)).
 
 ## Checks
 
@@ -100,6 +100,8 @@ What is easy to get wrong because it is recent, measured or against intuition. I
 - **Test a judge on cases with known verdicts**, at least half of them bad in realistic ways. One that accepts 95% may accept everything.
 
 ## Keeping a harness small
+
+This repo's own harness is `AGENTS.md`, the skills `build`, `run-app` and `grilling`, one `reviewer` agent, three hooks, and the lint rules. When an agent goes wrong, fix it in this order: make the mistake impossible (type, lint rule, test, hook), make the error message name the next step, and only then write a sentence. Remove a part when nobody would miss it.
 
 - **Scaffolding or foundation?** Scaffolding makes up for a model's weakness (instructions on how to think, format repair, roles) and expires. Foundation stays with any model: the raw record, exact calculation, independent checks, rights and budgets. Put the hours there.
 - **When the model changes, remove one part at a time** and compare. Anthropic's attempt to remove many at once failed.

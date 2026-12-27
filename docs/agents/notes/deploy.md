@@ -1,6 +1,6 @@
 # Deploy facts
 
-Verified in #309, #329 and #333 and their sessions. See also [ADR 0030](../../adr/0030-migrations-from-github-actions.md).
+See also [ADR 0030](../../adr/0030-migrations-from-github-actions.md).
 
 - **Release:** the maintainer starts it with Actions → Release → Run workflow, on `main` only; no push starts it. Its last job tags the commit `v<year>.<month>.<day>.<run number>` and writes the GitHub release notes from the merged PRs, so there is no changelog file and no version bump.
 - **Re-runs:** after a failed release run use "Re-run failed jobs": it keeps the commit and the jobs that succeeded. Starting a new run releases whatever is on `main` by then. A run older than the latest release refuses to deploy.
