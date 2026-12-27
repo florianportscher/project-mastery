@@ -11,7 +11,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   type DragEvent,
-  type ReactNode,
   useEffect,
   useMemo,
   useRef,
@@ -20,7 +19,6 @@ import {
 } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { PageFrame } from "@/components/page-frame";
-import { PageHeader } from "@/components/page-header";
 import { RowActionsMenu } from "@/components/row-actions-menu";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -58,11 +56,9 @@ type MaterialsProps = {
   /** The signed-in Student, whose Storage folder uploads go to. */
   ownerId: string;
   courseId: string;
-  /** Whether the Student is a developer, who gets the link to chunks. */
+  /** Whether to link to the text each Material was read into. */
   developer: boolean;
   materials: MaterialListItem[];
-  /** Shown under the header, such as the state of the map build. */
-  status?: ReactNode;
 };
 
 /**
@@ -75,7 +71,6 @@ export function Materials({
   courseId,
   developer,
   materials,
-  status,
 }: MaterialsProps) {
   const listedIds = useMemo(
     () => new Set(materials.map((material) => material.id)),
@@ -115,35 +110,31 @@ export function Materials({
       }}
       onDrop={handleDrop}
     >
-      <PageFrame variant="wide">
-        <PageHeader
-          level={2}
-          title="Materials"
-          description="Slides, scripts, exercise sheets and old exams the AI teaches you from."
-          actions={
-            <>
-              <Button onClick={() => input.current?.click()}>
-                <UploadIcon data-icon="inline-start" />
-                Upload files
-              </Button>
-              <input
-                ref={input}
-                type="file"
-                multiple
-                accept={MATERIAL_MEDIA_TYPES.join(",")}
-                // Opened by the buttons on this page.
-                hidden
-                onChange={(event) => {
-                  if (event.target.files) add(event.target.files);
-                  event.target.value = "";
-                }}
-              />
-            </>
-          }
-        />
-
-        {status}
-
+      <PageFrame
+        variant="wide"
+        title="Materials"
+        description="Slides, scripts, exercise sheets and old exams the AI teaches you from."
+        actions={
+          <>
+            <Button onClick={() => input.current?.click()}>
+              <UploadIcon data-icon="inline-start" />
+              Upload files
+            </Button>
+            <input
+              ref={input}
+              type="file"
+              multiple
+              accept={MATERIAL_MEDIA_TYPES.join(",")}
+              // Opened by the buttons on this page.
+              hidden
+              onChange={(event) => {
+                if (event.target.files) add(event.target.files);
+                event.target.value = "";
+              }}
+            />
+          </>
+        }
+      >
         {uploads.length > 0 && (
           <ul aria-label="Uploads" className="flex flex-col gap-2">
             {uploads.map((upload) => (

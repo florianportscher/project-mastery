@@ -28,7 +28,8 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db }));
 const startWorkflow = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 vi.mock("workflow/api", () => ({ start: startWorkflow }));
 
-const { parseMaterial } = await import("@/features/ingestion/server");
+const { parseMaterial } =
+  await import("@/features/ingestion/workflows/parse-material");
 const { startMaterialParse } = await import("./actions");
 
 beforeEach(() => {

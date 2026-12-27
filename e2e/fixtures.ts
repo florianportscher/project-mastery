@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import path from "node:path";
-import { test as base, type BrowserContext, type Page } from "@playwright/test";
+import { test as base, type BrowserContext } from "@playwright/test";
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 
@@ -11,7 +10,7 @@ import { createClient } from "@supabase/supabase-js";
  * playwright.config.ts). Import `test` and `expect` from here instead of
  * `@playwright/test`.
  *
- *   test("…", async ({ page, course }) => { await page.goto(course.briefPath); });
+ *   test("…", async ({ page, course }) => { await page.goto(course.path); });
  *
  * Using `student` creates a fresh Student through the local auth admin API,
  * signs the browser in as them and deletes them after the test. Using
@@ -27,9 +26,6 @@ export type Student = {
   /** For tests that sign in through the form. */
   password: string;
 };
-
-/** Whether the tests run against a deployment instead of the local stack. */
-export const isDeployment = Boolean(process.env.PLAYWRIGHT_BASE_URL);
 
 const PASSWORD = "e2e-password-123";
 
@@ -78,7 +74,7 @@ async function createStudent(): Promise<Student> {
 }
 
 /** The Storage bucket of Materials. */
-export const MATERIALS_BUCKET = "course-files";
+const MATERIALS_BUCKET = "course-files";
 
 /**
  * The paths of a Student's files in a Course's folder, as uploaded for
@@ -164,7 +160,7 @@ async function signIn(
 }
 
 /** A stored Course. */
-export type SeededCourse = { id: string; name: string; briefPath: string };
+export type SeededCourse = { id: string; name: string; path: string };
 
 /** Stores a Course for a Student. */
 export async function seedCourse(
@@ -177,24 +173,7 @@ export async function seedCourse(
     .select("id")
     .single();
   if (error) throw new Error(`Seeding a Course failed: ${error.message}`);
-  return { id: data.id, name, briefPath: `/courses/${data.id}/brief` };
-}
-
-/**
- * Records AI spend for a Student today, as one usage record of `costUsd`
- * dollars, to bring them near or to the Daily limit (AI_DAILY_LIMIT_USD in
- * playwright.config.ts). The records go with the Student.
- */
-export async function seedAiSpend(student: Student, costUsd: number) {
-  const { error } = await adminClient().from("ai_usage").insert({
-    owner: student.id,
-    task: "brief",
-    model_id: "google/gemini-3.5-flash-lite",
-    input_tokens: 0,
-    output_tokens: 0,
-    cost_usd: costUsd,
-  });
-  if (error) throw new Error(`Seeding AI spend failed: ${error.message}`);
+  return { id: data.id, name, path: `/courses/${data.id}/materials` };
 }
 
 /**
@@ -229,76 +208,6 @@ export async function seedMaterial(
   return { id };
 }
 
-/**
- * Stores a one-KC Knowledge map with its Topic in the Course; returns the
- * KC's name and the Topic's id.
- */
-export async function seedKc(
-  owner: string,
-  courseId: string,
-): Promise<{ name: string; topicId: string; materialId: string }> {
-  const admin = adminClient();
-  const owned = { owner, course_id: courseId };
-  const name = "Thrust equation";
-  const kc = await admin
-    .from("kcs")
-    .insert({
-      ...owned,
-      name,
-      description: "Thrust is mass flow times the change in velocity.",
-      origin: "content",
-      position: 0,
-    })
-    .select("id")
-    .single();
-  if (kc.error) throw new Error(kc.error.message);
-  const topic = await admin
-    .from("topics")
-    .insert({
-      ...owned,
-      name: "Thrust basics",
-      central_question: "What makes a rocket accelerate?",
-      position: 0,
-    })
-    .select("id")
-    .single();
-  if (topic.error) throw new Error(topic.error.message);
-  const link = await admin
-    .from("topic_kcs")
-    .insert({ topic_id: topic.data.id, kc_id: kc.data.id, owner, position: 0 });
-  if (link.error) throw new Error(link.error.message);
-  // A chunk of the Materials teaches it, as every live KC's does.
-  const material = await seedMaterial(owner, courseId, {
-    name: "Lecture notes",
-    file: path.join(__dirname, "files", "lecture-notes.pdf"),
-    mediaType: "application/pdf",
-  });
-  const parsed = await admin
-    .from("materials")
-    .update({ parse_status: "parsed" })
-    .eq("id", material.id);
-  if (parsed.error) throw new Error(parsed.error.message);
-  const chunk = await admin
-    .from("chunks")
-    .insert({
-      ...owned,
-      material_id: material.id,
-      position: 0,
-      page_from: 1,
-      page_to: 1,
-      label: "content",
-      markdown: "Thrust is mass flow times the change in velocity.",
-    })
-    .select("id")
-    .single();
-  if (chunk.error) throw new Error(chunk.error.message);
-  const source = await admin
-    .from("kc_sources")
-    .insert({ ...owned, kc_id: kc.data.id, chunk_id: chunk.data.id });
-  if (source.error) throw new Error(source.error.message);
-  return { name, topicId: topic.data.id, materialId: material.id };
-}
-
 export const test = base.extend<{
   student: Student;
   /** A Course of the Student's, named "Calculus". */
@@ -309,7 +218,7 @@ export const test = base.extend<{
   },
   student: async ({ context, baseURL }, provide, testInfo) => {
     testInfo.skip(
-      isDeployment,
+      Boolean(process.env.PLAYWRIGHT_BASE_URL),
       "Signed-in tests run only against the local stack.",
     );
     const student = await createStudent();
@@ -318,26 +227,5 @@ export const test = base.extend<{
     await deleteStudent(student);
   },
 });
-
-/**
- * Opens the sidebar inside a Course. On a phone it is a slide-over that opens
- * from the menu button first.
- */
-export async function openSidebar(page: Page) {
-  const toggle = page.getByRole("button", { name: "Toggle Sidebar" });
-  if (test.info().project.name === "mobile") await toggle.click();
-}
-
-/**
- * The Brief page's data panel: beside the conversation on a wide screen, in
- * a Sheet that the "Brief data" button opens on a phone.
- */
-export async function openBriefData(page: Page) {
-  if (test.info().project.name === "mobile") {
-    await page.getByRole("button", { name: "Brief data" }).click();
-    return page.getByRole("dialog", { name: "Brief data" });
-  }
-  return page.getByRole("complementary", { name: "Brief data" });
-}
 
 export { expect } from "@playwright/test";

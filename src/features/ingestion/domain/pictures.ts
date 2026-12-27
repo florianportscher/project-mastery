@@ -5,7 +5,7 @@
  */
 
 /** Whole numbers from 0 to 1000 of the page's width and height, 0,0 top-left. */
-export type PictureBox = {
+type PictureBox = {
   left: number;
   top: number;
   right: number;
@@ -18,7 +18,7 @@ export type PagePicture = { description: string; box: PictureBox };
 const PAGE_SIZE = 1000;
 
 /** A box that has an area and lies on the page. */
-export function isValidBox({ left, top, right, bottom }: PictureBox): boolean {
+function isValidBox({ left, top, right, bottom }: PictureBox): boolean {
   const onPage = [left, top, right, bottom].every(
     (value) => Number.isInteger(value) && value >= 0 && value <= PAGE_SIZE,
   );

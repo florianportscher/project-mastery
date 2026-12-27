@@ -125,7 +125,6 @@ describe("parsing a PDF Material", () => {
         input_tokens: 1000,
         output_tokens: 200,
       }),
-      expect.objectContaining({ owner: STUDENT, task: "embed" }),
     ]);
     expect(db.files.paths(BUCKET)).toEqual([STORAGE_PATH]);
   });

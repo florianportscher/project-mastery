@@ -91,15 +91,3 @@ export const renameMaterialSchema = materialIdSchema.extend({
 export const moveMaterialSchema = materialIdSchema.extend({
   direction: z.enum(["up", "down"]),
 });
-
-export const openSourceSchema = z.object({
-  courseId: z.uuid(),
-  materialId: z.uuid(),
-  pageFrom: z.number().int().min(1),
-  pageTo: z.number().int().min(1),
-});
-
-/** What the source pane shows for a source that is missing or not the Course's. */
-export const sourceNotFoundMessage = "This source could not be found.";
-
-export const pageNotFoundMessage = "The cited page wasn't found.";

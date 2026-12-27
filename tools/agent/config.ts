@@ -81,8 +81,6 @@ export type State = {
   seenErrors?: string[];
   /** The `--mock-fault` the dev server started with. */
   mockFault?: string;
-  /** How `agent up` started the app: `next dev`, or a standalone build (`--standalone`). */
-  mode?: "dev" | "standalone";
 };
 
 const STATE_FILE = path.join(CACHE_DIR, "state.json");

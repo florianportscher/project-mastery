@@ -2,10 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import { vi } from "vitest";
-import {
-  mockEmbeddingModel,
-  useMockModels as useModels,
-} from "@/lib/ai/testing";
+import { useMockModels as useModels } from "@/lib/ai/testing";
 import { MATERIALS_BUCKET } from "@/lib/supabase/buckets";
 import { fakeSupabase, type FakeRow } from "@/lib/supabase/testing";
 
@@ -28,12 +25,10 @@ export const STORAGE_PATH = `${STUDENT}/${COURSE}/${MATERIAL}`;
 export const BUCKET = MATERIALS_BUCKET;
 
 /**
- * `useMockModels` for a parse test: the `embed` task answers too, unless the
- * test gives its own, because every parse ends by embedding its chunks. One
- * batch call runs at a time, so canned batch results answer batches in order.
+ * `useMockModels` for a parse test. One batch call runs at a time, so canned batch results answer batches in order.
  */
 export function useMockModels(models: Parameters<typeof useModels>[0]) {
-  useModels({ embed: mockEmbeddingModel(), ...models });
+  useModels(models);
   vi.stubEnv("AI_CONCURRENCY", "1");
 }
 
@@ -68,19 +63,7 @@ export function createParseDb({
       ai_usage: () => ({ created_at: new Date().toISOString() }),
     },
     functions: {
-      // supabase/migrations/…_create_set_chunk_embeddings.sql.
-      set_chunk_embeddings: (args, tables) => {
-        for (const { id, embedding } of args.p_embeddings as Array<{
-          id: string;
-          embedding: string;
-        }>) {
-          const chunk = tables.chunks.find((row) => row.id === id);
-          if (chunk) chunk.embedding = embedding;
-        }
-        return null;
-      },
-      // supabase/migrations/…_create_replace_material_chunks.sql, one
-      // transaction there; tested with pgTAP.
+      // One transaction in the database; tested with pgTAP.
       replace_material_chunks: (args, tables) => {
         const material = tables.materials.find(
           (row) => row.id === args.p_material_id,

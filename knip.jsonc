@@ -1,16 +1,12 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
-  // Generated code and e2e specs are left out, and so are their imports: a
-  // dependency only they use is reported as unused. Test files are entries
-  // through knip's Vitest plugin.
+  // Test files and e2e specs are entries through knip's plugins. The shadcn
+  // and AI Elements components are checked too: an unused one goes, and the
+  // CLI adds it again in seconds when it is needed.
   "entry": ["tools/*/cli.ts"],
-  "ignore": [
-    "src/components/ui/**",
-    "src/components/ai-elements/**",
-    "src/lib/supabase/database.types.ts",
-    "**/*-testing.ts",
-    "e2e/**",
-  ],
+  "ignore": ["src/lib/supabase/database.types.ts", "**/*-testing.ts"],
+  // Generated component families stay whole.
+  "ignoreIssues": { "src/components/ui/**": ["exports", "types"] },
   "ignoreDependencies": [
     // Run as a binary by tools/agent (ADR 0015).
     "agent-browser",

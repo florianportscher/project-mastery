@@ -6,17 +6,8 @@
 
 export const CALL_TIMEOUT_MS = 170_000;
 
-/**
- * The time limit of a Knowledge map build's calls: nearly the whole step,
- * since a slow model needs it for a unit. A step starts them only in its
- * first seconds, all at once, and leaves the rest to the next step.
- */
-export const BUILD_CALL_TIMEOUT_MS = 260_000;
-
 /** How long a step may run, with a margin under Vercel's 300 seconds. */
 const STEP_LIMIT_MS = 290_000;
-
-const MIN_RETRY_MS = 60_000;
 
 /**
  * Whether a step that started at `stepStartedAt` (from `Date.now()`) may
@@ -29,20 +20,6 @@ export function callFits(
   now = Date.now(),
 ): boolean {
   return now - stepStartedAt + timeoutMs < STEP_LIMIT_MS;
-}
-
-/**
- * The time limit of a retry a step makes with what is left of it: the
- * time to STEP_LIMIT_MS, at most `timeoutMs`; null when less than
- * MIN_RETRY_MS is left.
- */
-export function retryTimeoutMs(
-  stepStartedAt: number,
-  timeoutMs = BUILD_CALL_TIMEOUT_MS,
-  now = Date.now(),
-): number | null {
-  const left = Math.min(timeoutMs, STEP_LIMIT_MS - (now - stepStartedAt));
-  return left >= MIN_RETRY_MS ? left : null;
 }
 
 export class CallTimeoutError extends Error {

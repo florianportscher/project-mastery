@@ -2,7 +2,6 @@
 // Server-only exports live in `server.ts`. It never imports the courses
 // feature, which starts parses and links to the chunk view.
 export { ChunkList } from "./components/chunk-list";
-export type { CourseLanguage } from "./domain/language";
 export {
   canStartParse,
   isParseRunning,

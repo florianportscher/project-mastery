@@ -1,6 +1,5 @@
 // @vitest-environment node
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { isAdminClient } from "./types";
 import { fetchWithoutNul } from "./without-nul";
 
 vi.mock("server-only", () => ({}));
@@ -14,12 +13,12 @@ afterEach(() => {
 });
 
 describe("createAdminClient", () => {
-  test("uses the secret key, keeps no session and is marked as admin", () => {
+  test("uses the secret key, and keeps no session", () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_x");
     vi.stubEnv("SUPABASE_SECRET_KEY", "sb_secret_x");
 
-    const client = createAdminClient();
+    createAdminClient();
 
     expect(createClient).toHaveBeenCalledWith(
       "http://127.0.0.1:54321",
@@ -33,7 +32,6 @@ describe("createAdminClient", () => {
         global: { fetch: fetchWithoutNul },
       },
     );
-    expect(isAdminClient(client)).toBe(true);
   });
 
   test("refuses a publishable key as the secret key", () => {

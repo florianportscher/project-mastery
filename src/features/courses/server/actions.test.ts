@@ -39,14 +39,12 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db }));
 // Workflows started by the actions, as Vercel Workflow's start() receives them.
 const startWorkflow = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 vi.mock("workflow/api", () => ({ start: startWorkflow }));
-const { parseMaterial } = await import("@/features/ingestion/server");
 
 const {
   createCourse,
   deleteCourse,
   deleteMaterial,
   openMaterial,
-  openSource,
   registerMaterial,
   renameCourse,
   renameMaterial,
@@ -256,9 +254,10 @@ describe("registerMaterial", () => {
     const { input } = uploadFile(courseId);
     await registerMaterial(input);
 
-    expect(startWorkflow).toHaveBeenCalledExactlyOnceWith(parseMaterial, [
-      input.materialId,
-    ]);
+    expect(startWorkflow).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Function),
+      [input.materialId],
+    );
   });
 
   test.each([
@@ -561,57 +560,5 @@ describe("openMaterial", () => {
     const result = await openMaterial({ materialId: material.id });
 
     expect(result).toEqual(materialNotFound);
-  });
-});
-
-describe("openSource", () => {
-  const request = (
-    courseId: string,
-    materialId: string,
-    pageFrom: number,
-    pageTo: number,
-  ) => ({ courseId, materialId, pageFrom, pageTo });
-
-  test("opens a Material of the Student at the pages", async () => {
-    const courseId = seedCourse(STUDENT, "Analysis");
-    const material = seedMaterial(STUDENT, courseId);
-    db.tables.materials[0]!.pages_total = 10;
-
-    const result = await openSource(request(courseId, material.id, 3, 5));
-
-    expect(result).toEqual({
-      ok: true,
-      data: {
-        materialId: material.id,
-        materialName: "Lecture 1",
-        pageFrom: 3,
-        pageTo: 5,
-      },
-    });
-  });
-
-  test("falls back to page 1 for pages the Material lacks", async () => {
-    const courseId = seedCourse(STUDENT, "Analysis");
-    const material = seedMaterial(STUDENT, courseId);
-    db.tables.materials[0]!.pages_total = 10;
-
-    const result = await openSource(request(courseId, material.id, 99, 99));
-
-    expect(result).toMatchObject({
-      ok: true,
-      data: { pageFrom: 1, pageTo: 1, pageNotFound: true },
-    });
-  });
-
-  test("does not find another Student's Material", async () => {
-    const courseId = seedCourse(CLASSMATE, "Analysis");
-    const material = seedMaterial(CLASSMATE, courseId);
-
-    const result = await openSource(request(courseId, material.id, 1, 1));
-
-    expect(result).toEqual({
-      ok: false,
-      message: "This source could not be found.",
-    });
   });
 });

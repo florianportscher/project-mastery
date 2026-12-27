@@ -25,7 +25,6 @@ export default defineConfig({
           include: [
             "src/**/*.test.ts",
             "tools/**/*.test.ts",
-            "evals/**/*.test.ts",
             "eslint/**/*.test.mjs",
           ],
         },

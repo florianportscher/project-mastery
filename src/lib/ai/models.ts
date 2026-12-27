@@ -1,9 +1,7 @@
 import "server-only";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { gateway } from "ai";
 import { getAiEnv, type AiEnv } from "./env";
 import { routeToMockModels } from "./mock-provider";
-import { AUDIO_PRICES, MODEL_PRICES } from "./prices";
+import { MODEL_PRICES } from "./prices";
 
 export type TaskConfig = {
   /** Gateway model id (`provider/model`), resolved through AI Gateway. */
@@ -13,101 +11,25 @@ export type TaskConfig = {
 };
 
 /**
- * The single per-task model configuration (ADR 0005). Feature
- * code asks for a task through `aiTask`, never for a model id.
- *
- * Every text task runs Muse Ember (ADR 0006), which the Gateway's free
- * credit serves (docs/agents/notes/muse-ember.md). The real model per task is
- * chosen by testing on real course materials (open question in
- * docs/ARCHITECTURE.md). Local development can point a text task
- * at `google/gemini-3.5-flash-lite` through its override (ADR 0016).
+ * The single per-task model configuration (ADR 0005). Feature code asks for
+ * a task through `aiTask`, never for a model id. A new kind of AI work is a
+ * new task here, so its model, spend and mock are its own.
  */
 export const AI_TASKS = {
-  /** The AI's replies in a Course's Brief, where it asks about the exam. */
-  brief: {
-    model: "meta/muse-ember",
-    override: "AI_MODEL_BRIEF",
-  },
-  /** Vision: a rendered page image to markdown with LaTeX (ADR 0007). */
+  /** Vision: page images of a Material to labeled markdown units. */
   ingest: {
     model: "meta/muse-ember",
     override: "AI_MODEL_INGEST",
-  },
-  /** Builds a Course's Knowledge map from its chunks. */
-  map: {
-    model: "meta/muse-ember",
-    override: "AI_MODEL_MAP",
-  },
-  /** The Exercises of a Knowledge map build and the KCs they test. */
-  exercise: {
-    model: "meta/muse-ember",
-    override: "AI_MODEL_EXERCISE",
-  },
-  /** Proposes a Knowledge map build's Topic tree, with structured output. */
-  topic: {
-    model: "meta/muse-ember",
-    override: "AI_MODEL_TOPIC",
-  },
-  /**
-   * Every call of tutoring: chapters, their check and fix, questions, tasks
-   * and feedback. Its calls tell themselves apart by their trace name.
-   */
-  tutoring: {
-    model: "meta/muse-ember",
-    override: "AI_MODEL_TUTORING",
-  },
-  /**
-   * Chunk embeddings for pgvector. Changing the model or its dimensions means
-   * re-embedding and a new `chunks.embedding` column size.
-   */
-  embed: {
-    model: "cohere/embed-v5.0-fast",
-    override: "AI_MODEL_EMBED",
-  },
-  /**
-   * A Student's Dictation to text, billed per audio hour (AUDIO_PRICES).
-   * Through AI Gateway in local development too
-   * (docs/agents/notes/gpt-transcribe.md).
-   */
-  transcribe: {
-    model: "openai/gpt-transcribe",
-    override: "AI_MODEL_TRANSCRIBE",
   },
 } as const satisfies Record<string, TaskConfig>;
 
 export type AiTask = keyof typeof AI_TASKS;
 
 /**
- * Provider options of an `embed` call whose values are documents to be
- * searched, such as chunks: Cohere's input type, which the Gateway takes
- * (docs/agents/notes/cohere-embeddings.md).
- */
-export const EMBED_AS_DOCUMENTS = {
-  cohere: { inputType: "search_document" },
-} as const;
-
-/**
  * Retries per call for retryable errors such as `429` from rate limits. The
  * AI SDK backs off exponentially and honors `retry-after`.
  */
-export const AI_MAX_RETRIES = 3;
-
-/**
- * Models that take only `toolChoice: "auto"`. Verified live on 2026-11-12:
- * `meta/muse-ember` answers `"none"` with a 400, and with no tools offered
- * (`activeTools: []`) it still calls one, so a step can't be made text-only.
- */
-const AUTO_TOOL_CHOICE_ONLY: ReadonlySet<string> = new Set(["meta/muse-ember"]);
-
-/**
- * The settings of a step that should write text rather than call tools:
- * `toolChoice: "none"`, or nothing for a model that refuses it.
- */
-export function textOnlyStep(model: string) {
-  return AUTO_TOOL_CHOICE_ONLY.has(model)
-    ? undefined
-    : { toolChoice: "none" as const };
-}
+const AI_MAX_RETRIES = 3;
 
 /**
  * The env override of a task's default model. Configured models are checked
@@ -116,13 +38,9 @@ export function textOnlyStep(model: string) {
 function overrideFor(task: AiTask): string | undefined {
   const config = AI_TASKS[task];
   const override = getAiEnv()[config.override];
-  const [prices, table] =
-    task === "transcribe"
-      ? [AUDIO_PRICES, "AUDIO_PRICES"]
-      : [MODEL_PRICES, "MODEL_PRICES"];
-  if (override !== undefined && !(override in prices)) {
+  if (override !== undefined && !(override in MODEL_PRICES)) {
     throw new Error(
-      `${config.override}="${override}" has no price. Add it to ${table} in src/lib/ai/prices.ts.`,
+      `${config.override}="${override}" has no price. Add it to MODEL_PRICES in src/lib/ai/prices.ts.`,
     );
   }
   return override;
@@ -132,64 +50,16 @@ export function modelIdFor(task: AiTask): string {
   return overrideFor(task) ?? AI_TASKS[task].model;
 }
 
-/** Model ids the Gemini API serves directly, when a Google key is set. */
-const GOOGLE_PREFIX = "google/";
-
-/**
- * Local development (ADR 0016): sends `google/` model ids straight to the
- * Gemini API with the Google key, and every other id through AI Gateway,
- * which serves no Google model on its free credit. Muse and the embeddings
- * stay on the gateway.
- */
-function geminiRouter(apiKey: string) {
-  const google = createGoogleGenerativeAI({ apiKey });
-  const geminiId = (id: string) => id.slice(GOOGLE_PREFIX.length);
-  return {
-    specificationVersion: "v4" as const,
-    languageModel: (id: string) =>
-      id.startsWith(GOOGLE_PREFIX)
-        ? google.languageModel(geminiId(id))
-        : gateway.languageModel(id),
-    embeddingModel: (id: string) =>
-      id.startsWith(GOOGLE_PREFIX)
-        ? google.embeddingModel(geminiId(id))
-        : gateway.embeddingModel(id),
-    imageModel: (id: string) => gateway.imageModel(id),
-    transcriptionModel: (id: string) => gateway.transcriptionModel(id),
-  };
-}
-
-/** Routes model ids for this environment. Mock mode answers every id. */
-function routeModels(env: AiEnv) {
-  if (env.AI_PROVIDER === "mock") routeToMockModels();
-  else if (env.GOOGLE_GENERATIVE_AI_API_KEY) {
-    globalThis.AI_SDK_DEFAULT_PROVIDER ??= geminiRouter(
-      env.GOOGLE_GENERATIVE_AI_API_KEY,
-    );
-  }
-}
-
 /**
  * Call settings for one AI task: model, retries, Gateway tags and
  * telemetry. Spread it into every AI SDK call so each call is configured and
  * traced the same way:
  *
- *   streamText({ ...aiTask("brief"), instructions, messages })
- *   embed({ ...aiTask("embed"), value })
+ *   streamText({ ...aiTask("ingest"), instructions, messages })
  */
 export function aiTask(task: AiTask) {
   const model = modelIdFor(task);
-  const env = getAiEnv();
-  if (
-    env.AI_PROVIDER !== "mock" &&
-    model.startsWith(GOOGLE_PREFIX) &&
-    !env.GOOGLE_GENERATIVE_AI_API_KEY
-  ) {
-    throw new Error(
-      `"${model}" needs GOOGLE_GENERATIVE_AI_API_KEY (local development, ADR 0016)`,
-    );
-  }
-  routeModels(env);
+  if (getAiEnv().AI_PROVIDER === "mock") routeToMockModels();
   return {
     model,
     maxRetries: AI_MAX_RETRIES,

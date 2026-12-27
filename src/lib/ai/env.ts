@@ -22,24 +22,12 @@ const schema = z
     // on Vercel (VERCEL=1) authenticate through OIDC automatically, and
     // `vercel env pull` provides VERCEL_OIDC_TOKEN locally (valid for 12h).
     AI_GATEWAY_API_KEY: optional(z.string()),
-    // Local development only (ADR 0016): `google/...` model ids call the Gemini
-    // API directly with this key. The free tier may use prompts to improve
-    // Google's products, so deployments never use it (see the refine below).
-    GOOGLE_GENERATIVE_AI_API_KEY: optional(z.string()),
     VERCEL_OIDC_TOKEN: optional(z.string()),
     VERCEL: z.string().optional(),
     // Optional per-task model overrides, see src/lib/ai/models.ts.
-    AI_MODEL_BRIEF: modelId,
     AI_MODEL_INGEST: modelId,
-    AI_MODEL_MAP: modelId,
-    AI_MODEL_EXERCISE: modelId,
-    AI_MODEL_TOPIC: modelId,
-    AI_MODEL_TUTORING: modelId,
-    AI_MODEL_EMBED: modelId,
-    AI_MODEL_TRANSCRIBE: modelId,
     // Requests per minute the key allows (5 on the free credit): the parse
-    // and build workflows start their calls 60 / AI_RPM seconds apart.
-    // Unset, they are not paced.
+    // starts its calls 60 / AI_RPM seconds apart. Unset, they are not paced.
     AI_RPM: optional(z.coerce.number().positive().max(10_000)),
     // How many page calls one parse step makes at a time: 1 on the free
     // credit, which allows 5 requests per minute.
@@ -61,11 +49,6 @@ const schema = z
   .refine((env) => env.AI_PROVIDER !== "mock" || env.VERCEL !== "1", {
     path: ["AI_PROVIDER"],
     message: "'mock' is for end-to-end tests only, use 'gateway' on Vercel",
-  })
-  .refine((env) => env.VERCEL !== "1" || !env.GOOGLE_GENERATIVE_AI_API_KEY, {
-    path: ["GOOGLE_GENERATIVE_AI_API_KEY"],
-    message:
-      "the Gemini API key is for local development only, deployments use AI Gateway",
   });
 
 export type AiEnv = z.infer<typeof schema>;
