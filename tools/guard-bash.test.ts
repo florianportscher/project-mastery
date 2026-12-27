@@ -18,6 +18,9 @@ describe("guard-bash.sh", () => {
     "git -C x clean -fd",
     "git checkout .",
     "git restore .",
+    "git checkout HEAD -- .",
+    "git checkout -f main",
+    "git restore --staged --worktree .",
     "pnpm test:run && git reset --hard",
   ])("refuses %s", (command) => {
     expect(status(command)).toBe(2);
@@ -26,6 +29,7 @@ describe("guard-bash.sh", () => {
   it.each([
     "ALLOW_DISCARD=1 git reset --hard HEAD~1",
     "git restore src/a.ts",
+    "git checkout -b feat/a",
     'grep -rn "git reset --hard" docs',
     "python3 scripts/patch.py",
     "sed -i s/a/b/ /home/someone/file",

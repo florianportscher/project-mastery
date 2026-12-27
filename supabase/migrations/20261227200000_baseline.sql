@@ -1,7 +1,8 @@
--- The whole schema in one file: it replaces the 108 migrations of the first
+-- The whole schema in one file: it replaces the 112 migrations of the first
 -- version (git tag before-rebuild-2026-12-27). It first clears what an older
 -- database still holds, with its data, so it runs on a fresh database and on
--- an existing one alike. Accounts (auth.users) stay.
+-- an existing one alike. Accounts (auth.users) stay, and so do the files in
+-- Storage, which SQL cannot delete: empty the bucket by hand.
 
 -- 1. Clear the old schema -------------------------------------------------
 
@@ -29,6 +30,17 @@ $$;
 drop schema if exists private cascade;
 drop collation if exists public.natural;
 drop extension if exists vector;
+
+-- The platform lets anon and authenticated use every new table and function.
+-- Take that away, so a new one is closed until a migration grants it.
+alter default privileges in schema public
+  revoke all on tables from anon, authenticated;
+alter default privileges in schema public
+  revoke all on sequences from anon, authenticated;
+alter default privileges in schema public
+  revoke execute on functions from anon, authenticated;
+-- PUBLIC's right to execute is a global default, not one of the schema.
+alter default privileges revoke execute on functions from public;
 
 -- 2. Accounts -------------------------------------------------------------
 

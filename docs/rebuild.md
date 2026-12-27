@@ -2,19 +2,20 @@
 
 The first knowledge map and tutoring were removed on 27 December 2026. A new version follows from the prototype in the maintainer's `~/tutoring-lab-2` (its `PROPOSAL.md`, `PLAN.md`, `FINDINGS.md` and code). This page says what is here to build on and what is already known. Delete it when the rebuild is done.
 
-The prototype's folder holds course content that must not reach this repo, and results the maintainer must not hear about while they are its student: don't open `key/`, `data/` or `REPORT-spoilers.md`, and report nothing about the course.
+The prototype's folder also holds course content, which must not reach this repo, and results the maintainer must not hear about while they are its student. Open only its `.md` files at the top level, except `REPORT-spoilers.md`, and its code. Tell the maintainer nothing about the course.
+
+App code for teaching starts when the maintainer has studied with the prototype and says so. Until then, work on what stays.
 
 ## What stays
 
-| Part                                                       | State                                                                                                                                                          |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sign-in, Settings, Courses                                 | Works.                                                                                                                                                         |
-| Materials: upload, sort, delete, open                      | Works, with files in private Storage.                                                                                                                          |
-| Parsing (`features/ingestion`)                             | Works: pages to Markdown chunks in a durable workflow. The prototype reads a document as a whole and writes about ten pages per call; compare before choosing. |
-| AI calls (`lib/ai`, `features/usage`)                      | Every call has a task, a price, a record and a daily limit. The new tutoring adds its tasks here.                                                              |
-| Structure, lint rules, tests, `pnpm -s agent`, CI, release | Stay as they are.                                                                                                                                              |
+| Part                                  | State                                                                                                                                                          |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign-in, Settings, Courses            | Works.                                                                                                                                                         |
+| Materials: upload, sort, delete, open | Works, with files in private Storage.                                                                                                                          |
+| Parsing (`features/ingestion`)        | Works: pages to Markdown chunks in a durable workflow. The prototype reads a document as a whole and writes about ten pages per call; compare before choosing. |
+| AI calls (`lib/ai`, `features/usage`) | Every call has a task, a price, a record and a daily limit. The new tutoring adds its tasks here.                                                              |
 
-After opening a Course the Student sees its Materials and nothing else yet.
+After opening a Course the Student sees its Materials and nothing else yet. Nothing marks a Course as fully parsed: a step that needs all Materials has to define that, and what happens when slides are added later.
 
 ## What the prototype is
 
@@ -51,7 +52,7 @@ Switching a task to `meta/muse-ember-1.1` needs more than the id: set an effort 
 
 ## On the shelf
 
-These parts worked and were removed only because nothing uses them now. They are in the tag [`before-rebuild-2026-12-27`](https://github.com/florianportscher/project-mastery/tree/before-rebuild-2026-12-27); take one from there before you write it again (`git show before-rebuild-2026-12-27:<path>`):
+Working parts that nothing uses now are in the tag [`before-rebuild-2026-12-27`](https://github.com/florianportscher/project-mastery/tree/before-rebuild-2026-12-27); take one from there before you write it again (`git show before-rebuild-2026-12-27:<path>`):
 
 - cutouts of figures from a PDF (`pdf-picture*`) and the pane that opens a cited page (`source-pane`)
 - streaming replies with stop, retry and error messages (`features/brief/server/handler.ts`), and the chat components in `components/ai-elements`

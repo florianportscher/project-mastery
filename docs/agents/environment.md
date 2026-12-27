@@ -1,10 +1,8 @@
 # Environment
 
-What an agent cannot see from the code: what is shared, what costs money, and what has no undo.
-
 ## Worktrees
 
-A session that changes code works in its own worktree under `.claude/worktrees/`, so several sessions and the maintainer's checkout never collide. Claude Code creates it (`EnterWorktree`, or `claude --worktree <name>`) from `origin/main` and copies `.env.local` (`.worktreeinclude`). Then run `pnpm install` once.
+A session that changes code works in its own worktree under `.claude/worktrees/`. Claude Code creates it from `origin/main` (`EnterWorktree`, or `claude --worktree <name>`) and copies `.env.local` (`.worktreeinclude`). Then run `pnpm install` once and name the branch: `git branch -m feat/short-name`. For an existing PR, run `gh pr checkout <n>` inside the worktree.
 
 - The Git stash is shared by all checkouts. Commit instead.
 - `pnpm -s agent up` and Playwright pick a free port for each checkout, so leave `PORT` unset. Email links always point to port 3000.
@@ -15,6 +13,8 @@ A session that changes code works in its own worktree under `.claude/worktrees/`
 All checkouts share one database, which holds only test data.
 
 - **New migration:** `pnpm db:migration:new <name>`, write it, `pnpm exec supabase migration up --local --include-all`, `pnpm db:types`, and tests for its policies in `supabase/tests/`.
+- **A new table is closed to everyone:** enable Row Level Security, write the policies, and grant `authenticated` only what they allow. A function needs its own `grant execute`.
+- **A pushed migration is final.** A ready PR has already run it on staging, which never runs the same version twice. A correction is a new migration file.
 - **Another branch's migration** stops this with `MigrationMissingLocalError`. `pnpm db:reset` rebuilds the database from your checkout. It also wipes what another running session put there, so check for one first.
 - `psql` is not on the host: `docker exec -i supabase_db_project-mastery psql -U postgres`, or `pnpm -s agent sql "<query>"`.
 - A migration must work with the released code for one release: add first, drop a release later ([ADR 0030](../adr/0030-migrations-from-github-actions.md)).

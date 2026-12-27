@@ -15,9 +15,7 @@ describe("Markdown", () => {
     expect(container.querySelector("annotation")?.textContent).toBe("x^2");
   });
 
-  test("renders a value from the placeholders as math, not as dollars", () => {
-    // The text fillPlaceholders writes for a small and a large value
-    // (src/features/tasks/domain/placeholders.test.ts holds the same line).
+  test("renders an amount in scientific notation as math, not as dollars", () => {
     const { container } = render(
       <Markdown>
         {String.raw`$1.602 \times 10^{-19}$ C $6.022 \times 10^{23}$ 1235`}
@@ -65,19 +63,16 @@ describe("Markdown", () => {
   test("renders math with the KaTeX version whose stylesheet the app loads", () => {
     // KaTeX renames its CSS classes between versions: with two copies,
     // formulas lose their sizes, overlines and accents. The root layout loads
-    // the app's `katex/dist/katex.min.css`; @streamdown/math renders through
-    // rehype-katex.
+    // the app's `katex/dist/katex.min.css`; @streamdown/math brings the
+    // renderer.
     const katexVersionFrom = (from: string) => {
       const pkg = createRequire(from).resolve("katex/package.json");
       return (JSON.parse(readFileSync(pkg, "utf8")) as { version: string })
         .version;
     };
     const streamdownMath = realpathSync("node_modules/@streamdown/math");
-    const rehypeKatex = createRequire(`${streamdownMath}/package.json`).resolve(
-      "rehype-katex",
-    );
 
-    expect(katexVersionFrom(rehypeKatex)).toBe(
+    expect(katexVersionFrom(`${streamdownMath}/package.json`)).toBe(
       katexVersionFrom(`${process.cwd()}/package.json`),
     );
   });

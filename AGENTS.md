@@ -13,15 +13,15 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - [VISION.md](VISION.md) says what the product is, [ROADMAP.md](ROADMAP.md) what comes in which order, and [docs/rebuild.md](docs/rebuild.md) what the current rebuild keeps, replaces and has learned. Read them before a product or scope decision.
 - The maintainer decides what a Student sees or can do, what their data means, what the app costs to run, and what gets built in which order: ask about those. Decide everything else yourself with the simplest option that works, and report each choice in one line with its reason.
 - No human reads this code. Whatever a person would catch by reading has to be caught by a test, a type, a lint rule or the reviewer.
-- Work on one thing. What comes up on the way goes under `## Open` in the pull request; make it an issue only when it must outlive the PR.
+- What comes up on the way goes under `## Open` in the pull request. Make it an issue only when it must outlive the PR.
 
 ## When docs and code disagree
 
-The code and its tests win: follow what exists, and fix the document in the same PR. A document here holds only what the code cannot show.
+The code and its tests win: follow what exists, and fix the document in the same PR.
 
 ## Commands
 
-- `pnpm check`: lint, types, format, unit tests and unused code in parallel. A hook runs it before you may finish.
+- `pnpm check`: lint, types, format, unit tests and unused code in parallel. Run it before every commit.
 - `pnpm exec vitest run <file>` for one test file, `pnpm test:e2e` for the browser tests, `pnpm db:test` for the policies.
 - `pnpm -s agent up`, then `open`, `act`, `check`: use the running app as a test user (skill `run-app`).
 
@@ -29,7 +29,7 @@ The code and its tests win: follow what exists, and fix the document in the same
 
 - **Any change to the app:** the skill `build` takes it from the request to a pull request. Names come from [GLOSSARY.md](GLOSSARY.md), and [ARCHITECTURE.md](docs/ARCHITECTURE.md) says where code goes. ESLint enforces it: on an error, move the code and leave the rule.
 - **A technical decision:** its record in [docs/adr/](docs/adr/), updated or replaced in the same PR.
-- **A library:** the installed version's docs in `node_modules/ai/docs/`, `node_modules/@ai-sdk/<provider>/docs/`, `node_modules/workflow/docs/` and `node_modules/@supabase/supabase-js/AGENTS.md`. Traps already found are in `docs/agents/notes/<topic>.md`.
+- **A library:** the installed version's docs in `node_modules/ai/docs/`, `node_modules/workflow/docs/` and `node_modules/@supabase/supabase-js/AGENTS.md`. Traps already found are in `docs/agents/notes/<topic>.md`.
 - **A prompt, a model call, a tool for a model, or these instructions:** [agent-design.md](docs/agents/agent-design.md).
 - **The database, a worktree, staging or a real model call:** [environment.md](docs/agents/environment.md).
 - **A branch, commit, issue or PR:** [pull-requests.md](docs/agents/pull-requests.md).

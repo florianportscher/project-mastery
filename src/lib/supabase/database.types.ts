@@ -32,7 +32,7 @@ export type Database = {
           input_tokens: number;
           model_id: string;
           output_tokens: number;
-          owner?: string;
+          owner: string;
           task: string;
         };
         Update: {

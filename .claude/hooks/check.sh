@@ -16,6 +16,7 @@ stamp=$(git rev-parse --path-format=absolute --git-path claude-checked-state)
 state=$({
   git status --porcelain=v1 -uall
   git diff HEAD
+  git ls-files -z --others --exclude-standard | xargs -0r git hash-object --
 } | git hash-object --stdin)
 [[ "$state" == "$(cat "$stamp" 2>/dev/null)" ]] && exit 0
 

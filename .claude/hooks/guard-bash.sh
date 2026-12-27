@@ -16,7 +16,7 @@ runs() { grep -qE "$boundary(\S+=\S*\s+)*($1)" <<<"$cmd"; }
 allowed() { grep -qE "$boundary(\S+=\S*\s+)*$1=1\s+(\S+=\S*\s+)*($2)" <<<"$cmd"; }
 
 git='git(\s+-C\s+\S+)?\s+'
-discard="$git(reset\s+(\S+\s+)*--hard|clean\s+(\S+\s+)*-[a-zA-Z]*f|checkout\s+(--\s+)?\.(\s|$)|restore\s+(-(-worktree|W)\s+)?\.(\s|$))"
+discard="$git(reset\s+(\S+\s+)*--hard|clean\s+(\S+\s+)*-[a-zA-Z]*f|checkout\s+(\S+\s+)*(-f|--force|\.)(\s|$)|restore\s+(\S+\s+)*\.(\s|$))"
 if runs "$discard" && ! allowed ALLOW_DISCARD "$discard"; then
   echo "This git command discards uncommitted work. Commit first, or discard single files by name. Prefix ALLOW_DISCARD=1 only if the user allowed it." >&2
   exit 2

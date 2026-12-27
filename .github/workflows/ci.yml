@@ -162,7 +162,7 @@ jobs:
         run: |
           start() { supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,postgres-meta; }
           start || { supabase stop --no-backup; docker ps -aq --filter name=supabase_ | xargs -r docker rm -f; sudo fuser -k -n tcp 54324 || true; sleep 5; start; }
-      - run: supabase db lint --local --fail-on error
+      - run: supabase db lint --schema public,private --local --fail-on error
       - run: supabase test db
       - name: Check that generated types are up to date
         run: |
