@@ -48,7 +48,11 @@ const pdf = () =>
 
 function renderUploads() {
   return renderHook(() =>
-    useMaterialUploads({ ownerId: OWNER, courseId: COURSE }),
+    useMaterialUploads({
+      ownerId: OWNER,
+      courseId: COURSE,
+      listedIds: new Set(registered.ids),
+    }),
   );
 }
 
@@ -174,39 +178,8 @@ describe("useMaterialUploads", () => {
     expect(registered.calls).toBe(1);
   });
 
-  test("reports the registered Material with its id, name and type", async () => {
-    const onRegistered = vi.fn();
-    const { result } = renderHook(() =>
-      useMaterialUploads({ ownerId: OWNER, courseId: COURSE, onRegistered }),
-    );
-
-    act(() => result.current.add([pdf()]));
-
-    await waitFor(() => expect(onRegistered).toHaveBeenCalledTimes(1));
-    expect(onRegistered).toHaveBeenCalledWith({
-      materialId: storage.uploaded[0]?.split("/")[2],
-      name: "Lecture 1",
-      mediaType: "application/pdf",
-    });
-  });
-
-  test("does not report an upload that failed", async () => {
-    storage.outcome = "failed";
-    const onRegistered = vi.fn();
-    const { result } = renderHook(() =>
-      useMaterialUploads({ ownerId: OWNER, courseId: COURSE, onRegistered }),
-    );
-
-    act(() => result.current.add([pdf()]));
-
-    await waitFor(() =>
-      expect(result.current.uploads[0]?.status).toBe("failed"),
-    );
-    expect(onRegistered).not.toHaveBeenCalled();
-  });
-
   describe("refreshing the page", () => {
-    test("refreshes once a Material is registered by default", async () => {
+    test("refreshes once a Material is registered", async () => {
       const { result } = renderUploads();
 
       act(() => result.current.add([pdf()]));
@@ -214,25 +187,7 @@ describe("useMaterialUploads", () => {
       await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
     });
 
-    test("with refresh on leave, waits until the page unmounts", async () => {
-      const { result, unmount } = renderHook(() =>
-        useMaterialUploads({
-          ownerId: OWNER,
-          courseId: COURSE,
-          refresh: "on-leave",
-        }),
-      );
-
-      act(() => result.current.add([pdf()]));
-      await waitFor(() => expect(registered.calls).toBe(1));
-      await waitFor(() => expect(result.current.uploads).toEqual([]));
-      expect(router.refresh).not.toHaveBeenCalled();
-
-      unmount();
-      expect(router.refresh).toHaveBeenCalledTimes(1);
-    });
-
-    test("with listed ids, a registered upload stays until its Material is listed", async () => {
+    test("a registered upload stays until its Material is listed", async () => {
       let listed: ReadonlySet<string> = new Set();
       const { result, rerender } = renderHook(() =>
         useMaterialUploads({
@@ -253,20 +208,6 @@ describe("useMaterialUploads", () => {
       rerender();
 
       expect(result.current.uploads).toEqual([]);
-    });
-
-    test("with refresh on leave, leaving without a registered Material refreshes nothing", () => {
-      const { unmount } = renderHook(() =>
-        useMaterialUploads({
-          ownerId: OWNER,
-          courseId: COURSE,
-          refresh: "on-leave",
-        }),
-      );
-
-      unmount();
-
-      expect(router.refresh).not.toHaveBeenCalled();
     });
   });
 });

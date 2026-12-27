@@ -75,15 +75,6 @@ export const registerMaterialSchema = uploadIdsSchema.extend({
 
 export const materialIdSchema = z.object({ materialId: z.uuid() });
 
-/**
- * A Material the Student just uploaded: its id, with its name and type.
- */
-export type MaterialReference = {
-  materialId: string;
-  name: string;
-  mediaType: (typeof MATERIAL_MEDIA_TYPES)[number];
-};
-
 export const renameMaterialSchema = materialIdSchema.extend({
   name: materialNameSchema,
 });
