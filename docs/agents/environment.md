@@ -31,4 +31,6 @@ They go through Vercel AI Gateway with the maintainer's money ([ADR 0006](../adr
 ## Staging and production
 
 - Previews run on the staging project, with the maintainer's own Courses. `pnpm -s agent staging-sql "<query>"` reads it, `staging-write` changes rows and has no undo ([ADR 0025](../adr/0025-agents-and-staging.md)). Change only what the task needs and name it.
+- **Backup:** a timer on the maintainer's VM copies staging to `~/project-mastery-backups` every day at 12:00 ([ADR 0035](../adr/0035-daily-backup-of-staging.md)). Never delete anything there. `pnpm -s staging-backup` makes one now, for example before a risky migration. After a change to `tools/staging-backup`, run `pnpm -s staging-backup install` again: the timer uses its own copy.
+- **Restore,** only when the maintainer asks: `RESTORE_DATABASE_URL=<string from them> pnpm -s staging-backup restore <folder>`. It replaces all rows of the tables in the backup, and empties newer tables that point to them. It changes nothing when a column is missing, so repair the schema with a migration first. Accounts it creates again need a password reset.
 - Nobody but the release workflow touches production.

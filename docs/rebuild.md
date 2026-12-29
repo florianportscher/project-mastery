@@ -8,13 +8,14 @@ On 29 December 2026 the maintainer decided to build the prototype into the app a
 
 ## What stays
 
-| Part                                  | State                                                                                                                                                          |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sign-in, Settings, Courses            | Works.                                                                                                                                                         |
-| Materials: upload, sort, delete, open | Works, with files in private Storage.                                                                                                                          |
-| Parsing (`features/ingestion`)        | Works: pages to Markdown chunks in a durable workflow. The prototype reads a document as a whole and writes about ten pages per call; compare before choosing. |
-| Events (`features/tracking`)          | What a Student did and the code decided. The new tutoring records everything here: task given, answer, verdict, hint, chapter read, step skipped.              |
-| AI calls (`lib/ai`, `features/usage`) | Every call has a task, a price, a full record, a daily limit and a limit per Course. The new tutoring adds its tasks here.                                     |
+| Part                                       | State                                                                                                                                                          |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign-in, Settings, Courses                 | Works.                                                                                                                                                         |
+| Materials: upload, sort, delete, open      | Works, with files in private Storage.                                                                                                                          |
+| Parsing (`features/ingestion`)             | Works: pages to Markdown chunks in a durable workflow. The prototype reads a document as a whole and writes about ten pages per call; compare before choosing. |
+| Events (`features/tracking`)               | What a Student did and the code decided. The new tutoring records everything here: task given, answer, verdict, hint, chapter read, step skipped.              |
+| AI calls (`lib/ai`, `features/usage`)      | Every call has a task, a price, a full record, a daily limit and a limit per Course. The new tutoring adds its tasks here.                                     |
+| Backup of staging (`tools/staging-backup`) | Step 2 of the order below, built: every day to the maintainer's VM, with a tested restore.                                                                     |
 
 After opening a Course the Student sees its Materials and nothing else yet. Nothing marks a Course as fully parsed: a step that needs all Materials has to define that, and what happens when slides are added later.
 
