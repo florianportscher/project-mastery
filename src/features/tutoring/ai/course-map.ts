@@ -108,7 +108,7 @@ export function mapJoinCallSettings(keys: string[] = []) {
   return {
     ...aiTask("map_join"),
     // 312 topics took 17,000 to over 23,000 tokens of reasoning before the
-    // answer. With "medium" most of them were left unmerged.
+    // answer. How many it merges varies: 72, then 190 were left.
     reasoning: "high" as const,
     maxOutputTokens: 56_000,
     instructions: JOIN_INSTRUCTIONS,
