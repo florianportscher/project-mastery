@@ -36,6 +36,8 @@ const ALLOWED_FILES = [
   "tools/agent/*.ts",
   // Allowlist of document files and its hooks (leak guards for real Materials).
   "tools/leak-guard/*.ts",
+  // Daily backup of staging (ADR 0035).
+  "tools/staging-backup/*.ts",
 ];
 
 /** Unit tests sit next to the file they test, under the same name. */

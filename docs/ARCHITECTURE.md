@@ -131,3 +131,4 @@ One file per decision, with its reason and consequences. Numbers that are missin
 - [0025](adr/0025-agents-and-staging.md) Agents may read and change staging, never production
 - [0030](adr/0030-migrations-from-github-actions.md) Migrations and releases from GitHub Actions
 - [0034](adr/0034-leak-guards-for-real-materials.md) Leak guards for real Materials
+- [0035](adr/0035-daily-backup-of-staging.md) A daily backup of staging on the maintainer's machine
