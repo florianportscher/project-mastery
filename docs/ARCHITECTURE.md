@@ -89,7 +89,7 @@ features/<feature>/
 └── types.ts         Shared types
 ```
 
-Only the folders a feature needs exist. Unit tests sit next to the file they test. Today's features: `auth` (sign-in, account), `courses` (Courses and their Materials), `ingestion` (reading a Material), `usage` (AI calls: their record, cost and limits) and `tracking` (the record of events). `courses` depends on `ingestion`, never the other way round.
+Only the folders a feature needs exist. Unit tests sit next to the file they test. Today's features: `auth` (sign-in, account), `courses` (Courses and their Materials), `ingestion` (reading a Material), `usage` (AI calls: their record, cost and limits), `tracking` (the record of events) and `developer` (the developer view over both). `courses` depends on `ingestion`, never the other way round.
 
 To add one, create the folder, export what pages and other features need from the entry files by name, and add thin routes in `src/app/`. Changing the structure itself means changing `eslint/architecture.mjs`, its tests and this section in the same PR.
 

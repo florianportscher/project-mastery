@@ -9,6 +9,7 @@ import {
   type StreamCall,
 } from "@/features/usage/server/call-contents";
 import { reachedLimit } from "@/features/usage/server/daily-limit";
+import { withOwnSettings } from "@/features/usage/server/task-settings";
 import {
   recordCallEnd,
   recordCallStart,
@@ -52,7 +53,8 @@ type MeteredResult =
 /**
  * One `streamText` call with structured output that a workflow makes for a
  * Student, read to its end: checks their Daily limit and the Course's limit,
- * and records the call with all it sent, answered and cost. Not ok when a
+ * uses a developer's own settings for the task, and records the call with all
+ * it sent, answered and cost. Not ok when a
  * limit is reached or the provider's daily quota is used up, so each step
  * maps that to its own outcome. The result's `output` rejects, after the
  * usage is recorded, when the answer is no valid output. A call that takes
@@ -66,11 +68,12 @@ type MeteredResult =
 export async function meteredStream(
   admin: AdminSupabase,
   scope: MeteredScope,
-  call: StreamCall,
+  taskCall: StreamCall,
 ): Promise<MeteredResult> {
   const { studentId, task, courseId, run } = scope;
   const reason = await reachedLimit(admin, studentId, courseId);
   if (reason) return { ok: false, reason };
+  const call = await withOwnSettings(admin, studentId, task, taskCall);
 
   const sent = sentInput(call);
   const callId = await recordCallStart(admin, {

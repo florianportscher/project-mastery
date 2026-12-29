@@ -16,6 +16,7 @@ All checkouts share one database, which holds only test data.
 - **A new table is closed to everyone:** enable Row Level Security, write the policies, and grant `authenticated` only what they allow. A function needs its own `grant execute`.
 - **A pushed migration is final.** A ready PR has already run it on staging, which never runs the same version twice. A correction is a new migration file.
 - **Another branch's migration** stops this with `MigrationMissingLocalError`. `pnpm db:reset` rebuilds the database from your checkout. It also wipes what another running session put there, so check for one first.
+- **The developer view** (`/developer`) needs the flag: `pnpm -s agent sql "update public.profiles set developer = true where id = (select id from auth.users where email = 'student@example.com')"`.
 - `psql` is not on the host: `docker exec -i supabase_db_project-mastery psql -U postgres`, or `pnpm -s agent sql "<query>"`.
 - A migration must work with the released code for one release: add first, drop a release later ([ADR 0030](../adr/0030-migrations-from-github-actions.md)).
 

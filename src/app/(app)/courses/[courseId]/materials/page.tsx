@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Materials, materialsPath } from "@/features/courses";
 import { getCourse, getMaterialList } from "@/features/courses/server";
+import { getProfile } from "@/features/auth/server";
 import { requireUser } from "@/lib/auth/user";
-import { isProductionDeployment } from "@/lib/deployment-env";
 
 export const metadata: Metadata = {
   title: "Materials",
@@ -14,9 +14,10 @@ export default async function MaterialsPage({
 }: PageProps<"/courses/[courseId]/materials">) {
   const { courseId } = await params;
   const user = await requireUser(materialsPath(courseId));
-  const [course, materials] = await Promise.all([
+  const [course, materials, { developer }] = await Promise.all([
     getCourse(courseId),
     getMaterialList(courseId),
+    getProfile(),
   ]);
   if (!course) notFound();
 
@@ -24,7 +25,7 @@ export default async function MaterialsPage({
     <Materials
       ownerId={user.id}
       courseId={course.id}
-      developer={!isProductionDeployment()}
+      developer={developer}
       materials={materials}
     />
   );
