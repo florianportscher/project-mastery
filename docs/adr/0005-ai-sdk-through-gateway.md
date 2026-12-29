@@ -2,8 +2,8 @@
 
 **Context.** The app uses several models for different work, and the right model will change as models improve. Switching should be a configuration change.
 
-**Decision.** Call models through the Vercel AI SDK and route every request through Vercel AI Gateway, local development included. `src/lib/ai/models.ts` names one task per kind of AI work with its model; feature code asks for the task, never for a model id. Students do not choose models. No additional agent framework.
+**Decision.** Call models through the Vercel AI SDK and route every request through Vercel AI Gateway, local development included. `src/lib/ai/models.ts` names one task per kind of AI work with its model; feature code asks for the task, never for a model id. Students do not choose models; a developer can choose another model, effort and prompt per task for the calls of their own account (`ai_task_settings`), to try a change without a release. `meteredStream` applies it, so it holds for every task. No additional agent framework.
 
-**Consequences.** One API key and one bill for every provider, without a markup, and what is tested locally is what runs in production. Changing a task's model is one line plus a price ([ADR 0006](0006-ai-cost.md)). There are no fallback models: a call is recorded as its task's model, and an outage of the provider stops that task. The mock provider (`AI_PROVIDER=mock`) answers every task without a key, for tests, CI and agents, and is refused on Vercel.
+**Consequences.** One API key and one bill for every provider, without a markup, and what is tested locally is what runs in production. Changing a task's model is one line plus a price ([ADR 0006](0006-ai-cost.md)). There are no fallback models: a call is recorded with the model it asked for, and an outage of the provider stops that task. The mock provider (`AI_PROVIDER=mock`) answers every task without a key, for tests, CI and agents, and is refused on Vercel.
 
 Until December 2026 local development called the Gemini API directly for its free quota. It meant a second provider, a second key and different behaviour than production, so it was removed.

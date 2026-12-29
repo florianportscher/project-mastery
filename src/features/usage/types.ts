@@ -7,3 +7,23 @@ export type DailyUsage = {
   /** When the Daily limit resets: the next 00:00 UTC, as an ISO timestamp. */
   resetsAt: string;
 };
+
+/** The efforts a call can ask of a model, from none to the most reasoning. */
+export const EFFORTS = [
+  "none",
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+] as const;
+
+export type Effort = (typeof EFFORTS)[number];
+
+/** What a developer changed for a task's calls; null is the app's default. */
+export type TaskSettings = {
+  modelId: string | null;
+  effort: Effort | null;
+  instructions: string | null;
+};

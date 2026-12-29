@@ -59,13 +59,17 @@ test("a Student sees type, pages and date, with no size, Parsed or chunks link",
   expect(entry).toHaveTextContent("PDF · 12 pages ·");
   expect(entry).not.toHaveTextContent(/KB|MB/);
   expect(entry).not.toHaveTextContent("Parsed");
-  expect(screen.queryByRole("link", { name: "View chunks" })).toBeNull();
+  expect(screen.queryByRole("link")).toBeNull();
 });
 
-test("a developer gets the chunks link", () => {
+test("a developer gets the links to the chunks and to the parse's record", () => {
   renderMaterials(true);
   expect(screen.getByRole("link", { name: "View chunks" })).toHaveAttribute(
     "href",
     "/courses/c1/materials/m1",
+  );
+  expect(screen.getByRole("link", { name: "What happened" })).toHaveAttribute(
+    "href",
+    "/developer/runs/m1",
   );
 });

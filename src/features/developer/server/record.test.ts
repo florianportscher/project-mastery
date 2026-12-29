@@ -1,0 +1,128 @@
+// @vitest-environment node
+import { expect, test, vi } from "vitest";
+import { fakeSupabase } from "@/lib/supabase/testing";
+
+const COURSE = "aaaaaaaa-c000-4000-8000-000000000001";
+const MATERIAL = "aaaaaaaa-0000-4000-8000-000000000001";
+const DELETED = "aaaaaaaa-0000-4000-8000-000000000002";
+
+const call = (id: string, runId: string, at: string) => ({
+  id,
+  run_id: runId,
+  course_id: runId === MATERIAL ? COURSE : null,
+  task: "ingest",
+  model_id: "meta/muse-ember",
+  cost_usd: "0.5",
+  gateway_cost_usd: null,
+  failure: null,
+  created_at: at,
+});
+const event = (id: string, runId: string | null, type: string, at: string) => ({
+  id,
+  run_id: runId,
+  course_id: COURSE,
+  type,
+  data: {},
+  created_at: at,
+});
+
+const db = fakeSupabase({
+  tables: {
+    courses: [{ id: COURSE, name: "Statistics" }],
+    materials: [{ id: MATERIAL, name: "Lecture 1", course_id: COURSE }],
+    ai_usage: [
+      call("c1", MATERIAL, "2026-12-29T10:00:01.5+00:00"),
+      call("c2", DELETED, "2026-12-28T10:00:00+00:00"),
+    ],
+    events: [
+      event("e1", null, "course_created", "2026-12-29T09:00:00+00:00"),
+      event("e2", MATERIAL, "parse_started", "2026-12-29T10:00:01.25+00:00"),
+      event("e3", MATERIAL, "parse_finished", "2026-12-29T10:00:03+00:00"),
+    ],
+    ai_call_contents: [],
+  },
+});
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db }));
+
+const { getCall, getOverview, getRun } = await import("./record");
+
+test("the overview lists runs by their latest activity, deleted ones too", async () => {
+  const { runs, events, courseNames } = await getOverview();
+
+  expect(
+    runs.map(({ name, courseName, calls, lastAt }) => ({
+      name,
+      courseName,
+      calls: calls.length,
+      lastAt,
+    })),
+  ).toEqual([
+    {
+      name: "Lecture 1",
+      courseName: "Statistics",
+      calls: 1,
+      lastAt: "2026-12-29T10:00:03+00:00",
+    },
+    {
+      name: null,
+      courseName: null,
+      calls: 1,
+      lastAt: "2026-12-28T10:00:00+00:00",
+    },
+  ]);
+  expect(events.map((e) => e.id)).toEqual(["e3", "e2", "e1"]);
+  expect(courseNames).toEqual({ [COURSE]: "Statistics" });
+});
+
+test("a run without calls stays listed after many later events", async () => {
+  const late = Array.from({ length: 250 }, (_, i) =>
+    event(`late${i}`, null, "material_opened", "2026-12-30T10:00:00+00:00"),
+  );
+  const run = "aaaaaaaa-0000-4000-8000-000000000003";
+  const early = event("f1", run, "parse_failed", "2026-12-27T10:00:00+00:00");
+  db.tables.events.push(early, ...late);
+
+  const { runs, events } = await getOverview();
+  db.tables.events.splice(-251);
+
+  expect(events).toHaveLength(200);
+  expect(runs.map(({ id }) => id)).toContain(run);
+});
+
+test("a run mixes its calls and events in the order they happened", async () => {
+  const run = await getRun(MATERIAL);
+  expect(run).toMatchObject({ name: "Lecture 1", materialId: MATERIAL });
+  expect(
+    run?.timeline.map((e) => (e.kind === "call" ? e.call.id : e.event.id)),
+  ).toEqual(["e2", "c1", "e3"]);
+});
+
+test("a deleted Material's run still shows what its calls cost", async () => {
+  const run = await getRun(DELETED);
+  expect(run).toMatchObject({ name: null, materialId: null });
+  expect(run?.timeline).toHaveLength(1);
+});
+
+test("an unknown or malformed id gives nothing", async () => {
+  const unknown = "aaaaaaaa-0000-4000-8000-00000000000f";
+  expect(await getRun(unknown)).toBeNull();
+  expect(await getRun("x")).toBeNull();
+  expect(await getCall(unknown)).toBeNull();
+  expect(await getCall("x")).toBeNull();
+});
+
+test("a call whose contents were deleted is still there", async () => {
+  db.tables.ai_usage.push(
+    call(
+      "aaaaaaaa-0000-4000-8000-0000000000c1",
+      DELETED,
+      "2026-12-28T10:00:00Z",
+    ),
+  );
+  expect(await getCall("aaaaaaaa-0000-4000-8000-0000000000c1")).toMatchObject({
+    call: { costUsd: 0.5 },
+    contents: null,
+  });
+});

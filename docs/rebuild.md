@@ -52,7 +52,7 @@ From the maintainer's first session: show a cutout of a figure, not the whole pa
 
 One session and one pull request each, or a few small ones.
 
-1. **Developer view:** the flag, the page over `ai_usage`, `ai_call_contents` and `events` (first for the parse), our cost beside the Gateway's, and for the own account another prompt, model or effort per task from the next call on.
+1. **Developer view** (`features/developer`). **Built.** Runs, AI calls, events, both costs, and for the own account another prompt, model or effort per task from the next call on (`ai_task_settings`, applied in `meteredStream`). Every new task of the tutoring shows up by itself; its answers are covered as a whole until its own open labels are in `OPEN_LABELS`, a new kind of run needs its name, and the task's defaults go into `task-defaults.ts`.
 2. **Daily backup of staging** to the maintainer's machine, never to GitHub: this repo's artifacts are public. It must exist before their real course is uploaded, because staging gets the migrations of open pull requests.
 3. **One topic from start to end** on the real course: preparation, briefing, first try, chapter, explaining from memory, tasks with feedback, and a quick "unclear", "wrong" or "too long" with a note. Ugly is fine. The prototype runs a model's Python in Docker, which Vercel cannot do: find the replacement first, and ask if it costs money.
 4. **Reviews, practice, the old exam and the calculated plan.** They never ran with real replies in the prototype.

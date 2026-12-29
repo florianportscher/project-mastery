@@ -39,6 +39,8 @@ type ParseTable =
   | "chunks"
   | "ai_usage"
   | "ai_call_contents"
+  | "ai_task_settings"
+  | "profiles"
   | "events";
 
 /**
@@ -59,6 +61,8 @@ export function createParseDb({
       chunks: [] as FakeRow[],
       ai_usage: [] as FakeRow[],
       ai_call_contents: [] as FakeRow[],
+      ai_task_settings: [] as FakeRow[],
+      profiles: [] as FakeRow[],
       events: [] as FakeRow[],
     },
     foreignKeys: {

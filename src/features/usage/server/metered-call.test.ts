@@ -26,7 +26,12 @@ const scope = {
 
 function adminWith(usage: FakeRow[] = []) {
   const db = fakeSupabase({
-    tables: { ai_usage: usage, ai_call_contents: [], courses: [] },
+    tables: {
+      ai_usage: usage,
+      ai_call_contents: [],
+      courses: [],
+      ai_task_settings: [],
+    },
     foreignKeys: { ai_usage: { course_id: "courses" } },
     defaults: { ai_usage: () => ({ created_at: new Date().toISOString() }) },
   });

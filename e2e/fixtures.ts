@@ -73,6 +73,15 @@ async function createStudent(): Promise<Student> {
   return { id: data.user.id, email, displayName, password: PASSWORD };
 }
 
+/** Gives a Student the flag that opens the developer view. */
+export async function makeDeveloper({ id }: Student) {
+  const { error } = await adminClient()
+    .from("profiles")
+    .update({ developer: true })
+    .eq("id", id);
+  if (error) throw new Error(`Setting the flag failed: ${error.message}`);
+}
+
 /** The Storage bucket of Materials. */
 const MATERIALS_BUCKET = "course-files";
 

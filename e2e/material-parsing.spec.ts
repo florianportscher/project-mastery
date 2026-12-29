@@ -1,5 +1,5 @@
 import path from "node:path";
-import { expect, test } from "./fixtures";
+import { expect, makeDeveloper, test } from "./fixtures";
 
 const PDF = path.join(
   __dirname,
@@ -12,10 +12,12 @@ const PDF = path.join(
   "two-page-lecture.pdf",
 );
 
-test("an uploaded PDF is parsed into chunks the Student can read", async ({
+test("a developer uploads a PDF and follows its parse to the chunks and the AI calls", async ({
   page,
   course,
+  student,
 }) => {
+  await makeDeveloper(student);
   await page.goto(`/courses/${course.id}/materials`);
   // The "Upload files" button opens this hidden picker.
   await page.locator("input[type=file]").setInputFiles(PDF);
@@ -40,4 +42,38 @@ test("an uploaded PDF is parsed into chunks the Student can read", async ({
   await expect(chunk).toBeVisible();
   // The mock formula $a^2 + b^2 = c^2$, rendered by KaTeX.
   await expect(chunk.locator(".katex")).toHaveCount(1);
+
+  // The way a developer finds it: from the account menu.
+  await page.goto("/courses");
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("menuitem", { name: "Developer view" }).click();
+  await expect(
+    page.getByRole("table", { name: "Cost by Course" }).getByText("Calculus"),
+  ).toBeVisible();
+  await page
+    .getByRole("list", { name: "Runs" })
+    .getByRole("link", { name: /Parse of two-page-lecture/ })
+    .click();
+
+  const timeline = page.getByRole("list", { name: "Timeline" });
+  await expect(timeline.getByRole("listitem").first()).toContainText(
+    "Parse started",
+  );
+  await expect(timeline.getByRole("listitem").last()).toContainText(
+    "Parse finished",
+  );
+  await timeline
+    .getByRole("link", { name: /AI call/ })
+    .first()
+    .click();
+
+  const sent = page.getByRole("region", { name: "What went in" });
+  const instructions = sent.getByText("You transcribe consecutive pages");
+  await expect(instructions).toBeHidden();
+  await sent.getByText("Instructions", { exact: true }).click();
+  await expect(instructions).toBeVisible();
+  const material = sent.getByText("Material: two-page-lecture");
+  await expect(material).toBeHidden();
+  await sent.getByText("The course content it was sent is covered.").click();
+  await expect(material).toBeVisible();
 });
