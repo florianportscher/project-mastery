@@ -1,13 +1,15 @@
 import { ArrowLeftIcon } from "lucide-react";
 import Link from "next/link";
+import { Covered } from "@/components/covered";
 import { Markdown } from "@/components/markdown";
 import { PageFrame } from "@/components/page-frame";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type {
-  ChunkLabel,
-  ChunkView,
-  MaterialChunks,
+import {
+  COVERED_LABELS,
+  type ChunkLabel,
+  type ChunkView,
+  type MaterialChunks,
 } from "@/features/ingestion/types";
 
 const LABEL_NAMES: Record<ChunkLabel, string> = {
@@ -31,7 +33,7 @@ type ChunkListProps = {
 /**
  * A parsed Material's chunks, read-only, in reading order: each with its
  * label, pages and markdown rendered like the AI's answers (math with KaTeX,
- * Mermaid as a code block).
+ * Mermaid as a code block). Exercises and solutions are covered.
  */
 export function ChunkList({ material, backHref }: ChunkListProps) {
   return (
@@ -66,6 +68,12 @@ export function ChunkList({ material, backHref }: ChunkListProps) {
 }
 
 function ChunkCard({ chunk }: { chunk: ChunkView }) {
+  // The chunk's own headings, scaled to the card.
+  const text = (
+    <Markdown className="min-w-0 [&_h1]:text-xl [&_h2]:text-lg [&_h3]:text-base">
+      {chunk.markdown}
+    </Markdown>
+  );
   return (
     <article
       aria-label={`${LABEL_NAMES[chunk.label]}, ${pageRange(chunk)}`}
@@ -75,10 +83,11 @@ function ChunkCard({ chunk }: { chunk: ChunkView }) {
         <Badge variant="secondary">{LABEL_NAMES[chunk.label]}</Badge>
         <span>{pageRange(chunk)}</span>
       </header>
-      {/* The chunk's own headings, scaled to the card. */}
-      <Markdown className="min-w-0 [&_h1]:text-xl [&_h2]:text-lg [&_h3]:text-base">
-        {chunk.markdown}
-      </Markdown>
+      {COVERED_LABELS.has(chunk.label) ? (
+        <Covered what={LABEL_NAMES[chunk.label]}>{text}</Covered>
+      ) : (
+        text
+      )}
     </article>
   );
 }

@@ -8,13 +8,15 @@
 - **`ai_call_contents`**: everything the call was sent and answered. A file's bytes are replaced by size and hash, and the provider's encrypted reasoning is left out.
 - **`events`**: what the Student did and what the code decided, through `recordEvent` (`features/tracking`).
 
-Rows that belong to one piece of work, such as the parse of a Material, share its `run_id`. The Student's pages, the developer's view and any later analysis read these same rows.
+Rows that belong to one piece of work, such as the parse of a Material, share its `run_id`. The Student's pages, the developer view and any later analysis read these same rows.
+
+The developer view (`/developer`, `features/developer`) shows them to a person: runs, their calls and events in order, and our cost beside the Gateway's. It opens for an account with `profiles.developer`, which is set by hand in the database, and Row Level Security gives a developer their own rows only. The developer may be studying the Course, so exercises, solutions, and everything a call was sent stay covered until clicked. Exercises are covered because nothing marks an old exam yet.
 
 AI quality is judged by reading real runs. The repository has no eval datasets and no LLM judges. Sentry (errors), PostHog (analytics) and Resend (auth emails) are not in place; each comes with the feature that needs it.
 
 **Consequences.**
 
-- Students cannot read contents and events, because they can hold solutions. Through the API they can add only events of what they do, never of what the code decides.
+- Students without the flag cannot read contents and events, because they can hold solutions. Through the API they can add only events of what they do, never of what the code decides.
 - Deleting a Material or a Course deletes the contents and events that belong to it; the cost of its calls stays. Deleting the account deletes everything.
 - Call contents are the largest thing in the database, whose free plan ends at 500 MB.
 - Before real users, the privacy notice has to say what is recorded and who reads it.

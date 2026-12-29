@@ -10,10 +10,18 @@ const coursePages = [
   ],
 ] as const;
 
+/** The pages of the developer view. */
+const developerPages = [
+  ["the developer view", () => "/developer"],
+  ["a run", (id: string) => `/developer/runs/${id}`],
+  ["an AI call", (id: string) => `/developer/calls/${id}`],
+] as const;
+
 test.describe("signed out", () => {
   for (const [name, path] of [
     ["the Course list", () => "/courses"],
     ...coursePages,
+    ...developerPages,
   ] as const) {
     test(`${name} redirects to sign-in with its path as next`, async ({
       page,
@@ -38,6 +46,23 @@ test("an invalid email link shows the link error page", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "This link did not work" }),
   ).toBeVisible();
+});
+
+test("the developer view does not exist for a Student without the flag", async ({
+  page,
+  student,
+}) => {
+  test.info().annotations.push({ type: "student", description: student.email });
+  for (const [, path] of developerPages) {
+    const response = await page.goto(path(randomUUID()));
+    expect(response?.status()).toBe(404);
+  }
+  await page.goto("/courses");
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await expect(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
+  await expect(
+    page.getByRole("menuitem", { name: "Developer view" }),
+  ).toHaveCount(0);
 });
 
 test("an unknown Course, an unknown Material and another Student's Course are not found", async ({

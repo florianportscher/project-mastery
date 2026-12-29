@@ -49,6 +49,7 @@ import {
   type ParseState,
   startMaterialParse,
 } from "@/features/ingestion";
+import { runPath } from "@/lib/developer-paths";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -56,7 +57,7 @@ type MaterialsProps = {
   /** The signed-in Student, whose Storage folder uploads go to. */
   ownerId: string;
   courseId: string;
-  /** Whether to link to the text each Material was read into. */
+  /** Whether to link to what each Material's parse did and gave. */
   developer: boolean;
   materials: MaterialListItem[];
 };
@@ -290,6 +291,14 @@ function ParseStateLine({
           className="font-medium underline-offset-4 hover:underline"
         >
           View chunks
+        </Link>
+      )}
+      {developer && (
+        <Link
+          href={runPath(material.id)}
+          className="font-medium underline-offset-4 hover:underline"
+        >
+          What happened
         </Link>
       )}
       {parse.status === "parsed" && parse.unreadablePages.length > 0 && (

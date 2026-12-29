@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { PathBreadcrumb } from "@/components/path-breadcrumb";
 import { SettingsProvider, UserMenu } from "@/features/auth";
-import { getDisplayName } from "@/features/auth/server";
+import { getProfile } from "@/features/auth/server";
 import {
   COURSE_LIST_PATH,
   CourseSwitcher,
@@ -27,9 +27,9 @@ export default async function CourseLayout({
   params,
 }: LayoutProps<"/courses/[courseId]">) {
   const { courseId } = await params;
-  const [user, displayName, course, courses, cookieStore] = await Promise.all([
+  const [user, profile, course, courses, cookieStore] = await Promise.all([
     getUser(),
-    getDisplayName(),
+    getProfile(),
     getCourse(courseId),
     getCourseList(),
     cookies(),
@@ -39,7 +39,7 @@ export default async function CourseLayout({
   if (!course) notFound();
 
   return (
-    <SettingsProvider email={user.email} displayName={displayName}>
+    <SettingsProvider email={user.email} {...profile}>
       <AppShell
         defaultOpen={isSidebarOpen(cookieStore)}
         homeHref={COURSE_LIST_PATH}

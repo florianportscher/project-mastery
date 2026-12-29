@@ -1,6 +1,12 @@
 "use client";
 
-import { ChevronsUpDownIcon, LogOutIcon, SettingsIcon } from "lucide-react";
+import {
+  BugIcon,
+  ChevronsUpDownIcon,
+  LogOutIcon,
+  SettingsIcon,
+} from "lucide-react";
+import Link from "next/link";
 import { startTransition } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -20,6 +26,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useSettings } from "@/features/auth/components/settings-provider";
 import { signOut } from "@/features/auth/server/actions";
+import { DEVELOPER_PATH } from "@/lib/developer-paths";
 
 type UserMenuProps = {
   /** Where it sits: the sidebar's footer (default) or a top bar's right end. */
@@ -34,7 +41,7 @@ type UserMenuProps = {
  */
 export function UserMenu({ placement = "sidebar" }: UserMenuProps) {
   const { isMobile } = useSidebar();
-  const { email, displayName, openSettings } = useSettings();
+  const { email, displayName, developer, openSettings } = useSettings();
   const topBar = placement === "top-bar";
   const label = displayName || email;
   const initial = label?.charAt(0).toUpperCase() || "?";
@@ -73,6 +80,14 @@ export function UserMenu({ placement = "sidebar" }: UserMenuProps) {
                 <SettingsIcon />
                 Settings
               </DropdownMenuItem>
+              {developer && (
+                <DropdownMenuItem asChild>
+                  <Link href={DEVELOPER_PATH}>
+                    <BugIcon />
+                    Developer view
+                  </Link>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onSelect={() => startTransition(signOut)}>
                 <LogOutIcon />
                 Sign out

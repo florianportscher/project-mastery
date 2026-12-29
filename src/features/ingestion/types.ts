@@ -12,6 +12,16 @@ export const UNIT_LABELS = [...CHUNK_LABELS, "heading"] as const;
 
 export type UnitLabel = (typeof UNIT_LABELS)[number];
 
+/**
+ * What the developer view covers, so that a developer who studies the Course
+ * is not spoiled. Exercises are among them because nothing marks an old exam
+ * yet, and its tasks are read as exercises.
+ */
+export const COVERED_LABELS: ReadonlySet<string> = new Set<UnitLabel>([
+  "exercise",
+  "solution",
+]);
+
 export const HEADING_STYLES = ["title", "large", "bold"] as const;
 
 /** Why a parse stored a page without reading it (`material_pages.skipped`). */

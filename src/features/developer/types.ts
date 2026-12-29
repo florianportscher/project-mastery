@@ -1,0 +1,76 @@
+import type { Json } from "@/lib/supabase/database.types";
+
+/** An AI call's record, without what it was sent and answered. */
+export type CallRecord = {
+  id: string;
+  task: string;
+  modelId: string;
+  runId: string | null;
+  courseId: string | null;
+  effort: string | null;
+  promptVersion: string | null;
+  appCommit: string | null;
+  inputTokens: number;
+  cachedInputTokens: number;
+  outputTokens: number;
+  reasoningTokens: number;
+  /** Priced from our own table. */
+  costUsd: number;
+  /** What AI Gateway says it cost, or null when it said nothing. */
+  gatewayCostUsd: number | null;
+  /** Whether the tokens are an estimate. */
+  estimated: boolean;
+  finishReason: string | null;
+  failure: string | null;
+  startedAt: string;
+  /** Null while it runs, and for good when its process died. */
+  finishedAt: string | null;
+};
+
+export type EventRecord = {
+  id: string;
+  type: string;
+  runId: string | null;
+  courseId: string | null;
+  data: Json;
+  at: string;
+};
+
+/** A piece of work with its calls, such as the parse of a Material. */
+export type RunSummary = {
+  id: string;
+  /** What it worked on, or null when that was deleted. */
+  name: string | null;
+  courseName: string | null;
+  calls: CallRecord[];
+  lastAt: string;
+};
+
+export type Overview = {
+  calls: CallRecord[];
+  /** The latest first. */
+  runs: RunSummary[];
+  /** The latest ones, the newest first. */
+  events: EventRecord[];
+  courseNames: Record<string, string>;
+};
+
+export type TimelineEntry =
+  | { kind: "event"; at: string; event: EventRecord }
+  | { kind: "call"; at: string; call: CallRecord };
+
+export type Run = {
+  id: string;
+  name: string | null;
+  courseId: string | null;
+  /** The Material it parsed, when it still exists. */
+  materialId: string | null;
+  /** What happened, the oldest first. */
+  timeline: TimelineEntry[];
+};
+
+export type CallDetail = {
+  call: CallRecord;
+  /** Null when its Material or Course was deleted, or storing it failed. */
+  contents: { request: Json; response: Json | null } | null;
+};

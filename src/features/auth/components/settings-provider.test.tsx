@@ -50,7 +50,7 @@ function OpenSettingsButton() {
 
 function renderShell() {
   return render(
-    <SettingsProvider email="s@example.com" displayName="Sam">
+    <SettingsProvider email="s@example.com" displayName="Sam" developer={false}>
       <SidebarProvider>
         <Sidebar>
           <SidebarContent>

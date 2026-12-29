@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(13);
+select plan(14);
 
 -- Two users. The signup trigger creates their profiles.
 insert into auth.users (id, email, raw_user_meta_data)
@@ -80,6 +80,13 @@ select throws_ok(
   '42501',
   null,
   'a user cannot change columns other than the display name'
+);
+
+select throws_ok(
+  $$update public.profiles set developer = true where id = '11111111-1111-1111-1111-111111111111'$$,
+  '42501',
+  null,
+  'a user cannot make themselves a developer'
 );
 
 select throws_ok(

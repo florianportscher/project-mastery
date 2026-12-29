@@ -7,6 +7,8 @@ import { SettingsDialog } from "@/features/auth/components/settings-dialog";
 type Account = {
   email: string | undefined;
   displayName: string | null;
+  /** Whether to offer the developer view. */
+  developer: boolean;
 };
 
 type SettingsContextValue = Account & { openSettings: () => void };
@@ -31,10 +33,16 @@ export function useSettings() {
 export function SettingsProvider({
   email,
   displayName,
+  developer,
   children,
 }: Account & { children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const settings = { email, displayName, openSettings: () => setOpen(true) };
+  const settings = {
+    email,
+    displayName,
+    developer,
+    openSettings: () => setOpen(true),
+  };
 
   return (
     <SettingsContext.Provider value={settings}>

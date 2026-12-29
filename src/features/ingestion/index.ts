@@ -9,4 +9,4 @@ export {
   type ParseState,
 } from "./domain/parse-state";
 export { startMaterialParse } from "./server/actions";
-export type { ParseStatus } from "./types";
+export { COVERED_LABELS, type ParseStatus } from "./types";
