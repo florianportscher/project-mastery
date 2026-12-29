@@ -7,8 +7,8 @@ export const fileUnreadableReason = "The file could not be opened";
 
 /**
  * A queued or parsing Material no parse step touched for PARSE_LEASE_MINUTES:
- * its workflow died. `queue_material_parse` and `queue_knowledge_map_build`
- * treat it as failed with this reason.
+ * its workflow died. `queue_material_parse` treats it as failed with this
+ * reason.
  */
 export const parseStoppedReason = "The parse stopped. Parse again.";
 

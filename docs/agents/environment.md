@@ -1,0 +1,34 @@
+# Environment
+
+## Worktrees
+
+A session that changes code works in its own worktree under `.claude/worktrees/`. Claude Code creates it from `origin/main` (`EnterWorktree`, or `claude --worktree <name>`) and copies `.env.local` (`.worktreeinclude`). Then run `pnpm install` once and name the branch: `git branch -m feat/short-name`. For an existing PR, run `gh pr checkout <n>` inside the worktree.
+
+- The Git stash is shared by all checkouts. Commit instead.
+- `pnpm -s agent up` and Playwright pick a free port for each checkout, so leave `PORT` unset. Email links always point to port 3000.
+- Local Supabase bind-mounts files from the checkout that started it. When that worktree is gone, every request to port 54321 fails with `ECONNREFUSED`: run `pnpm db:stop`, then `pnpm db:start`. The data stays.
+
+## Local database
+
+All checkouts share one database, which holds only test data.
+
+- **New migration:** `pnpm db:migration:new <name>`, write it, `pnpm exec supabase migration up --local --include-all`, `pnpm db:types`, and tests for its policies in `supabase/tests/`.
+- **A new table is closed to everyone:** enable Row Level Security, write the policies, and grant `authenticated` only what they allow. A function needs its own `grant execute`.
+- **A pushed migration is final.** A ready PR has already run it on staging, which never runs the same version twice. A correction is a new migration file.
+- **Another branch's migration** stops this with `MigrationMissingLocalError`. `pnpm db:reset` rebuilds the database from your checkout. It also wipes what another running session put there, so check for one first.
+- `psql` is not on the host: `docker exec -i supabase_db_project-mastery psql -U postgres`, or `pnpm -s agent sql "<query>"`.
+- A migration must work with the released code for one release: add first, drop a release later ([ADR 0030](../adr/0030-migrations-from-github-actions.md)).
+
+## Real model calls
+
+They go through Vercel AI Gateway with the maintainer's money ([ADR 0006](../adr/0006-ai-cost.md)). `pnpm -s agent up` runs on the mock; `--live` calls real models.
+
+- Make one when the task depends on how a model behaves or a provider answers. Say before the first call how many you plan and what they cost, run one, compare, then run the rest.
+- Over $0.10 for a task, ask.
+- Read the error's body before you act on it. 401: key missing or wrong. 402: credit used up, so stop calling and say what stayed unverified. 403: the free credit does not serve this model. 429: rate limit, wait as long as `retry-after` says. 400: malformed, or input the model doesn't take.
+- When a provider does something the mock doesn't, add it to the mock and to a note.
+
+## Staging and production
+
+- Previews run on the staging project, with the maintainer's own Courses. `pnpm -s agent staging-sql "<query>"` reads it, `staging-write` changes rows and has no undo ([ADR 0025](../adr/0025-agents-and-staging.md)). Change only what the task needs and name it.
+- Nobody but the release workflow touches production.

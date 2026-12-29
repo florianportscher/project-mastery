@@ -3,11 +3,6 @@ name: Migrate
 # Applies a PR's supabase/migrations to staging when the PR is ready for review
 # (ADR 0030). Production is migrated by release.yml on a release. Agents
 # have no key that can change a production schema.
-#
-# Other PRs' migrations may already be on staging. The script writes an empty
-# placeholder file for each version staging holds that the checkout lacks and
-# pushes with --include-all, so each PR applies only its own migrations. The
-# placeholders exist only in the job's checkout.
 
 on:
   pull_request:
@@ -15,7 +10,7 @@ on:
     paths:
       - supabase/migrations/**
       - .github/workflows/migrate.yml
-      - .github/workflows/migrate-staging.sh
+      - .github/workflows/migrate.sh
 
 permissions:
   contents: read
@@ -43,4 +38,4 @@ jobs:
       - name: Apply migrations to staging
         env:
           SUPABASE_DB_URL: ${{ secrets.STAGING_DB_URL }}
-        run: bash .github/workflows/migrate-staging.sh "$SUPABASE_DB_URL"
+        run: bash .github/workflows/migrate.sh "$SUPABASE_DB_URL"

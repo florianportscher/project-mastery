@@ -11,8 +11,6 @@ import { NameDialog } from "@/components/name-dialog";
 import { DeleteCourseDialog } from "@/features/courses/components/delete-course-dialog";
 import { createCourse, renameCourse } from "@/features/courses/server/actions";
 import { coursePath } from "@/features/courses/domain/course-paths";
-import { useTimeZone } from "@/hooks/use-time-zone";
-import { examCountdown } from "@/features/courses/domain/exam-countdown";
 import { MAX_COURSE_NAME_LENGTH } from "@/features/courses/schemas";
 import type { CourseWithCounts } from "@/features/courses/types";
 
@@ -23,14 +21,7 @@ const COURSE_NAME_PLACEHOLDER = "Linear Algebra";
  * renaming and deleting them. Without Courses it invites the Student to
  * create their first one.
  */
-export function CourseList({
-  courses,
-  timeZone,
-}: {
-  courses: CourseWithCounts[];
-  /** The Student's zone from the `tz` cookie; UTC before it is set. */
-  timeZone: string;
-}) {
+export function CourseList({ courses }: { courses: CourseWithCounts[] }) {
   const [creating, setCreating] = useState(false);
 
   const newCourseButton = (
@@ -43,7 +34,6 @@ export function CourseList({
   return (
     <PageFrame
       variant="wide"
-      className="gap-8"
       title="Courses"
       description="Each course keeps the materials for one exam."
       actions={courses.length > 0 && newCourseButton}
@@ -61,11 +51,7 @@ export function CourseList({
           className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
         >
           {courses.map((course) => (
-            <CourseListEntry
-              key={course.id}
-              course={course}
-              timeZone={timeZone}
-            />
+            <CourseListEntry key={course.id} course={course} />
           ))}
         </ul>
       )}
@@ -87,14 +73,7 @@ export function CourseList({
  * One Course in the list, a card that opens it, with its "…"
  * menu to rename or delete it.
  */
-function CourseListEntry({
-  course,
-  timeZone,
-}: {
-  course: CourseWithCounts;
-  timeZone: string;
-}) {
-  const zone = useTimeZone(timeZone);
+function CourseListEntry({ course }: { course: CourseWithCounts }) {
   const [dialog, setDialog] = useState<"rename" | "delete" | null>(null);
 
   return (
@@ -114,7 +93,9 @@ function CourseListEntry({
           {course.name}
         </Link>
         <p className="text-sm text-muted-foreground">
-          {examCountdown(course.examDate, new Date(), zone)}
+          {course.materialCount === 1
+            ? "1 material"
+            : `${course.materialCount} materials`}
         </p>
       </div>
       <div className="relative -my-1 -mr-2">

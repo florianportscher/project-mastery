@@ -5,13 +5,11 @@
  *
  * Every command prints only what an agent needs to decide the next step, so
  * a clean result costs a line, not a page. Every command works against the
- * local stack, except `staging*`, which reach the staging project (ADR 0025, 0029).
+ * local stack, except `staging-*`, which reach the staging project (ADR 0025).
  */
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { archive, archiveCourse } from "./archive";
-import { caseCommand } from "./case";
 import { browser, react, settle, SHOT_DIR, snapshot } from "./browser";
 import {
   AgentError,
@@ -29,16 +27,10 @@ import {
   stopDevServer,
 } from "./dev-server";
 import { checkAll, newProblems } from "./diagnostics";
-import { inspect } from "./inspect";
 import { formatMail, latestMail } from "./mail";
 import { callNextTool } from "./next-mcp";
 import { PERSONA_PASSWORD, PERSONAS, persona } from "./personas";
-import {
-  queryStaging,
-  queryStagingSql,
-  resetStagingMap,
-  writeStaging,
-} from "./staging";
+import { queryStagingSql, writeStaging } from "./staging";
 import { formatSqlResult } from "./sql-format";
 import {
   ensurePersonas,
@@ -47,13 +39,11 @@ import {
   runSql,
   startSupabase,
 } from "./supabase";
-import { walk } from "./walk";
 
-const HELP = `pnpm -s agent <command>   (local stack, except \`staging\`)
+const HELP = `pnpm -s agent <command>   (local stack, except \`staging-*\`)
 
 Setup
   up [--live]            start Supabase and next dev if needed, create test users; the app runs on the mock unless --live keeps the provider of .env.local
-  up --standalone        serve a standalone \`next build\` instead of next dev (minutes to build), so a dependency that file tracing drops fails here as on Vercel; \`check\`, \`routes\` and error reports need next dev
   up --mock-fault <error|timeout|empty|malformed>
                          restart the app so every mock model call fails that way; \`up\` alone turns it off
   down                   stop the dev server that \`up\` started
@@ -75,85 +65,28 @@ Diagnostics
   check                  compile issues (all routes), runtime and server errors
   routes                 the app's routes
 
-Walk (replaces the test users' data with seeded data; needs the app on the mock AI)
-  walk <dir> [--shots]   open every page as student, the main pages as classmate; write one normalized text snapshot each;
-                         --shots also saves each student page at 1280x800 and 390x844, light and dark, in <dir>/shots
-
 Data
   sql "<query>" [--as student|classmate|anon|<email>] [--all]
                          run SQL; --as applies Row Level Security for that user
   mail [email] [--body]  latest email (to <email>): subject and links
   users                  test users and their password
 
-Staging (real data; reads, and REST writes for testing; from .env.local, ADR 0025, 0029)
-  staging "<table>?<params>"
-                         rows as one JSON line; limit defaults to 20, max 200
-                         e.g. staging "materials?select=id,title&limit=5"
+Staging (from .env.local, ADR 0025; never production)
   staging-write "<POST|PATCH|DELETE> <table>?<params>" '<json body>'
                          insert (on_conflict=<col> upserts), update or delete rows;
                          PATCH and DELETE need a filter; prints the affected rows
-                         e.g. staging-write "PATCH materials?id=eq.7" '{"title":"x"}'
+                         e.g. staging-write "PATCH materials?id=eq.7" '{"name":"x"}'
   staging-sql "<query>"  one read-only SQL statement; at most 200 rows printed
-                         e.g. staging-sql "select count(*) from materials"
-  staging-reset-map <courseId>
-                         delete a Course's whole map build (Topics, KCs, Exercises, exams,
-                         extractions, build state); Materials and chunks stay, so Build
-                         starts again from the parse. Refuses a running build. Archives
-                         the build as a case first and stops if that fails. No undo
-  archive course <courseId> [--note "…"]
-                         keep a Course's current map build as a case in the private
-                         cases repo and push it (also \`pnpm archive\`; docs/agents/cases.md)
-  archive session <sessionId> [--note "…"]
-                         keep a session with its chapter, tasks, answers, results and
-                         model calls as a case (photos are not kept)
-  archive runs           archive each finished map build of the maintainer
-                         (STAGING_MAINTAINER_EMAIL) and each session flagged with
-                         "Send to developer" that has no case; add the notes to their
-                         cases and set the flags' case id
-  case list              the archived cases, with their notes and observations
-                         (also \`pnpm case\`; reads the cases repo only)
-  case show <caseId> [section|calls|full]
-                         a case as text: a map build as inspect shows it, a session
-                         with its chapter, tasks, answers and calls
-  case scan <caseId>     the spots of a session worth a look
-  case trace <caseId> [--html]
-                         a session's events and calls in order
-  case cards <caseId>    a session's chapter and tasks without solutions, for the
-                         blind-student agent
-  case call <caseId> <callId>
-                         one archived model call's prompt and answer; --request prints
-                         its request as JSON, to edit and replay
-  case cite <caseId> <issue>…
-                         record the observation issues a case shows in its manifest
-                         and push the cases repo
-  inspect <courseId> [materials|chunks|units|kcs|exercises|topics|build|calls]
-                         a Course's stored map build and its model calls as text, suspect
-                         spots first; the first stop when diagnosing a map
-  inspect <courseId> call <callId>
-                         one model call's input and output (needs Langfuse keys)`;
+                         e.g. staging-sql "select count(*) from materials"`;
 
 /** A path on the app, or a full URL as given. */
-const targetUrl = (base: string, target: string) =>
+const appUrl = (port: number, target: string) =>
   /^https?:\/\//.test(target)
     ? target
-    : `${base}${target.startsWith("/") ? "" : "/"}${target}`;
+    : `http://localhost:${port}${target.startsWith("/") ? "" : "/"}${target}`;
 
-const appUrl = (port: number, target: string) =>
-  targetUrl(`http://localhost:${port}`, target);
-
-/** Where browser commands go: this checkout's dev server, whose port also reports its errors. */
-async function appTarget(): Promise<{ base: string; port?: number }> {
-  const port = await requireDevServer();
-  // A standalone build has no dev tools to report errors with.
-  return {
-    base: `http://localhost:${port}`,
-    port: readState().mode === "standalone" ? undefined : port,
-  };
-}
-
-/** URL, snapshot, and only the problems that are new since the last look (local app only). */
-async function look(port?: number) {
-  if (port === undefined) return snapshot();
+/** URL, snapshot, and only the problems that are new since the last look. */
+async function look(port: number) {
   const [page, problems] = await Promise.all([snapshot(), newProblems(port)]);
   return problems.length === 0 ? page : `${page}\n\n${problems.join("\n")}`;
 }
@@ -170,35 +103,25 @@ function mockFaultArg(args: string[]) {
   return kind;
 }
 
-async function up(live: boolean, mockFault?: string, standalone = false) {
+async function up(live: boolean, mockFault?: string) {
   const lines: string[] = [];
   const supabase = supabaseEnv();
   if (await isSupabaseUp()) {
-    lines.push(
-      `supabase  running · studio ${supabase.studioUrl} · mail ${supabase.mailUrl}`,
-    );
+    lines.push(`supabase  running · mail ${supabase.mailUrl}`);
   } else {
     await startSupabase();
-    lines.push(
-      `supabase  started · studio ${supabase.studioUrl} · mail ${supabase.mailUrl}`,
-    );
+    lines.push(`supabase  started · mail ${supabase.mailUrl}`);
   }
   await ensurePersonas();
   lines.push(
     `users     ${Object.keys(PERSONAS).join(", ")} (\`agent login <name>\`)`,
   );
   let running = await findDevServer();
-  // The fault is part of the server's environment, and a standalone build is
-  // another server: a change of either restarts it.
-  const state = readState();
-  if (
-    running !== null &&
-    ((!live && state.mockFault !== mockFault) ||
-      (state.mode === "standalone") !== standalone)
-  ) {
+  // The fault is part of the server's environment: a change restarts it.
+  if (running !== null && !live && readState().mockFault !== mockFault) {
     if (!ownsDevServer()) {
       throw new AgentError(
-        "The running app was not started by `agent up`: stop it before changing --mock-fault or --standalone.",
+        "The running app was not started by `agent up`: stop it before changing --mock-fault.",
       );
     }
     await stopDevServer();
@@ -210,9 +133,9 @@ async function up(live: boolean, mockFault?: string, standalone = false) {
   if (running !== null) {
     lines.push(`app       running · http://localhost:${running}`);
   } else {
-    const { port, pid } = await startDevServer(live, mockFault, standalone);
+    const { port, pid } = await startDevServer(live, mockFault);
     lines.push(
-      `app       started${standalone ? " (standalone build)" : ""} · http://localhost:${port} (pid ${pid}, log ${path.relative(process.cwd(), DEV_LOG)})`,
+      `app       started · http://localhost:${port} (pid ${pid}, log ${path.relative(process.cwd(), DEV_LOG)})`,
     );
   }
   return lines.join("\n");
@@ -226,7 +149,7 @@ async function status() {
   const app =
     port === null
       ? "stopped (run `agent up`)"
-      : `running · http://localhost:${port}${readState().mode === "standalone" ? " (standalone build)" : ""}${ownsDevServer() ? "" : " (not started by `agent up`)"}`;
+      : `running · http://localhost:${port}${ownsDevServer() ? "" : " (not started by `agent up`)"}`;
   return [
     `supabase  ${supabase}`,
     `app       ${app}`,
@@ -312,11 +235,7 @@ async function run(
 ): Promise<string> {
   switch (command) {
     case "up":
-      return up(
-        args.includes("--live"),
-        mockFaultArg(args),
-        args.includes("--standalone"),
-      );
+      return up(args.includes("--live"), mockFaultArg(args));
     case "down":
       return stopDevServer();
     case "status":
@@ -333,17 +252,17 @@ async function run(
       return "signed out";
     case "open": {
       if (!args[0]) throw new AgentError("Usage: agent open <path|url>");
-      const { base, port } = await appTarget();
-      await browser(["open", targetUrl(base, args[0])]);
+      const port = await requireDevServer();
+      await browser(["open", appUrl(port, args[0])]);
       await settle();
       return look(port);
     }
     case "look":
-      return look((await appTarget()).port);
+      return look(await requireDevServer());
     case "act": {
       if (args.length === 0)
         throw new AgentError("Usage: agent act <agent-browser command>");
-      const { port } = await appTarget();
+      const port = await requireDevServer();
       const { output } = await browser(args);
       await settle();
       const page = await look(port);
@@ -359,10 +278,10 @@ async function run(
     case "shot":
       return shot(args);
     case "check":
-      return (await checkAll(await requireDevServer(true))).join("\n");
+      return (await checkAll(await requireDevServer())).join("\n");
     case "routes": {
       const { appRouter } = await callNextTool<{ appRouter: string[] }>(
-        await requireDevServer(true),
+        await requireDevServer(),
         "get_routes",
       );
       return appRouter
@@ -373,10 +292,6 @@ async function run(
       return sql(args);
     case "mail":
       return mail(args);
-    case "staging":
-      if (!args[0])
-        throw new AgentError('Usage: agent staging "<table>?<params>"');
-      return queryStaging(args[0]);
     case "staging-write":
       if (!args[0])
         throw new AgentError(
@@ -386,27 +301,6 @@ async function run(
     case "staging-sql":
       if (!args[0]) throw new AgentError('Usage: agent staging-sql "<query>"');
       return queryStagingSql(args[0]);
-    case "staging-reset-map": {
-      const courseId = args[0];
-      if (!courseId)
-        throw new AgentError("Usage: agent staging-reset-map <courseId>");
-      return resetStagingMap(courseId, () =>
-        archiveCourse(courseId, "before staging-reset-map"),
-      );
-    }
-    case "archive":
-      return archive(args);
-    case "case":
-      return caseCommand(args);
-    case "inspect":
-      return inspect(args);
-    case "walk": {
-      const dir = args.find((arg) => !arg.startsWith("--"));
-      if (!dir) throw new AgentError("Usage: agent walk <dir> [--shots]");
-      return walk(path.resolve(dir), await requireDevServer(true), login, {
-        shots: args.includes("--shots"),
-      });
-    }
     case "users":
       return Object.entries(PERSONAS)
         .map(([name, { email }]) => `${name.padEnd(10)}${email}`)

@@ -145,7 +145,7 @@ describe("a mock fault", () => {
     const { z } = await import("zod");
     const { aiTask } = await import("./models");
     return {
-      text: () => generateText({ ...aiTask("map"), prompt: "Hi" }),
+      text: () => generateText({ ...aiTask("ingest"), prompt: "Hi" }),
       object: () =>
         generateText({
           ...aiTask("ingest"),
@@ -179,25 +179,6 @@ describe("a mock fault", () => {
   test("malformed answers JSON that does not parse", async () => {
     await expect((await ask("malformed")).object()).rejects.toThrow();
     vi.unstubAllEnvs();
-  });
-
-  describe("on the transcription model", () => {
-    async function dictate(fault: string) {
-      vi.stubEnv("AI_PROVIDER", "mock");
-      vi.stubEnv("MOCK_AI_FAULT", fault);
-      const { transcribe } = await import("ai");
-      const { aiTask } = await import("./models");
-      return transcribe({
-        ...aiTask("transcribe"),
-        audio: new Uint8Array([1, 2, 3]),
-      });
-    }
-
-    test("error fails it, empty hears nothing", async () => {
-      await expect(dictate("error")).rejects.toThrow();
-      expect((await dictate("empty")).text).toBe("");
-      vi.unstubAllEnvs();
-    });
   });
 
   test("malformed fails a text call like error", async () => {

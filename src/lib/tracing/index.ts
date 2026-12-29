@@ -4,7 +4,7 @@ import { appCommit } from "@/lib/app-commit";
 
 export type TraceAttributes = {
   userId?: string;
-  /** Groups traces into a session, e.g. one Brief. */
+  /** Groups traces into a session, e.g. one parse. */
   sessionId?: string;
   traceName?: string;
   tags?: string[];

@@ -10,26 +10,35 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## What we build, and who decides
 
-- [VISION.md](VISION.md) says what the product is: read it before a product, UX or scope decision. [ROADMAP.md](ROADMAP.md) says what comes in which order; the sprint until 3 January is [#665](https://github.com/florianportscher/project-mastery/issues/665).
+- [VISION.md](VISION.md) says what the product is, [ROADMAP.md](ROADMAP.md) what comes in which order, and [docs/rebuild.md](docs/rebuild.md) what the current rebuild keeps, replaces and has learned. Read them before a product or scope decision.
 - The maintainer decides what a Student sees or can do, what their data means, what the app costs to run, and what gets built in which order: ask about those. Decide everything else yourself with the simplest option that works, and report each choice in one line with its reason.
-- Every idea, problem or open question becomes an inbox issue the moment it comes up (`pnpm nit`, [issue-tracker.md](docs/agents/issue-tracker.md)); you stay on the task.
+- No human reads this code. Whatever a person would catch by reading has to be caught by a test, a type, a lint rule or the reviewer. So a change that loosens one of these is named in the PR under `## Checks changed`.
+- What comes up on the way goes under `## Open` in the pull request. Make it an issue only when it must outlive the PR.
+
+## When docs and code disagree
+
+The code and its tests win: follow what exists, and fix the document in the same PR.
+
+## Commands
+
+- `pnpm check`: lint, types, format, unit tests and unused code in parallel. Run it before every commit.
+- `pnpm exec vitest run <file>` for one test file, `pnpm test:e2e` for the browser tests, `pnpm db:test` for the policies.
+- `pnpm -s agent up`, then `open`, `act`, `check`: use the running app as a test user (skill `run-app`).
 
 ## Read before you change
 
-- **Names** in code, issues and UI: [GLOSSARY.md](GLOSSARY.md).
-- **Code:** [ARCHITECTURE.md](docs/ARCHITECTURE.md) has the stack and [where code goes](docs/ARCHITECTURE.md#project-structure). ESLint enforces the boundaries: on an error, move the code and leave the rule. A changed decision updates or supersedes its [ADR](docs/adr/) in the same PR.
-- **Parsing or the map build:** [knowledge-map.md](docs/features/knowledge-map.md), updated in the same PR.
-- **Tutoring:** [the blueprint](docs/tutoring-blueprint.md), [the technical design](docs/tutoring-technical-design.md) and [tutoring.md](docs/features/tutoring.md) describe what is built today, and a PR that changes it updates them. What comes next is decided in the tutoring lab, [#669](https://github.com/florianportscher/project-mastery/issues/669).
-- **Libraries:** the installed version's docs, in `node_modules/ai/docs/`, `node_modules/@ai-sdk/<provider>/docs/`, `node_modules/workflow/docs/` and `node_modules/@supabase/supabase-js/AGENTS.md`. Verified gotchas are in `docs/agents/notes/<topic>.md`.
-- **Prompts, model calls, tools for a model, agents**, in the app or for coding agents: [agent-design.md](docs/agents/agent-design.md), what recent evidence says works, before you design or change one.
-- **Skills, agents, hooks, `tools/`:** [harness.md](docs/agents/harness.md).
+- **Any change to the app:** the skill `build` takes it from the request to a pull request. Names come from [GLOSSARY.md](GLOSSARY.md), and [ARCHITECTURE.md](docs/ARCHITECTURE.md) says where code goes. ESLint enforces it: on an error, move the code and leave the rule.
+- **A technical decision:** its record in [docs/adr/](docs/adr/), updated or replaced in the same PR.
+- **A library:** the installed version's docs in `node_modules/ai/docs/`, `node_modules/workflow/docs/` and `node_modules/@supabase/supabase-js/AGENTS.md`. Traps already found are in `docs/agents/notes/<topic>.md`.
+- **A prompt, a model call, a tool for a model, or these instructions:** [agent-design.md](docs/agents/agent-design.md).
+- **The database, a worktree, staging or a real model call:** [environment.md](docs/agents/environment.md).
+- **A branch, commit, issue or PR:** [pull-requests.md](docs/agents/pull-requests.md).
 
-## Working
+## Never
 
-- In `.claude/worktrees/`, read [worktrees.md](docs/agents/worktrees.md) before your first command.
-- Changes reach `main` only through a PR the maintainer approves: read [pull-requests.md](docs/agents/pull-requests.md) before creating a branch. Commits and PR titles are Conventional Commits.
-- Tests and app runs use `AI_PROVIDER=mock`. Read [live-ai.md](docs/agents/live-ai.md) before any command that calls a real model.
-- Staging holds real data, and writes have no undo: read [ADR 0025](docs/adr/0025-staging-for-agent-review.md) and [ADR 0029](docs/adr/0029-agent-writes-to-staging.md) first. For a wrong map, start with `pnpm -s agent inspect <courseId>`.
+- Never put real course material into this public repo, its issues or its PRs, not even a sentence. That includes everything in `~/tutoring-lab*`.
+- Never push to `main`, merge, or start the Release workflow. The maintainer does that.
+- Never spend money on a model call the task doesn't need. Tests and app runs use `AI_PROVIDER=mock`.
 
 <!-- BEGIN:nextjs-agent-upgrade -->
 

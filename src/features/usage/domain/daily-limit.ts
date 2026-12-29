@@ -1,24 +1,5 @@
-import type { DailyLimitStatus } from "@/features/usage/types";
-
-/** Why a build or parse stopped when the Daily limit or provider quota ran out. */
+/** Why a parse stopped when the Daily limit or provider quota ran out. */
 export const dailyLimitReason = "Daily limit reached";
-
-/** The share of the Daily limit from which the Brief warns the Student. */
-const DAILY_LIMIT_WARNING_SHARE = 0.8;
-
-/**
- * How much of the Daily limit today's spend uses. Without a limit, nothing
- * is ever blocked.
- */
-export function dailyLimitLevel(
-  spentUsd: number,
-  limitUsd: number | undefined,
-): DailyLimitStatus["level"] {
-  if (limitUsd === undefined) return "ok";
-  if (spentUsd >= limitUsd) return "reached";
-  if (spentUsd >= limitUsd * DAILY_LIMIT_WARNING_SHARE) return "warning";
-  return "ok";
-}
 
 /** How much of the Daily limit is left, in whole percent rounded down. */
 export function dailyLimitPercentLeft(

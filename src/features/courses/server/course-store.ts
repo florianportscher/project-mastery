@@ -20,13 +20,12 @@ export async function listCourses(
 ): Promise<CourseWithCounts[]> {
   const { data, error } = await supabase
     .from("courses")
-    .select("id, name, materials(count), briefs(exam_date)")
+    .select("id, name, materials(count)")
     .order("updated_at", { ascending: false });
   if (error) failed("Loading the Courses", error);
-  return data.map(({ id, name, materials, briefs }) => ({
+  return data.map(({ id, name, materials }) => ({
     id,
     name,
-    examDate: briefs?.exam_date ?? null,
     materialCount: materials[0]?.count ?? 0,
   }));
 }

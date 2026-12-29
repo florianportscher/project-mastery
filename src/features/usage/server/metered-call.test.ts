@@ -3,28 +3,26 @@ import { APICallError } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, test, vi } from "vitest";
 import { RetryableError } from "workflow";
-import {
-  mockEmbeddingModel,
-  mockTextModel,
-  useMockModels,
-} from "@/lib/ai/testing";
+import { mockTextModel, useMockModels } from "@/lib/ai/testing";
 import { CallTimeoutError } from "@/lib/ai/call-timeout";
 import { aiTask } from "@/lib/ai/models";
 import { fakeSupabase, type FakeRow } from "@/lib/supabase/testing";
 import {
   markAdminClient,
   type AdminSupabase,
-  type SessionSupabase,
   type Supabase,
 } from "@/lib/supabase/types";
 
 vi.mock("server-only", () => ({}));
 
-const { meteredEmbed, meteredGenerate, meteredStream, meteredText } =
-  await import("./metered-call");
+const { meteredStream } = await import("./metered-call");
 
 const STUDENT = "11111111-1111-1111-1111-111111111111";
-const scope = { studentId: STUDENT, traceName: "test-call" };
+const scope = {
+  studentId: STUDENT,
+  traceName: "test-call",
+  task: "ingest",
+} as const;
 
 function adminWith(usage: FakeRow[] = []) {
   const db = fakeSupabase({
@@ -40,7 +38,7 @@ function adminWith(usage: FakeRow[] = []) {
 function reachedLimit() {
   vi.stubEnv("AI_DAILY_LIMIT_USD", "1");
   return adminWith([
-    { owner: STUDENT, cost_usd: 5, created_at: new Date().toISOString() },
+    { owner: STUDENT, cost_usd: 1, created_at: new Date().toISOString() },
   ]);
 }
 
@@ -55,35 +53,31 @@ const quotaError = new APICallError({
 
 function failingModel(error: Error) {
   return new MockLanguageModelV4({
-    doGenerate: async () => {
+    doStream: async () => {
       throw error;
     },
   });
 }
 
-const generate = (admin: AdminSupabase) =>
-  meteredGenerate(
-    admin,
-    { ...scope, task: "map" },
-    {
-      ...aiTask("map"),
-      prompt: "Hi",
-    },
-  );
+const stream = (admin: AdminSupabase) =>
+  meteredStream(admin, scope, {
+    ...aiTask("ingest"),
+    prompt: "Hi",
+  });
 
-describe("meteredGenerate", () => {
+describe("meteredStream", () => {
   test("records usage with the answering model and returns the output", async () => {
-    useMockModels({ map: mockTextModel("Hello") });
+    useMockModels({ ingest: mockTextModel("Hello") });
     const { db, admin } = adminWith();
 
-    const result = await generate(admin);
+    const result = await stream(admin);
 
-    expect(result?.output).toBe("Hello");
+    expect(await result?.output).toBe("Hello");
     expect(db.tables.ai_usage).toEqual([
       expect.objectContaining({
         owner: STUDENT,
-        task: "map",
-        model_id: aiTask("map").model,
+        task: "ingest",
+        model_id: aiTask("ingest").model,
         input_tokens: expect.any(Number),
       }),
     ]);
@@ -91,25 +85,25 @@ describe("meteredGenerate", () => {
 
   test("a reached Daily limit makes no call and gives null", async () => {
     const model = mockTextModel("Hello");
-    useMockModels({ map: model });
+    useMockModels({ ingest: model });
     const { db, admin } = reachedLimit();
 
-    expect(await generate(admin)).toBeNull();
-    expect(model.doGenerateCalls).toHaveLength(0);
+    expect(await stream(admin)).toBeNull();
+    expect(model.doStreamCalls).toHaveLength(0);
     expect(db.tables.ai_usage).toHaveLength(1);
   });
 
   test("a daily-quota error gives null and records nothing", async () => {
-    useMockModels({ map: failingModel(quotaError) });
+    useMockModels({ ingest: failingModel(quotaError) });
     const { db, admin } = adminWith();
 
-    expect(await generate(admin)).toBeNull();
+    expect(await stream(admin)).toBeNull();
     expect(db.tables.ai_usage).toEqual([]);
   });
 
   test("the Gateway's rate limit is the step's retry after the wait it names, not callFailed", async () => {
     useMockModels({
-      map: failingModel(
+      ingest: failingModel(
         Object.assign(new Error("Rate limit exceeded. Retry after 20s."), {
           name: "GatewayRateLimitError",
         }),
@@ -120,10 +114,10 @@ describe("meteredGenerate", () => {
       throw new Error("the step's own");
     });
 
-    const failed = await meteredGenerate(
+    const failed = await meteredStream(
       admin,
-      { ...scope, task: "map", callFailed },
-      { ...aiTask("map"), maxRetries: 0, prompt: "Hi" },
+      { ...scope, callFailed },
+      { ...aiTask("ingest"), maxRetries: 0, prompt: "Hi" },
     ).catch((error: unknown) => error);
 
     expect(RetryableError.is(failed)).toBe(true);
@@ -135,18 +129,17 @@ describe("meteredGenerate", () => {
   });
 
   test("another error goes to callFailed", async () => {
-    useMockModels({ map: failingModel(new Error("boom")) });
+    useMockModels({ ingest: failingModel(new Error("boom")) });
     const { admin } = adminWith();
-    const call = meteredGenerate(
+    const call = meteredStream(
       admin,
       {
         ...scope,
-        task: "map",
         callFailed: () => {
           throw new Error("the step's own");
         },
       },
-      { ...aiTask("map"), maxRetries: 0, prompt: "Hi" },
+      { ...aiTask("ingest"), maxRetries: 0, prompt: "Hi" },
     );
 
     await expect(call).rejects.toThrow("the step's own");
@@ -167,7 +160,7 @@ function hangingModel() {
 
 describe("a timed-out call", () => {
   test("is a CallTimeoutError for callFailed, its usage estimated from what it sent", async () => {
-    useMockModels({ map: hangingModel() });
+    useMockModels({ ingest: hangingModel() });
     const { db, admin } = adminWith();
     const callFailed = vi.fn((error: unknown) => {
       throw error;
@@ -175,9 +168,9 @@ describe("a timed-out call", () => {
 
     const failed = await meteredStream(
       admin,
-      { ...scope, task: "map", callFailed },
+      { ...scope, callFailed },
       {
-        ...aiTask("map"),
+        ...aiTask("ingest"),
         timeout: { totalMs: 20 },
         instructions: "Answer.",
         messages: [{ role: "user", content: "a".repeat(400) }],
@@ -188,107 +181,11 @@ describe("a timed-out call", () => {
     expect(callFailed).toHaveBeenCalledOnce();
     expect(db.tables.ai_usage).toEqual([
       expect.objectContaining({
-        task: "map",
+        task: "ingest",
         estimated: true,
         input_tokens: expect.toSatisfy((tokens: number) => tokens >= 100),
         output_tokens: 0,
       }),
     ]);
-  });
-});
-
-describe("meteredStream and the Daily limit", () => {
-  const stream = (admin: AdminSupabase, dailyLimit: "enforce" | "ignore") =>
-    meteredStream(
-      admin,
-      { ...scope, task: "map", dailyLimit },
-      { ...aiTask("map"), prompt: "Hi" },
-    );
-
-  test("stops at a reached limit unless it ignores it", async () => {
-    useMockModels({ map: mockTextModel("Done.") });
-    const stopped = reachedLimit();
-    expect(await stream(stopped.admin, "enforce")).toBeNull();
-    expect(stopped.db.tables.ai_usage).toHaveLength(1);
-
-    const past = reachedLimit();
-    expect(await stream(past.admin, "ignore")).not.toBeNull();
-    expect(past.db.tables.ai_usage).toHaveLength(2);
-  });
-});
-
-describe("meteredText", () => {
-  test("hands on the text as it comes and records the usage", async () => {
-    useMockModels({ tutoring: mockTextModel("One two three.") });
-    const { db, admin } = adminWith();
-    const seen: string[] = [];
-    const text = await meteredText(
-      admin,
-      { ...scope, task: "tutoring" },
-      { ...aiTask("tutoring"), prompt: "Write." },
-      async (sofar) => {
-        seen.push(sofar);
-      },
-    );
-    expect(text).toBe("One two three.");
-    expect(seen).toEqual(["One ", "One two ", "One two three."]);
-    expect(db.tables.ai_usage).toHaveLength(1);
-  });
-});
-
-describe("meteredEmbed", () => {
-  test("stores, then records an estimate when the provider reports no usage", async () => {
-    useMockModels({ embed: mockEmbeddingModel(2) });
-    const { db, admin } = adminWith();
-    const stored: number[][][] = [];
-
-    const embeddings = await meteredEmbed(
-      admin,
-      scope,
-      { values: ["a", "b"] },
-      async (vectors) => {
-        expect(db.tables.ai_usage).toEqual([]);
-        stored.push(vectors);
-      },
-    );
-
-    expect(embeddings).toEqual([
-      [0.5, 0.5],
-      [0.5, 0.5],
-    ]);
-    expect(stored).toEqual([embeddings]);
-    expect(db.tables.ai_usage).toEqual([
-      expect.objectContaining({
-        task: "embed",
-        model_id: aiTask("embed").model,
-        estimated: true,
-      }),
-    ]);
-  });
-
-  test("a reached Daily limit gives null", async () => {
-    useMockModels({ embed: mockEmbeddingModel() });
-    const { admin } = reachedLimit();
-
-    expect(await meteredEmbed(admin, scope, { values: ["a"] })).toBeNull();
-  });
-
-  test("records the usage with a session client, for its Student", async () => {
-    useMockModels({ embed: mockEmbeddingModel(2) });
-    const db = fakeSupabase({
-      tables: { ai_usage: [] },
-      defaults: { ai_usage: () => ({ created_at: new Date().toISOString() }) },
-    });
-
-    await meteredEmbed(
-      db as unknown as SessionSupabase,
-      { traceName: "test-call" },
-      { values: ["a"] },
-    );
-
-    expect(db.tables.ai_usage).toEqual([
-      expect.objectContaining({ task: "embed" }),
-    ]);
-    expect(db.tables.ai_usage[0]).not.toHaveProperty("owner");
   });
 });

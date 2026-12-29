@@ -17,26 +17,26 @@ test.each([
 
 describe("costUsd", () => {
   test("prices input, cached input and output tokens per million", () => {
-    // Gemini 3.5 Flash-Lite: $0.30 input, $0.03 cached input, $2.50 output.
-    // 600k × 0.30 + 400k × 0.03 + 100k × 2.50 = 0.18 + 0.012 + 0.25
-    const cost = costUsd("google/gemini-3.5-flash-lite", {
+    // Muse Ember 1.1: $0.07 input, $0.002 cached input, $0.35 output.
+    // 600k × 0.07 + 400k × 0.002 + 100k × 0.35 = 0.042 + 0.0008 + 0.035
+    const cost = costUsd("meta/muse-ember-1.1", {
       inputTokens: 1_000_000,
       cachedInputTokens: 400_000,
       outputTokens: 100_000,
     });
 
-    expect(cost).toBeCloseTo(0.442, 10);
+    expect(cost).toBeCloseTo(0.0778, 10);
   });
 
   test("a call without cached tokens costs input plus output", () => {
-    // Gemini 3.8 Flash: 2,000 × $0.75 + 500 × $3.75 per million.
-    const cost = costUsd("google/gemini-3.8-flash", {
+    // GPT-6.2 Sol: 2,000 × $2 + 500 × $10 per million.
+    const cost = costUsd("openai/gpt-6.2-sol", {
       inputTokens: 2_000,
       cachedInputTokens: 0,
       outputTokens: 500,
     });
 
-    expect(cost).toBeCloseTo(0.003375, 10);
+    expect(cost).toBeCloseTo(0.009, 10);
   });
 
   test("refuses a model without a price", () => {

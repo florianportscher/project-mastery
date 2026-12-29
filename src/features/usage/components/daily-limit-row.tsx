@@ -1,12 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { useLocalResetTime } from "@/features/usage/components/daily-limit-notice";
 import { dailyLimitPercentLeft } from "@/features/usage/domain/daily-limit";
 import { loadDailyUsage } from "@/features/usage/server/actions";
 import type { DailyUsage } from "@/features/usage/types";
 import { costText } from "@/lib/ai/cost";
+
+const subscribeToNothing = () => () => {};
+
+/**
+ * The reset time in the Student's local time. The server does not know their
+ * time zone, so it renders null, which the browser replaces after hydration.
+ */
+function useLocalResetTime(resetsAt: string): string | null {
+  return useSyncExternalStore(
+    subscribeToNothing,
+    () =>
+      new Date(resetsAt).toLocaleTimeString(undefined, {
+        hour: "numeric",
+        minute: "2-digit",
+      }),
+    () => null,
+  );
+}
 
 /**
  * Today's Daily limit in Settings. It loads when it mounts, which is when the

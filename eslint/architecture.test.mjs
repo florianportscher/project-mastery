@@ -105,30 +105,6 @@ const cases = {
       expected: ["boundaries/dependencies"],
     },
     {
-      name: "evals test a feature through its server API",
-      file: "evals/example.ts",
-      code: 'export { confirmEmailLink } from "@/features/auth/server";',
-      expected: [],
-    },
-    {
-      name: "evals cannot reach into a feature's internals",
-      file: "evals/example.ts",
-      code: 'export { signInSchema } from "@/features/auth/schemas";',
-      expected: ["boundaries/dependencies"],
-    },
-    {
-      name: "smoke checks live in evals/smoke/ and may use the admin client",
-      file: "evals/smoke/example.ts",
-      code: 'export { createAdminClient } from "@/lib/supabase/admin";',
-      expected: [],
-    },
-    {
-      name: "evals other than smoke checks cannot use the admin client",
-      file: "evals/example.ts",
-      code: 'export { createAdminClient } from "@/lib/supabase/admin";',
-      expected: ["boundaries/dependencies"],
-    },
-    {
       name: "tools cannot use the admin client",
       file: "tools/agent/example.ts",
       code: 'export { createAdminClient } from "@/lib/supabase/admin";',
@@ -203,14 +179,8 @@ const cases = {
       expected: ["boundaries/dependencies"],
     },
     {
-      name: "lib/tracing and evals may use the tracing packages",
+      name: "lib/tracing may use the tracing packages",
       file: "src/lib/tracing/example.ts",
-      code: 'export { observe } from "@langfuse/tracing";',
-      expected: [],
-    },
-    {
-      name: "evals may use the tracing packages",
-      file: "evals/example.ts",
       code: 'export { observe } from "@langfuse/tracing";',
       expected: [],
     },
@@ -377,24 +347,6 @@ const cases = {
       file: "src/features/auth/types.ts",
       code: 'export * from "./schemas";',
       expected: ["no-restricted-syntax"],
-    },
-    {
-      name: "long id lists go through inSlices",
-      file: "src/features/auth/server/example.ts",
-      code: 'import "server-only";\nexport const read = (q: { in(c: string, ids: string[]): unknown }, ids: string[]) => q.in("id", ids.slice(0, 100));',
-      expected: ["no-restricted-syntax"],
-    },
-    {
-      name: "page ranges are labelled by pagesLabel",
-      file: "src/features/auth/domain/example.ts",
-      code: "export const label = (a: number, b: number) => `pp. ${a}–${b}`;",
-      expected: ["no-restricted-syntax"],
-    },
-    {
-      name: "pagesLabel's file writes the page range",
-      file: "src/features/courses/domain/course-paths.ts",
-      code: "export const label = (a: number, b: number) => `pp. ${a}–${b}`;",
-      expected: [],
     },
     {
       name: "a Material's type icon comes from MaterialTypeIcon",

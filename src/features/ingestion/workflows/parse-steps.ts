@@ -27,8 +27,6 @@ import type { AdminSupabase } from "@/lib/supabase/types";
 
 export const PAGES_PER_STEP = 4 * PAGES_PER_BATCH;
 
-export type ParseOutcome = { ok: true } | { ok: false; reason: string };
-
 export type ParseMaterialRow = {
   id: string;
   owner: string;
@@ -70,8 +68,7 @@ export async function storedPageNumbers(
 
 /**
  * Whether the Material has chunks. They are written in one transaction
- * after every page is read, so existing ones are complete: a parse started
- * again after a failed embed keeps them and their vectors.
+ * after every page is read, so existing ones are complete.
  */
 export async function hasChunks(
   supabase: AdminSupabase,
@@ -129,13 +126,11 @@ export async function storePage(
 
 /**
  * Opens the Material, records its page count and stores its slide overlays
- * as skipped. The pages without a stored result are returned for reading,
- * in order; `pages` limits them to a selection (the parse smoke check).
+ * as skipped. The pages without a stored result are returned for reading, * in order.
  * Null when the Material is gone, also when it went meanwhile.
  */
 export async function preparePages(
   materialId: string,
-  pages?: readonly number[],
 ): Promise<number[] | null> {
   "use step";
   const supabase = createAdminClient();
@@ -147,8 +142,7 @@ export async function preparePages(
     .update({ parse_status: "parsing", parse_failure: null })
     .eq("id", materialId);
   if (started.error) failed("Starting the parse", started.error);
-  // A Retry reads the unreadable pages again, until chunks are stored: they
-  // are fixed once stored, and a parse restarted after a failed embed keeps them.
+  // A Retry reads the unreadable pages again, until chunks are stored.
   if (!(await hasChunks(supabase, materialId))) {
     const cleared = await supabase
       .from("material_pages")
@@ -167,9 +161,8 @@ export async function preparePages(
     pageCount = pdf.pageCount;
     overlays = overlayPages(await pdf.pageTexts());
   }
-  const selected = (page: number) => !pages || pages.includes(page);
   for (const pageNumber of overlays) {
-    if (stored.includes(pageNumber) || !selected(pageNumber)) continue;
+    if (stored.includes(pageNumber)) continue;
     const kept = await storePage(supabase, material, {
       pageNumber,
       skipped: "overlay",
@@ -188,7 +181,7 @@ export async function preparePages(
     .eq("id", materialId)
     .select("id");
   if (error) failed("Starting the parse", error);
-  return data.length === 0 ? null : missing.filter(selected);
+  return data.length === 0 ? null : missing;
 }
 
 /** Records how many pages have a result, and the Material's heartbeat. */

@@ -4,7 +4,6 @@ import {
   readAllowlist,
   sha256,
   unlistedDocuments,
-  unlistedMaterials,
 } from "./allowlist";
 
 const bytes = new TextEncoder().encode("slide text");
@@ -42,20 +41,6 @@ describe("unlistedDocuments", () => {
         list,
       ),
     ).toEqual(paths);
-  });
-});
-
-describe("unlistedMaterials", () => {
-  it("matches by content, wherever the file lives", () => {
-    expect(
-      unlistedMaterials(
-        [
-          { name: "id1.pdf", bytes },
-          { name: "id2.pdf", bytes: other },
-        ],
-        list,
-      ),
-    ).toEqual(["id2.pdf"]);
   });
 });
 

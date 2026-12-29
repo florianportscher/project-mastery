@@ -15,7 +15,6 @@
 
 # next.js
 /.next/
-/.next-standalone/
 /out/
 
 # production
@@ -51,9 +50,6 @@ next-env.d.ts
 # vercel workflow (generated routes, SWC plugin cache; local runs live in .next/)
 /src/app/.well-known/workflow/
 /.swc
-
-# datasets exported from real courses (the repo is public)
-/evals/datasets/private/
 
 # editor swap files
 *.swp

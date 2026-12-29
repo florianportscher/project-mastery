@@ -14,9 +14,6 @@ import { assertStrictOutputSchema } from "./strict-schema";
 /** Delay between streamed words, a reply takes a few seconds in total. */
 const WORD_DELAY_MS = 75;
 
-// The size of chunks.embedding, so the mock's vectors fit the column.
-const EMBEDDING_DIMENSIONS = 2048;
-
 /** Usage the mock reports, so cost recording sees real numbers. */
 const usage = {
   inputTokens: {
@@ -225,60 +222,6 @@ function languageModel(modelId: string) {
   };
 }
 
-function embeddingModel(modelId: string) {
-  return {
-    specificationVersion: "v4" as const,
-    provider: "mock",
-    modelId,
-    maxEmbeddingsPerCall: undefined,
-    supportsParallelCalls: true,
-    doEmbed: async ({
-      values,
-      abortSignal,
-    }: {
-      values: string[];
-      abortSignal?: AbortSignal;
-    }) => {
-      await failCall(abortSignal);
-      return {
-        embeddings: values.map(() =>
-          Array.from({ length: EMBEDDING_DIMENSIONS }, () => 0.5),
-        ),
-        // Like some providers, which report no usage for embeddings.
-        usage: undefined,
-        warnings: [],
-      };
-    },
-  };
-}
-
-/** What the mock transcription model hears in any recording. */
-const MOCK_DICTATION = "The determinant of A is zero, so A is not invertible.";
-
-/**
- * Answers any audio with `MOCK_DICTATION`, 5 seconds long, with no token
- * usage, like `openai/gpt-transcribe` (docs/agents/notes/gpt-transcribe.md).
- * A fault fails it (`error`, `timeout`) or hears nothing (`empty`).
- */
-function transcriptionModel(modelId: string) {
-  return {
-    specificationVersion: "v4" as const,
-    provider: "mock",
-    modelId,
-    doGenerate: async ({ abortSignal }: { abortSignal?: AbortSignal }) => {
-      await failCall(abortSignal);
-      return {
-        text: mockFault() === "empty" ? "" : MOCK_DICTATION,
-        segments: [],
-        language: "en",
-        durationInSeconds: 5,
-        warnings: [],
-        response: { timestamp: new Date(), modelId, headers: undefined },
-      };
-    },
-  };
-}
-
 function unsupported(kind: string) {
   return (modelId: string): never => {
     throw new Error(`AI_PROVIDER=mock has no ${kind} model ("${modelId}").`);
@@ -289,8 +232,7 @@ export function routeToMockModels() {
   globalThis.AI_SDK_DEFAULT_PROVIDER ??= {
     specificationVersion: "v4",
     languageModel,
-    embeddingModel,
+    embeddingModel: unsupported("embedding"),
     imageModel: unsupported("image"),
-    transcriptionModel,
   };
 }

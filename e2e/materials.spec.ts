@@ -136,22 +136,6 @@ test("a file of another type is refused before uploading", async ({
   expect(await storedFilePaths(student.id, course.id)).toEqual([]);
 });
 
-test("the sidebar's Setup leads to the Materials tab", async ({
-  page,
-  course,
-}) => {
-  await page.goto(`/courses/${course.id}/map`);
-
-  const toggle = page.getByRole("button", { name: "Toggle Sidebar" });
-  if (test.info().project.name === "mobile") await toggle.click();
-  await page.getByRole("link", { name: "Setup" }).click();
-
-  await expect(page).toHaveURL(`/courses/${course.id}/materials`);
-  await expect(
-    page.getByRole("heading", { name: "Materials", level: 2, exact: true }),
-  ).toBeVisible();
-});
-
 test("deleting a Course says how many Materials go with it, and removes their files", async ({
   page,
   student,

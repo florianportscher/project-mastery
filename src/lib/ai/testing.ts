@@ -1,8 +1,6 @@
 import {
-  MockEmbeddingModelV4,
   MockLanguageModelV4,
   MockProviderV4,
-  MockTranscriptionModelV4,
   simulateReadableStream,
 } from "ai/test";
 import { onTestFinished, vi } from "vitest";
@@ -54,57 +52,6 @@ export function mockTextModel(text: string) {
   });
 }
 
-export type MockToolCall = { toolName: string; input: unknown };
-
-/**
- * A language model that streams one step of tool calls per entry of `steps`,
- * one entry per call, and answers with `text` once they are used up. So with
- * a step limit, a `streamText` call runs each step's tools, then gets `text`.
- */
-export function mockToolModel(steps: MockToolCall[][], text: string) {
-  const answer = mockTextModel(text);
-  let call = 0;
-  return new MockLanguageModelV4({
-    doStream: async (options) => {
-      const calls = steps[call++];
-      if (!calls) return answer.doStream(options);
-      return {
-        stream: simulateReadableStream({
-          chunks: [
-            ...calls.map(({ toolName, input }, i) => ({
-              type: "tool-call" as const,
-              toolCallId: `call-${call}-${i}`,
-              toolName,
-              input: JSON.stringify(input),
-            })),
-            {
-              type: "finish" as const,
-              finishReason: { unified: "tool-calls" as const, raw: undefined },
-              usage,
-            },
-          ],
-        }),
-      };
-    },
-  });
-}
-
-/**
- * An embedding model that returns a fixed vector of `dimensions` per value
- * and, like some providers, reports no usage.
- */
-export function mockEmbeddingModel(dimensions = 3) {
-  return new MockEmbeddingModelV4({
-    doEmbed: async ({ values }) => ({
-      embeddings: values.map(() =>
-        Array.from({ length: dimensions }, () => 0.5),
-      ),
-      usage: undefined,
-      warnings: [],
-    }),
-  });
-}
-
 /**
  * A model for `modelId` that hands each call to the mock of the task named
  * in its gateway tags (`task:<name>`), and fails for a task without one.
@@ -139,13 +86,7 @@ function routedByTask(
   });
 }
 
-type MockModels = {
-  [Task in AiTask]?: Task extends "embed"
-    ? MockEmbeddingModelV4
-    : Task extends "transcribe"
-      ? MockTranscriptionModelV4
-      : MockLanguageModelV4;
-};
+type MockModels = { [Task in AiTask]?: MockLanguageModelV4 };
 
 /**
  * Routes the given tasks to mock models for the current test. Model ids
@@ -165,14 +106,9 @@ export function useMockModels(models: MockModels) {
     string,
     Map<string, MockLanguageModelV4>
   > = {};
-  const embeddingModels: Record<string, MockEmbeddingModelV4> = {};
-  const transcriptionModels: Record<string, MockTranscriptionModelV4> = {};
   for (const [task, model] of Object.entries(models)) {
     const id = AI_TASKS[task as AiTask].model;
-    if (model instanceof MockEmbeddingModelV4) embeddingModels[id] = model;
-    else if (model instanceof MockTranscriptionModelV4) {
-      transcriptionModels[id] = model;
-    } else (languageByModelId[id] ??= new Map()).set(task, model);
+    (languageByModelId[id] ??= new Map()).set(task, model);
   }
   const languageModels = Object.fromEntries(
     Object.entries(languageByModelId).map(([id, byTask]) => [
@@ -184,8 +120,6 @@ export function useMockModels(models: MockModels) {
   const previous = globalThis.AI_SDK_DEFAULT_PROVIDER;
   globalThis.AI_SDK_DEFAULT_PROVIDER = new MockProviderV4({
     languageModels,
-    embeddingModels,
-    transcriptionModels,
   });
   onTestFinished(() => {
     globalThis.AI_SDK_DEFAULT_PROVIDER = previous;

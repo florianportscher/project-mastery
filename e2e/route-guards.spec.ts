@@ -3,8 +3,6 @@ import { adminClient, expect, seedCourse, test } from "./fixtures";
 
 /** The pages inside a Course. */
 const coursePages = [
-  ["Brief", (courseId: string) => `/courses/${courseId}/brief`],
-  ["Map", (courseId: string) => `/courses/${courseId}/map`],
   ["Materials", (courseId: string) => `/courses/${courseId}/materials`],
   [
     "a Material's chunks",

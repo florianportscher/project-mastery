@@ -1,4 +1,4 @@
-import { expect, openSidebar, test } from "./fixtures";
+import { expect, test } from "./fixtures";
 
 test("a Student signs in, signs out and returns to the page they asked for", async ({
   page,
@@ -17,7 +17,6 @@ test("a Student signs in, signs out and returns to the page they asked for", asy
   await signInAs();
   await expect(page).toHaveURL(/\/courses$/);
 
-  await openSidebar(page);
   const accountMenu = page.getByRole("button", { name: "Account menu" });
   await expect(accountMenu).toContainText(student.displayName);
   await accountMenu.click();

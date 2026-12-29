@@ -61,7 +61,6 @@ describe("supabaseEnv", () => {
         secretKey: "secret",
         dbUrl: "postgresql://postgres:postgres@127.0.0.1:54322/postgres",
         mailUrl: "http://127.0.0.1:54324",
-        studioUrl: "http://127.0.0.1:54323",
       });
     },
   );
@@ -70,7 +69,6 @@ describe("supabaseEnv", () => {
     fs.toml = "[db]\nport = 1\n[studio]\nport = 2\n[inbucket]\nport = 3\n";
     expect(supabaseEnv()).toMatchObject({
       dbUrl: "postgresql://postgres:postgres@127.0.0.1:1/postgres",
-      studioUrl: "http://127.0.0.1:2",
       mailUrl: "http://127.0.0.1:3",
     });
     fs.toml += "[local_smtp]\nport = 4\n";

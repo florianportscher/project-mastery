@@ -76,13 +76,11 @@ describe("getCourseList", () => {
         id: recent,
         name: "Statistics",
         materialCount: 2,
-        examDate: null,
       },
       {
         id: old,
         name: "Analysis",
         materialCount: 0,
-        examDate: "2026-12-15",
       },
     ]);
   });

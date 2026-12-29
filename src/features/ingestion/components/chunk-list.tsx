@@ -4,11 +4,9 @@ import { Markdown } from "@/components/markdown";
 import { PageFrame } from "@/components/page-frame";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { chunkAnchor } from "@/features/ingestion/domain/chunk-anchor";
 import type {
   ChunkLabel,
   ChunkView,
-  ExerciseSolution,
   MaterialChunks,
 } from "@/features/ingestion/types";
 
@@ -28,8 +26,6 @@ function pageRange({ pageFrom, pageTo }: ChunkView): string {
 type ChunkListProps = {
   material: MaterialChunks;
   backHref: string;
-  /** The chunk view of a Material of the same Course, for solution links. */
-  materialHref: (materialId: string) => string;
 };
 
 /**
@@ -37,11 +33,7 @@ type ChunkListProps = {
  * label, pages and markdown rendered like the AI's answers (math with KaTeX,
  * Mermaid as a code block).
  */
-export function ChunkList({
-  material,
-  backHref,
-  materialHref,
-}: ChunkListProps) {
+export function ChunkList({ material, backHref }: ChunkListProps) {
   return (
     <PageFrame
       eyebrow={
@@ -64,7 +56,7 @@ export function ChunkList({
         <ol aria-label="Chunks" className="flex flex-col gap-4">
           {material.chunks.map((chunk) => (
             <li key={chunk.id}>
-              <ChunkCard chunk={chunk} materialHref={materialHref} />
+              <ChunkCard chunk={chunk} />
             </li>
           ))}
         </ol>
@@ -73,16 +65,9 @@ export function ChunkList({
   );
 }
 
-function ChunkCard({
-  chunk,
-  materialHref,
-}: {
-  chunk: ChunkView;
-  materialHref: ChunkListProps["materialHref"];
-}) {
+function ChunkCard({ chunk }: { chunk: ChunkView }) {
   return (
     <article
-      id={chunkAnchor(chunk.id)}
       aria-label={`${LABEL_NAMES[chunk.label]}, ${pageRange(chunk)}`}
       className="flex scroll-mt-4 flex-col gap-3 rounded-xl border bg-card px-5 py-4 text-sm target:ring-2 target:ring-ring"
     >
@@ -94,29 +79,6 @@ function ChunkCard({
       <Markdown className="min-w-0 [&_h1]:text-xl [&_h2]:text-lg [&_h3]:text-base">
         {chunk.markdown}
       </Markdown>
-      {chunk.solution && (
-        <SolutionLine solution={chunk.solution} materialHref={materialHref} />
-      )}
     </article>
-  );
-}
-
-function SolutionLine({
-  solution,
-  materialHref,
-}: {
-  solution: ExerciseSolution;
-  materialHref: ChunkListProps["materialHref"];
-}) {
-  if (solution.status === "no_solution") {
-    return <p className="text-sm text-muted-foreground">No solution</p>;
-  }
-  const href = `${materialHref(solution.materialId)}#${chunkAnchor(solution.chunkId)}`;
-  return (
-    <p className="text-sm">
-      <Link href={href} className="font-medium underline underline-offset-4">
-        Solution in {solution.materialName}
-      </Link>
-    </p>
   );
 }

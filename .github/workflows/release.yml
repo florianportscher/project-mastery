@@ -5,7 +5,7 @@ name: Release
 # their approval of the database-production environment, then the commit is
 # tagged and gets GitHub release notes. Nothing here runs on a push.
 # After a failure use "Re-run failed jobs": it keeps the commit and the jobs
-# that succeeded, and `supabase db push` skips the migrations that ran.
+# that succeeded, and migrations that ran are skipped.
 
 on:
   workflow_dispatch:
@@ -44,24 +44,7 @@ jobs:
       - name: Apply migrations to production
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-        run: |
-          set +e
-          supabase db push --remote="$SUPABASE_DB_URL" --yes > push.log 2>&1
-          status=$?
-          cat push.log
-          {
-            echo "### Migrate production ($GITHUB_SHA)"
-            if [ "$status" -eq 0 ]; then
-              echo "Migrations applied:"
-              grep -E '^Applying migration' push.log | sed 's/^/- /' || echo "- none (already up to date)"
-            else
-              echo "Failed with exit code $status, nothing deploys:"
-              echo '```'
-              tail -n 20 push.log
-              echo '```'
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
-          exit "$status"
+        run: bash .github/workflows/migrate.sh "$SUPABASE_DB_URL"
 
   deploy-production:
     name: Deploy production

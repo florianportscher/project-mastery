@@ -125,7 +125,6 @@ describe("parsing a PDF Material", () => {
         input_tokens: 1000,
         output_tokens: 200,
       }),
-      expect.objectContaining({ owner: STUDENT, task: "embed" }),
     ]);
     expect(db.files.paths(BUCKET)).toEqual([STORAGE_PATH]);
   });
@@ -369,7 +368,7 @@ describe("the Daily limit", () => {
     vi.stubEnv("AI_DAILY_LIMIT_USD", "1");
     db.tables.ai_usage.push({
       owner: STUDENT,
-      task: "brief",
+      task: "other",
       cost_usd: 5,
       created_at: new Date().toISOString(),
     });

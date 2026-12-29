@@ -2,7 +2,7 @@ name: Staging branch
 
 # Every commit on `main` is pushed to the branch `staging`. Vercel builds that
 # branch as a Preview on the staging project, so its branch alias is one fixed
-# address that always runs the newest `main` (docs/agents/cases.md).
+# address that always runs the newest `main`.
 
 on:
   push:

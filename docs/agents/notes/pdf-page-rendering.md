@@ -1,6 +1,6 @@
 # PDF page rendering and the parse workflow
 
-Installed: unpdf 2.2.3, pdfjs-dist 6.5.438, @napi-rs/canvas 1.2.1, workflow 5.8.0. Code: `src/features/ingestion/workflows/page-images.ts`, `parse-steps.ts`, `read-pages.ts`.
+Code: `src/features/ingestion/workflows/page-images.ts`, `parse-steps.ts`, `read-pages.ts`.
 
 - **Native binding must stay external.** Bundled by Next.js (Turbopack), `@napi-rs/canvas` fails in a step with "Cannot find native binding". `next.config.ts` lists it in `serverExternalPackages`; Next's built-in list has `canvas` but not `@napi-rs/canvas`.
 - **Rendering.** `openPdf` renders with pdf.js's `page.render` onto a canvas from the app's `@napi-rs/canvas` (`createCanvas`, passed as `canvas`; pdf.js ignores a `canvasContext` passed beside it), scaled to a 2,000-pixel long edge, reads its pixels with `getImageData` for the blank check and encodes it with `canvas.encode("jpeg", 85)`; unpdf's `renderPageAsImage` only gives PNG. `getDocumentProxy` takes ownership of its buffer, so pass a copy. Hand-written fixture PDFs with inexact xref offsets still open. The text layer comes from `page.getTextContent()`: each item's `str`, plus a newline where `hasEOL`.
@@ -11,5 +11,4 @@ Installed: unpdf 2.2.3, pdfjs-dist 6.5.438, @napi-rs/canvas 1.2.1, workflow 5.8.
 - **One canvas copy.** pdfjs-dist depends on its own `@napi-rs/canvas`; two copies reject each other's `Path2D` ("Value is none of these types `String`, `Path`"). `pnpm-workspace.yaml` pins one version through a catalog and an override.
 - **Nothing is stored per page.** `readPages` opens the Material's PDF once per step of up to 8 pages and renders each page for its call, then drops it. `preparePages` opens it once for the page count and the text layers.
 - **Workflows locally.** Runs started from a Server Action execute in the dev server and in `next start`, with the local world. The proxy matcher must skip `/.well-known/workflow/`.
-- **Vercel.** `@napi-rs/canvas` loads in a deployed `fra1` function. Text in the page images with the font fix has not been checked on a deployment yet: look at a page image in Langfuse after a parse.
 - **Figures.** A page call describes a figure in its unit's Markdown; no box or picture is kept. `sharp` is used by tests only.

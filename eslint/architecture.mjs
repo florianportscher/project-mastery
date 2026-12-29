@@ -32,10 +32,6 @@ const ALLOWED_FILES = [
   "src/lib/**/*.ts",
   // Next.js root files.
   "src/{proxy,instrumentation,instrumentation-client}.ts",
-  // Smoke checks of feature paths (`pnpm smoke`), gold materials and the
-  // Langfuse scripts.
-  "evals/*.ts",
-  "evals/smoke/*.ts",
   // CLI that lets coding agents drive the running app (ADR 0015).
   "tools/agent/*.ts",
   // Allowlist of document files and its hooks (leak guards for real Materials).
@@ -43,7 +39,7 @@ const ALLOWED_FILES = [
 ];
 
 /** Unit tests sit next to the file they test, under the same name. */
-const TEST_FILES = "{src,tools,evals}/**/*.test.{ts,tsx}";
+const TEST_FILES = "{src,tools}/**/*.test.{ts,tsx}";
 
 const ENV_FILES = ["src/**/env.ts", "src/**/*-env.ts"];
 
@@ -70,7 +66,7 @@ const RESTRICTED_PACKAGES = [
   },
   {
     source: "@{langfuse,opentelemetry}/*",
-    allowedIn: ["src/lib/tracing/**", "evals/**"],
+    allowedIn: ["src/lib/tracing/**"],
     message:
       "Tracing is set up in src/lib/tracing; use `withTraceAttributes` and `flushTraces` from @/lib/tracing instead of {{to.module.source}}.",
   },
@@ -110,22 +106,7 @@ const RESTRICTED_SYNTAX = [
     message:
       "Compare an error code with its name from @/lib/supabase/error-codes instead of a literal.",
   },
-  // An .in() filter's ids go in the query string, so one helper reads long
-  // lists in slices.
-  {
-    selector:
-      "CallExpression[callee.property.name='in'] > CallExpression[callee.property.name='slice']",
-    message:
-      "Read a long id list with inSlices (@/lib/supabase/in-slices) instead of slicing it for .in() by hand.",
-  },
 ];
-
-// A page range reads the same everywhere.
-const PAGE_RANGE = {
-  selector: "TemplateElement[value.raw=/^pp\\. /]",
-  message:
-    "Label a page range with pagesLabel (@/features/courses, or @/features/courses/server in server code) instead of writing it by hand.",
-};
 
 /** A path pattern matching files outside all the given patterns. */
 const notIn = (patterns) =>
@@ -139,10 +120,10 @@ const featureEntries = (entries) => ({
 export const architecture = [
   {
     name: "project/architecture",
-    files: ["src/**/*.{ts,tsx}", "evals/**/*.ts", "tools/**/*.ts"],
+    files: ["src/**/*.{ts,tsx}", "tools/**/*.ts"],
     plugins: { boundaries, project },
     settings: {
-      "boundaries/include": ["src/**", "evals/**", "tools/**"],
+      "boundaries/include": ["src/**", "tools/**"],
       "boundaries/elements": [
         { type: "app", pattern: "src/app", partialMatch: false },
         {
@@ -154,7 +135,6 @@ export const architecture = [
         { type: "components", pattern: "src/components", partialMatch: false },
         { type: "hooks", pattern: "src/hooks", partialMatch: false },
         { type: "lib", pattern: "src/lib", partialMatch: false },
-        { type: "evals", pattern: "evals", partialMatch: false },
         // Development tooling: drives the app from outside, imports none of it.
         { type: "tools", pattern: "tools/*", partialMatch: false },
         // Root files such as proxy.ts and instrumentation.ts.
@@ -218,16 +198,9 @@ export const architecture = [
               allow: { to: { element: { type: "lib" } } },
             },
             {
-              from: { element: { types: { anyOf: ["root", "evals"] } } },
+              from: { element: { type: "root" } },
               allow: {
                 to: [{ element: { type: "lib" } }, featureEntries("server.ts")],
-              },
-            },
-            // The gold commands check Materials against the leak guard's allowlist.
-            {
-              from: { element: { type: "evals" } },
-              allow: {
-                to: { file: { path: "tools/leak-guard/allowlist.ts" } },
               },
             },
             // Messages for the most likely mistakes, instead of the generic one.
@@ -261,15 +234,11 @@ export const architecture = [
               },
               message: `Routes read and write data through a feature's server code (the Data Access Layer), not through Supabase clients directly. ${DOCS}`,
             },
-            // The service role bypasses Row Level Security (ADR 0003). Smoke
-            // checks use it to set up and inspect a throwaway Student locally.
+            // The service role bypasses Row Level Security (ADR 0003).
             {
               from: {
                 file: {
-                  path: notIn([
-                    "src/features/*/workflows/**",
-                    "evals/smoke{.ts,/**}",
-                  ]),
+                  path: notIn(["src/features/*/workflows/**"]),
                 },
               },
               disallow: {
@@ -281,7 +250,7 @@ export const architecture = [
                 },
               },
               message:
-                "createAdminClient bypasses Row Level Security, so only background workflows (src/features/<feature>/workflows/) and smoke checks (evals/smoke/) may use it (docs/adr/0003-supabase-js-with-rls.md). Handle user requests with createClient from @/lib/supabase/server.",
+                "createAdminClient bypasses Row Level Security, so only background workflows (src/features/<feature>/workflows/) may use it (docs/adr/0003-supabase-js-with-rls.md). Handle user requests with createClient from @/lib/supabase/server.",
             },
             ...RESTRICTED_PACKAGES.map(({ source, allowedIn, message }) => ({
               from: { file: { path: notIn(allowedIn) } },
@@ -339,15 +308,9 @@ export const architecture = [
         },
       ],
       "no-restricted-imports": ["error", { patterns: [ALIAS_IMPORTS] }],
-      "no-restricted-syntax": ["error", ...RESTRICTED_SYNTAX, PAGE_RANGE],
+      "no-restricted-syntax": ["error", ...RESTRICTED_SYNTAX],
       "import-x/no-cycle": ["error", { ignoreExternal: true }],
     },
-  },
-  {
-    // Where pagesLabel is defined, the only file that writes a page range.
-    name: "project/pages-label",
-    files: ["src/features/courses/domain/course-paths.ts"],
-    rules: { "no-restricted-syntax": ["error", ...RESTRICTED_SYNTAX] },
   },
   {
     // A Material's type shows as one icon everywhere, chosen in one place.

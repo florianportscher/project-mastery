@@ -1,10 +1,6 @@
 # Third-party notices
 
-The agent skills in `.claude/skills/` listed below are third-party work, or adapted from it. They are distributed under the MIT License reproduced at the end of this file, with the copyright notices below, and are not covered by this repository's own license. The skills adapted from mattpocock/skills are maintained here and no longer updated from upstream.
-
-| Skills                                                | Source                                                    | Copyright                      |
-| ----------------------------------------------------- | --------------------------------------------------------- | ------------------------------ |
-| `grilling`, `to-spec`, `writing-for-agents` (adapted) | [mattpocock/skills](https://github.com/mattpocock/skills) | Copyright (c) 2026 Matt Pocock |
+The skill `.claude/skills/grilling` is adapted from [mattpocock/skills](https://github.com/mattpocock/skills), Copyright (c) 2026 Matt Pocock, under the MIT License below. It is not covered by this repository's own license.
 
 ## MIT License
 

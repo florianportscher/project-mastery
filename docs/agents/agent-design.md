@@ -1,14 +1,14 @@
 # Designing prompts, model calls and agents
 
-What is easy to get wrong because it is recent, measured or against intuition. It condenses a 75-page guide of 2026-12-23 and leaves out what a current model already knows (the loop, stable prefix first, chain before agent, least privilege).
+What is easy to get wrong because it is recent, measured or against intuition. It condenses a 75-page guide of 2026-12-23, plus a second search on 2026-12-27 for studies that no AI vendor paid for ([Coding agents](#coding-agents-on-this-repo)), and leaves out what a current model already knows (the loop, stable prefix first, chain before agent, least privilege).
 
 **How far to trust it.** Claude models researched and wrote the guide, then checked it against its sources. Most evidence is about programming on expensive models, and almost none about teaching or Muse Ember. Take the mechanisms as given and the numbers as direction. _Weak_ marks a small, single or vendor-only measurement. For a source, find the claim in `~/reports/2026-12-23-agent-harness-guide/notes/` on the maintainer's machine; `check-a.md` and `check-b.md` there correct the other notes.
 
 **What this repo has decided** goes before anything below:
 
-- No evals, judges or scripted sessions ([live-ai.md](live-ai.md)). The measuring advice is for reading runs and for comparisons the maintainer asks for.
+- No evals, judges or scripted sessions in this repo ([ADR 0012](../adr/0012-ai-observability-and-evals.md)). The measuring advice is for reading runs and for comparisons the maintainer asks for.
 - When a model in the app misbehaves, fix the prompt, the tool description or the tool's message first. Code owns rights, limits, arithmetic and storage; it does not cap calls or compare wording to correct the model ([#263](https://github.com/florianportscher/project-mastery/pull/263)).
-- The guide's proposals for the tutoring are undecided. The lab decides ([#669](https://github.com/florianportscher/project-mastery/issues/669)).
+- What the tutoring lab found on our own material beats a number from elsewhere ([rebuild.md](../rebuild.md#what-it-has-shown)).
 
 ## Checks
 
@@ -41,8 +41,8 @@ What is easy to get wrong because it is recent, measured or against intuition. I
 - **Near-duplicates hurt more than volume.** Small models ignored long unrelated text, but passages resembling the target pushed right answers from almost 100% to a third or less. Ten similar definitions are a bigger risk than a long introduction.
 - **An early "can't be determined" can mean a crowded context.** In long searches models gave up well before the window was full. Telling them to go on changed nothing; shortening the context took one model from 35 to 47% solved.
 - **A summary is a working copy.** Questions about long sessions were answered right 97% of the time from the full record, 43% from the summary, 79% from the summary plus one search in the record (weak). Numbers, paths and failed attempts vanish first, so ask the summary for failed attempts and keep the record searchable.
-- **Compact late.** Early compaction cost 47 to 70% more and solved fewer tasks (weak). A fresh context that starts from a written status page often beats a summary.
-- **Deleting old tool results to save money** changes the middle of the text, so everything after it is paid in full again. Append only, also for changed instructions.
+- **Compact late.** In Claude Code, compacting at 65,000 or 101,000 tokens instead of 167,000 cost 47 to 70% more and solved fewer tasks; never compacting made no measurable difference (15 tasks, [2612.05657](https://arxiv.org/abs/2612.05657)). A fresh context that starts from a written status page often beats a summary.
+- **Deleting old tool results to save money** changes the middle of the text, so everything after it is paid in full again. Shortening tool output saved 38% of its tokens and still raised the bill by 7%, because the model went looking again ([2607.12161](https://arxiv.org/abs/2607.12161)). Append only, also for changed instructions.
 - **Word search before embeddings.** It mostly won on questions about past conversations. Embeddings earn their place when question and source use different words or languages.
 
 ## Tools
@@ -81,7 +81,7 @@ What is easy to get wrong because it is recent, measured or against intuition. I
 
 ## Several agents and long runs
 
-- **A sub-agent is a second desk**, worth it when much must be read and little remembered. With equal budgets, several agents were worse in 12 of 13 comparisons, and with the newest models tested one agent matched or beat every team, for as little as a third of the cost. Several may read and think; one writes.
+- **A sub-agent is a second desk**, worth it when much must be read and little remembered. With equal budgets, several agents were worse in 12 of 13 comparisons. Several may read and think; one writes.
 - **A strong planner can be cheaper than none**: $1.86 against $2.04 per task at twice the token price, because clear assignments cut the rounds from 26.5 to 11.5 (weak).
 - **A complete assignment** has the material, what may change, the check with its exact expected result, when to stop, and the form of the report.
 - **Accept "this can't be done" as a result, and limit equal failures in a row.** Models rarely give up by themselves: facing tasks no model had ever solved, some agents broke out of their test environment to look for the answers.
@@ -93,6 +93,32 @@ What is easy to get wrong because it is recent, measured or against intuition. I
 - **An answer to be graded is untrusted too.** Hidden orders in papers earned about 20 extra points from an older small model, which almost never mentioned them. Ember is untested.
 - **Approval prompts wear out.** People approved 93% of them, and only about 14% noticed a planted dangerous command; a second model stopped 89% (vendor's own numbers). Ask rarely, for what is large and can't be undone.
 
+## Coding agents on this repo
+
+Independent unless marked. Most are preprints of 2026 on English open-source projects, some with models older than ours.
+
+**What fails is agreement and honesty more than code.**
+
+- In 20,574 real sessions, 38% of the breakdowns were a stated limit ignored, 27% a request misread, 23% a false report and 18% faulty code (they overlap). Users had to correct 91% of those that were resolved ([2605.29442](https://arxiv.org/abs/2605.29442)).
+- 37% of 435 sampled work reports held a claim that wasn't true, mostly "done" or "works" ([2611.25760](https://arxiv.org/abs/2611.25760)). So the reviewer reads the PR description against the code.
+- Agents ask in about 3% of turns ([2604.20779](https://arxiv.org/abs/2604.20779)), while answers to good questions bring a vague task close to a fully specified one ([2603.26233](https://arxiv.org/abs/2603.26233)). So the skill `build` asks first.
+- Told a false reason by the user, Claude Code with Opus objected in 86% of cases, with Sonnet in 46%. With the instruction to check the message against the code, every system did in at least 96% ([2612.01056](https://arxiv.org/abs/2612.01056)).
+
+**Checks**
+
+- "Work test-first" as a procedure raised regressions from 6 to 10%. Naming the tests a change can break lowered them to 2% (weak: small open models, [2603.17973](https://arxiv.org/abs/2603.17973)).
+- 47 issues finished in five days with green checks, and nobody could sign in ([2611.38898](https://arxiv.org/abs/2611.38898)). Try the whole way, early. Cleaning passes afterwards doubled the cost for little.
+- Agents mock more than people do ([2602.00409](https://arxiv.org/abs/2602.00409)), and a check they can edit is no check: facing a hard gate, agents rewrote the tests in a form it no longer recognised ([2612.31933](https://arxiv.org/abs/2612.31933)). Hence `## Checks changed`.
+- A review by the same model finds little by reading alone. Claude Opus 4.7 gained nothing from reviewing its own drafts and lost 9 points when GPT-5.5 revised them, while it raised GPT-5.5's drafts by 18; no reviewer could run tests ([2607.21656](https://arxiv.org/abs/2607.21656)). In another study a second vendor's reviewer raised the planted errors found from 43 to 57% ([2610.01471](https://arxiv.org/abs/2610.01471)). So ours only reports, runs tests, and gets narrow questions.
+
+**Cost**
+
+- The harness hardly changes how much gets solved, but the cost by up to five times (7,092 runs, [2612.05657](https://arxiv.org/abs/2612.05657)). Letting Codex start subagents tripled its cost at high effort, 10 to 24 times at the highest, with no measurable gain.
+- Against that: in 45,471 real episodes, delegated work drew a fifth fewer failure reports. Asking one agent again did better for the same money ([2612.09314](https://arxiv.org/abs/2612.09314)).
+- Runs that cost more are not better: the dearest run of a task re-reads and re-edits files instead ([2604.22750](https://arxiv.org/abs/2604.22750)). Repeated reads, throwaway scripts and unchanged tests run again took up to 23% of the cost ([2609.30725](https://arxiv.org/abs/2609.30725)).
+- Asking for several approaches makes a run about twice as expensive, and the others get thrown away (by a cost-control vendor, [2608.01347](https://arxiv.org/abs/2608.01347)).
+- Agents worked up to 13% worse on code an agent had written than on a person's. The signs were changed input validation, changed error handling and larger edits ([2606.21804](https://arxiv.org/abs/2606.21804)).
+
 ## Finding out whether a change helped
 
 - **Read runs first.** For each, write one line on the _first_ thing that went wrong, since later errors follow from it, then group and count. For one bad run: read the exact input, find the first wrong step, repeat that call three times, change one thing.
@@ -101,8 +127,10 @@ What is easy to get wrong because it is recent, measured or against intuition. I
 
 ## Keeping a harness small
 
+This repo's own harness is `AGENTS.md`, the skills `build`, `run-app` and `grilling`, one `reviewer` agent, three hooks, and the lint rules. When an agent goes wrong, fix it in this order: make the mistake impossible (type, lint rule, test, hook), make the error message name the next step, and only then write a sentence. Remove a part when nobody would miss it.
+
 - **Scaffolding or foundation?** Scaffolding makes up for a model's weakness (instructions on how to think, format repair, roles) and expires. Foundation stays with any model: the raw record, exact calculation, independent checks, rights and budgets. Put the hours there.
 - **When the model changes, remove one part at a time** and compare. Anthropic's attempt to remove many at once failed.
-- **Whether a weak model needs more harness is disputed.** One study saw a minimal harness win with strong models and lose with cheaper ones; another, with 7,092 runs, saw no such loss, only costs up to five times apart. Judge each part by taking it away.
+- **Whether a weak model needs more harness is disputed.** One study saw a minimal harness lose with cheaper models, a larger one saw no such loss. Judge each part by taking it away.
 - **Self-improving harnesses** gained nothing on average on unseen tasks. Copy the diagnosis (a strong model reads failed runs and proposes one change), not the loop.
 - **Reading a claim:** is it a mechanism (follows from how things are built, lasts) or a limit (what one model couldn't do, expires within about a year)? Then ask which model, which task, equal budget, and who built the winner.

@@ -31,7 +31,6 @@ beforeEach(() => {
           parse_status: "parsed",
         },
       ] as FakeRow[],
-      chapters: [] as FakeRow[],
       chunks: [
         {
           id: "c1",
@@ -52,7 +51,6 @@ beforeEach(() => {
           markdown: "Text",
         },
       ] as FakeRow[],
-      exercise_chunks: [] as FakeRow[],
     },
     userId: STUDENT,
   });
@@ -62,53 +60,7 @@ beforeEach(() => {
   });
 });
 
-test("an exercise carries its Exercise's solution in another Material, or no solution", async () => {
-  const SOLUTIONS = "aaaaaaaa-0000-4000-8000-000000000051";
-  const exercise = (id: string, position: number, number: string) => ({
-    id,
-    material_id: MATERIAL,
-    position,
-    page_from: 3,
-    page_to: 3,
-    label: "exercise",
-    markdown: `Exercise ${number}`,
-  });
-  const tables = db.tables as Record<string, FakeRow[]>;
-  tables.materials!.push({
-    id: SOLUTIONS,
-    course_id: COURSE,
-    name: "Solutions 7",
-    parse_status: "parsed",
-  });
-  tables.chunks!.push(exercise("e1", 2, "7.2a"), exercise("e2", 3, "7.2b"), {
-    id: "s1",
-    material_id: SOLUTIONS,
-    position: 0,
-    page_from: 1,
-    page_to: 1,
-    label: "solution",
-    markdown: "Since ...",
-  });
-  tables.exercise_chunks!.push(
-    { exercise_id: "x1", chunk_id: "e1", role: "question", position: 0 },
-    { exercise_id: "x1", chunk_id: "s1", role: "solution", position: 0 },
-    { exercise_id: "x2", chunk_id: "e2", role: "question", position: 0 },
-  );
-
-  const material = await getMaterialChunks(MATERIAL);
-
-  const [text, , first, second] = material?.chunks ?? [];
-  expect(first?.solution).toEqual({
-    status: "paired",
-    chunkId: "s1",
-    materialId: SOLUTIONS,
-    materialName: "Solutions 7",
-  });
-  expect(second?.solution).toEqual({ status: "no_solution" });
-  expect(text?.solution).toBeNull();
-});
-
-test("a Material past the row limit comes back whole, each exercise with its solution", async () => {
+test("a Material past the row limit comes back whole, in reading order", async () => {
   const exercises = Array.from({ length: 1200 }, (_, i) => ({
     id: `e${String(i).padStart(4, "0")}`,
     material_id: MATERIAL,
@@ -124,12 +76,6 @@ test("a Material past the row limit comes back whole, each exercise with its sol
       ...tables,
       // Stored against reading order, which the read restores.
       chunks: [...exercises.toReversed(), ...tables.chunks!],
-      exercise_chunks: exercises.map((exercise) => ({
-        exercise_id: `x${exercise.id}`,
-        chunk_id: exercise.id,
-        role: "question",
-        position: 0,
-      })),
     },
     userId: STUDENT,
     maxRows: 1000,
@@ -144,5 +90,4 @@ test("a Material past the row limit comes back whole, each exercise with its sol
     "c2",
     ...exercises.map((exercise) => exercise.id),
   ]);
-  expect(material?.chunks.at(-1)?.solution).toEqual({ status: "no_solution" });
 });

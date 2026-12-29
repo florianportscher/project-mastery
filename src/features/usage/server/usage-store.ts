@@ -3,127 +3,61 @@ import { costUsd, type TokenUsage } from "@/lib/ai/cost";
 import type { AiTask } from "@/lib/ai/models";
 import { allRows } from "@/lib/supabase/all-rows";
 import { failed } from "@/lib/supabase/failed";
-import {
-  isAdminClient,
-  type AdminSupabase,
-  type SessionSupabase,
-  type Supabase,
-} from "@/lib/supabase/types";
-
-/**
- * Records and sums AI usage. With the Student's session client, Row Level
- * Security applies: a Student adds and reads only their own records and can
- * never change or delete them. Workflows have no session and pass the admin
- * client with an explicit `studentId`, which then scopes every query.
- */
-
-/** Whose usage to record or sum when the client has no Student session. */
-export type StudentScope = {
-  /**
-   * The Student the usage belongs to. Required with the admin client, which
-   * bypasses Row Level Security; omit it with the Student's session client.
-   */
-  studentId?: string;
-};
-
-export type AdminStudentScope = Required<StudentScope>;
-
-/**
- * Refuses the admin client without a Student id, which would record usage
- * for no one or sum every Student's spend. The overloads catch this at
- * compile time; this catches a client whose type was widened.
- */
-export function assertStudentScope(
-  supabase: Supabase,
-  { studentId }: StudentScope,
-) {
-  if (studentId === undefined && isAdminClient(supabase)) {
-    throw new Error(
-      "AI usage with the admin client needs a Student id: it bypasses Row Level Security.",
-    );
-  }
-}
+import type { AdminSupabase, Supabase } from "@/lib/supabase/types";
 
 export type AiUsageRecord = {
   task: AiTask;
   /** The model that answered, as priced in MODEL_PRICES. */
   modelId: string;
   usage: TokenUsage;
-  /**
-   * The call's cost when it is not priced per token, as for transcription,
-   * which bills the audio's length (`audioCostUsd`).
-   */
-  costUsd?: number;
-  /** True when `usage` or `costUsd` is an estimate, as for an aborted call. */
+  /** True when `usage` is an estimate, as for an aborted call. */
   estimated?: boolean;
-  replyId?: string;
 };
 
 /**
- * Records one AI call for the signed-in Student, or for `studentId` when
- * given, priced in US dollars from the price table (ADR 0006). Throws when
- * the model has no price, the insert fails, or the admin client comes
- * without a Student id.
+ * Records one AI call made for a Student, priced from the price table.
+ * Throws when the model has no price or the insert fails, so the Daily limit
+ * never misses a call. Only the server writes records: a Student reads their
+ * own and can neither add nor change one.
  */
 export async function recordAiUsage(
-  supabase: AdminSupabase,
-  record: AiUsageRecord,
-  scope: AdminStudentScope,
-): Promise<void>;
-export async function recordAiUsage(
-  supabase: SessionSupabase,
-  record: AiUsageRecord,
-  scope?: StudentScope,
-): Promise<void>;
-export async function recordAiUsage(
-  supabase: Supabase,
-  {
-    task,
-    modelId,
-    usage,
-    costUsd: cost,
-    estimated = false,
-    replyId,
-  }: AiUsageRecord,
-  { studentId }: StudentScope = {},
+  admin: AdminSupabase,
+  studentId: string,
+  { task, modelId, usage, estimated = false }: AiUsageRecord,
 ): Promise<void> {
-  assertStudentScope(supabase, { studentId });
-  const { error } = await supabase.from("ai_usage").insert({
-    // Without it, the column defaults to the session's Student (auth.uid()).
-    ...(studentId === undefined ? {} : { owner: studentId }),
+  const { error } = await admin.from("ai_usage").insert({
+    owner: studentId,
     task,
     model_id: modelId,
     input_tokens: usage.inputTokens,
     cached_input_tokens: usage.cachedInputTokens,
     output_tokens: usage.outputTokens,
-    cost_usd: cost ?? costUsd(modelId, usage),
+    cost_usd: costUsd(modelId, usage),
     estimated,
-    reply_id: replyId ?? null,
   });
   if (error) failed("Recording AI usage", error);
 }
 
 /**
- * The signed-in Student's AI spend in US dollars since `since`, or that of
- * `studentId` when given. Throws for the admin client without a Student id.
- *
- * It reads every record, page by page: the API returns at most 1000 rows
- * per request, and a Student can add records of their own, so a sum of one
- * request would leave out the spend behind their first 1000.
+ * A Student's AI spend in US dollars since `since`. The Student id is always
+ * part of the query, since the admin client bypasses Row Level Security. It
+ * reads every record, page by page: the API returns at most 1000 rows per
+ * request.
  */
 export async function spentSinceUsd(
   supabase: Supabase,
+  studentId: string,
   since: Date,
-  { studentId }: StudentScope = {},
 ): Promise<number> {
-  assertStudentScope(supabase, { studentId });
-  const records = await allRows("Loading AI usage", (from, to) => {
-    let query = supabase
+  const records = await allRows("Loading AI usage", (from, to) =>
+    supabase
       .from("ai_usage")
       .select("cost_usd")
-      .gte("created_at", since.toISOString());
-    if (studentId !== undefined) query = query.eq("owner", studentId);
-    return query.order("created_at").order("id").range(from, to);
-  });
+      .eq("owner", studentId)
+      .gte("created_at", since.toISOString())
+      .order("created_at")
+      .order("id")
+      .range(from, to),
+  );
   return records.reduce((sum, row) => sum + Number(row.cost_usd), 0);
 }

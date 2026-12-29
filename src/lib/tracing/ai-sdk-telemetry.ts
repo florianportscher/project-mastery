@@ -16,14 +16,8 @@ type CallEnd = Parameters<
 
 /**
  * The AI SDK telemetry integration that sends AI calls to Langfuse, with
- * three additions to what Langfuse's integration records:
+ * two additions to what Langfuse's integration records:
  *
- * - **Embedding values as input.** `@ai-sdk/otel` writes them only with its
- *   `embedding` option, which Langfuse does not pass, and Langfuse shows the
- *   `ai.values` they would go to as metadata, not as input. The vectors (2048
- *   numbers per chunk) stay out. The values are set as
- *   `langfuse.observation.input` when the call's span starts, which
- *   `@ai-sdk/otel` does synchronously inside `onEmbedStart`.
  * - **Cache reads and the gateway's cost on model calls.** Langfuse files
  *   `gen_ai.usage.cache_read.input_tokens` under metadata, so a call that read
  *   its prompt from the cache was priced as all fresh input (47 times too high
@@ -43,12 +37,10 @@ type CallEnd = Parameters<
 export function langfuseAiSdkTelemetry(
   tracer: Tracer = trace.getTracer("ai"),
 ): Telemetry {
-  let embedding: string[] | undefined;
   let call: CallEnd | undefined;
   let timedOut: string | undefined;
   const integration = new LangfuseVercelAiSdkIntegration({
     tracer: withAttributes(tracer, {
-      input: () => embedding,
       ending: () => call,
       timedOut: () => timedOut,
     }),
@@ -62,15 +54,6 @@ export function langfuseAiSdkTelemetry(
       onAbort(event);
     } finally {
       timedOut = undefined;
-    }
-  };
-  const onEmbedStart = integration.onEmbedStart.bind(integration);
-  integration.onEmbedStart = (event) => {
-    embedding = event.values;
-    try {
-      onEmbedStart(event);
-    } finally {
-      embedding = undefined;
     }
   };
   const onLanguageModelCallEnd =
@@ -87,40 +70,23 @@ export function langfuseAiSdkTelemetry(
 }
 
 /**
- * `tracer`, giving a span started while `input()` has values that input, a
- * model call's span the usage and cost of the call `ending()` has when it
+ * `tracer`, giving a model call's span the usage and cost of the call `ending()` has when it
  * ends, and any span that ends while `timedOut()` gives a message (a call
  * aborted by its `timeout`) the level ERROR with that message.
  */
 function withAttributes(
   tracer: Tracer,
   {
-    input,
     ending,
     timedOut,
   }: {
-    input: () => string[] | undefined;
     ending: () => CallEnd | undefined;
     timedOut: () => string | undefined;
   },
 ): Tracer {
   return {
     startSpan(name, options, context) {
-      const values = input();
-      const span = tracer.startSpan(
-        name,
-        values === undefined
-          ? options
-          : {
-              ...options,
-              attributes: {
-                ...options?.attributes,
-                [LangfuseOtelSpanAttributes.OBSERVATION_INPUT]:
-                  JSON.stringify(values),
-              },
-            },
-        context,
-      );
+      const span = tracer.startSpan(name, options, context);
       const isCall = options?.attributes?.["gen_ai.operation.name"] === "chat";
       return withEndAttributes(span, () => {
         const message = timedOut();

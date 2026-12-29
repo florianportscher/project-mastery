@@ -1,4 +1,5 @@
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import postgres from "postgres";
 import { ALLOWLIST_FILE, readAllowlist } from "./allowlist";
@@ -27,7 +28,8 @@ function listedFiles(): Listed {
 /**
  * Reads every staging chunk (read-only), skips the Courses whose Materials are
  * all allowlisted (by name and size; the database holds no file hash), and
- * writes the sorted fingerprints of the rest to the private cases repo.
+ * adds the fingerprints of the rest to the file in the private cases repo. It
+ * keeps the old ones: a Material deleted on staging is still not ours to publish.
  */
 export async function writeFingerprints(env = process.env) {
   const listed = listedFiles();
@@ -53,7 +55,12 @@ export async function writeFingerprints(env = process.env) {
       for (const m of materials) {
         if (!listed.has(`${m.name}:${m.size_bytes}`)) real.add(m.course_id);
       }
-      const all = new Set<string>();
+      const file = fingerprintsFile(env);
+      const all = new Set(
+        (await readFile(file, "utf8").catch(noFileYet))
+          .split("\n")
+          .filter(Boolean),
+      );
       for (const courseId of real) {
         const chunks = await tx<{ markdown: string }[]>`
           select markdown from public.chunks where course_id = ${courseId}`;
@@ -61,7 +68,6 @@ export async function writeFingerprints(env = process.env) {
           for (const print of fingerprints(chunk.markdown)) all.add(print);
         }
       }
-      const file = fingerprintsFile(env);
       mkdirSync(path.dirname(file), { recursive: true });
       writeFileSync(file, `${[...all].sort().join("\n")}\n`);
       return { courses: real.size, lines: all.size, file };
@@ -69,4 +75,10 @@ export async function writeFingerprints(env = process.env) {
   } finally {
     await sql.end();
   }
+}
+
+/** The first run finds no file; every other failure to read it is an error. */
+function noFileYet(error: NodeJS.ErrnoException): string {
+  if (error.code === "ENOENT") return "";
+  throw error;
 }

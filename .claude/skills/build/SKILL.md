@@ -1,41 +1,15 @@
 ---
 name: build
-description: "Build a queue of issues end to end, each in its own worktree (one fresh builder per slice, one review, one PR that merges on approval), and settle what waits on queued PRs, with no questions after the start. Run it in its own session."
-argument-hint: "[issue or pr ...]"
-model: haiku
-disable-model-invocation: true
+description: Take a change to the app, or a GitHub issue, from the maintainer's request to a pull request they only have to try. Use for any request to build, change or fix something in this repo.
 ---
 
-You coordinate the build of issues into PRs ready for review, one at a time. The user is away: where something is open, decide and note it for the PR. `builder` agents write all code. You start them, check their results and run git and GitHub, following [docs/agents/pull-requests.md](../../../docs/agents/pull-requests.md). Every handoff stays in your context, so keep your own messages to a line or two.
+# Build
 
-Builders and the reviewer read the issue and their own instructions themselves. A prompt holds what its step names here, verbatim, and nothing of your own: a rule you add replaces theirs, so even "no live AI calls" would cost the build its smoke check.
+1. **Understand.** Read the request, the issue if there is one, and the code it touches. Collect the questions only the maintainer can answer (what a Student sees or can do, what data means, what it costs, what is left out) and ask them in one round, each with a recommended answer. Without such a question, start. When the request rests on a belief about the code or a cause ("it's slow because…"), check that first and say so if it is wrong. Copy every limit the maintainer states ("don't touch…", "only on…") into your working notes word for word, and go through them again before step 5. For a large or vague request, first reply with what the Student will see, step by step, and what you leave out, and wait for a yes.
+2. **Set up.** Work in a worktree on a new branch from `origin/main` ([environment.md](../../../docs/agents/environment.md)).
+3. **Build the thinnest version that works from start to end**, then add to it. Before changing existing code, find the tests that cover it and run those as you go. Write the test with the behaviour, and let it run the real code: mock only the network, the clock and the AI. Do the work yourself: a subagent is for reading a lot and reporting little.
+4. **Use it.** Go through the change in the running app (skill `run-app`), also the ways it can go wrong: nothing there yet, a slow or failed call, a double click, a reload in the middle, a phone. Start from sign-in, not from a deep link: parts can all pass while nobody can get to them. Look at a screenshot of every page you changed.
+5. **Get it reviewed.** Run `pnpm check`, commit, and write the PR description to its file. Then start the `reviewer` agent once, with the request in the maintainer's words, the path of the description and the command `git diff origin/main...HEAD`. Check each finding in the code, fix the real ones, and put the ones you leave under `## Open`. Skip the review for a change with no logic, such as wording or a dependency.
+6. **Open the pull request** ([pull-requests.md](../../../docs/agents/pull-requests.md)) and stay until CI is green.
 
-## Queue
-
-Run `tools/build/cleanup.sh` first. Take the numbers the user names, in that order. Without a number, take every open PR labelled `ready-for-agent`, then the open issues with that label, oldest first (`gh pr list --label ready-for-agent`, `gh issue list --label ready-for-agent --search "sort:created-asc"`). An open PR is a change request; an issue goes through the steps. Take one to its end, stop its app (`pnpm -s agent down`), leave its worktree with `ExitWorktree` (`keep`), then start the next.
-
-Build an issue as written, all of it. When it cannot be built that way (a dependency that is not merged, a cost you doubt), build none of it: comment on it with what stopped the build, label it `maintainer` and go on to the next.
-
-## Waiting for a builder
-
-Builders run in the background and notify you when they end. For each running builder, start one `sleep 1800` in the background as a safety timer: a builder stopped by the usage limit can fail without a notification, and your next turn is what makes Claude Code wait for the reset. When a builder's notification arrives, stop its timer with `TaskStop`. A timer that ends means its builder is still running: start it a new one. After a reset, send the builder a `SendMessage` to continue from what it committed. A builder that stopped early for another reason (a blocker) gets a `SendMessage` with the most likely way around it.
-
-## A change request
-
-A queued PR waits on its open points: the maintainer's comments, a failed check, a conflict with `main`. `tools/sitting/waiting.sh <pr>` prints them. Enter the PR's worktree (`EnterWorktree` with the path `.claude/worktrees/build-<issue>`, the issue being the number in the PR's branch name) and start one `builder` with the job `change request`, that output verbatim and a red check's failed log (`gh run view <run> --log-failed`). Push, answer on the PR with one line per point (`gh pr comment`), which closes the comments, and take `ready-for-agent` off the PR. Then wait for CI as in step 5.
-
-## Steps
-
-1. **Worktree.** `EnterWorktree` with the name `build-<issue>`, then run `tools/build/setup.sh <issue>` from its root; add a type argument such as `refactor` when the issue's label does not fit the change. [docs/agents/worktrees.md](../../../docs/agents/worktrees.md) lists the commands the worktree accepts. The issue's `## Slices` are your plan, without the ones the issue marks as built. An issue without them is one slice, built from the issue as written.
-
-2. **Slices.** For each slice in order, start one `builder`, without `isolation`, so it works in this worktree. Pass `model: "opus"` for a slice marked `opus`. Its prompt holds the issue number, the slice's line from the issue, and the earlier slices' handoffs. Afterwards, check that the worktree is clean and that the slice's commits are on the branch, and push. A slice that fails twice is skipped, with the later slices that depend on it, and noted for the PR.
-
-3. **Review.** Start one `reviewer` with the issue number and the diff command `git diff origin/main...HEAD`.
-
-4. **Finish.** Start one more `builder` with the job `finish`, on the default model (no `model` override), the issue number, the review and any skipped slices.
-
-5. **Ready.** Write the PR body to a file, in the form of pull-requests.md, from the handoffs. Push, open the PR with `gh pr create --title <title> --body-file <file>`, and remove the issue's `ready-for-agent` label. Then run `tools/build/ready.sh <pr> <file>` in the background: it pushes, sets the body, marks the PR ready, arms auto-merge and watches the checks. A red check goes to a `builder` with its failed log (`gh run view <run> --log-failed`), and open code-scanning alerts with the list `ready.sh` prints; push its fix and wait again once.
-
-   **Still red.** If any check (`pnpm check`, `db:test`, e2e, smoke, CI) is red after the finish job and that one CI-fix round, the PR goes to the maintainer as a blocked draft. When the red is known before the PR exists, open it with `gh pr create --draft` and skip `ready.sh`; when only the CI watch showed it, turn the PR back into a draft and disarm it (`gh pr ready <pr> --undo`, `gh pr merge <pr> --disable-auto`). Add the label `maintainer` (`gh pr edit <pr> --add-label "maintainer"`), comment with the red check's name and the last 30 lines of its output (`gh pr comment <pr> --body-file <file>`), and remove the issue's `ready-for-agent` label.
-
-6. **Report.** After the last one, one line per issue or PR: its PR link, what it filed or what blocked it, and what failed or was skipped.
+End with the link, what to try, and what you decided on your own. Say "works" only of what you saw working in this session, and name what you didn't try. When the session was about a PR comment, work on that PR's branch from step 3.

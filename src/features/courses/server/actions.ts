@@ -9,11 +9,9 @@ import {
   createCourseSchema,
   materialIdSchema,
   moveMaterialSchema,
-  openSourceSchema,
   registerMaterialSchema,
   renameCourseSchema,
   renameMaterialSchema,
-  sourceNotFoundMessage,
   uploadIdsSchema,
 } from "@/features/courses/schemas";
 import {
@@ -23,7 +21,6 @@ import {
   updateCourseName,
 } from "@/features/courses/server/course-store";
 import {
-  findMaterialPages,
   findMaterials,
   findStoredFile,
   insertMaterial,
@@ -35,7 +32,6 @@ import {
   signFileUrl,
   updateMaterialName,
 } from "@/features/courses/server/material-store";
-import type { MaterialSource, SourceRequest } from "@/features/courses/types";
 import { startParse } from "@/features/ingestion/server";
 import { getUser } from "@/lib/auth/user";
 import { createClient } from "@/lib/supabase/server";
@@ -186,7 +182,7 @@ export async function renameMaterial(input: {
 
 /**
  * Moves one of the Student's Materials one place up or down in Course
- * order. The map follows the new order at its next update.
+ * order.
  */
 export async function moveMaterial(input: {
   materialId: string;
@@ -296,37 +292,4 @@ export async function deleteCourse(input: {
 
   revalidatePath("/", "layout");
   return { ok: true, data: undefined };
-}
-
-/**
- * A Material at some pages for the source pane, read as the Student. A
- * Material of another Course, or another Student's, is not found.
- */
-export async function openSource(
-  input: { courseId: string } & SourceRequest,
-): Promise<ActionResult<MaterialSource>> {
-  const parsed = parseActionInput(openSourceSchema, input);
-  if (!parsed.ok) return { ok: false, message: sourceNotFoundMessage };
-  if (!(await getUser())) return signedOut;
-
-  const { courseId, materialId, pageFrom, pageTo } = parsed.data;
-  const material = await findMaterialPages(
-    await createClient(),
-    courseId,
-    materialId,
-  );
-  if (!material) return { ok: false, message: sourceNotFoundMessage };
-  const missing =
-    pageTo < pageFrom ||
-    (material.pagesTotal !== null && pageTo > material.pagesTotal);
-  return {
-    ok: true,
-    data: {
-      materialId,
-      materialName: material.name,
-      ...(missing
-        ? { pageFrom: 1, pageTo: 1, pageNotFound: true }
-        : { pageFrom, pageTo }),
-    },
-  };
 }

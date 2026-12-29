@@ -4,10 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { materialNameFromFilename } from "@/features/courses/domain/material-name";
 import { materialStoragePath } from "@/features/courses/domain/material-storage";
-import {
-  materialFileSchema,
-  type MaterialReference,
-} from "@/features/courses/schemas";
+import { materialFileSchema } from "@/features/courses/schemas";
 import { registerMaterial } from "@/features/courses/server/actions";
 import { MATERIALS_BUCKET } from "@/lib/supabase/buckets";
 import { removeUploadedFile, uploadFile } from "@/lib/supabase/upload";
@@ -38,33 +35,19 @@ const uploadFailed = "The upload failed. Please try again.";
 export function useMaterialUploads({
   ownerId,
   courseId,
-  onRegistered,
-  refresh = "after-register",
   listedIds,
 }: {
   /**
-   * The ids of the Materials the page lists. When given, a registered upload
-   * stays in the list until its Material is listed, so the Student never sees
-   * a gap between the two.
+   * The ids of the Materials the page lists. A registered upload stays in the
+   * list until its Material is listed, so the Student never sees a gap between
+   * the two.
    */
-  listedIds?: ReadonlySet<string>;
+  listedIds: ReadonlySet<string>;
   ownerId: string;
   courseId: string;
-  onRegistered?: (material: MaterialReference) => void;
-  /**
-   * When the router refreshes, so pages show the new Material. "on-leave"
-   * where a refresh would replace what the Student is writing: the refresh
-   * then waits until the page unmounts.
-   */
-  refresh?: "after-register" | "on-leave";
 }) {
   const router = useRouter();
   const [uploads, setUploads] = useState<MaterialUpload[]>([]);
-  const registeredCallback = useRef(onRegistered);
-  useEffect(() => {
-    registeredCallback.current = onRegistered;
-  });
-  const waitForListing = listedIds !== undefined;
   const files = useRef(new Map<string, File>());
   const controllers = useRef(new Map<string, AbortController>());
   // The Material id of each upload, and whether its file reached Storage.
@@ -93,22 +76,18 @@ export function useMaterialUploads({
   // A registered upload leaves once the page lists its Material.
   // Adjusted while rendering, so no frame shows both rows or neither.
   const isListed = (upload: MaterialUpload) =>
-    upload.materialId !== undefined && listedIds?.has(upload.materialId);
+    upload.materialId !== undefined && listedIds.has(upload.materialId);
   if (uploads.some(isListed)) {
     setUploads(uploads.filter((upload) => !isListed(upload)));
   }
 
-  // Leaving the page cancels unfinished uploads. With refresh "on-leave",
-  // leaving after a registration refreshes the router, which drops its cached
-  // pages: Back then shows the new Material, on the Materials page.
-  const refreshOnLeave = useRef(false);
+  // Leaving the page cancels unfinished uploads.
   useEffect(() => {
     const running = controllers.current;
     return () => {
       for (const controller of running.values()) controller.abort();
-      if (refreshOnLeave.current) router.refresh();
     };
-  }, [router]);
+  }, []);
 
   const run = useCallback(
     async (key: string, file: File) => {
@@ -183,15 +162,8 @@ export function useMaterialUploads({
       }
       controllers.current.delete(key);
       if (result.ok) {
-        if (refresh === "on-leave") refreshOnLeave.current = true;
-        else router.refresh();
-        registeredCallback.current?.({
-          materialId,
-          name,
-          mediaType: file.type as MaterialReference["mediaType"],
-        });
-        if (waitForListing) update(key, { materialId });
-        else forget(key);
+        router.refresh();
+        update(key, { materialId });
         return;
       }
       // A refusal the server answered removed the file from Storage, so the
@@ -200,7 +172,7 @@ export function useMaterialUploads({
       const fieldError = Object.values(result.fieldErrors ?? {})[0]?.[0];
       update(key, { status: "failed", message: fieldError ?? result.message });
     },
-    [courseId, ownerId, refresh, router, update, forget, waitForListing],
+    [courseId, ownerId, router, update],
   );
 
   const add = useCallback(

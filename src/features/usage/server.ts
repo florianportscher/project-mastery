@@ -1,20 +1,9 @@
-// Public API of the usage feature for server code only: recording AI calls
-// and checking the Daily limit, for every feature that calls models.
+// Public API of the usage feature for server code only: every AI call of a
+// feature goes through it, so each one is limited, traced and priced.
 import "server-only";
 
 export { dailyLimitReason } from "./domain/daily-limit";
 export {
-  checkDailyLimit,
-  dailyLimitRefusal,
-  dailyLimitReachedMessage,
-  getDailyUsage,
-  getDailyLimitStatus,
-} from "./server/daily-limit";
-export {
-  meteredEmbed,
   meteredStream,
-  meteredText,
   RATE_LIMITED_STEP_RETRIES,
 } from "./server/metered-call";
-export { recordReplyUsage } from "./server/reply-usage";
-export { recordAiUsage } from "./server/usage-store";

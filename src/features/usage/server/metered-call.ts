@@ -1,24 +1,17 @@
 import "server-only";
-import { embedMany, generateText, streamText } from "ai";
+import { streamText } from "ai";
 import { RetryableError } from "workflow";
-import { checkDailyLimit } from "@/features/usage/server/daily-limit";
-import {
-  recordAiUsage,
-  type AdminStudentScope,
-} from "@/features/usage/server/usage-store";
+import { isDailyLimitReached } from "@/features/usage/server/daily-limit";
+import { recordAiUsage } from "@/features/usage/server/usage-store";
 import {
   CALL_TIMEOUT_MS,
   CallTimeoutError,
   isTimeoutError,
 } from "@/lib/ai/call-timeout";
 import { estimatedUsage, tokenUsage, type SentFile } from "@/lib/ai/cost";
-import { aiTask, EMBED_AS_DOCUMENTS, type AiTask } from "@/lib/ai/models";
+import type { AiTask } from "@/lib/ai/models";
 import { gatewayRateLimitWaitMs, isDailyQuotaError } from "@/lib/ai/rate-limit";
-import type {
-  AdminSupabase,
-  SessionSupabase,
-  Supabase,
-} from "@/lib/supabase/types";
+import type { AdminSupabase } from "@/lib/supabase/types";
 import { withTraceAttributes } from "@/lib/tracing";
 
 /**
@@ -28,22 +21,11 @@ import { withTraceAttributes } from "@/lib/tracing";
  */
 export const RATE_LIMITED_STEP_RETRIES = 30;
 
-/**
- * One model call a workflow makes for a Student: checks their Daily limit,
- * runs the traced call and records its usage. Null when the Daily limit is
- * reached or the provider's daily quota is used up, so each step maps that
- * to its own outcome. A generate or stream call ends after CALL_TIMEOUT_MS
- * (a call may pass its own `timeout`) with a `CallTimeoutError`, its usage
- * estimated.
- */
-
 type MeteredScope = {
   studentId: string;
+  task: AiTask;
   traceName: string;
-  /**
-   * Trace metadata the developer view finds the call by, such as the
-   * `courseId` of a parse or build call.
-   */
+  /** Trace metadata to find the call by, such as its `courseId`. */
   metadata?: Record<string, string>;
   /**
    * Turns any other error of the model call itself into the step's own, for
@@ -53,268 +35,72 @@ type MeteredScope = {
   callFailed?: (error: unknown) => never;
 };
 
-/** A model call's scope; `dailyLimit: "ignore"` makes it past the limit. */
-type CallScope = MeteredScope & {
-  task: AiTask;
-  dailyLimit?: "enforce" | "ignore";
-};
-
-type GenerateCall = Parameters<typeof generateText>[0] & { model: string };
-
-/**
- * The frame of a metered generate or stream call: the Daily-limit check, the
- * traced call and the usage record. `run` makes the call and returns the
- * usage it reports with what the caller keeps; null when the limit is
- * reached or the provider's daily quota is used up. A session client works
- * too: with the Student's own id, Row Level Security agrees with the scope.
- */
-async function meteredFrame<
-  R extends { usage: Parameters<typeof tokenUsage>[0] },
->(
-  client: Supabase,
-  {
-    studentId,
-    task,
-    traceName,
-    metadata,
-    callFailed,
-    dailyLimit = "enforce",
-  }: CallScope,
-  call: SentCall,
-  run: () => Promise<R>,
-): Promise<R | null> {
-  const admin = client as AdminSupabase;
-  if (dailyLimit === "enforce") {
-    const limit = await checkDailyLimit(admin, { studentId });
-    if (limit.level === "reached") return null;
-  }
-
-  const result = await withTraceAttributes(
-    { userId: studentId, traceName, metadata },
-    run,
-  ).catch(async (error: unknown) =>
-    quotaAsNull(
-      await timedOutAsFailed(
-        error,
-        admin,
-        { studentId, task, traceName },
-        call,
-      ),
-      callFailed,
-    ),
-  );
-  if (!result) return null;
-  await recordAiUsage(
-    admin,
-    { task, modelId: call.model, usage: tokenUsage(result.usage) },
-    { studentId },
-  );
-  return result;
-}
-
-/**
- * A metered `generateText` call. The result's `output` is read lazily, as
- * the AI SDK's is, so a step can handle a call that gave none.
- */
-export async function meteredGenerate(
-  admin: AdminSupabase,
-  scope: CallScope,
-  call: GenerateCall,
-): Promise<{ readonly output: unknown } | null> {
-  return meteredFrame(admin, scope, call, () =>
-    generateText({ timeout: { totalMs: CALL_TIMEOUT_MS }, ...call }),
-  );
-}
-
 type StreamCall = Parameters<typeof streamText>[0] & { model: string };
 
 /**
- * A metered `streamText` call with structured output, read to its end: the
- * Gateway sends headers with the first tokens, so a long answer does not
- * hit Node's 5-minute headers timeout as `generateText` can
- * (docs/agents/notes/ai-sdk.md). The result's `output` rejects, after the
- * usage is recorded, when the answer is no valid output; an error of the
- * stream is the call's.
+ * One `streamText` call with structured output that a workflow makes for a
+ * Student, read to its end: checks their Daily limit, runs the traced call
+ * and records its usage. Null when the Daily limit is reached or the
+ * provider's daily quota is used up, so each step maps that to its own
+ * outcome. The result's `output` rejects, after the usage is recorded, when
+ * the answer is no valid output. A call that takes longer than its `timeout`
+ * (CALL_TIMEOUT_MS by default) throws a `CallTimeoutError`, its usage
+ * estimated.
+ *
+ * It streams because the Gateway sends headers with the first tokens, so a
+ * long answer does not hit Node's 5-minute headers timeout as `generateText`
+ * can (docs/agents/notes/ai-sdk.md).
  */
 export async function meteredStream(
-  admin: Supabase,
-  scope: CallScope,
-  call: StreamCall,
-): Promise<{ readonly output: Promise<unknown> } | null> {
-  const result = await meteredFrame(admin, scope, call, async () => {
-    let streamError: unknown;
-    const stream = streamText({
-      timeout: { totalMs: CALL_TIMEOUT_MS },
-      ...call,
-      onError: ({ error }) => {
-        streamError ??= error;
-      },
-    });
-    const output = Promise.resolve(stream.output);
-    output.catch(() => {});
-    try {
-      const usage = await stream.usage;
-      await stream.finalStep;
-      if (streamError) throw streamError;
-      return { usage, output };
-    } catch (error) {
-      throw streamError ?? error;
-    }
-  });
-  return result && { output: result.output };
-}
-
-/**
- * A metered `streamText` call that writes free text, read to its end:
- * `onText` gets the text so far after each piece, for a page that shows it
- * while it is written. Null when the Daily limit is reached or the
- * provider's daily quota is used up; an error of the stream is the call's.
- */
-export async function meteredText(
-  admin: AdminSupabase,
-  scope: CallScope,
-  call: StreamCall,
-  onText?: (text: string) => Promise<void>,
-): Promise<string | null> {
-  const result = await meteredFrame(admin, scope, call, async () => {
-    let streamError: unknown;
-    const stream = streamText({
-      timeout: { totalMs: CALL_TIMEOUT_MS },
-      ...call,
-      onError: ({ error }) => {
-        streamError ??= error;
-      },
-    });
-    let text = "";
-    try {
-      for await (const delta of stream.textStream) {
-        text += delta;
-        await onText?.(text);
-      }
-      const usage = await stream.usage;
-      if (streamError) throw streamError;
-      return { usage, text };
-    } catch (error) {
-      throw streamError ?? error;
-    }
-  });
-  return result && result.text;
-}
-
-/**
- * What to embed: `asDocuments` embeds the values as documents to be
- * searched (chunks), not as search queries.
- */
-type EmbedCall = {
-  values: string[];
-  maxRetries?: number;
-  asDocuments?: boolean;
-};
-
-/**
- * A metered `embedMany` call (task `embed`): the vectors of `values`, in
- * order. `store` runs before the usage is recorded, so a failure in the
- * bookkeeping and the step's retry never pay for the stored vectors again.
- */
-export async function meteredEmbed(
   admin: AdminSupabase,
   scope: MeteredScope,
-  call: EmbedCall,
-  store?: (embeddings: number[][]) => Promise<void>,
-): Promise<number[][] | null>;
-/** With the Student's session client, usage is theirs by Row Level Security. */
-export async function meteredEmbed(
-  supabase: SessionSupabase,
-  scope: Omit<MeteredScope, "studentId">,
-  call: EmbedCall,
-  store?: (embeddings: number[][]) => Promise<void>,
-): Promise<number[][] | null>;
-export async function meteredEmbed(
-  admin: Supabase,
-  {
-    studentId,
-    traceName,
-    metadata,
-    callFailed,
-  }: Omit<MeteredScope, "studentId"> & { studentId?: string },
-  { values, maxRetries, asDocuments }: EmbedCall,
-  store?: (embeddings: number[][]) => Promise<void>,
-): Promise<number[][] | null> {
-  // `checkDailyLimit` and `recordAiUsage` refuse the admin client without a
-  // Student id, whatever the overload the caller used.
-  const scope = { studentId } as AdminStudentScope;
-  const dailyLimit = await checkDailyLimit(admin as AdminSupabase, scope);
-  if (dailyLimit.level === "reached") return null;
+  call: StreamCall,
+): Promise<{ readonly output: Promise<unknown> } | null> {
+  const { studentId, task, traceName, metadata } = scope;
+  if (await isDailyLimitReached(admin, studentId)) return null;
 
-  const settings = aiTask("embed");
   const result = await withTraceAttributes(
     { userId: studentId, traceName, metadata },
-    () =>
-      embedMany({
-        ...settings,
-        ...(maxRetries === undefined ? {} : { maxRetries }),
-        ...(asDocuments && {
-          providerOptions: {
-            ...settings.providerOptions,
-            ...EMBED_AS_DOCUMENTS,
-          },
-        }),
-        values,
-      }),
-  ).catch((error: unknown) => quotaAsNull(error, callFailed));
-  if (!result) return null;
-  await store?.(result.embeddings);
-
-  // A provider that reports no usage for embeddings makes `embedMany` sum
-  // it to NaN: estimate it from the text then.
-  const reported = Number.isFinite(result.usage.tokens);
-  await recordAiUsage(
-    admin as AdminSupabase,
-    {
-      task: "embed",
-      modelId: settings.model,
-      usage: reported
-        ? {
-            inputTokens: result.usage.tokens,
-            cachedInputTokens: 0,
-            outputTokens: 0,
-          }
-        : estimatedUsage({ input: values.join(""), output: "" }),
-      estimated: !reported,
-    },
-    scope,
-  );
-  return result.embeddings;
-}
-
-/**
- * A call that ran into CALL_TIMEOUT_MS is a failed answer: its usage, which
- * the provider never reports, is recorded as estimated from what was sent,
- * as for a stopped reply, and it becomes a `CallTimeoutError`. Any
- * other error is returned as it is.
- */
-async function timedOutAsFailed(
-  error: unknown,
-  admin: AdminSupabase,
-  {
-    studentId,
-    task,
-    traceName,
-  }: { studentId: string; task: AiTask; traceName: string },
-  call: SentCall,
-): Promise<unknown> {
-  if (!isTimeoutError(error)) return error;
-  await recordAiUsage(
-    admin,
-    {
+    () => readToEnd(call),
+  ).catch(async (error: unknown) => {
+    if (!isTimeoutError(error)) return quotaAsNull(error, scope.callFailed);
+    await recordAiUsage(admin, studentId, {
       task,
       modelId: call.model,
       usage: estimatedUsage(sentInput(call)),
       estimated: true,
+    });
+    return quotaAsNull(new CallTimeoutError(traceName), scope.callFailed);
+  });
+  if (!result) return null;
+  await recordAiUsage(admin, studentId, {
+    task,
+    modelId: call.model,
+    usage: tokenUsage(result.usage),
+  });
+  return { output: result.output };
+}
+
+/** Runs the call and waits for its end; throws the stream's first error. */
+async function readToEnd(call: StreamCall) {
+  let streamError: unknown;
+  const stream = streamText({
+    timeout: { totalMs: CALL_TIMEOUT_MS },
+    ...call,
+    onError: ({ error }) => {
+      streamError ??= error;
     },
-    { studentId },
-  );
-  return new CallTimeoutError(traceName);
+  });
+  const output = Promise.resolve(stream.output);
+  output.catch(() => {});
+  try {
+    const usage = await stream.usage;
+    await stream.finalStep;
+    if (streamError) throw streamError;
+    return { usage, output };
+  } catch (error) {
+    throw streamError ?? error;
+  }
 }
 
 /** What a call sends, as far as an estimate of its tokens needs it. */

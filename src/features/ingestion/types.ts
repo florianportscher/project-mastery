@@ -27,19 +27,7 @@ export type ChunkView = {
   pageTo: number;
   label: ChunkLabel;
   markdown: string;
-  /** An exercise's solution; null for other chunks. */
-  solution: ExerciseSolution | null;
 };
-
-/** The solution an exercise is paired with, possibly in another Material. */
-export type ExerciseSolution =
-  | {
-      status: "paired";
-      chunkId: string;
-      materialId: string;
-      materialName: string;
-    }
-  | { status: "no_solution" };
 
 export type MaterialChunks = {
   courseId: string;
