@@ -74,3 +74,11 @@ export type CallDetail = {
   /** Null when its Material or Course was deleted, or storing it failed. */
   contents: { request: Json; response: Json | null } | null;
 };
+
+/** What the app uses for a task's calls when nothing was changed. */
+export type TaskDefaults = {
+  task: string;
+  modelId: string;
+  effort: string;
+  instructions: string;
+};

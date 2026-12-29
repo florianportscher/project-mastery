@@ -66,6 +66,42 @@ export type Database = {
           },
         ];
       };
+      ai_task_settings: {
+        Row: {
+          effort: string | null;
+          instructions: string | null;
+          model_id: string | null;
+          owner: string;
+          task: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          effort?: string | null;
+          instructions?: string | null;
+          model_id?: string | null;
+          owner?: string;
+          task: string;
+          updated_at?: string;
+        };
+        Update: {
+          effort?: string | null;
+          instructions?: string | null;
+          model_id?: string | null;
+          owner?: string;
+          task?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "ai_task_settings_owner_fkey";
+            columns: ["owner"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       ai_usage: {
         Row: {
           app_commit: string | null;

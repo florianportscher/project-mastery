@@ -1,7 +1,8 @@
 // Public API of the ingestion feature for server code only: starting a
-// Material's parse and reading its chunks.
+// Material's parse, reading its chunks, and the settings of its AI calls.
 import "server-only";
 
+export { batchCallSettings } from "./ai/page-units";
 export { withLease } from "./domain/parse-state";
 export { getMaterialChunks } from "./server/chunk-queries";
 export { startParse } from "./server/start-parse";

@@ -3,3 +3,4 @@
 export { CallView } from "./components/call-view";
 export { OverviewView } from "./components/overview-view";
 export { RunView } from "./components/run-view";
+export { SettingsView } from "./components/settings-view";
