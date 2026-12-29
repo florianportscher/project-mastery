@@ -9,45 +9,142 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      ai_call_contents: {
+        Row: {
+          call_id: string;
+          course_id: string | null;
+          material_id: string | null;
+          owner: string;
+          request: NonNullable<Json>;
+          response: Json | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          call_id: string;
+          course_id?: string | null;
+          material_id?: string | null;
+          owner: string;
+          request: NonNullable<Json>;
+          response?: Json | null;
+        };
+        Update: {
+          call_id?: string;
+          course_id?: string | null;
+          material_id?: string | null;
+          owner?: string;
+          request?: NonNullable<Json>;
+          response?: Json | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "ai_call_contents_call_id_fkey";
+            columns: ["call_id"];
+            isOneToOne: true;
+            referencedRelation: "ai_usage";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "ai_call_contents_course_id_fkey";
+            columns: ["course_id"];
+            isOneToOne: false;
+            referencedRelation: "courses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "ai_call_contents_material_id_fkey";
+            columns: ["material_id"];
+            isOneToOne: false;
+            referencedRelation: "materials";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "ai_call_contents_owner_fkey";
+            columns: ["owner"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       ai_usage: {
         Row: {
+          app_commit: string | null;
           cached_input_tokens: number;
           cost_usd: number;
+          course_id: string | null;
           created_at: string;
+          effort: string | null;
           estimated: boolean;
+          failure: string | null;
+          finish_reason: string | null;
+          finished_at: string | null;
+          gateway_cost_usd: number | null;
           id: string;
           input_tokens: number;
           model_id: string;
           output_tokens: number;
           owner: string;
+          prompt_version: string | null;
+          reasoning_tokens: number;
+          run_id: string | null;
+          run_kind: string | null;
           task: string;
         };
         ComputedFields: never;
         Insert: {
+          app_commit?: string | null;
           cached_input_tokens?: number;
           cost_usd: number;
+          course_id?: string | null;
           created_at?: string;
+          effort?: string | null;
           estimated?: boolean;
+          failure?: string | null;
+          finish_reason?: string | null;
+          finished_at?: string | null;
+          gateway_cost_usd?: number | null;
           id?: string;
           input_tokens: number;
           model_id: string;
           output_tokens: number;
           owner: string;
+          prompt_version?: string | null;
+          reasoning_tokens?: number;
+          run_id?: string | null;
+          run_kind?: string | null;
           task: string;
         };
         Update: {
+          app_commit?: string | null;
           cached_input_tokens?: number;
           cost_usd?: number;
+          course_id?: string | null;
           created_at?: string;
+          effort?: string | null;
           estimated?: boolean;
+          failure?: string | null;
+          finish_reason?: string | null;
+          finished_at?: string | null;
+          gateway_cost_usd?: number | null;
           id?: string;
           input_tokens?: number;
           model_id?: string;
           output_tokens?: number;
           owner?: string;
+          prompt_version?: string | null;
+          reasoning_tokens?: number;
+          run_id?: string | null;
+          run_kind?: string | null;
           task?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "ai_usage_course_id_fkey";
+            columns: ["course_id"];
+            isOneToOne: false;
+            referencedRelation: "courses";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "ai_usage_owner_fkey";
             columns: ["owner"];
@@ -148,6 +245,65 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "courses_owner_fkey";
+            columns: ["owner"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      events: {
+        Row: {
+          course_id: string | null;
+          created_at: string;
+          data: NonNullable<Json>;
+          id: string;
+          material_id: string | null;
+          owner: string;
+          run_id: string | null;
+          run_kind: string | null;
+          type: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          course_id?: string | null;
+          created_at?: string;
+          data?: NonNullable<Json>;
+          id?: string;
+          material_id?: string | null;
+          owner?: string;
+          run_id?: string | null;
+          run_kind?: string | null;
+          type: string;
+        };
+        Update: {
+          course_id?: string | null;
+          created_at?: string;
+          data?: NonNullable<Json>;
+          id?: string;
+          material_id?: string | null;
+          owner?: string;
+          run_id?: string | null;
+          run_kind?: string | null;
+          type?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "events_course_id_fkey";
+            columns: ["course_id"];
+            isOneToOne: false;
+            referencedRelation: "courses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "events_material_id_fkey";
+            columns: ["material_id"];
+            isOneToOne: false;
+            referencedRelation: "materials";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "events_owner_fkey";
             columns: ["owner"];
             isOneToOne: false;
             referencedRelation: "profiles";

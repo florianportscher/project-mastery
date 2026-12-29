@@ -33,7 +33,13 @@ export function useMockModels(models: Parameters<typeof useModels>[0]) {
 }
 
 type ParseTable =
-  "courses" | "materials" | "material_pages" | "chunks" | "ai_usage";
+  | "courses"
+  | "materials"
+  | "material_pages"
+  | "chunks"
+  | "ai_usage"
+  | "ai_call_contents"
+  | "events";
 
 /**
  * The admin client a workflow has: no session, no Row Level Security.
@@ -52,6 +58,8 @@ export function createParseDb({
       material_pages: [] as FakeRow[],
       chunks: [] as FakeRow[],
       ai_usage: [] as FakeRow[],
+      ai_call_contents: [] as FakeRow[],
+      events: [] as FakeRow[],
     },
     foreignKeys: {
       material_pages: { material_id: "materials" },

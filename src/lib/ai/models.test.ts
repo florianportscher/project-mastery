@@ -135,7 +135,7 @@ describe("AI_PROVIDER=mock", () => {
 });
 
 describe("aiTask", () => {
-  test("configures retries, Gateway tags and telemetry", () => {
+  test("configures retries and Gateway tags", () => {
     vi.stubEnv("AI_GATEWAY_API_KEY", "test-key");
 
     expect(aiTask("ingest")).toEqual({
@@ -144,7 +144,6 @@ describe("aiTask", () => {
       providerOptions: {
         gateway: { tags: ["task:ingest"] },
       },
-      telemetry: { functionId: "ingest" },
     });
   });
 

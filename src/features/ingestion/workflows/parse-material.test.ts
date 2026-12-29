@@ -127,6 +127,20 @@ describe("parsing a PDF Material", () => {
       }),
     ]);
     expect(db.files.paths(BUCKET)).toEqual([STORAGE_PATH]);
+    const run = {
+      owner: STUDENT,
+      course_id: COURSE,
+      run_kind: "parse",
+      run_id: MATERIAL,
+    };
+    expect(db.tables.ai_usage).toEqual([
+      expect.objectContaining({ ...run, finished_at: expect.any(String) }),
+    ]);
+    expect(db.tables.events).toEqual([
+      expect.objectContaining({ ...run, type: "parse_started" }),
+      expect.objectContaining({ ...run, type: "pages_read" }),
+      expect.objectContaining({ ...run, type: "parse_finished" }),
+    ]);
   });
 
   test("stores each read page's pictures, dropping a box that is empty or outside the page", async () => {
@@ -378,6 +392,10 @@ describe("the Daily limit", () => {
 
     await parseMaterial(MATERIAL);
 
+    expect(db.tables.events.at(-1)).toMatchObject({
+      type: "parse_failed",
+      data: { reason: "Daily limit reached" },
+    });
     expect(prompts).toHaveLength(0);
     expect(db.tables.materials[0]).toMatchObject({
       parse_status: "failed",

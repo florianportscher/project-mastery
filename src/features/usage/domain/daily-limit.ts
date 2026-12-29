@@ -1,6 +1,9 @@
 /** Why a parse stopped when the Daily limit or provider quota ran out. */
 export const dailyLimitReason = "Daily limit reached";
 
+/** Why a parse stopped when the Course has cost as much as it may. */
+export const courseLimitReason = "This course has reached its AI cost limit";
+
 /** How much of the Daily limit is left, in whole percent rounded down. */
 export function dailyLimitPercentLeft(
   spentUsd: number,

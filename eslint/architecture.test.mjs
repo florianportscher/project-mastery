@@ -167,24 +167,6 @@ const cases = {
       expected: ["boundaries/dependencies"],
     },
     {
-      name: "tracing packages stay in lib/tracing",
-      file: "src/features/courses/server/example.ts",
-      code: 'import "server-only";\nexport { observe } from "@langfuse/tracing";',
-      expected: ["boundaries/dependencies"],
-    },
-    {
-      name: "OpenTelemetry packages stay in lib/tracing too",
-      file: "src/lib/example.ts",
-      code: 'export { trace } from "@opentelemetry/api";',
-      expected: ["boundaries/dependencies"],
-    },
-    {
-      name: "lib/tracing may use the tracing packages",
-      file: "src/lib/tracing/example.ts",
-      code: 'export { observe } from "@langfuse/tracing";',
-      expected: [],
-    },
-    {
       name: "the AI SDK React hooks are allowed in features",
       file: "src/features/courses/components/example.tsx",
       code: 'export { useChat } from "@ai-sdk/react";',

@@ -29,8 +29,8 @@ import {
   type PageRow,
   type ParseMaterialRow,
 } from "@/features/ingestion/workflows/parse-steps";
+import { recordEvent } from "@/features/tracking/server";
 import {
-  dailyLimitReason,
   meteredStream,
   RATE_LIMITED_STEP_RETRIES,
 } from "@/features/usage/server";
@@ -63,7 +63,7 @@ class PageCallFailed extends Error {}
  * reason is read again alone, and stored `uncovered` when still none does.
  * No call starts that could run past the step's limit (`callFits`), also
  * after its wait for a slot (`paceCall`); the pages of calls not started are
- * left to the next step. A reached Daily limit stops the parse, and so does
+ * left to the next step. A reached limit stops the parse, and so does
  * a Material with unreadable pages and no page read.
  */
 export async function readPages(
@@ -102,19 +102,20 @@ export async function readPages(
     batch.map((pageNumber) => toRead.get(pageNumber)!),
   );
 
-  let limitReached = false;
+  let limitReason: string | null = null;
   let gone = false;
   const leftOver: number[] = [];
   const call: PageCall = (pages, context) =>
-    callBatch(supabase, material, pages, context, startedAt);
+    callBatch(supabase, material, pages, context, startedAt, (reason) => {
+      limitReason = reason;
+    });
   const read = async (batch: BatchPage[]) => {
     const context = await lastUnitBefore(
       supabase,
       materialId,
       batch[0]!.pageNumber,
     );
-    const { pages, limit, left } = await readBatch(call, batch, context);
-    if (limit) limitReached = true;
+    const { pages, left } = await readBatch(call, batch, context);
     leftOver.push(...left);
     for (const page of pages) {
       if (!(await storePage(supabase, material, page))) {
@@ -122,10 +123,19 @@ export async function readPages(
         return;
       }
     }
-    if (pages.length > 0) await recordProgress(supabase, materialId);
+    if (pages.length === 0) return;
+    await recordProgress(supabase, materialId);
+    await recordEvent(supabase, {
+      type: "pages_read",
+      studentId: material.owner,
+      courseId: material.course_id,
+      materialId,
+      run: { kind: "parse", id: materialId },
+      data: { pages: pages.map(pageOutcome) },
+    });
   };
   const worker = async () => {
-    while (!limitReached && !gone && callFits(startedAt)) {
+    while (!limitReason && !gone && callFits(startedAt)) {
       const batch = queue.shift();
       if (batch === undefined) return;
       await read(batch);
@@ -136,7 +146,7 @@ export async function readPages(
   );
 
   if (gone) return { ok: true, left: null };
-  if (limitReached) return { ok: false, reason: dailyLimitReason };
+  if (limitReason) return { ok: false, reason: limitReason };
   const results = await supabase
     .from("material_pages")
     .select("skipped")
@@ -154,25 +164,32 @@ export async function readPages(
   };
 }
 
+/** A page's result in the record: how many units it has, or why it has none. */
+function pageOutcome(page: PageRow) {
+  return "skipped" in page
+    ? { page: page.pageNumber, skipped: page.skipped }
+    : { page: page.pageNumber, units: page.units.length };
+}
+
 readPages.maxRetries = RATE_LIMITED_STEP_RETRIES;
 
 /**
  * Reads one batch from `context`. A batch whose call fails is read again
  * page by page (`readEach`). A page of an answered batch that no unit
  * covers is read again alone once; a page still uncovered is stored so. It
- * gives the results of its pages read so far, whether the Student's Daily
- * limit stopped it, and the pages left for the next step because no call
- * fits the step any more.
+ * gives the results of its pages read so far, and the pages left for the
+ * next step because no call fits the step any more. A reached limit ends it
+ * early.
  */
 async function readBatch(
   call: PageCall,
   batch: BatchPage[],
   context: PageUnit | null,
-): Promise<{ pages: PageRow[]; limit: boolean; left: number[] }> {
+): Promise<{ pages: PageRow[]; left: number[] }> {
   const pageNumbers = batch.map((page) => page.pageNumber);
   const answer = await call(batch, context);
-  if (answer === "limit") return { pages: [], limit: true, left: [] };
-  if (answer === "late") return { pages: [], limit: false, left: pageNumbers };
+  if (answer === "limit") return { pages: [], left: [] };
+  if (answer === "late") return { pages: [], left: pageNumbers };
   if (answer === "failed") return readEach(call, batch, context);
 
   const onPages = unitsOnPages(answer.units, pageNumbers);
@@ -196,7 +213,7 @@ async function readBatch(
       continue;
     }
     const single = await call([page], context);
-    if (single === "limit") return { pages, limit: true, left: [] };
+    if (single === "limit") return { pages, left: [] };
     if (single === "late") {
       left.push(pageNumber);
     } else if (single === "failed") {
@@ -211,7 +228,7 @@ async function readBatch(
       context = read.units.at(-1) ?? context;
     }
   }
-  return { pages, limit: false, left };
+  return { pages, left };
 }
 
 /**
@@ -222,14 +239,14 @@ async function readEach(
   call: PageCall,
   batch: BatchPage[],
   context: PageUnit | null,
-): Promise<{ pages: PageRow[]; limit: boolean; left: number[] }> {
+): Promise<{ pages: PageRow[]; left: number[] }> {
   const pages: PageRow[] = [];
   for (const [index, page] of batch.entries()) {
     const single = await call([page], context);
-    if (single === "limit") return { pages, limit: true, left: [] };
+    if (single === "limit") return { pages, left: [] };
     if (single === "late") {
       const left = batch.slice(index).map((p) => p.pageNumber);
-      return { pages, limit: false, left };
+      return { pages, left };
     }
     if (single === "failed") {
       pages.push({ pageNumber: page.pageNumber, skipped: "unreadable" });
@@ -240,7 +257,7 @@ async function readEach(
       context = read.units.at(-1) ?? null;
     }
   }
-  return { pages, limit: false, left: [] };
+  return { pages, left: [] };
 }
 
 /**
@@ -275,8 +292,8 @@ function readAlone(
 
 /**
  * One streamed batch call: its answer, "failed" when the call fails for
- * good or gives no valid answer, "limit" when the Student's Daily limit
- * is reached, or "late" when, after its wait for a slot (`paceCall`), the
+ * good or gives no valid answer, "limit" when a limit is reached, whose
+ * reason goes to `onLimit`, or "late" when, after its wait for a slot (`paceCall`), the
  * call no longer fits the step (`callFits`) and is not made.
  */
 async function callBatch(
@@ -285,6 +302,7 @@ async function callBatch(
   batch: BatchPage[],
   context: PageUnit | null,
   stepStartedAt: number,
+  onLimit: (reason: string) => void,
 ): ReturnType<PageCall> {
   const failedCall = (error: unknown) => {
     const pages = batch.map((page) => page.pageNumber).join(", ");
@@ -300,8 +318,8 @@ async function callBatch(
       {
         studentId: material.owner,
         task: "ingest",
-        traceName: "parse-batch",
-        metadata: { courseId: material.course_id, materialId: material.id },
+        courseId: material.course_id,
+        run: { kind: "parse", id: material.id },
         callFailed: (error) => {
           throw new PageCallFailed(String(error), { cause: error });
         },
@@ -316,7 +334,10 @@ async function callBatch(
     if (error instanceof PageCallFailed) return failedCall(error.cause);
     throw error;
   }
-  if (!result) return "limit";
+  if (!result.ok) {
+    onLimit(result.reason);
+    return "limit";
+  }
   try {
     const answer = batchResultSchema.parse(await result.output);
     return {

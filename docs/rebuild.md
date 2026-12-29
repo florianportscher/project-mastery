@@ -4,7 +4,7 @@ The first knowledge map and tutoring were removed on 27 December 2026. A new ver
 
 The prototype's folder also holds course content, which must not reach this repo, and results the maintainer must not hear about while they are its student. Open only its `.md` files at the top level, except `REPORT-spoilers.md`, and its code. Tell the maintainer nothing about the course.
 
-App code for teaching starts when the maintainer has studied with the prototype and says so. Until then, work on what stays.
+On 29 December 2026 the maintainer decided to build the prototype into the app and to study their real course there, without another round in the prototype.
 
 ## What stays
 
@@ -13,7 +13,8 @@ App code for teaching starts when the maintainer has studied with the prototype 
 | Sign-in, Settings, Courses            | Works.                                                                                                                                                         |
 | Materials: upload, sort, delete, open | Works, with files in private Storage.                                                                                                                          |
 | Parsing (`features/ingestion`)        | Works: pages to Markdown chunks in a durable workflow. The prototype reads a document as a whole and writes about ten pages per call; compare before choosing. |
-| AI calls (`lib/ai`, `features/usage`) | Every call has a task, a price, a record and a daily limit. The new tutoring adds its tasks here.                                                              |
+| Events (`features/tracking`)          | What a Student did and the code decided. The new tutoring records everything here: task given, answer, verdict, hint, chapter read, step skipped.              |
+| AI calls (`lib/ai`, `features/usage`) | Every call has a task, a price, a full record, a daily limit and a limit per Course. The new tutoring adds its tasks here.                                     |
 
 After opening a Course the Student sees its Materials and nothing else yet. Nothing marks a Course as fully parsed: a step that needs all Materials has to define that, and what happens when slides are added later.
 
@@ -38,15 +39,24 @@ From the maintainer's first session: show a cutout of a figure, not the whole pa
 ## Open decisions for the maintainer
 
 1. Files or tables: does the text-file memory move into the database as it is, one row per file, or does the log become a table? A table makes due reviews and later statistics easy.
-2. Which model takes the few strong steps, and what a course may cost.
-3. Whether students may upload their lecturers' slides to an outside provider, and how photos and learning data are protected, before the first real user.
+2. Whether students may upload their lecturers' slides to an outside provider, and how photos and learning data are protected, before the first real user.
+
+## Decided by the maintainer (29 December 2026)
+
+- A Course may cost $5 (`AI_COURSE_LIMIT_USD`).
+- The checks by GPT-6.2 Sol get a switch per user. The maintainer studies with them off and accepts the risk; real users get them.
+- A developer flag per user opens a view of everything underneath, readable for a human: what went into a model, what came out, what happened before what, what is stored, what it cost. It shows only that user's own data, and covers solutions and the locked old exam until they are uncovered.
+- Prompts, models and efforts change often, so switching them must be quick.
 
 ## Order
 
-1. One topic from start to end in the app, on one course: table of contents, first conversation, chapter with check, one task with feedback. Ugly is fine.
-2. Reviews and coming back on another day.
-3. New slides added to a course that is in use.
-4. A course that doesn't calculate, and one with slides only.
+One session and one pull request each, or a few small ones.
+
+1. **Developer view:** the flag, the page over `ai_usage`, `ai_call_contents` and `events` (first for the parse), our cost beside the Gateway's, and for the own account another prompt, model or effort per task from the next call on.
+2. **Daily backup of staging** to the maintainer's machine, never to GitHub: this repo's artifacts are public. It must exist before their real course is uploaded, because staging gets the migrations of open pull requests.
+3. **One topic from start to end** on the real course: preparation, briefing, first try, chapter, explaining from memory, tasks with feedback, and a quick "unclear", "wrong" or "too long" with a note. Ugly is fine. The prototype runs a model's Python in Docker, which Vercel cannot do: find the replacement first, and ask if it costs money.
+4. **Reviews, practice, the old exam and the calculated plan.** They never ran with real replies in the prototype.
+5. New slides added to a course that is in use, a course that doesn't calculate, and one with slides only.
 
 Switching a task to `meta/muse-ember-1.1` needs more than the id: set an effort in every call (it otherwise reasons at its highest), cap the output, and note that the free credit answered 403 for it.
 
@@ -61,4 +71,4 @@ Working parts that nothing uses now are in the tag [`before-rebuild-2026-12-27`]
 - days in the Student's time zone (`lib/time-zone*`)
 - the sandboxed math runner, and the graph with React Flow and ELK
 - the waiting and error states, and the page frame with a footer or a full canvas (`components/`)
-- reading traces back from Langfuse (`lib/tracing/observations.ts`), and `agent up --standalone`
+- `agent up --standalone`

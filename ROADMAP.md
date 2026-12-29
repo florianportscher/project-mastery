@@ -4,13 +4,11 @@ What comes in which order. [VISION.md](VISION.md) says what the product is. This
 
 ## Now
 
-1. **Study with the prototype.** The maintainer studies with the tutoring lab's second prototype, first on a short course, then on a real one. It runs outside this repository.
-   - Done when: they solve a task alone clearly faster than with their usual way of studying. If not, we rethink instead of building.
-2. **Rebuild the app around it** ([docs/rebuild.md](docs/rebuild.md)). First a thin version that works from upload to one finished topic, then one small PR at a time.
-   - Done when: the maintainer studies a real course with the app and no longer needs the prototype.
-3. **Use it daily on several courses,** with fixes and the launch basics ([#670](https://github.com/florianportscher/project-mastery/issues/670)).
+1. **Rebuild the app around the tutoring lab's second prototype** ([docs/rebuild.md](docs/rebuild.md)). First a thin version that works from upload to one finished topic, then one small PR at a time.
+   - Done when: the maintainer studies a real course with the app and solves a task alone clearly faster than with their usual way of studying. If not, we rethink instead of building on.
+2. **Use it daily on several courses,** with fixes and the launch basics ([#670](https://github.com/florianportscher/project-mastery/issues/670)).
    - Done when: they would choose it over their usual way.
-4. **The first real user, then the others,** up to ten. The target is early January.
+3. **The first real user, then the others,** up to ten. The target is early January.
 
 ## January until the exams in March
 

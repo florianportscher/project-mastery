@@ -51,9 +51,8 @@ export function modelIdFor(task: AiTask): string {
 }
 
 /**
- * Call settings for one AI task: model, retries, Gateway tags and
- * telemetry. Spread it into every AI SDK call so each call is configured and
- * traced the same way:
+ * Call settings for one AI task: model, retries and Gateway tags. Spread it
+ * into every AI SDK call so each call is configured the same way:
  *
  *   streamText({ ...aiTask("ingest"), instructions, messages })
  */
@@ -69,7 +68,5 @@ export function aiTask(task: AiTask) {
         tags: [`task:${task}`],
       },
     },
-    // Spans are emitted only when tracing is registered (src/instrumentation.ts).
-    telemetry: { functionId: task },
   };
 }

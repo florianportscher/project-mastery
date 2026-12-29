@@ -33,6 +33,7 @@ import {
   updateMaterialName,
 } from "@/features/courses/server/material-store";
 import { startParse } from "@/features/ingestion/server";
+import { recordEvent } from "@/features/tracking/server";
 import { getUser } from "@/lib/auth/user";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -54,7 +55,9 @@ export async function createCourse(input: {
   if (!parsed.ok) return parsed;
   if (!(await getUser())) return signedOut;
 
-  const id = await insertCourse(await createClient(), parsed.data.name);
+  const supabase = await createClient();
+  const id = await insertCourse(supabase, parsed.data.name);
+  await recordEvent(supabase, { type: "course_created", courseId: id });
   revalidatePath("/", "layout");
   return { ok: true, data: { id } };
 }
@@ -67,12 +70,16 @@ export async function renameCourse(input: {
   if (!parsed.ok) return parsed;
   if (!(await getUser())) return signedOut;
 
-  const renamed = await updateCourseName(
-    await createClient(),
-    parsed.data.courseId,
-    parsed.data.name,
-  );
-  if (!renamed) return courseNotFound;
+  const supabase = await createClient();
+  const { courseId, name } = parsed.data;
+  if (!(await updateCourseName(supabase, courseId, name))) {
+    return courseNotFound;
+  }
+  await recordEvent(supabase, {
+    type: "course_renamed",
+    courseId,
+    data: { name },
+  });
 
   revalidatePath("/", "layout");
   return { ok: true, data: undefined };
@@ -150,6 +157,16 @@ export async function registerMaterial(input: {
     return courseNotFound;
   }
 
+  await recordEvent(supabase, {
+    type: "material_uploaded",
+    courseId: material.courseId,
+    materialId: material.materialId,
+    data: {
+      name: material.name,
+      mediaType: material.mediaType,
+      sizeBytes: material.sizeBytes,
+    },
+  });
   // A new Material starts `queued` (the column default); its parse runs in
   // the background.
   await startParse(supabase, material.materialId);
@@ -169,12 +186,16 @@ export async function renameMaterial(input: {
   if (!parsed.ok) return parsed;
   if (!(await getUser())) return signedOut;
 
-  const renamed = await updateMaterialName(
-    await createClient(),
-    parsed.data.materialId,
-    parsed.data.name,
-  );
-  if (!renamed) return materialNotFound;
+  const supabase = await createClient();
+  const { materialId, name } = parsed.data;
+  const courseId = await updateMaterialName(supabase, materialId, name);
+  if (!courseId) return materialNotFound;
+  await recordEvent(supabase, {
+    type: "material_renamed",
+    courseId,
+    materialId,
+    data: { name },
+  });
 
   revalidatePath("/", "layout");
   return { ok: true, data: undefined };
@@ -192,12 +213,18 @@ export async function moveMaterial(input: {
   if (!parsed.ok) return parsed;
   if (!(await getUser())) return signedOut;
 
-  const moved = await moveMaterialPosition(
-    await createClient(),
-    parsed.data.materialId,
-    parsed.data.direction,
-  );
-  if (!moved) return materialNotFound;
+  const supabase = await createClient();
+  const { materialId, direction } = parsed.data;
+  if (!(await moveMaterialPosition(supabase, materialId, direction))) {
+    return materialNotFound;
+  }
+  const [material] = await findMaterials(supabase, [materialId]);
+  await recordEvent(supabase, {
+    type: "material_moved",
+    courseId: material?.courseId,
+    materialId,
+    data: { direction },
+  });
 
   revalidatePath("/", "layout");
   return { ok: true, data: undefined };
@@ -226,6 +253,12 @@ export async function deleteMaterial(input: {
     };
   }
   await removeMaterial(supabase, parsed.data.materialId);
+  // Without the Material, whose events went with it.
+  await recordEvent(supabase, {
+    type: "material_deleted",
+    courseId: material.courseId,
+    data: { materialId: material.id },
+  });
 
   revalidatePath("/", "layout");
   return { ok: true, data: undefined };
@@ -259,6 +292,11 @@ export async function openMaterial(input: {
       message: "The material could not be opened. Please try again.",
     };
   }
+  await recordEvent(supabase, {
+    type: "material_opened",
+    courseId: material.courseId,
+    materialId: material.id,
+  });
   return {
     ok: true,
     data: { name: material.name, mediaType: material.mediaType, url },
@@ -289,6 +327,8 @@ export async function deleteCourse(input: {
   }
   const deleted = await removeCourse(supabase, courseId);
   if (!deleted) return courseNotFound;
+  // Without the Course, whose events went with it.
+  await recordEvent(supabase, { type: "course_deleted", data: { courseId } });
 
   revalidatePath("/", "layout");
   return { ok: true, data: undefined };

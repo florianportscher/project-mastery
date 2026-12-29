@@ -1,0 +1,52 @@
+import "server-only";
+import type { Json } from "@/lib/supabase/database.types";
+import type { AdminSupabase, Supabase } from "@/lib/supabase/types";
+
+/** What a Student did, then what the code did or decided. */
+type EventType =
+  | "course_created"
+  | "course_renamed"
+  | "course_deleted"
+  | "material_uploaded"
+  | "material_renamed"
+  | "material_moved"
+  | "material_opened"
+  | "material_deleted"
+  | "parse_requested"
+  | "parse_started"
+  | "pages_read"
+  | "parse_finished"
+  | "parse_failed";
+
+type TrackedEvent = {
+  type: EventType;
+  courseId?: string;
+  /** The Material it is about. The event is deleted with it. */
+  materialId?: string;
+  /** The piece of work it belongs to, as in the records of AI calls. */
+  run?: { kind: "parse"; id: string };
+  data?: { [key: string]: Json | undefined };
+};
+
+/**
+ * Adds one event to the record of what happened (ADR 0012), for the
+ * signed-in Student or, in a workflow, for `studentId`. Call it after the
+ * thing has happened. It never throws: the Student's work goes on without
+ * the record. A step that runs twice records its events twice.
+ */
+export async function recordEvent(
+  ...[supabase, event]:
+    | [Supabase, TrackedEvent]
+    | [AdminSupabase, TrackedEvent & { studentId: string }]
+): Promise<void> {
+  const { error } = await supabase.from("events").insert({
+    ...("studentId" in event && { owner: event.studentId }),
+    type: event.type,
+    course_id: event.courseId,
+    material_id: event.materialId,
+    run_kind: event.run?.kind,
+    run_id: event.run?.id,
+    data: event.data ?? {},
+  });
+  if (error) console.error(`Recording the event ${event.type} failed:`, error);
+}

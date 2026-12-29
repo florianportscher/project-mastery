@@ -61,8 +61,14 @@ describe("tokenUsage", () => {
           cacheWriteTokens: undefined,
         },
         outputTokens: 30,
+        outputTokenDetails: { textTokens: 10, reasoningTokens: 20 },
       }),
-    ).toEqual({ inputTokens: 120, cachedInputTokens: 100, outputTokens: 30 });
+    ).toEqual({
+      inputTokens: 120,
+      cachedInputTokens: 100,
+      outputTokens: 30,
+      reasoningTokens: 20,
+    });
   });
 
   test("counts missing values as zero", () => {
@@ -75,8 +81,17 @@ describe("tokenUsage", () => {
           cacheWriteTokens: undefined,
         },
         outputTokens: undefined,
+        outputTokenDetails: {
+          textTokens: undefined,
+          reasoningTokens: undefined,
+        },
       }),
-    ).toEqual({ inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 });
+    ).toEqual({
+      inputTokens: 0,
+      cachedInputTokens: 0,
+      outputTokens: 0,
+      reasoningTokens: 0,
+    });
   });
 });
 
@@ -84,7 +99,12 @@ describe("estimatedUsage", () => {
   test("estimates an aborted call at about four characters per token", () => {
     expect(
       estimatedUsage({ input: "a".repeat(4_000), output: "b".repeat(400) }),
-    ).toEqual({ inputTokens: 1_000, cachedInputTokens: 0, outputTokens: 100 });
+    ).toEqual({
+      inputTokens: 1_000,
+      cachedInputTokens: 0,
+      outputTokens: 100,
+      reasoningTokens: 0,
+    });
   });
 
   test("counts about 260 tokens per PDF page, at about 50 KB per page", () => {
@@ -119,6 +139,7 @@ describe("estimatedUsage", () => {
       inputTokens: 2,
       cachedInputTokens: 0,
       outputTokens: 0,
+      reasoningTokens: 0,
     });
   });
 });
