@@ -3,6 +3,7 @@ import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { LocalTime } from "@/components/local-time";
 import { PageFrame } from "@/components/page-frame";
+import { Button } from "@/components/ui/button";
 import { BackLink } from "@/features/developer/components/back-link";
 import { CostTable } from "@/features/developer/components/cost-table";
 import { EventLine } from "@/features/developer/components/event-line";
@@ -13,7 +14,7 @@ import {
   exactCostText,
 } from "@/features/developer/domain/costs";
 import type { Overview, RunSummary } from "@/features/developer/types";
-import { runPath } from "@/lib/developer-paths";
+import { DEVELOPER_SETTINGS_PATH, runPath } from "@/lib/developer-paths";
 
 const LIST = "flex flex-col divide-y rounded-xl border bg-card";
 
@@ -33,6 +34,11 @@ export function OverviewView({
       variant="wide"
       eyebrow={<BackLink href={backHref} label="Courses" />}
       title="Developer view"
+      actions={
+        <Button variant="outline" asChild>
+          <Link href={DEVELOPER_SETTINGS_PATH}>Models and prompts</Link>
+        </Button>
+      }
       description="What the app recorded about your own account: every AI call, what it cost, and what happened."
     >
       {calls.length === 0 && events.length === 0 && (
