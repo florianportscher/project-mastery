@@ -29,8 +29,11 @@ import {
   type SourceDocument,
 } from "@/features/tutoring/domain/outline";
 import {
+  answerFile,
+  deleteAnswers,
   MAP_FILE,
   OUTLINE_FILE,
+  readAnswer,
   readCourseFiles,
   writeCourseFile,
 } from "@/features/tutoring/server/course-files";
@@ -307,6 +310,7 @@ export async function finishPreparation(
   if (!course) return;
   await writeCourseFile(admin, course, MAP_FILE, mapText(map));
   await endPreparation(admin, run, { status: "ready", failure: null });
+  await deleteAnswers(admin, course);
   await recordEvent(admin, {
     ...eventOf(course),
     type: "preparation_finished",
@@ -345,15 +349,32 @@ async function endPreparation(
 
 class CallFailed extends Error {}
 
-/** One call of the preparation with one user message, read by `read`. */
+/**
+ * One call of the preparation with one user message, read by `read`. A good
+ * answer is stored until the preparation is ready, so an attempt after a
+ * failure makes only the calls that are missing: a large Course takes over
+ * 60. A call that sends something else, such as after a new Material, is made.
+ */
 async function ask<T>(
   admin: AdminSupabase,
   course: Course,
   task: AiTask,
-  settings: Omit<Parameters<typeof meteredStream>[2], "prompt" | "messages">,
+  settings: Omit<Parameters<typeof meteredStream>[2], "prompt" | "messages"> & {
+    instructions: string;
+  },
   prompt: string,
   read: (output: unknown) => T,
 ): Promise<Answer<T>> {
+  const file = answerFile(task, settings.instructions, prompt);
+  const earlier = await readAnswer(admin, course, file);
+  if (earlier !== undefined) {
+    try {
+      return { kind: "value", value: read(earlier) };
+    } catch (error) {
+      // Stored by a version of the app that asked for another form.
+      if (!isInvalid(error)) throw error;
+    }
+  }
   await paceCall();
   try {
     const result = await meteredStream(
@@ -373,7 +394,9 @@ async function ask<T>(
     const output = await result.output.catch((error: unknown) => {
       throw new CallFailed(String(error), { cause: error });
     });
-    return { kind: "value", value: read(output) };
+    const value = read(output);
+    await writeCourseFile(admin, course, file, JSON.stringify(output));
+    return { kind: "value", value };
   } catch (error) {
     if (!(error instanceof CallFailed) && !isInvalid(error)) throw error;
     console.error(`The ${task} call gave nothing usable:`, error);

@@ -22,6 +22,23 @@ export function gatewayRateLimitWaitMs(error: unknown): number | null {
 }
 
 /**
+ * Whether AI Gateway refused a call because the app's own money is used up:
+ * the credit, or a budget set in Vercel. The second came as a
+ * `GatewayInternalServerError` that says "Team budget exceeded", so the
+ * message counts too. Asking again does not help.
+ */
+export function isAppBudgetError(error: unknown): boolean {
+  if (RetryError.isInstance(error)) return isAppBudgetError(error.lastError);
+  if (!(error instanceof Error) || !error.name.startsWith("Gateway")) {
+    return false;
+  }
+  return (
+    (error as { statusCode?: unknown }).statusCode === 402 ||
+    /budget exceeded/i.test(error.message)
+  );
+}
+
+/**
  * Whether a model call failed because the provider's daily request quota is
  * used up: a 429 whose body names a per-day quota. Waiting does not clear it
  * before the daily reset, so a workflow stops instead of retrying. A per-minute

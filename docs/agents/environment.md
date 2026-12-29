@@ -26,7 +26,7 @@ They go through Vercel AI Gateway with the maintainer's money ([ADR 0006](../adr
 
 - Make one when the task depends on how a model behaves or a provider answers. Say before the first call how many you plan and what they cost, run one, compare, then run the rest.
 - Over $0.10 for a task, ask.
-- Read the error's body before you act on it. 401: key missing or wrong. 402: credit used up, so stop calling and say what stayed unverified. 403: the free credit does not serve this model. 429: rate limit, wait as long as `retry-after` says. 400: malformed, or input the model doesn't take.
+- Read the error's body before you act on it. 401: key missing or wrong. 402: credit used up, so stop calling and say what stayed unverified. 403: the free credit does not serve this model. "Team budget exceeded", as a `GatewayInternalServerError`: the maintainer has to raise the budget in Vercel, even with credit left. 429: rate limit, wait as long as `retry-after` says. 400: malformed, or input the model doesn't take.
 - When a provider does something the mock doesn't, add it to the mock and to a note.
 
 ## Staging and production

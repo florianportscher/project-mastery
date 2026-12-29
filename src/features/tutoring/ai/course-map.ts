@@ -107,8 +107,10 @@ export const joinSchema = (keys: string[]) =>
 export function mapJoinCallSettings(keys: string[] = []) {
   return {
     ...aiTask("map_join"),
+    // 312 topics took 17,000 to over 23,000 tokens of reasoning before the
+    // answer. With "medium" most of them were left unmerged.
     reasoning: "high" as const,
-    maxOutputTokens: 24_000,
+    maxOutputTokens: 56_000,
     instructions: JOIN_INSTRUCTIONS,
     output: Output.object({ schema: joinSchema(keys) }),
   };
@@ -133,7 +135,7 @@ export function mapGapsCallSettings(
   return {
     ...aiTask("map_gaps"),
     reasoning: "medium" as const,
-    maxOutputTokens: 8_000,
+    maxOutputTokens: 24_000,
     instructions: GAPS_INSTRUCTIONS,
     output: Output.object({ schema: gapsSchema(entryIds, topicIds) }),
   };

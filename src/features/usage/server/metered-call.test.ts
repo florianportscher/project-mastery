@@ -120,6 +120,22 @@ describe("meteredStream", () => {
     ]);
   });
 
+  test("a used-up budget of the app is said as such, not left to callFailed", async () => {
+    const error = Object.assign(new Error("Team budget exceeded."), {
+      name: "GatewayInternalServerError",
+    });
+    useMockModels({ ingest: failingModel(error) });
+    const { db, admin } = adminWith();
+
+    expect(await stream(admin)).toEqual({
+      ok: false,
+      reason: expect.stringContaining("budget is used up"),
+    });
+    expect(db.tables.ai_usage).toEqual([
+      expect.objectContaining({ cost_usd: 0, estimated: false }),
+    ]);
+  });
+
   test("the Gateway's rate limit is the step's retry after the wait it names, not callFailed", async () => {
     useMockModels({
       ingest: failingModel(

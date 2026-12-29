@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { parseMapText } from "@/features/tutoring/domain/course-map";
 import { outlineSchema } from "@/features/tutoring/domain/outline";
 import { planSchema } from "@/features/tutoring/domain/plan";
@@ -43,4 +44,41 @@ export async function writeCourseFile(
       { onConflict: "course_id,name" },
     );
   if (error) failed(`Writing ${name}`, error);
+}
+
+/** Answers of a preparation that has not finished, for its next attempt. */
+const ANSWERS = "answers/";
+
+/** The file for the answer to a call that sends exactly these texts. */
+export const answerFile = (...sent: string[]) =>
+  `${ANSWERS}${createHash("sha256").update(JSON.stringify(sent)).digest("hex")}.json`;
+
+/** The answer an earlier attempt stored under this name, or undefined. */
+export async function readAnswer(
+  admin: AdminSupabase,
+  course: { id: string; owner: string },
+  name: string,
+): Promise<unknown> {
+  const { data, error } = await admin
+    .from("course_files")
+    .select("content")
+    .eq("course_id", course.id)
+    .eq("owner", course.owner)
+    .eq("name", name)
+    .maybeSingle();
+  if (error) failed("Loading an earlier answer", error);
+  return data ? JSON.parse(data.content) : undefined;
+}
+
+export async function deleteAnswers(
+  admin: AdminSupabase,
+  course: { id: string; owner: string },
+): Promise<void> {
+  const { error } = await admin
+    .from("course_files")
+    .delete()
+    .eq("course_id", course.id)
+    .eq("owner", course.owner)
+    .like("name", `${ANSWERS}%`);
+  if (error) failed("Deleting the earlier answers", error);
 }

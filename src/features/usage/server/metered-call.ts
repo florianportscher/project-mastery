@@ -6,7 +6,10 @@ import {
   type ToolSet,
 } from "ai";
 import { RetryableError } from "workflow";
-import { dailyLimitReason } from "@/features/usage/domain/daily-limit";
+import {
+  appBudgetReason,
+  dailyLimitReason,
+} from "@/features/usage/domain/daily-limit";
 import {
   gatewayCostUsd,
   requestContents,
@@ -26,7 +29,11 @@ import {
 } from "@/lib/ai/call-timeout";
 import { estimatedUsage, tokenUsage, type SentFile } from "@/lib/ai/cost";
 import type { AiTask } from "@/lib/ai/models";
-import { gatewayRateLimitWaitMs, isDailyQuotaError } from "@/lib/ai/rate-limit";
+import {
+  gatewayRateLimitWaitMs,
+  isAppBudgetError,
+  isDailyQuotaError,
+} from "@/lib/ai/rate-limit";
 import type { Run } from "@/lib/run";
 import type { AdminSupabase } from "@/lib/supabase/types";
 
@@ -66,7 +73,7 @@ type MeteredResult =
  * makes for a Student, read to its end: checks their Daily limit and the Course's limit,
  * uses a developer's own settings for the task, and records the call with all
  * it sent, answered and cost. Not ok when a
- * limit is reached or the provider's daily quota is used up, so each step
+ * limit is reached, or the provider's daily quota or the app's budget is used up, so each step
  * maps that to its own outcome. The result's `output` rejects, after the
  * usage is recorded, when the answer is no valid output. A call that takes
  * longer than its `timeout` (CALL_TIMEOUT_MS by default) throws a
@@ -233,7 +240,7 @@ function sentInput(call: SentCall): {
 }
 
 /**
- * Not ok for a used-up daily quota of the provider. The Gateway's per-minute
+ * Not ok for a used-up daily quota of the provider or budget of the app. The Gateway's per-minute
  * rate limit is the step's retry after the wait it names, before any
  * `callFailed`, since no later attempt of the step is a failure of the call.
  * Otherwise the error.
@@ -243,6 +250,7 @@ function failedCall(
   callFailed: MeteredScope["callFailed"],
 ): MeteredResult {
   if (isDailyQuotaError(error)) return { ok: false, reason: dailyLimitReason };
+  if (isAppBudgetError(error)) return { ok: false, reason: appBudgetReason };
   const waitMs = gatewayRateLimitWaitMs(error);
   if (waitMs !== null) {
     throw new RetryableError(String(error), { retryAfter: waitMs });

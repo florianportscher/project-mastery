@@ -10,7 +10,7 @@ import { fakeStorage } from "./testing-storage";
  * An in-memory stand-in for the Supabase server client in unit tests, so
  * tests check the rows a module stores instead of mocking query chains. It
  * supports the query builder calls the app uses (select, insert, upsert,
- * update, delete, eq, neq, is, not, in, contains, lt, gt, gte, lte, order, limit,
+ * update, delete, eq, neq, is, not, in, contains, like, lt, gt, gte, lte, order, limit,
  * range, single, maybeSingle, and `rpc` through the test's `functions`) and
  * emulates Row Level Security with `canAccess`: rows it rejects are invisible
  * to reads, updates and deletes, and inserting one fails with `42501`, as
@@ -430,6 +430,15 @@ export function fakeSupabase<Table extends string>(
         }
         const wanted: unknown = JSON.parse(value);
         filters.push((row) => jsonContains(row[column], wanted));
+        return builder;
+      },
+      /** `like(column, "start%")`: only a pattern for the beginning. */
+      like(column: string, pattern: string) {
+        if (!/^[^%_\\]+%$/.test(pattern)) {
+          throw new Error("like: the fake knows only a beginning and %");
+        }
+        const start = pattern.slice(0, -1);
+        filters.push((row) => String(row[column] ?? "").startsWith(start));
         return builder;
       },
       lt(column: string, value: unknown) {

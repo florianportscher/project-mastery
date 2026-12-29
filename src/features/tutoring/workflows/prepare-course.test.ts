@@ -199,6 +199,52 @@ test("a used-up limit ends it with the limit's words", async () => {
   expect(models.outline.prompts).toHaveLength(0);
 });
 
+test("after a used-up budget, the next attempt makes only the missing calls", async () => {
+  const spent = Object.assign(new Error("Team budget exceeded."), {
+    name: "GatewayInternalServerError",
+  });
+  const first = useAnswers({ map_join: [spent] });
+  await prepareCourse(COURSE, 1);
+  expect(preparation()).toMatchObject({
+    status: "failed",
+    failure: expect.stringContaining("budget is used up"),
+  });
+  expect(first.map_join.prompts).toHaveLength(1);
+
+  Object.assign(preparation()!, { status: "running", attempt: 2 });
+  const second = useAnswers({});
+  await prepareCourse(COURSE, 2);
+
+  expect(preparation()).toMatchObject({ status: "ready" });
+  expect(second.outline.prompts).toHaveLength(0);
+  expect(second.map_part.prompts).toHaveLength(0);
+  expect(second.map_join.prompts).toHaveLength(1);
+  expect(fileOf(db, "toc.md")).toContain("## t2 Variance");
+  // What was kept for this is gone once the Course is ready.
+  expect(db.tables.course_files.map(({ name }) => name).sort()).toEqual([
+    "outline.json",
+    "toc.md",
+  ]);
+});
+
+test("an earlier answer of another form is asked for again", async () => {
+  const spent = Object.assign(new Error("Team budget exceeded."), {
+    name: "GatewayInternalServerError",
+  });
+  useAnswers({ map_join: [spent] });
+  await prepareCourse(COURSE, 1);
+  for (const file of db.tables.course_files) {
+    if (String(file.name).startsWith("answers/")) file.content = "{}";
+  }
+
+  Object.assign(preparation()!, { status: "running", attempt: 2 });
+  const second = useAnswers({});
+  await prepareCourse(COURSE, 2);
+
+  expect(preparation()).toMatchObject({ status: "ready" });
+  expect(second.outline.prompts).toHaveLength(3);
+});
+
 test("an attempt that is no longer the Course's changes nothing", async () => {
   const models = useAnswers({});
   preparation()!.attempt = 2;
