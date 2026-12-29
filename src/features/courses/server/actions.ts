@@ -160,8 +160,8 @@ export async function registerMaterial(input: {
   await recordEvent(supabase, {
     type: "material_uploaded",
     courseId: material.courseId,
+    materialId: material.materialId,
     data: {
-      materialId: material.materialId,
       name: material.name,
       mediaType: material.mediaType,
       sizeBytes: material.sizeBytes,
@@ -193,7 +193,8 @@ export async function renameMaterial(input: {
   await recordEvent(supabase, {
     type: "material_renamed",
     courseId,
-    data: { materialId, name },
+    materialId,
+    data: { name },
   });
 
   revalidatePath("/", "layout");
@@ -217,9 +218,12 @@ export async function moveMaterial(input: {
   if (!(await moveMaterialPosition(supabase, materialId, direction))) {
     return materialNotFound;
   }
+  const [material] = await findMaterials(supabase, [materialId]);
   await recordEvent(supabase, {
     type: "material_moved",
-    data: { materialId, direction },
+    courseId: material?.courseId,
+    materialId,
+    data: { direction },
   });
 
   revalidatePath("/", "layout");
@@ -249,6 +253,7 @@ export async function deleteMaterial(input: {
     };
   }
   await removeMaterial(supabase, parsed.data.materialId);
+  // Without the Material, whose events went with it.
   await recordEvent(supabase, {
     type: "material_deleted",
     courseId: material.courseId,
@@ -290,7 +295,7 @@ export async function openMaterial(input: {
   await recordEvent(supabase, {
     type: "material_opened",
     courseId: material.courseId,
-    data: { materialId: material.id },
+    materialId: material.id,
   });
   return {
     ok: true,

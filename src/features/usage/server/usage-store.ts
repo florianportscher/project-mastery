@@ -51,7 +51,8 @@ const usageColumns = (modelId: string, usage: TokenUsage) => ({
 /**
  * Records an AI call before it is made, priced from the price table with an
  * estimate, and gives its id for `recordCallEnd`. So a call whose process
- * dies still counts, and the limits see the calls that are running. Throws
+ * dies still counts with its input, and the limits see the calls that are
+ * running. Throws
  * when the model has no price or the insert fails: no call without a record.
  * Only the server writes records: a Student reads their own and can neither
  * add nor change one.
@@ -93,6 +94,7 @@ export async function recordCallStart(
       call_id: id,
       owner: call.studentId,
       course_id: courseId,
+      material_id: call.run?.kind === "parse" ? call.run.id : undefined,
       request: call.request,
     });
     if (contents.error) contentsNotStored(contents.error);

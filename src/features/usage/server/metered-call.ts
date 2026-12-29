@@ -1,5 +1,5 @@
 import "server-only";
-import { streamText } from "ai";
+import { streamText, type LanguageModelUsage } from "ai";
 import { RetryableError } from "workflow";
 import { dailyLimitReason } from "@/features/usage/domain/daily-limit";
 import {
@@ -86,28 +86,44 @@ export async function meteredStream(
     request: await requestContents(call),
   });
   const received: Received = { text: "", reasoning: "" };
+  /** The usage the provider reported, or an estimate when it did not. */
+  const usage = () =>
+    received.usage
+      ? { usage: tokenUsage(received.usage) }
+      : {
+          usage: estimatedUsage({
+            ...sent,
+            output: received.reasoning + received.text,
+          }),
+          estimated: true,
+        };
   let result: Awaited<ReturnType<typeof readToEnd>>;
   try {
     result = await readToEnd(call, received);
   } catch (error) {
     const timedOut = isTimeoutError(error);
-    const output = received.reasoning + received.text;
     // A call the provider refused costs nothing. One that broke off is billed
-    // for what it did until then, and reports no usage.
-    const billed = timedOut || output !== "";
+    // for what it did until then.
+    const answered = received.usage || received.reasoning || received.text;
     await recordCallEnd(admin, callId, call.model, {
-      usage: billed ? estimatedUsage({ ...sent, output }) : NO_USAGE,
-      estimated: billed,
+      ...(timedOut || answered ? usage() : { usage: NO_USAGE }),
       failure: String(error),
-      response: received,
+      response: { text: received.text, reasoning: received.reasoning },
     });
     return failedCall(
       timedOut ? new CallTimeoutError(task) : error,
       scope.callFailed,
     );
   }
+  // An answer that was cut off or breaks its schema is no failed call, but the
+  // step reads it as one.
+  const invalid = await result.output.then(
+    () => undefined,
+    (error: unknown) => String(error),
+  );
   await recordCallEnd(admin, callId, call.model, {
-    usage: tokenUsage(result.usage),
+    ...usage(),
+    failure: invalid,
     gatewayCostUsd: gatewayCostUsd(result.steps),
     finishReason: result.steps.at(-1)?.finishReason,
     response: responseContents(result.steps),
@@ -123,7 +139,12 @@ const NO_USAGE = {
 };
 
 /** What has arrived of an answer, for a call that breaks off. */
-type Received = { text: string; reasoning: string };
+type Received = {
+  text: string;
+  reasoning: string;
+  /** Unset when the provider reported no tokens. */
+  usage?: LanguageModelUsage;
+};
 
 /** Runs the call and waits for its end; throws the stream's first error. */
 async function readToEnd(call: StreamCall, received: Received) {
@@ -143,9 +164,12 @@ async function readToEnd(call: StreamCall, received: Received) {
   output.catch(() => {});
   try {
     const usage = await stream.usage;
+    if (usage.inputTokens !== undefined && usage.outputTokens !== undefined) {
+      received.usage = usage;
+    }
     const steps = await stream.steps;
     if (streamError) throw streamError;
-    return { usage, steps, output };
+    return { steps, output };
   } catch (error) {
     throw streamError ?? error;
   }

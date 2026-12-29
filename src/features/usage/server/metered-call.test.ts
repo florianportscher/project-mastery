@@ -1,8 +1,9 @@
 // @vitest-environment node
-import { APICallError } from "ai";
+import { APICallError, Output } from "ai";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import { describe, expect, test, vi } from "vitest";
 import { RetryableError } from "workflow";
+import { z } from "zod";
 import { mockTextModel, useMockModels } from "@/lib/ai/testing";
 import { CallTimeoutError } from "@/lib/ai/call-timeout";
 import { aiTask } from "@/lib/ai/models";
@@ -311,6 +312,85 @@ describe("the record of a call", () => {
     expect(result.ok).toBe(true);
     expect(db.tables.ai_usage).toHaveLength(1);
     expect(db.tables.ai_call_contents).toEqual([]);
+  });
+
+  const ending = (...end: object[]) =>
+    new MockLanguageModelV4({
+      doStream: async () => ({
+        stream: simulateReadableStream({
+          chunks: [
+            { type: "text-start" as const, id: "t" },
+            { type: "text-delta" as const, id: "t", delta: "a".repeat(400) },
+            { type: "text-end" as const, id: "t" },
+            ...(end as Array<{ type: "error"; error: unknown }>),
+          ],
+        }),
+      }),
+    });
+
+  test("estimates a finished call that reports no tokens", async () => {
+    const unknown = { total: undefined, noCache: undefined };
+    useMockModels({
+      ingest: ending({
+        type: "finish",
+        finishReason: { unified: "stop", raw: undefined },
+        usage: { inputTokens: unknown, outputTokens: unknown },
+      }),
+    });
+    const { db, admin } = adminWith();
+
+    expect((await stream(admin)).ok).toBe(true);
+
+    expect(db.tables.ai_usage).toEqual([
+      expect.objectContaining({ estimated: true, output_tokens: 100 }),
+    ]);
+  });
+
+  test("keeps the reported tokens when an error follows them", async () => {
+    useMockModels({
+      ingest: ending(
+        {
+          type: "finish",
+          finishReason: { unified: "stop", raw: undefined },
+          usage,
+        },
+        { type: "error", error: new Error("late") },
+      ),
+    });
+    const { db, admin } = adminWith();
+
+    await expect(stream(admin)).rejects.toThrow("late");
+
+    expect(db.tables.ai_usage).toEqual([
+      expect.objectContaining({
+        estimated: false,
+        input_tokens: 1000,
+        output_tokens: 200,
+        failure: expect.stringContaining("late"),
+      }),
+    ]);
+  });
+
+  test("says when the answer was no valid output", async () => {
+    useMockModels({ ingest: mockTextModel('{"cut": "of') });
+    const { db, admin } = adminWith();
+
+    const result = await meteredStream(admin, scope, {
+      ...aiTask("ingest"),
+      prompt: "Hi",
+      output: Output.object({
+        schema: z.object({ cut: z.string() }),
+      }) as never,
+    });
+
+    await expect(result.ok && result.output).rejects.toThrow();
+    expect(db.tables.ai_usage).toEqual([
+      expect.objectContaining({
+        estimated: false,
+        output_tokens: 20,
+        failure: expect.stringMatching(/No object generated/),
+      }),
+    ]);
   });
 
   test("of a call that broke off counts what had arrived", async () => {

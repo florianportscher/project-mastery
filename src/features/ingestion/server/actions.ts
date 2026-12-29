@@ -38,8 +38,15 @@ export async function startMaterialParse(input: {
   });
   if (error) failed("Queueing the parse", error);
   if (queued) {
+    const material = await supabase
+      .from("materials")
+      .select("course_id")
+      .eq("id", parsed.data.materialId)
+      .maybeSingle();
     await recordEvent(supabase, {
       type: "parse_requested",
+      courseId: material.data?.course_id,
+      materialId: parsed.data.materialId,
       run: { kind: "parse", id: parsed.data.materialId },
     });
     await startParse(supabase, parsed.data.materialId);

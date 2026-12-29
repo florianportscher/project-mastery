@@ -4,7 +4,7 @@
 
 **Decision.**
 
-- **Every call goes through the `usage` feature** (`meteredStream`), which checks the limits, stores the call with an estimate of its cost, calls the model, and replaces the estimate with the priced tokens. A call whose process dies keeps its estimate, and calls that run at the same time see each other's. Only the server can write these rows.
+- **Every call goes through the `usage` feature** (`meteredStream`), which checks the limits, stores the call with an estimate of its cost, calls the model, and replaces the estimate with the priced tokens. That first estimate holds only the input, since the length of the answer is unknown: a call whose process dies counts without its output. Calls that run at the same time see each other's. Only the server can write these rows.
 - **The price table is ours** (`src/lib/ai/prices.ts`, USD per million input, cached and output tokens). A model without a price is an error. The Gateway's own number is stored beside ours (`gateway_cost_usd`), so a wrong or outdated price shows; the limits use ours.
 - **Daily limit:** `AI_DAILY_LIMIT_USD` per Student, counted since 00:00 UTC and checked before each call. A call that has started finishes, so one call may overshoot. Unset means no limit.
 - **Course limit:** `AI_COURSE_LIMIT_USD` for all calls of one Course, ever; $5 unless set.

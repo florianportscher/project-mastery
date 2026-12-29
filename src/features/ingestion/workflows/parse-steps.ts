@@ -266,6 +266,7 @@ function recordParseEvent(
     type,
     studentId: material.owner,
     courseId: material.course_id,
+    materialId: material.id,
     run: { kind: "parse", id: material.id },
     data,
   });

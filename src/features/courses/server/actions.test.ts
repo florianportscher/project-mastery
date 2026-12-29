@@ -18,6 +18,7 @@ function createDb() {
   return fakeSupabase({
     tables: { courses: [], materials: [], events: [] },
     userId: signedIn ?? undefined,
+    functions: { move_material: () => true },
     defaults: {
       courses: () => ({ owner: signedIn }),
       materials: () => ({ owner: signedIn }),
@@ -46,6 +47,7 @@ const {
   createCourse,
   deleteCourse,
   deleteMaterial,
+  moveMaterial,
   openMaterial,
   registerMaterial,
   renameCourse,
@@ -586,6 +588,7 @@ describe("the record of events", () => {
       sizeBytes: 3,
     });
     await renameMaterial({ materialId, name: "Lecture 2" });
+    await moveMaterial({ materialId, direction: "up" });
     await openMaterial({ materialId });
     await deleteMaterial({ materialId });
     await renameCourse({ courseId, name: "Analysis 1" });
@@ -595,6 +598,7 @@ describe("the record of events", () => {
       ["course_created", courseId],
       ["material_uploaded", courseId],
       ["material_renamed", courseId],
+      ["material_moved", courseId],
       ["material_opened", courseId],
       ["material_deleted", courseId],
       ["course_renamed", courseId],

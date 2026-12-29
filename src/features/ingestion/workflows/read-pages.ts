@@ -129,6 +129,7 @@ export async function readPages(
       type: "pages_read",
       studentId: material.owner,
       courseId: material.course_id,
+      materialId,
       run: { kind: "parse", id: materialId },
       data: { pages: pages.map(pageOutcome) },
     });

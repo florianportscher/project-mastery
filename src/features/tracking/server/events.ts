@@ -21,6 +21,8 @@ type EventType =
 type TrackedEvent = {
   type: EventType;
   courseId?: string;
+  /** The Material it is about. The event is deleted with it. */
+  materialId?: string;
   /** The piece of work it belongs to, as in the records of AI calls. */
   run?: { kind: "parse"; id: string };
   data?: { [key: string]: Json | undefined };
@@ -41,6 +43,7 @@ export async function recordEvent(
     ...("studentId" in event && { owner: event.studentId }),
     type: event.type,
     course_id: event.courseId,
+    material_id: event.materialId,
     run_kind: event.run?.kind,
     run_id: event.run?.id,
     data: event.data ?? {},

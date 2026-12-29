@@ -13,6 +13,7 @@ export type Database = {
         Row: {
           call_id: string;
           course_id: string | null;
+          material_id: string | null;
           owner: string;
           request: NonNullable<Json>;
           response: Json | null;
@@ -21,6 +22,7 @@ export type Database = {
         Insert: {
           call_id: string;
           course_id?: string | null;
+          material_id?: string | null;
           owner: string;
           request: NonNullable<Json>;
           response?: Json | null;
@@ -28,6 +30,7 @@ export type Database = {
         Update: {
           call_id?: string;
           course_id?: string | null;
+          material_id?: string | null;
           owner?: string;
           request?: NonNullable<Json>;
           response?: Json | null;
@@ -45,6 +48,13 @@ export type Database = {
             columns: ["course_id"];
             isOneToOne: false;
             referencedRelation: "courses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "ai_call_contents_material_id_fkey";
+            columns: ["material_id"];
+            isOneToOne: false;
+            referencedRelation: "materials";
             referencedColumns: ["id"];
           },
           {
@@ -248,6 +258,7 @@ export type Database = {
           created_at: string;
           data: NonNullable<Json>;
           id: string;
+          material_id: string | null;
           owner: string;
           run_id: string | null;
           run_kind: string | null;
@@ -259,6 +270,7 @@ export type Database = {
           created_at?: string;
           data?: NonNullable<Json>;
           id?: string;
+          material_id?: string | null;
           owner?: string;
           run_id?: string | null;
           run_kind?: string | null;
@@ -269,6 +281,7 @@ export type Database = {
           created_at?: string;
           data?: NonNullable<Json>;
           id?: string;
+          material_id?: string | null;
           owner?: string;
           run_id?: string | null;
           run_kind?: string | null;
@@ -280,6 +293,13 @@ export type Database = {
             columns: ["course_id"];
             isOneToOne: false;
             referencedRelation: "courses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "events_material_id_fkey";
+            columns: ["material_id"];
+            isOneToOne: false;
+            referencedRelation: "materials";
             referencedColumns: ["id"];
           },
           {

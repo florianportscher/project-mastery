@@ -99,7 +99,12 @@ describe("estimatedUsage", () => {
   test("estimates an aborted call at about four characters per token", () => {
     expect(
       estimatedUsage({ input: "a".repeat(4_000), output: "b".repeat(400) }),
-    ).toMatchObject({ inputTokens: 1_000, outputTokens: 100 });
+    ).toEqual({
+      inputTokens: 1_000,
+      cachedInputTokens: 0,
+      outputTokens: 100,
+      reasoningTokens: 0,
+    });
   });
 
   test("counts about 260 tokens per PDF page, at about 50 KB per page", () => {
@@ -130,10 +135,11 @@ describe("estimatedUsage", () => {
   });
 
   test("rounds a partial token up", () => {
-    expect(estimatedUsage({ input: "hello", output: "" })).toMatchObject({
+    expect(estimatedUsage({ input: "hello", output: "" })).toEqual({
       inputTokens: 2,
       cachedInputTokens: 0,
       outputTokens: 0,
+      reasoningTokens: 0,
     });
   });
 });
