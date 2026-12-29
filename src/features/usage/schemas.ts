@@ -6,7 +6,7 @@ export const taskSettingsSchema = z.object({
   task: z.string().min(1).max(50),
   modelId: z
     .string()
-    .refine((id) => id in MODEL_PRICES, "This model has no price.")
+    .refine((id) => Object.hasOwn(MODEL_PRICES, id), "This model has no price.")
     .nullable(),
   effort: z.enum(EFFORTS).nullable(),
   instructions: z

@@ -75,92 +75,93 @@ export function TaskSettingsForm({
       className="flex flex-col gap-4 rounded-xl border bg-card p-4"
     >
       <h2 className="font-medium">{title(defaults.task)}</h2>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field>
-          <FieldLabel htmlFor={`${id}-model`}>Model</FieldLabel>
-          <Select
-            value={modelId}
-            onValueChange={(value) => change(() => setModelId(value))}
-          >
-            <SelectTrigger id={`${id}-model`} className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={DEFAULT}>
-                App default: {defaults.modelId}
-              </SelectItem>
-              {Object.keys(MODEL_PRICES).map((model) => (
-                <SelectItem key={model} value={model}>
-                  {model}
-                  {priceText(model)}
+      {/* Locked while saving, so "Saved" always means what is shown. */}
+      <fieldset disabled={pending} className="flex min-w-0 flex-col gap-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor={`${id}-model`}>Model</FieldLabel>
+            <Select
+              value={modelId}
+              onValueChange={(value) => change(() => setModelId(value))}
+            >
+              <SelectTrigger id={`${id}-model`} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={DEFAULT}>
+                  App default: {defaults.modelId}
                 </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor={`${id}-effort`}>Effort</FieldLabel>
-          <Select
-            value={effort}
-            onValueChange={(value) =>
-              change(() => setEffort(value as Effort | typeof DEFAULT))
-            }
-          >
-            <SelectTrigger id={`${id}-effort`} className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={DEFAULT}>
-                App default: {defaults.effort}
-              </SelectItem>
-              {EFFORTS.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {value}
+                {Object.keys(MODEL_PRICES).map((model) => (
+                  <SelectItem key={model} value={model}>
+                    {model}
+                    {priceText(model)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={`${id}-effort`}>Effort</FieldLabel>
+            <Select
+              value={effort}
+              onValueChange={(value) =>
+                change(() => setEffort(value as Effort | typeof DEFAULT))
+              }
+            >
+              <SelectTrigger id={`${id}-effort`} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={DEFAULT}>
+                  App default: {defaults.effort}
                 </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+                {EFFORTS.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {value}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        </div>
+        <Field>
+          <FieldLabel htmlFor={`${id}-prompt`}>Prompt</FieldLabel>
+          <Textarea
+            id={`${id}-prompt`}
+            value={prompt}
+            onChange={(event) => change(() => setPrompt(event.target.value))}
+            className="max-h-[60vh] min-h-64 font-mono text-xs md:text-xs"
+          />
+          <FieldDescription>
+            {ownPrompt
+              ? "This is your own prompt. Later changes to the app's prompt don't reach it."
+              : "This is the app's prompt."}
+          </FieldDescription>
         </Field>
-      </div>
-      <Field>
-        <FieldLabel htmlFor={`${id}-prompt`}>Prompt</FieldLabel>
-        <Textarea
-          id={`${id}-prompt`}
-          value={prompt}
-          onChange={(event) => change(() => setPrompt(event.target.value))}
-          className="max-h-[60vh] min-h-64 font-mono text-xs md:text-xs"
-        />
-        <FieldDescription>
-          {ownPrompt
-            ? "This is your own prompt. Later changes to the app's prompt don't reach it."
-            : "This is the app's prompt."}
-        </FieldDescription>
-      </Field>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={save} disabled={pending}>
-          Save
-        </Button>
-        {ownPrompt && (
-          <Button
-            variant="outline"
-            onClick={() => change(() => setPrompt(defaults.instructions))}
-          >
-            Put back the app&apos;s prompt
-          </Button>
-        )}
-        {status && (
-          <p
-            role={status.ok ? "status" : "alert"}
-            className={
-              status.ok
-                ? "text-sm text-muted-foreground"
-                : "text-sm text-destructive"
-            }
-          >
-            {status.text}
-          </p>
-        )}
-      </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button onClick={save}>Save</Button>
+          {ownPrompt && (
+            <Button
+              variant="outline"
+              onClick={() => change(() => setPrompt(defaults.instructions))}
+            >
+              Put back the app&apos;s prompt
+            </Button>
+          )}
+          {status && (
+            <p
+              role={status.ok ? "status" : "alert"}
+              className={
+                status.ok
+                  ? "text-sm text-muted-foreground"
+                  : "text-sm text-destructive"
+              }
+            >
+              {status.text}
+            </p>
+          )}
+        </div>
+      </fieldset>
     </section>
   );
 }

@@ -54,9 +54,13 @@ test("saving again replaces the task's settings", async () => {
 });
 
 test("a model without a price and an empty prompt are refused with the reason", async () => {
-  expect(
-    await saveTaskSettings({ ...input, modelId: "acme/unpriced" }),
-  ).toMatchObject({ ok: false, message: "This model has no price." });
+  // The second is a name every object has.
+  for (const modelId of ["acme/unpriced", "toString"]) {
+    expect(await saveTaskSettings({ ...input, modelId })).toMatchObject({
+      ok: false,
+      message: "This model has no price.",
+    });
+  }
   expect(await saveTaskSettings({ ...input, instructions: " " })).toMatchObject(
     { ok: false, message: "The prompt is empty." },
   );

@@ -22,7 +22,10 @@ const toSettings = (row: {
   effort: string | null;
   instructions: string | null;
 }): TaskSettings => ({
-  modelId: row.model_id && row.model_id in MODEL_PRICES ? row.model_id : null,
+  modelId:
+    row.model_id && Object.hasOwn(MODEL_PRICES, row.model_id)
+      ? row.model_id
+      : null,
   effort: isEffort(row.effort) ? row.effort : null,
   instructions: row.instructions,
 });
