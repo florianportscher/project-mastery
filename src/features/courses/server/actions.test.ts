@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { MATERIALS_BUCKET } from "@/lib/supabase/buckets";
 import { fakeSupabase } from "@/lib/supabase/testing";
 
 const STUDENT = "11111111-1111-1111-1111-111111111111";
@@ -15,11 +16,12 @@ let db = createDb();
  */
 function createDb() {
   return fakeSupabase({
-    tables: { courses: [], materials: [] },
+    tables: { courses: [], materials: [], events: [] },
     userId: signedIn ?? undefined,
     defaults: {
       courses: () => ({ owner: signedIn }),
       materials: () => ({ owner: signedIn }),
+      events: () => ({ owner: signedIn }),
     },
     canAccess: (table, row, tables) =>
       row.owner === signedIn &&
@@ -560,5 +562,52 @@ describe("openMaterial", () => {
     const result = await openMaterial({ materialId: material.id });
 
     expect(result).toEqual(materialNotFound);
+  });
+});
+
+describe("the record of events", () => {
+  const recorded = () =>
+    db.tables.events.map(({ type, course_id }) => [type, course_id]);
+
+  test("follows a Course and its Material from start to end, as the Student", async () => {
+    const created = await createCourse({ name: "Analysis" });
+    if (!created.ok) throw new Error("not created");
+    const courseId = created.data.id;
+    const materialId = randomUUID();
+    db.files.seed(MATERIALS_BUCKET, `${STUDENT}/${courseId}/${materialId}`, {
+      body: new Uint8Array(3),
+      contentType: "application/pdf",
+    });
+    await registerMaterial({
+      materialId,
+      courseId,
+      name: "Lecture 1",
+      mediaType: "application/pdf",
+      sizeBytes: 3,
+    });
+    await renameMaterial({ materialId, name: "Lecture 2" });
+    await openMaterial({ materialId });
+    await deleteMaterial({ materialId });
+    await renameCourse({ courseId, name: "Analysis 1" });
+    await deleteCourse({ courseId });
+
+    expect(recorded()).toEqual([
+      ["course_created", courseId],
+      ["material_uploaded", courseId],
+      ["material_renamed", courseId],
+      ["material_opened", courseId],
+      ["material_deleted", courseId],
+      ["course_renamed", courseId],
+      ["course_deleted", undefined],
+    ]);
+    expect(db.tables.events.every((event) => event.owner === STUDENT)).toBe(
+      true,
+    );
+  });
+
+  test("has nothing of an action that was refused", async () => {
+    await renameCourse({ courseId: randomUUID(), name: "Not mine" });
+
+    expect(recorded()).toEqual([]);
   });
 });

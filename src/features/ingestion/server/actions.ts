@@ -4,6 +4,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { startMaterialParseSchema } from "@/features/ingestion/schemas";
 import { startParse } from "@/features/ingestion/server/start-parse";
+import { recordEvent } from "@/features/tracking/server";
 import { getUser } from "@/lib/auth/user";
 import { failed } from "@/lib/supabase/failed";
 import { createClient } from "@/lib/supabase/server";
@@ -37,6 +38,10 @@ export async function startMaterialParse(input: {
   });
   if (error) failed("Queueing the parse", error);
   if (queued) {
+    await recordEvent(supabase, {
+      type: "parse_requested",
+      run: { kind: "parse", id: parsed.data.materialId },
+    });
     await startParse(supabase, parsed.data.materialId);
     revalidatePath("/", "layout");
   }

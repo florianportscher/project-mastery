@@ -16,4 +16,8 @@ The words the product, the code and the agents use. The rebuild adds its own wor
 
 **Daily limit**: the most a Student's AI use may cost per day, in US dollars. _Avoid_: quota, budget, credits.
 
+**Course limit**: the most the AI may cost for one Course in all, in US dollars.
+
+**Run**: one piece of work whose AI calls and events belong together, such as the parse of a Material. Only developers see the word.
+
 **AI**: what the Student studies with, in texts of the app. "An AI tutor" is fine when describing the product. _Avoid_: assistant, bot.

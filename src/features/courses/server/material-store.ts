@@ -168,19 +168,23 @@ export async function findMaterials(
   }));
 }
 
-/** Renames one of the Student's Materials. False when it is missing or not theirs. */
+/**
+ * Renames one of the Student's Materials and gives its Course's id. Null when
+ * it is missing or not theirs.
+ */
 export async function updateMaterialName(
   supabase: Supabase,
   materialId: string,
   name: string,
-): Promise<boolean> {
+): Promise<string | null> {
   const { data, error } = await supabase
     .from("materials")
     .update({ name })
     .eq("id", materialId)
-    .select("id");
+    .select("course_id")
+    .maybeSingle();
   if (error) failed("Renaming the Material", error);
-  return data.length > 0;
+  return data?.course_id ?? null;
 }
 
 /**

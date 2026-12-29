@@ -1,8 +1,19 @@
 import "server-only";
 import { streamText } from "ai";
 import { RetryableError } from "workflow";
-import { isDailyLimitReached } from "@/features/usage/server/daily-limit";
-import { recordAiUsage } from "@/features/usage/server/usage-store";
+import { dailyLimitReason } from "@/features/usage/domain/daily-limit";
+import {
+  gatewayCostUsd,
+  requestContents,
+  responseContents,
+  type StreamCall,
+} from "@/features/usage/server/call-contents";
+import { reachedLimit } from "@/features/usage/server/daily-limit";
+import {
+  recordCallEnd,
+  recordCallStart,
+  type CallRun,
+} from "@/features/usage/server/usage-store";
 import {
   CALL_TIMEOUT_MS,
   CallTimeoutError,
@@ -12,7 +23,6 @@ import { estimatedUsage, tokenUsage, type SentFile } from "@/lib/ai/cost";
 import type { AiTask } from "@/lib/ai/models";
 import { gatewayRateLimitWaitMs, isDailyQuotaError } from "@/lib/ai/rate-limit";
 import type { AdminSupabase } from "@/lib/supabase/types";
-import { withTraceAttributes } from "@/lib/tracing";
 
 /**
  * Attempts for a step that makes metered calls (`fn.maxRetries`). The
@@ -24,9 +34,9 @@ export const RATE_LIMITED_STEP_RETRIES = 30;
 type MeteredScope = {
   studentId: string;
   task: AiTask;
-  traceName: string;
-  /** Trace metadata to find the call by, such as its `courseId`. */
-  metadata?: Record<string, string>;
+  /** The Course the call is for, whose limit it counts against. */
+  courseId?: string;
+  run?: CallRun;
   /**
    * Turns any other error of the model call itself into the step's own, for
    * a step that reports a failed call differently. Without it, the error is
@@ -35,17 +45,19 @@ type MeteredScope = {
   callFailed?: (error: unknown) => never;
 };
 
-type StreamCall = Parameters<typeof streamText>[0] & { model: string };
+/** A finished call, or the limit that stopped it, in words for the Student. */
+type MeteredResult =
+  { ok: true; output: Promise<unknown> } | { ok: false; reason: string };
 
 /**
  * One `streamText` call with structured output that a workflow makes for a
- * Student, read to its end: checks their Daily limit, runs the traced call
- * and records its usage. Null when the Daily limit is reached or the
- * provider's daily quota is used up, so each step maps that to its own
- * outcome. The result's `output` rejects, after the usage is recorded, when
- * the answer is no valid output. A call that takes longer than its `timeout`
- * (CALL_TIMEOUT_MS by default) throws a `CallTimeoutError`, its usage
- * estimated.
+ * Student, read to its end: checks their Daily limit and the Course's limit,
+ * and records the call with all it sent, answered and cost. Not ok when a
+ * limit is reached or the provider's daily quota is used up, so each step
+ * maps that to its own outcome. The result's `output` rejects, after the
+ * usage is recorded, when the answer is no valid output. A call that takes
+ * longer than its `timeout` (CALL_TIMEOUT_MS by default) throws a
+ * `CallTimeoutError`, its usage estimated.
  *
  * It streams because the Gateway sends headers with the first tokens, so a
  * long answer does not hit Node's 5-minute headers timeout as `generateText`
@@ -55,38 +67,74 @@ export async function meteredStream(
   admin: AdminSupabase,
   scope: MeteredScope,
   call: StreamCall,
-): Promise<{ readonly output: Promise<unknown> } | null> {
-  const { studentId, task, traceName, metadata } = scope;
-  if (await isDailyLimitReached(admin, studentId)) return null;
+): Promise<MeteredResult> {
+  const { studentId, task, courseId, run } = scope;
+  const reason = await reachedLimit(admin, studentId, courseId);
+  if (reason) return { ok: false, reason };
 
-  const result = await withTraceAttributes(
-    { userId: studentId, traceName, metadata },
-    () => readToEnd(call),
-  ).catch(async (error: unknown) => {
-    if (!isTimeoutError(error)) return quotaAsNull(error, scope.callFailed);
-    await recordAiUsage(admin, studentId, {
-      task,
-      modelId: call.model,
-      usage: estimatedUsage(sentInput(call)),
-      estimated: true,
-    });
-    return quotaAsNull(new CallTimeoutError(traceName), scope.callFailed);
-  });
-  if (!result) return null;
-  await recordAiUsage(admin, studentId, {
+  const sent = sentInput(call);
+  const callId = await recordCallStart(admin, {
+    studentId,
     task,
     modelId: call.model,
-    usage: tokenUsage(result.usage),
+    courseId,
+    run,
+    effort: call.reasoning,
+    instructions:
+      typeof call.instructions === "string" ? call.instructions : undefined,
+    estimate: estimatedUsage({ ...sent, output: "" }),
+    request: await requestContents(call),
   });
-  return { output: result.output };
+  const received: Received = { text: "", reasoning: "" };
+  let result: Awaited<ReturnType<typeof readToEnd>>;
+  try {
+    result = await readToEnd(call, received);
+  } catch (error) {
+    const timedOut = isTimeoutError(error);
+    const output = received.reasoning + received.text;
+    // A call the provider refused costs nothing. One that broke off is billed
+    // for what it did until then, and reports no usage.
+    const billed = timedOut || output !== "";
+    await recordCallEnd(admin, callId, call.model, {
+      usage: billed ? estimatedUsage({ ...sent, output }) : NO_USAGE,
+      estimated: billed,
+      failure: String(error),
+      response: received,
+    });
+    return failedCall(
+      timedOut ? new CallTimeoutError(task) : error,
+      scope.callFailed,
+    );
+  }
+  await recordCallEnd(admin, callId, call.model, {
+    usage: tokenUsage(result.usage),
+    gatewayCostUsd: gatewayCostUsd(result.steps),
+    finishReason: result.steps.at(-1)?.finishReason,
+    response: responseContents(result.steps),
+  });
+  return { ok: true, output: result.output };
 }
 
+const NO_USAGE = {
+  inputTokens: 0,
+  cachedInputTokens: 0,
+  outputTokens: 0,
+  reasoningTokens: 0,
+};
+
+/** What has arrived of an answer, for a call that breaks off. */
+type Received = { text: string; reasoning: string };
+
 /** Runs the call and waits for its end; throws the stream's first error. */
-async function readToEnd(call: StreamCall) {
+async function readToEnd(call: StreamCall, received: Received) {
   let streamError: unknown;
   const stream = streamText({
     timeout: { totalMs: CALL_TIMEOUT_MS },
     ...call,
+    onChunk: ({ chunk }) => {
+      if (chunk.type === "text-delta") received.text += chunk.text;
+      if (chunk.type === "reasoning-delta") received.reasoning += chunk.text;
+    },
     onError: ({ error }) => {
       streamError ??= error;
     },
@@ -95,9 +143,9 @@ async function readToEnd(call: StreamCall) {
   output.catch(() => {});
   try {
     const usage = await stream.usage;
-    await stream.finalStep;
+    const steps = await stream.steps;
     if (streamError) throw streamError;
-    return { usage, output };
+    return { usage, steps, output };
   } catch (error) {
     throw streamError ?? error;
   }
@@ -114,7 +162,6 @@ type SentCall = {
 
 function sentInput(call: SentCall): {
   input: string;
-  output: string;
   files: SentFile[];
 } {
   const texts: string[] = [];
@@ -144,20 +191,20 @@ function sentInput(call: SentCall): {
     visit(part.text ?? part.content);
   };
   visit([call.instructions, call.system, call.prompt, call.messages]);
-  return { input: texts.join("\n"), output: "", files };
+  return { input: texts.join("\n"), files };
 }
 
 /**
- * Null for a used-up daily quota of the provider. The Gateway's per-minute
+ * Not ok for a used-up daily quota of the provider. The Gateway's per-minute
  * rate limit is the step's retry after the wait it names, before any
  * `callFailed`, since no later attempt of the step is a failure of the call.
  * Otherwise the error.
  */
-function quotaAsNull(
+function failedCall(
   error: unknown,
   callFailed: MeteredScope["callFailed"],
-): null {
-  if (isDailyQuotaError(error)) return null;
+): MeteredResult {
+  if (isDailyQuotaError(error)) return { ok: false, reason: dailyLimitReason };
   const waitMs = gatewayRateLimitWaitMs(error);
   if (waitMs !== null) {
     throw new RetryableError(String(error), { retryAfter: waitMs });

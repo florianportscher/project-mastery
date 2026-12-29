@@ -23,8 +23,8 @@ export function callFits(
 }
 
 export class CallTimeoutError extends Error {
-  constructor(traceName: string) {
-    super(`The ${traceName} call timed out.`);
+  constructor(task: string) {
+    super(`The ${task} call timed out.`);
     this.name = "CallTimeoutError";
   }
 }

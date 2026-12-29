@@ -64,12 +64,6 @@ const RESTRICTED_PACKAGES = [
     message:
       "Model providers are configured once in src/lib/ai/models.ts (docs/adr/0005-ai-sdk-through-gateway.md). Call models through `aiTask(...)` instead of importing {{to.module.source}}.",
   },
-  {
-    source: "@{langfuse,opentelemetry}/*",
-    allowedIn: ["src/lib/tracing/**"],
-    message:
-      "Tracing is set up in src/lib/tracing; use `withTraceAttributes` and `flushTraces` from @/lib/tracing instead of {{to.module.source}}.",
-  },
 ];
 
 // Imports across folders use the `@/` alias, so moving a file never breaks

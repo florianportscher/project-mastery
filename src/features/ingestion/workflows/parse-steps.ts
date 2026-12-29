@@ -8,6 +8,7 @@ import { missingPages, overlayPages } from "@/features/ingestion/domain/pages";
 import type { PagePicture } from "@/features/ingestion/domain/pictures";
 import type { PageSkip } from "@/features/ingestion/types";
 import { openMaterialPdf } from "@/features/ingestion/workflows/page-images";
+import { recordEvent } from "@/features/tracking/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   FOREIGN_KEY_VIOLATION,
@@ -181,7 +182,14 @@ export async function preparePages(
     .eq("id", materialId)
     .select("id");
   if (error) failed("Starting the parse", error);
-  return data.length === 0 ? null : missing;
+  if (data.length === 0) return null;
+  await recordParseEvent(supabase, material, "parse_started", {
+    name: material.name,
+    pages: pageCount,
+    toRead: missing.length,
+    overlays,
+  });
+  return missing;
 }
 
 /** Records how many pages have a result, and the Material's heartbeat. */
@@ -202,15 +210,11 @@ export async function recordProgress(
 
 export async function markParsed(materialId: string): Promise<void> {
   "use step";
-  const { error } = await createAdminClient()
-    .from("materials")
-    .update({
-      parse_status: "parsed",
-      parse_failure: null,
-      heartbeat_at: new Date().toISOString(),
-    })
-    .eq("id", materialId);
-  if (error) failed("Finishing the parse", error);
+  await endParse(materialId, "Finishing the parse", "parse_finished", {
+    parse_status: "parsed",
+    parse_failure: null,
+    heartbeat_at: new Date().toISOString(),
+  });
 }
 
 export async function failParse(
@@ -218,9 +222,51 @@ export async function failParse(
   reason: string,
 ): Promise<void> {
   "use step";
-  const { error } = await createAdminClient()
+  await endParse(materialId, "Recording the failed parse", "parse_failed", {
+    parse_status: "failed",
+    parse_failure: reason,
+  });
+}
+
+/** Stores how the parse ended, unless the Material is gone. */
+async function endParse(
+  materialId: string,
+  action: string,
+  type: "parse_finished" | "parse_failed",
+  end: {
+    parse_status: string;
+    parse_failure: string | null;
+    heartbeat_at?: string;
+  },
+): Promise<void> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
     .from("materials")
-    .update({ parse_status: "failed", parse_failure: reason })
-    .eq("id", materialId);
-  if (error) failed("Recording the failed parse", error);
+    .update(end)
+    .eq("id", materialId)
+    .select("id, owner, course_id")
+    .maybeSingle();
+  if (error) failed(action, error);
+  if (!data) return;
+  await recordParseEvent(
+    supabase,
+    data,
+    type,
+    end.parse_failure === null ? {} : { reason: end.parse_failure },
+  );
+}
+
+function recordParseEvent(
+  supabase: AdminSupabase,
+  material: Pick<ParseMaterialRow, "id" | "owner" | "course_id">,
+  type: "parse_started" | "parse_finished" | "parse_failed",
+  data: NonNullable<Parameters<typeof recordEvent>[1]["data"]>,
+): Promise<void> {
+  return recordEvent(supabase, {
+    type,
+    studentId: material.owner,
+    courseId: material.course_id,
+    run: { kind: "parse", id: material.id },
+    data,
+  });
 }

@@ -9,22 +9,28 @@ export type TokenUsage = {
   cachedInputTokens: number;
   /** All output tokens, reasoning included. */
   outputTokens: number;
+  /** The part of `outputTokens` the model spent on reasoning. */
+  reasoningTokens: number;
 };
 
 export function tokenUsage(
   usage: Pick<
     LanguageModelUsage,
-    "inputTokens" | "inputTokenDetails" | "outputTokens"
+    "inputTokens" | "inputTokenDetails" | "outputTokens" | "outputTokenDetails"
   >,
 ): TokenUsage {
   return {
     inputTokens: usage.inputTokens ?? 0,
     cachedInputTokens: usage.inputTokenDetails.cacheReadTokens ?? 0,
     outputTokens: usage.outputTokens ?? 0,
+    reasoningTokens: usage.outputTokenDetails.reasoningTokens ?? 0,
   };
 }
 
-export function costUsd(modelId: string, usage: TokenUsage): number {
+export function costUsd(
+  modelId: string,
+  usage: Omit<TokenUsage, "reasoningTokens">,
+): number {
   const price = MODEL_PRICES[modelId];
   if (!price) {
     throw new Error(
@@ -95,5 +101,6 @@ export function estimatedUsage({
       files.reduce((total, file) => total + fileTokens(file), 0),
     cachedInputTokens: 0,
     outputTokens: tokens(output),
+    reasoningTokens: 0,
   };
 }

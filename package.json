@@ -34,12 +34,7 @@
     "leak-guard": "tsx tools/leak-guard/cli.ts"
   },
   "dependencies": {
-    "@langfuse/otel": "^6.2.0",
-    "@langfuse/tracing": "^6.2.0",
-    "@langfuse/vercel-ai-sdk": "^6.2.0",
     "@napi-rs/canvas": "catalog:",
-    "@opentelemetry/api": "^1.10.0",
-    "@opentelemetry/sdk-trace-node": "^2.12.2",
     "@radix-ui/react-use-controllable-state": "^1.3.5",
     "@streamdown/math": "^1.1.0",
     "@streamdown/mermaid": "^1.0.6",

@@ -16,7 +16,7 @@ pnpm dev         # http://localhost:3000
 
 Sign up at [/login](http://localhost:3000/login); the confirmation email lands in Mailpit at [127.0.0.1:54324](http://127.0.0.1:54324).
 
-**AI:** set `AI_PROVIDER=mock` in `.env.local` to run without a key: every call gets an invented answer. For real answers, create an `AI_GATEWAY_API_KEY` in the [Vercel dashboard](https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai%2Fapi-keys). Use your own test materials, never personal data. `.env.example` explains the other variables; tracing with Langfuse is optional.
+**AI:** set `AI_PROVIDER=mock` in `.env.local` to run without a key: every call gets an invented answer. For real answers, create an `AI_GATEWAY_API_KEY` in the [Vercel dashboard](https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai%2Fapi-keys). Use your own test materials, never personal data. `.env.example` explains the other variables.
 
 <details>
 <summary>Docker on Linux, including an OrbStack Linux machine</summary>
