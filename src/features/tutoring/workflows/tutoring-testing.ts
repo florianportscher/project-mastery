@@ -87,6 +87,7 @@ export function createTutoringDb({ owner }: { owner?: string } = {}) {
       profiles: [],
       events: [],
     },
+    foreignKeys: { ai_task_settings: { owner: "profiles" } },
     primaryKeys: {
       course_files: ["course_id", "name"],
       preparations: ["course_id"],

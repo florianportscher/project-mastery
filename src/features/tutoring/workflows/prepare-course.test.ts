@@ -119,6 +119,11 @@ const start = () =>
     heartbeat_at: new Date().toISOString(),
   });
 const preparation = () => db.tables.preparations[0];
+/** What AI Gateway answers once the budget set in Vercel is used up. */
+const spent = () =>
+  Object.assign(new Error("Team budget exceeded."), {
+    name: "GatewayInternalServerError",
+  });
 
 beforeEach(() => {
   db = createTutoringDb();
@@ -200,10 +205,7 @@ test("a used-up limit ends it with the limit's words", async () => {
 });
 
 test("after a used-up budget, the next attempt makes only the missing calls", async () => {
-  const spent = Object.assign(new Error("Team budget exceeded."), {
-    name: "GatewayInternalServerError",
-  });
-  const first = useAnswers({ map_join: [spent] });
+  const first = useAnswers({ map_join: [spent()] });
   await prepareCourse(COURSE, 1);
   expect(preparation()).toMatchObject({
     status: "failed",
@@ -227,11 +229,42 @@ test("after a used-up budget, the next attempt makes only the missing calls", as
   ]);
 });
 
-test("an earlier answer of another form is asked for again", async () => {
-  const spent = Object.assign(new Error("Team budget exceeded."), {
-    name: "GatewayInternalServerError",
+test("answers without any topic are not kept for the next attempt", async () => {
+  useAnswers({ map_part: [{ topics: [] }] });
+  await prepareCourse(COURSE, 1);
+  expect(preparation()).toMatchObject({
+    status: "failed",
+    failure: "No topic was found in these materials.",
   });
-  useAnswers({ map_join: [spent] });
+
+  Object.assign(preparation()!, { status: "running", attempt: 2 });
+  useAnswers({});
+  await prepareCourse(COURSE, 2);
+  expect(preparation()).toMatchObject({ status: "ready" });
+});
+
+test("a developer's changed settings make the calls again", async () => {
+  useAnswers({ map_join: [spent()] });
+  await prepareCourse(COURSE, 1);
+  db.tables.profiles.push({ id: STUDENT, developer: true });
+  db.tables.ai_task_settings.push({
+    owner: STUDENT,
+    task: "map_part",
+    model_id: null,
+    effort: "low",
+    instructions: null,
+  });
+
+  Object.assign(preparation()!, { status: "running", attempt: 2 });
+  const second = useAnswers({});
+  await prepareCourse(COURSE, 2);
+  expect(preparation()).toMatchObject({ status: "ready" });
+  expect(second.outline.prompts).toHaveLength(0);
+  expect(second.map_part.prompts).toHaveLength(1);
+});
+
+test("an earlier answer of another form is asked for again", async () => {
+  useAnswers({ map_join: [spent()] });
   await prepareCourse(COURSE, 1);
   for (const file of db.tables.course_files) {
     if (String(file.name).startsWith("answers/")) file.content = "{}";

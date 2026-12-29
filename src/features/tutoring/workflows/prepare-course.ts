@@ -63,7 +63,9 @@ export async function prepareCourse(
     );
     const topics = drafts.flat();
     if (topics.length === 0) {
-      throw new Stopped("No topic was found in these materials.");
+      throw new Stopped("No topic was found in these materials.", {
+        startOver: true,
+      });
     }
 
     let map = joinedMap(topics, await askTwice(() => joinTopics(run, topics)));
@@ -83,12 +85,22 @@ export async function prepareCourse(
       error instanceof Stopped
         ? error.message
         : "The course could not be prepared. Please try again.",
+      error instanceof Stopped && error.startOver,
     );
   }
 }
 
-/** Ends the preparation with a reason for the Student. */
-class Stopped extends Error {}
+/**
+ * Ends the preparation with a reason for the Student. With `startOver`, the
+ * answers so far led to it, so the next attempt asks for all of them again.
+ */
+class Stopped extends Error {
+  readonly startOver: boolean;
+  constructor(reason: string, { startOver = false } = {}) {
+    super(reason);
+    this.startOver = startOver;
+  }
+}
 
 /** The Course is gone, or a later attempt works on it. */
 class Superseded extends Error {}

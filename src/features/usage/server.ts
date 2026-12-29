@@ -6,4 +6,4 @@ export {
   meteredStream,
   RATE_LIMITED_STEP_RETRIES,
 } from "./server/metered-call";
-export { getTaskSettings } from "./server/task-settings";
+export { getTaskSettings, withOwnSettings } from "./server/task-settings";

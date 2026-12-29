@@ -41,6 +41,7 @@ import { recordEvent } from "@/features/tracking/server";
 import {
   meteredStream,
   RATE_LIMITED_STEP_RETRIES,
+  withOwnSettings,
 } from "@/features/usage/server";
 import { getAiEnv } from "@/lib/ai/env";
 import type { AiTask } from "@/lib/ai/models";
@@ -309,8 +310,9 @@ export async function finishPreparation(
   const course = await keepAlive(admin, run);
   if (!course) return;
   await writeCourseFile(admin, course, MAP_FILE, mapText(map));
-  await endPreparation(admin, run, { status: "ready", failure: null });
+  // Before the end: once the Course is ready, this step runs no second time.
   await deleteAnswers(admin, course);
+  await endPreparation(admin, run, { status: "ready", failure: null });
   await recordEvent(admin, {
     ...eventOf(course),
     type: "preparation_finished",
@@ -321,11 +323,13 @@ export async function finishPreparation(
 export async function failPreparation(
   run: Preparation,
   reason: string,
+  startOver: boolean,
 ): Promise<void> {
   "use step";
   const admin = createAdminClient();
   const course = await keepAlive(admin, run);
   if (!course) return;
+  if (startOver) await deleteAnswers(admin, course);
   await endPreparation(admin, run, { status: "failed", failure: reason });
   await recordEvent(admin, {
     ...eventOf(course),
@@ -353,19 +357,28 @@ class CallFailed extends Error {}
  * One call of the preparation with one user message, read by `read`. A good
  * answer is stored until the preparation is ready, so an attempt after a
  * failure makes only the calls that are missing: a large Course takes over
- * 60. A call that sends something else, such as after a new Material, is made.
+ * 60. A call that sends something else, such as after a new Material or with a
+ * developer's changed settings, is made.
  */
 async function ask<T>(
   admin: AdminSupabase,
   course: Course,
   task: AiTask,
-  settings: Omit<Parameters<typeof meteredStream>[2], "prompt" | "messages"> & {
-    instructions: string;
-  },
+  settings: Omit<Parameters<typeof meteredStream>[2], "prompt" | "messages">,
   prompt: string,
   read: (output: unknown) => T,
 ): Promise<Answer<T>> {
-  const file = answerFile(task, settings.instructions, prompt);
+  const call = await withOwnSettings(admin, course.owner, task, {
+    ...settings,
+    prompt,
+  } as Parameters<typeof meteredStream>[2]);
+  const file = answerFile(
+    task,
+    call.model,
+    String(call.reasoning),
+    String(call.instructions),
+    prompt,
+  );
   const earlier = await readAnswer(admin, course, file);
   if (earlier !== undefined) {
     try {
@@ -388,7 +401,7 @@ async function ask<T>(
           throw new CallFailed(String(error), { cause: error });
         },
       },
-      { ...settings, prompt } as Parameters<typeof meteredStream>[2],
+      call,
     );
     if (!result.ok) return { kind: "limit", reason: result.reason };
     const output = await result.output.catch((error: unknown) => {
