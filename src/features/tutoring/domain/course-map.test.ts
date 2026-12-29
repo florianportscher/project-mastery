@@ -46,7 +46,6 @@ test("merged topics become one with the places of both", () => {
       title: "Topic a1",
       sections: ["S1", "S2"],
       tasks: ["T1", "T2"],
-      examPoints: 6,
     }),
     // It built on the merged one, so now on the one that stayed.
     expect.objectContaining({ id: "t2", buildsOn: ["t1"] }),
@@ -130,16 +129,22 @@ test("ids the model made up are dropped, others go to their line", () => {
 });
 
 test("a topic's share is of the points the old exams print", () => {
-  const exam = (points: number | null) =>
-    ({
-      documents: [{ id: "D1", materialId: "m", name: "Exam" }],
-      entries: [{ id: "T1", document: "D1", kind: "exam", points }],
-      facts: [],
-    }) as unknown as Parameters<typeof examShare>[1];
-  expect(examShare({ examPoints: 24 }, exam(80))).toBe(30);
-  // The model added up more than there is.
-  expect(examShare({ examPoints: 90 }, exam(80))).toBe(100);
-  expect(examShare({ examPoints: 5 }, exam(null))).toBe(0);
+  const entry = (id: string, kind: string, points: number | null) => ({
+    id,
+    kind,
+    points,
+  });
+  const entries = [
+    entry("T1", "exam", 20),
+    entry("T2", "exam", 20),
+    entry("T3", "exam", 40),
+    entry("T4", "exercise", 99),
+  ] as Parameters<typeof examShare>[1]["entries"];
+  expect(examShare({ tasks: ["T1", "T2", "T4"] }, { entries })).toBe(50);
+  expect(examShare({ tasks: ["T3"] }, { entries })).toBe(50);
+  expect(examShare({ tasks: ["T4"] }, { entries })).toBe(0);
+  const unpriced = [{ ...entries[0]!, points: null }];
+  expect(examShare({ tasks: ["T1"] }, { entries: unpriced })).toBe(0);
 });
 
 test("the parts' letters go on after z", () => {

@@ -1,8 +1,4 @@
-import {
-  oldExams,
-  type Entry,
-  type Outline,
-} from "@/features/tutoring/domain/outline";
+import { type Entry, type Outline } from "@/features/tutoring/domain/outline";
 
 /** How much a topic counts in the exam, compared with the others. */
 export const WEIGHTS = ["high", "medium", "low"] as const;
@@ -42,8 +38,6 @@ export type Topic = {
   confusedWith: string;
   sections: string[];
   tasks: string[];
-  /** Points of old exams that need it. */
-  examPoints: number;
   weight: Weight;
 };
 
@@ -86,8 +80,6 @@ export function joinedMap(
       const other = byKey.get(key)!;
       topic.sections = union(topic.sections, other.sections);
       topic.tasks = union(topic.tasks, other.tasks);
-      // The same tasks can stand under both, so their points don't add up.
-      topic.examPoints = Math.max(topic.examPoints, other.examPoints);
       topic.confusedWith ||= other.confusedWith;
     }
     placed.push({ topic, weight, buildsOn });
@@ -124,7 +116,6 @@ export function joinedMap(
       confusedWith: topic.confusedWith,
       sections: topic.sections,
       tasks: topic.tasks,
-      examPoints: topic.examPoints,
       weight,
     })),
   };
@@ -203,7 +194,6 @@ export function mapText({ about, topics }: CourseMap): string {
         `confused with: ${oneLine(topic.confusedWith) || "-"}`,
         `sections: ${list(topic.sections)}`,
         `tasks: ${list(topic.tasks)}`,
-        `exam points: ${topic.examPoints}`,
         `weight: ${topic.weight}`,
       ].join("\n"),
     ),
@@ -233,7 +223,6 @@ export function parseMapText(text: string): CourseMap {
         confusedWith: field("confused with"),
         sections: ids("sections"),
         tasks: ids("tasks"),
-        examPoints: Number(field("exam points")) || 0,
         weight:
           WEIGHTS.find((weight) => weight === field("weight")) ?? "medium",
       };
@@ -247,11 +236,13 @@ export function parseMapText(text: string): CourseMap {
  * add up to more than 100. 0 when no old exam prints points.
  */
 export function examShare(
-  { examPoints }: Pick<Topic, "examPoints">,
-  outline: Outline,
+  { tasks }: Pick<Topic, "tasks">,
+  { entries }: Pick<Outline, "entries">,
 ): number {
-  const total = oldExams(outline).reduce((sum, exam) => sum + exam.points, 0);
-  return total === 0
-    ? 0
-    : Math.min(100, Math.round((100 * examPoints) / total));
+  const exam = entries.filter((entry) => entry.kind === "exam");
+  const points = (list: Entry[]) =>
+    list.reduce((sum, entry) => sum + (entry.points ?? 0), 0);
+  const total = points(exam);
+  const own = points(exam.filter(({ id }) => tasks.includes(id)));
+  return total === 0 ? 0 : Math.round((100 * own) / total);
 }

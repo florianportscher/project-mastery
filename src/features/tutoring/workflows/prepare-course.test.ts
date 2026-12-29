@@ -140,7 +140,7 @@ test("a Course becomes a map of topics, and nothing is left without a place", as
   expect(map).toContain("Statistics for beginners.");
   expect(map).toContain("## t1 Mean");
   expect(map).toMatch(
-    /## t2 Variance[^#]*builds on: t1[^#]*sections: S2\ntasks: T1\nexam points: 10\nweight: high/,
+    /## t2 Variance[^#]*builds on: t1[^#]*sections: S2\ntasks: T1\nweight: high/,
   );
   expect(models.outline.prompts[0]).toContain("Document: Script");
   expect(models.outline.prompts[0]).toContain("## 1 Mean");

@@ -155,7 +155,6 @@ builds on: -
 confused with: -
 sections: S1
 tasks: T1
-exam points: 10
 weight: high
 
 ## t2 Variance
@@ -165,7 +164,6 @@ builds on: t1
 confused with: -
 sections: S2
 tasks: -
-exam points: 0
 weight: low`;
 
 /** Stores a prepared Course. */

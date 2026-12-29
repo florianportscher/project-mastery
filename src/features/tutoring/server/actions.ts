@@ -11,7 +11,9 @@ import {
 } from "@/features/tutoring/ai/briefing";
 import type { Plan } from "@/features/tutoring/domain/plan";
 import {
+  isBefore,
   preparationCutoff,
+  replyCutoff,
   replyStopped,
 } from "@/features/tutoring/domain/session";
 import {
@@ -115,7 +117,7 @@ async function claimPreparation(
   if (error) failed("Loading the preparation", error);
   const died =
     data.status === "running" &&
-    Date.parse(data.heartbeat_at) < Date.parse(preparationCutoff());
+    isBefore(data.heartbeat_at, preparationCutoff());
   if (data.status !== "failed" && !died) return null;
   // Of two presses at once only one finds the attempt it read.
   const attempt = data.attempt + 1;
@@ -283,7 +285,7 @@ export async function confirmPlan(input: {
     readCourseFiles(supabase, courseId),
     supabase
       .from("sessions")
-      .select("id, working")
+      .select("id, working, heartbeat_at")
       .eq("course_id", courseId)
       .eq("kind", "briefing")
       .maybeSingle(),
@@ -291,7 +293,8 @@ export async function confirmPlan(input: {
   if (session.error) failed("Loading the briefing", session.error);
   if (!plan || !session.data) return refused("There is no plan yet.");
   // The reply on its way may change the plan the Student sees.
-  if (session.data.working) return tutorBusy;
+  const { working, heartbeat_at } = session.data;
+  if (working && !isBefore(heartbeat_at, replyCutoff())) return tutorBusy;
   await markPlan(supabase, courseId, plan, true);
   await recordEvent(supabase, {
     type: "plan_confirmed",

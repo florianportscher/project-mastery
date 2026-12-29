@@ -137,6 +137,36 @@ test("a plan with a made-up topic or document is refused and can be corrected", 
   expect(fileOf(db, "plan.json")).toBeDefined();
 });
 
+test("a day that doesn't exist is refused, or the Course could not be opened", async () => {
+  const prompts = useAnswers([
+    plan({ exam_date: "2027-02-30" }),
+    plan({ exam_date: "End of February" }),
+    "Which day exactly?",
+  ]);
+  await tutorTurn(SESSION, 1);
+  expect(prompts[1]).toContain("is no day of the calendar");
+  expect(prompts[2]).toContain("End of February");
+  expect(fileOf(db, "plan.json")).toBeUndefined();
+  expect(session()).toMatchObject({ working: false });
+});
+
+test("a call the tutor got wrong has one result, and it can go on", async () => {
+  const prompts = useAnswers([
+    plan({ hours_per_week: "six" }),
+    { tool: "search", input: {} },
+    plan(),
+    "Done.",
+  ]);
+  await tutorTurn(SESSION, 1);
+  const ids = (session().messages as Array<{ role: string; content: unknown }>)
+    .filter(({ role }) => role === "tool")
+    .flatMap(({ content }) => content as Array<{ toolCallId: string }>)
+    .map(({ toolCallId }) => toolCallId);
+  expect(ids).toEqual(["call-1", "call-2", "call-3"]);
+  expect(prompts).toHaveLength(4);
+  expect(fileOf(db, "plan.json")).toBeDefined();
+});
+
 test("text beside the last tool call counts when nothing follows", async () => {
   useAnswers([{ ...plan(), text: "This is my proposal." }, " "]);
   await tutorTurn(SESSION, 1);

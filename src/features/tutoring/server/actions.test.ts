@@ -210,7 +210,8 @@ describe("the briefing", () => {
       }),
     });
     expect(await confirmPlan(input)).toMatchObject({ ok: false });
-    session().working = false;
+    // The page offers to confirm once the reply has died.
+    session().heartbeat_at = LONG_AGO;
     expect(await confirmPlan(input)).toMatchObject({ ok: true });
     expect(JSON.parse(fileOf(db, "plan.json")!)).toMatchObject({
       confirmed: true,

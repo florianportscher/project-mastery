@@ -4,7 +4,7 @@ import {
   briefingCallSettings,
   planToolSchema,
 } from "@/features/tutoring/ai/briefing";
-import type { Plan } from "@/features/tutoring/domain/plan";
+import { planSchema, type Plan } from "@/features/tutoring/domain/plan";
 import { chatSchema } from "@/features/tutoring/schemas";
 import {
   PLAN_FILE,
@@ -116,7 +116,7 @@ export async function replyStep(
       ? [{ role: "tool" as const, content: results }]
       : []),
   ];
-  if (results.length > 0 && !last) {
+  if (reply.toolCalls.length > 0 && !last) {
     await store(admin, run, { messages });
     return "again";
   }
@@ -206,14 +206,28 @@ function earlierText(messages: ModelMessage[]): string {
   return "";
 }
 
-/** Runs the tools a call asked for; each gets a result, also a refused one. */
+/**
+ * Runs the tools a call asked for; each gets a result, also a refused one.
+ * The AI SDK has already answered a call with invalid input or an unknown
+ * name, and a call must not have two results.
+ */
 async function toolResults(
   admin: AdminSupabase,
   session: Session,
   reply: StepResult<ToolSet>,
 ) {
+  const answered = new Set(
+    reply.response.messages.flatMap(({ role, content }) =>
+      role === "tool"
+        ? content.flatMap((part) =>
+            part.type === "tool-result" ? [part.toolCallId] : [],
+          )
+        : [],
+    ),
+  );
   const results = [];
   for (const call of reply.toolCalls) {
+    if (answered.has(call.toolCallId)) continue;
     const value =
       reply.finishReason === "length"
         ? "Not run: your reply was cut off. Send a shorter one."
@@ -240,6 +254,11 @@ async function savePlan(
   if (!parsed.success) {
     return `Not saved: ${parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ")}. Correct it and call \`plan\` again.`;
   }
+  const examDate =
+    parsed.data.exam_date === "unknown" ? null : parsed.data.exam_date;
+  if (!planSchema.shape.examDate.safeParse(examDate).success) {
+    return `Not saved: exam_date "${examDate}" is no day of the calendar as YYYY-MM-DD. If the student named no exact day, ask or give "unknown". Then call \`plan\` again.`;
+  }
   const { outline, map } = await readCourseFiles(admin, session.courseId);
   if (!outline || !map) return "Not saved: this course has no topics yet.";
   const wanted = parsed.data;
@@ -259,7 +278,7 @@ async function savePlan(
     wanted.keep_for_end.includes(id),
   );
   const plan: Plan = {
-    examDate: isDate(wanted.exam_date) ? wanted.exam_date : null,
+    examDate,
     hoursPerWeek: wanted.hours_per_week > 0 ? wanted.hours_per_week : null,
     goal: wanted.goal,
     background: wanted.background,
@@ -283,6 +302,3 @@ async function savePlan(
   });
   return `Saved, and the student sees it under your reply with a button to confirm. Exam date: ${plan.examDate ?? "unknown"}. Kept for the end: ${kept.map(({ name }) => name).join(", ") || "nothing"}. Now sum it up for them.`;
 }
-
-const isDate = (text: string) =>
-  /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(text));

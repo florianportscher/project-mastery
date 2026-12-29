@@ -83,14 +83,18 @@ select throws_ok(
 
 reset role;
 select results_eq(
-  $$select owner, content from public.course_files order by owner$$,
+  $$select owner, content from public.course_files
+    where owner in ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222') order by owner$$,
   $$values ('11111111-1111-1111-1111-111111111111'::uuid, '{"confirmed": true}'),
     ('22222222-2222-2222-2222-222222222222'::uuid, '{}')$$,
   'a Student changed only their own file');
 delete from public.courses where id = 'aaaaaaaa-0000-4000-8000-000000000001';
 select is(
-  (select count(*)::int from public.course_files) + (select count(*)::int from public.preparations)
-    + (select count(*)::int from public.sessions),
+  (select count(*)::int from (
+    select owner from public.course_files
+    union all select owner from public.preparations
+    union all select owner from public.sessions
+  ) as rows where owner in ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222')),
   3, 'all of it goes with the Course, another''s stays');
 
 select * from finish();
