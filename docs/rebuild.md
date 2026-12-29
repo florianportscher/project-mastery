@@ -8,14 +8,13 @@ On 29 December 2026 the maintainer decided to build the prototype into the app a
 
 ## What stays
 
-| Part                                       | State                                                                                                                                                          |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sign-in, Settings, Courses                 | Works.                                                                                                                                                         |
-| Materials: upload, sort, delete, open      | Works, with files in private Storage.                                                                                                                          |
-| Parsing (`features/ingestion`)             | Works: pages to Markdown chunks in a durable workflow. The prototype reads a document as a whole and writes about ten pages per call; compare before choosing. |
-| Events (`features/tracking`)               | What a Student did and the code decided. The new tutoring records everything here: task given, answer, verdict, hint, chapter read, step skipped.              |
-| AI calls (`lib/ai`, `features/usage`)      | Every call has a task, a price, a full record, a daily limit and a limit per Course. The new tutoring adds its tasks here.                                     |
-| Backup of staging (`tools/staging-backup`) | Step 2 of the order below, built: every day to the maintainer's VM, with a tested restore.                                                                     |
+| Part                                  | State                                                                                                                                                          |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign-in, Settings, Courses            | Works.                                                                                                                                                         |
+| Materials: upload, sort, delete, open | Works, with files in private Storage.                                                                                                                          |
+| Parsing (`features/ingestion`)        | Works: pages to Markdown chunks in a durable workflow. The prototype reads a document as a whole and writes about ten pages per call; compare before choosing. |
+| Events (`features/tracking`)          | What a Student did and the code decided. The new tutoring records everything here: task given, answer, verdict, hint, chapter read, step skipped.              |
+| AI calls (`lib/ai`, `features/usage`) | Every call has a task, a price, a full record, a daily limit and a limit per Course. The new tutoring adds its tasks here.                                     |
 
 After opening a Course the Student sees its Materials and nothing else yet. Nothing marks a Course as fully parsed: a step that needs all Materials has to define that, and what happens when slides are added later.
 
@@ -54,7 +53,7 @@ From the maintainer's first session: show a cutout of a figure, not the whole pa
 One session and one pull request each, or a few small ones.
 
 1. **Developer view** (`features/developer`). **Built.** Runs, AI calls, events, both costs, and for the own account another prompt, model or effort per task from the next call on (`ai_task_settings`, applied in `meteredStream`). Every new task of the tutoring shows up by itself; its answers are covered as a whole until its own open labels are in `OPEN_LABELS`, a new kind of run needs its name, and the task's defaults go into `task-defaults.ts`.
-2. **Daily backup of staging** to the maintainer's machine, never to GitHub: this repo's artifacts are public. It must exist before their real course is uploaded, because staging gets the migrations of open pull requests.
+2. **Daily backup of staging** (`tools/staging-backup`, [ADR 0035](adr/0035-daily-backup-of-staging.md)). **Built.** A timer copies it to the maintainer's VM every day, never to GitHub, and `restore` puts a backup back.
 3. **One topic from start to end** on the real course: preparation, briefing, first try, chapter, explaining from memory, tasks with feedback, and a quick "unclear", "wrong" or "too long" with a note. Ugly is fine. The prototype runs a model's Python in Docker, which Vercel cannot do: find the replacement first, and ask if it costs money.
 4. **Reviews, practice, the old exam and the calculated plan.** They never ran with real replies in the prototype.
 5. New slides added to a course that is in use, a course that doesn't calculate, and one with slides only.
