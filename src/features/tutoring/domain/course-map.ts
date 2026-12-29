@@ -83,9 +83,12 @@ function mergedText(topics: DraftTopic[], written: TopicText): TopicText {
       .filter(Boolean)
       .join(" ");
   if (topics.length === 1) return first!;
+  const largest = topics.reduce((most, topic) =>
+    topic.sections.length > most.sections.length ? topic : most,
+  );
   return {
-    title: written.title.trim() || first!.title,
-    question: written.question.trim() || first!.question,
+    title: written.title.trim() || largest.title,
+    question: written.question.trim() || largest.question,
     ability: written.ability.trim() || all("ability"),
     confusedWith: written.confusedWith.trim() || all("confusedWith"),
   };
@@ -93,48 +96,58 @@ function mergedText(topics: DraftTopic[], written: TopicText): TopicText {
 
 const plain = (title: string) => title.trim().toLowerCase();
 
-/**
- * The topics of a merge in groups that can really be one topic: each fits into
- * one sitting, and none holds an introduction together with a later look back
- * that needs the topics in between. `late` says that a group is such a look
- * back at the ones before it. All in the order of the Materials.
- */
-function groupsOf(
-  keys: readonly string[],
-  drafts: readonly DraftTopic[],
-): Array<{ topics: DraftTopic[]; late: boolean }> {
-  const at = new Map(drafts.map(({ title }, index) => [plain(title), index]));
-  const groups: Array<{ topics: DraftTopic[]; late: boolean }> = [];
-  let from = 0;
-  let size = 0;
-  for (const [index, topic] of drafts.entries()) {
-    if (!keys.includes(topic.key)) continue;
-    const group = groups.at(-1);
-    const start = from;
-    const late =
-      group !== undefined &&
-      topic.buildsOn.split(";").some((title) => {
-        const needed = at.get(plain(title)) ?? -1;
-        return needed > start && !keys.includes(drafts[needed]!.key);
-      });
-    size += topic.sections.length;
-    if (group && !late && size <= MOST_SECTIONS) {
-      group.topics.push(topic);
-      continue;
-    }
-    groups.push({ topics: [topic], late });
-    from = index;
-    size = topic.sections.length;
-  }
-  return groups;
-}
-
 const NO_TEXT: TopicText = {
   title: "",
   question: "",
   ability: "",
   confusedWith: "",
 };
+
+/** Topics that become one. */
+type Group = {
+  topics: DraftTopic[];
+  /** Keys between the group before it and this one that it needs. */
+  needs: string[];
+};
+
+const sectionsOf = (topics: DraftTopic[]) =>
+  union(...topics.map(({ sections }) => sections));
+
+/**
+ * The topics of a merge in groups that can really be one topic: each fits into
+ * one sitting, and none holds an introduction together with a later look back
+ * that needs topics in between. Such a merge would come after topics that need
+ * its first half. `startOf` gives the place in the Materials where the topic
+ * that a key ends up in starts.
+ */
+function groupsOf(
+  merged: readonly DraftTopic[],
+  drafts: readonly DraftTopic[],
+  startOf: (key: string) => number,
+): Group[] {
+  const groups: Group[] = [];
+  for (const topic of merged) {
+    const group = groups.at(-1);
+    if (!group) {
+      groups.push({ topics: [topic], needs: [] });
+      continue;
+    }
+    const start = drafts.indexOf(group.topics[0]!);
+    const earlier = drafts.slice(0, drafts.indexOf(topic));
+    const needs = topic.buildsOn.split(";").flatMap((title) => {
+      const needed = earlier.findLast(
+        (draft) => plain(draft.title) === plain(title),
+      );
+      return needed && !merged.includes(needed) && startOf(needed.key) > start
+        ? needed.key
+        : [];
+    });
+    const fits = sectionsOf([...group.topics, topic]).length <= MOST_SECTIONS;
+    if (needs.length === 0 && fits) group.topics.push(topic);
+    else groups.push({ topics: [topic], needs });
+  }
+  return groups;
+}
 
 /**
  * One map from the topics of all parts and the order the join gave them.
@@ -147,70 +160,96 @@ export function joinedMap(
   drafts: readonly DraftTopic[],
   { course, order }: JoinedOrder,
 ): CourseMap {
-  const byKey = new Map(drafts.map((draft) => [draft.key, draft]));
-  /** Where each topic went: its own key, or the one it was merged into. */
-  const into = new Map<string, string>();
+  const position = new Map(drafts.map(({ key }, index) => [key, index]));
+  const at = (key: string) => position.get(key) ?? -1;
+  const taken = new Set<string>();
+  const merges = order.map((item) => {
+    const own = new Set(
+      item.keys.filter((key) => position.has(key) && !taken.has(key)),
+    );
+    own.forEach((key) => taken.add(key));
+    // In the order of the Materials, so an introduction comes first.
+    return { ...item, topics: drafts.filter(({ key }) => own.has(key)) };
+  });
+  const starts = new Map(
+    merges.flatMap(({ topics }) =>
+      topics.map(({ key }) => [key, at(topics[0]!.key)]),
+    ),
+  );
+  const split = merges.map((merge) => ({
+    ...merge,
+    groups: groupsOf(merge.topics, drafts, (key) => starts.get(key) ?? at(key)),
+  }));
+
+  /** The groups that a merge with this key became. */
+  const groupsWith = new Map(
+    split.flatMap(({ topics, groups }) =>
+      topics.map(({ key }) => [key, groups]),
+    ),
+  );
+  /**
+   * The topic that `key` stands for when a topic at `from` needs it. The join
+   * saw a merge as one topic and may name any of its keys, so of several it is
+   * the last that comes earlier in the Materials.
+   */
+  const standsFor = (key: string, from: number): string[] => {
+    if (!position.has(key)) return [];
+    const firsts = (groupsWith.get(key) ?? []).map(
+      ({ topics }) => topics[0]!.key,
+    );
+    return [firsts.findLast((first) => at(first) < from) ?? firsts[0] ?? key];
+  };
+
   const placed: Placed[] = [];
   /** Introductions, by the key of their first topic. */
   const early = new Map<string, Placed>();
-  const position = new Map(drafts.map(({ key }, index) => [key, index]));
-  for (const { keys, weight, buildsOn, ...written } of order) {
-    const own = [...new Set(keys)].filter(
-      (key) => byKey.has(key) && !into.has(key),
-    );
-    const groups = groupsOf(own, drafts);
-    const lastLate = groups.findLastIndex(({ late }) => late);
-    // The new text speaks of all of them, so it fits none of several.
-    const text = groups.length === 1 ? written : NO_TEXT;
-    let previous: string[] = [];
-    for (const [index, { topics }] of groups.entries()) {
-      const [first] = topics;
-      for (const { key } of topics) into.set(key, first!.key);
+  /** The first key of the topic that holds each key. */
+  const into = new Map<string, string>();
+  for (const { groups, topics: all, weight, buildsOn, ...written } of split) {
+    const lastLate = groups.findLastIndex(({ needs }) => needs.length > 0);
+    const others = buildsOn
+      .map((key) => key.trim())
+      .filter((key) => !all.some((topic) => topic.key === key));
+    groups.forEach(({ topics, needs }, index) => {
+      const { key } = topics[0]!;
       const isEarly = index < lastLate;
-      const item = {
+      const previous = groups[index - 1]?.topics[0]!.key;
+      for (const topic of topics) into.set(topic.key, key);
+      const item: Placed = {
         topic: {
-          ...first!,
-          ...mergedText(topics, text),
-          sections: union(topics.flatMap((topic) => topic.sections)),
+          ...topics[0]!,
+          // The new text speaks of all of them, so it fits none of several.
+          ...mergedText(topics, groups.length === 1 ? written : NO_TEXT),
+          sections: sectionsOf(topics),
         },
         weight,
-        buildsOn: [
-          // The rest is what the look back needs.
-          ...buildsOn.filter(
-            (key) =>
-              !isEarly ||
-              (position.get(key.trim()) ?? 0) < position.get(first!.key)!,
-          ),
-          ...previous,
-        ],
+        buildsOn: union(
+          // What an introduction can't need yet, the look back needs.
+          [...others.filter((each) => !isEarly || at(each) < at(key)), ...needs]
+            .flatMap((each) => standsFor(each, at(key)))
+            .filter((each) => each !== key),
+          previous ? [previous] : [],
+        ),
       };
-      if (isEarly) early.set(first!.key, item);
+      if (isEarly) early.set(key, item);
       else placed.push(item);
-      previous = [first!.key];
-    }
+    });
   }
   let before: string | undefined;
   for (const topic of drafts) {
-    const forgotten = !into.has(topic.key);
-    if (forgotten) into.set(topic.key, topic.key);
-    const item = forgotten
-      ? { topic, weight: "medium" as const, buildsOn: [] }
-      : early.get(topic.key);
+    const { key } = topic;
+    const item = into.has(key)
+      ? early.get(key)
+      : { topic, weight: "medium" as const, buildsOn: [] };
+    if (!into.has(key)) into.set(key, key);
     if (item) {
-      const at = placed.findIndex((other) => other.topic.key === before);
-      placed.splice(at + 1, 0, item);
+      const index = placed.findIndex((other) => other.topic.key === before);
+      placed.splice(index + 1, 0, item);
     }
-    before = into.get(topic.key);
+    before = into.get(key);
   }
 
-  const ordered = inOrder(
-    placed.map((item) => ({
-      ...item,
-      buildsOn: [
-        ...new Set(item.buildsOn.flatMap((key) => into.get(key.trim()) ?? [])),
-      ].filter((key) => key !== item.topic.key),
-    })),
-  );
+  const ordered = inOrder(placed);
   const ids = new Map(
     ordered.map(({ topic }, index) => [topic.key, `t${index + 1}`]),
   );
@@ -319,13 +358,11 @@ export function withGapsFilled(
   const known = new Set(map.topics.map(({ id }) => id));
   const added: Topic[] = [];
   for (const { buildsOn, entries, ...text } of topics) {
-    const own = union(entries).filter((id) => open.delete(id));
+    const own = union(entries).filter((id) => {
+      if (movable.delete(id)) return moved.add(id);
+      return open.delete(id);
+    });
     if (own.length === 0) continue;
-    for (const id of entries) {
-      if (!movable.delete(id)) continue;
-      moved.add(id);
-      own.push(id);
-    }
     added.push({
       ...text,
       id: `t${map.topics.length + added.length + 1}`,

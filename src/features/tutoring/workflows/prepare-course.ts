@@ -95,13 +95,17 @@ export async function prepareCourse(
       map = withGapsFilled(map, filled, asked, near);
       unplaced = unplacedIds(outline, map.topics);
       // A section or an exercise may hold nothing to learn, such as one that
-      // only names a file. A question of an old exam always tests something.
+      // only names a file: its list of topics is then empty. A question of an
+      // old exam always tests something.
       const inExam = new Set(
         outline.entries.filter(({ kind }) => kind === "exam").flatMap(placeIds),
       );
       open = unplaced.filter(
         (id) =>
-          inExam.has(id) || !filled.places.some(({ entry }) => entry === id),
+          inExam.has(id) ||
+          !filled.places.some(
+            ({ entry, topics }) => entry === id && topics.length === 0,
+          ),
       );
     }
     await finishPreparation(run, withExamWeights(map, outline), unplaced);

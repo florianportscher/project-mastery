@@ -249,6 +249,14 @@ test("an exercise may have no place, a question of an old exam is asked again", 
   await prepareCourse(COURSE, 1);
   expect(exercise.map_gaps.prompts).toHaveLength(1);
   expect(preparation()).toMatchObject({ status: "ready" });
+
+  // A topic that doesn't exist is no such answer.
+  db = createTutoringDb();
+  start();
+  const unknown = { ...nowhere, places: [{ entry: "T1.2", topics: ["t9"] }] };
+  const again = useAnswers({ outline: lists, map_gaps: [unknown, ...gaps()] });
+  await prepareCourse(COURSE, 1);
+  expect(again.map_gaps.prompts).toHaveLength(2);
 });
 
 test("one without a place in the end is on record", async () => {

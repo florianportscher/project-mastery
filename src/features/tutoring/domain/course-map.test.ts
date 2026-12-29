@@ -135,9 +135,10 @@ test("a merge that is more than one sitting becomes topics that follow each othe
     },
   );
   expect(map.topics).toEqual([
-    // The text for all three would name what the first doesn't teach.
+    // The text for all three would name what the first doesn't teach, so it
+    // is called after its largest.
     expect.objectContaining({
-      title: "Topic a1",
+      title: "Topic b1",
       ability: "Starts. Goes on.",
       sections: sections(1, 14),
     }),
@@ -150,31 +151,92 @@ test("a merge that is more than one sitting becomes topics that follow each othe
   ]);
 });
 
-test("an introduction stays early when a later look back was merged into it", () => {
+/** Basics, an introduction, the method, and a look back at both. */
+const lookBack = () => [
+  draft("a1", { title: "Basics" }),
+  draft("a2", { title: "Intro", ability: "Begins." }),
+  draft("b1", { title: "Method" }),
+  draft("b2", { title: "Look back", buildsOn: "assumed: x; method; Intro" }),
+];
+
+test.each([
+  [
+    "behind the method",
+    [line(["b1"], ["a2"]), line(["b2", "a2"], ["a1", "b1"], "all")],
+  ],
+  [
+    "before the method",
+    [line(["a2", "b2"], ["a1"], "all"), line(["b1"], ["a2"])],
+  ],
+  [
+    "and is named by its later half",
+    [line(["b1"], ["b2"]), line(["a2", "b2"], ["a1", "b1"], "all")],
+  ],
+])(
+  "a merge of an introduction and a look back is undone when it stands %s",
+  (_, order) => {
+    const map = joinedMap(lookBack(), {
+      course: "",
+      order: [line(["a1"]), ...order],
+    });
+    expect(titles(map)).toEqual(["Basics", "Intro", "Method", "Look back"]);
+    expect(map.topics[0]!.buildsOn).toEqual([]);
+    expect(map.topics[1]!.buildsOn).toEqual(["t1"]);
+    expect(map.topics[2]!.buildsOn).toEqual(["t2"]);
+    expect(map.topics[3]!.buildsOn).toEqual(
+      expect.arrayContaining(["t2", "t3"]),
+    );
+    expect(map.topics[1]!.ability).toBe("Begins.");
+  },
+);
+
+test("a lecture that repeats another merges into it", () => {
   const map = joinedMap(
     [
-      draft("a1"),
-      draft("a2", { ability: "Begins." }),
-      draft("b1", { title: "Method" }),
-      draft("b2", { ability: "Looks back.", buildsOn: "assumed: x; method" }),
+      draft("a1", { title: "Mean" }),
+      draft("a2", { title: "Variance", buildsOn: "Mean" }),
+      draft("b1", { title: "Mean again" }),
+      draft("b2", { title: "Variance again", buildsOn: "Mean again" }),
     ],
     {
       course: "",
-      order: [
-        line(["a1"]),
-        line(["b1"], ["a2"]),
-        line(["b2", "a2"], ["a1", "b1"], "all"),
-      ],
+      order: [line(["a1", "b1"]), line(["a2", "b2"], ["a1"], "all")],
     },
   );
-  expect(titles(map)).toEqual(["Topic a1", "Topic a2", "Method", "Topic b2"]);
-  expect(map.topics.map(({ buildsOn }) => buildsOn)).toEqual([
-    [],
-    ["t1"],
-    ["t2"],
-    ["t1", "t3", "t2"],
-  ]);
-  expect(map.topics[1]!.ability).toBe("Begins.");
+  expect(titles(map)).toEqual(["Mean", "Title of all"]);
+});
+
+test("of two topics with one title the earlier is meant by those before the second", () => {
+  const map = joinedMap(
+    [
+      draft("a1", { title: "Vectors" }),
+      draft("a2", { title: "Norms" }),
+      draft("a3", { title: "Norms in use", buildsOn: "Vectors" }),
+      draft("c1", { title: "Vectors" }),
+    ],
+    {
+      course: "",
+      order: [line(["a1"]), line(["a2", "a3"], ["a1"], "all"), line(["c1"])],
+    },
+  );
+  expect(titles(map)).toEqual(["Vectors", "Title of all", "Vectors"]);
+});
+
+test("a merge that names itself or shares its sections keeps its order", () => {
+  const ten = (letter: string) =>
+    Array.from({ length: 10 }, (_, index) => `S${letter}${index}`);
+  const merged = (second: string[]) =>
+    titles(
+      joinedMap(
+        [
+          draft("a1", { sections: ten("1") }),
+          draft("b1", { sections: second }),
+        ],
+        { course: "", order: [line(["a1", "b1"], ["b1"], "all")] },
+      ),
+    );
+  expect(merged(ten("2"))).toEqual(["Topic a1", "Topic b1"]);
+  expect(merged(ten("1"))).toEqual(["Title of all"]);
 });
 
 test("a topic the join forgot stays behind its neighbour", () => {
@@ -291,7 +353,7 @@ test("a new topic takes questions next to the ones it is made for", () => {
       abilities: [],
       topics: [
         { ...text, buildsOn: [], entries: ["T1.1", "T1.3", "T2"] },
-        // Nothing without a place in it, so it is no gap.
+        // The rest of a chapter that was cut in two.
         { ...text, buildsOn: [], entries: ["T1.2"] },
       ],
     },
@@ -299,8 +361,9 @@ test("a new topic takes questions next to the ones it is made for", () => {
     ["T1.1", "T1.2"],
   );
   expect(map.topics.map(({ tasks }) => tasks)).toEqual([
-    ["T1.2", "T2"],
-    ["T1.3", "T1.1"],
+    ["T2"],
+    ["T1.1", "T1.3"],
+    ["T1.2"],
   ]);
 });
 
