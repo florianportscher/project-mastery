@@ -15,7 +15,11 @@ import {
 } from "@/features/developer/domain/costs";
 import { runTitle } from "@/features/developer/domain/event-text";
 import type { Overview, RunSummary } from "@/features/developer/types";
-import { DEVELOPER_SETTINGS_PATH, runPath } from "@/lib/developer-paths";
+import {
+  DEVELOPER_CLEAR_PATH,
+  DEVELOPER_SETTINGS_PATH,
+  runPath,
+} from "@/lib/developer-paths";
 
 const LIST = "flex flex-col divide-y rounded-xl border bg-card";
 
@@ -36,9 +40,14 @@ export function OverviewView({
       eyebrow={<BackLink href={backHref} label="Courses" />}
       title="Developer view"
       actions={
-        <Button variant="outline" asChild>
-          <Link href={DEVELOPER_SETTINGS_PATH}>Models and prompts</Link>
-        </Button>
+        <>
+          <Button variant="outline" asChild>
+            <Link href={DEVELOPER_CLEAR_PATH}>Clear data</Link>
+          </Button>
+          <Button variant="outline" asChild>
+            <Link href={DEVELOPER_SETTINGS_PATH}>Models and prompts</Link>
+          </Button>
+        </>
       }
       description="What the app recorded about your own account: every AI call, what it cost, and what happened."
     >

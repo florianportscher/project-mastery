@@ -41,13 +41,15 @@ const topic = (title: string, over: object = {}) => ({
   buildsOn: "",
   confusedWith: "",
   sections: [],
-  tasks: [],
-  examPoints: 0,
-  announced: "",
   ...over,
 });
 
-/** The answers of a preparation without trouble: two topics, one task left. */
+const kept = { title: "", question: "", ability: "", confusedWith: "" };
+
+/**
+ * The answers of a preparation without trouble: two topics, and one question
+ * that neither of them answers.
+ */
 const outlines = () => [
   listed({ sections: [section("Mean", 1)] }),
   listed({ sections: [section("Variance", 30)] }),
@@ -59,7 +61,10 @@ const outlines = () => [
         pageTo: 1,
         kind: "exam",
         points: 10,
-        parts: "",
+        parts: [
+          { label: "(a)", points: 8, asks: "Compute the variance" },
+          { label: "(b)", points: 2, asks: "Find a path" },
+        ],
         asks: "Compute the variance",
       },
     ],
@@ -70,7 +75,7 @@ const parts = () => [
   {
     topics: [
       topic("Mean", { sections: ["S1"] }),
-      topic("Variance", { sections: ["S2"], examPoints: 10 }),
+      topic("Variance", { sections: ["S2"] }),
     ],
   },
 ];
@@ -78,29 +83,52 @@ const joins = () => [
   {
     course: "Statistics for beginners.",
     order: [
-      { keys: ["a1"], weight: "low", buildsOn: [] },
-      { keys: ["a2"], weight: "high", buildsOn: ["a1"] },
+      { ...kept, keys: ["a1"], weight: "low", buildsOn: [] },
+      { ...kept, keys: ["a2"], weight: "high", buildsOn: ["a1"] },
     ],
   },
 ];
-const gaps = () => [{ places: [{ entry: "T1", topics: ["t2"] }] }];
+const tasks = () => [
+  {
+    questions: [
+      { id: "T1.1", main: "t2", also: ["t1"], missing: "" },
+      { id: "T1.2", main: "none", also: [], missing: "Search" },
+    ],
+  },
+];
+const gaps = () => [
+  {
+    places: [],
+    topics: [
+      {
+        ...topic("Search"),
+        buildsOn: [],
+        sections: undefined,
+        questions: ["T1.2"],
+      },
+    ],
+  },
+];
 
 function useAnswers(over: {
   outline?: object[];
   map_part?: object[];
   map_join?: object[];
+  map_tasks?: object[];
   map_gaps?: object[];
 }) {
   const models = {
     outline: answersModel(over.outline ?? outlines()),
     map_part: answersModel(over.map_part ?? parts()),
     map_join: answersModel(over.map_join ?? joins()),
+    map_tasks: answersModel(over.map_tasks ?? tasks()),
     map_gaps: answersModel(over.map_gaps ?? gaps()),
   };
   useMockModels({
     outline: models.outline.model,
     map_part: models.map_part.model,
     map_join: models.map_join.model,
+    map_tasks: models.map_tasks.model,
     map_gaps: models.map_gaps.model,
   });
   // One call at a time, so the canned answers come in order.
@@ -145,20 +173,28 @@ test("a Course becomes a map of topics, and nothing is left without a place", as
   expect(map).toContain("Statistics for beginners.");
   expect(map).toContain("## t1 Mean");
   expect(map).toMatch(
-    /## t2 Variance[^#]*builds on: t1[^#]*sections: S2\ntasks: T1\nweight: high/,
+    /## t2 Variance[^#]*builds on: t1[^#]*sections: S2\ntasks: T1\.1\n[^#]*weight: high/,
   );
+  // Only the old exam asks for it: a topic without a section, at the end.
+  expect(map).toMatch(/## t3 Search[^#]*sections: -\ntasks: T1\.2\n/);
   expect(models.outline.prompts[0]).toContain("Document: Script");
   expect(models.outline.prompts[0]).toContain("## 1 Mean");
   expect(models.outline.prompts[1]).toContain("[p. 30, content]");
-  expect(models.map_part.prompts[0]).toContain("90 minutes (Exam 2025)");
-  expect(models.map_gaps.prompts[0]).toContain("T1 Problem 1");
+  expect(models.map_part.prompts[0]).toContain("AT MOST 3 TOPICS");
+  expect(models.map_join.prompts[0]).toContain("90 minutes (Exam 2025)");
+  expect(models.map_join.prompts[0]).toContain("Computes Variance");
+  expect(models.map_tasks.prompts[0]).toContain("T1.2 (b) (points: 2)");
+  expect(models.map_gaps.prompts[0]).toContain(
+    "T1.2 (Search, in: Problem 1): Find a path",
+  );
+  expect(models.map_gaps.prompts[0]).not.toContain("T1.1 (");
   expect(JSON.parse(fileOf(db, "outline.json")!).documents).toHaveLength(2);
 
   expect(db.tables.events.map(({ type }) => type)).toEqual([
     "preparation_started",
     "preparation_finished",
   ]);
-  expect(db.tables.ai_usage).toHaveLength(6);
+  expect(db.tables.ai_usage).toHaveLength(7);
   for (const row of [...db.tables.ai_usage, ...db.tables.events]) {
     expect(row).toMatchObject({
       owner: STUDENT,
@@ -167,6 +203,33 @@ test("a Course becomes a map of topics, and nothing is left without a place", as
       run_id: COURSE,
     });
   }
+});
+
+test("new topics end the plan and the briefing made for earlier ones", async () => {
+  useAnswers({});
+  const own = { course_id: COURSE, owner: STUDENT };
+  const plan = {
+    examDate: null,
+    hoursPerWeek: null,
+    goal: "",
+    background: "",
+    wishes: "",
+    briefly: ["t1"],
+    leftOut: [],
+    known: [],
+    lockedMaterialIds: [],
+    confirmed: true,
+  };
+  db.tables.course_files.push({
+    ...own,
+    name: "plan.json",
+    content: JSON.stringify(plan),
+  });
+  db.tables.sessions.push({ ...own, id: "s1", kind: "briefing" });
+  await prepareCourse(COURSE, 1);
+  expect(preparation()).toMatchObject({ status: "ready" });
+  expect(fileOf(db, "plan.json")).toBeUndefined();
+  expect(db.tables.sessions).toEqual([]);
 });
 
 test("a useless answer is asked for once more", async () => {
@@ -222,11 +285,25 @@ test("after a used-up budget, the next attempt makes only the missing calls", as
   expect(second.map_part.prompts).toHaveLength(0);
   expect(second.map_join.prompts).toHaveLength(1);
   expect(fileOf(db, "toc.md")).toContain("## t2 Variance");
-  // What was kept for this is gone once the Course is ready.
-  expect(db.tables.course_files.map(({ name }) => name).sort()).toEqual([
-    "outline.json",
-    "toc.md",
-  ]);
+  // Once the Course is ready only the lists of the Materials are kept.
+  const files = () => db.tables.course_files.map(({ name }) => String(name));
+  expect(
+    files()
+      .filter((name) => !name.includes("/outline/"))
+      .sort(),
+  ).toEqual(["outline.json", "toc.md"]);
+  expect(files()).toHaveLength(5);
+
+  // So with the topics cleared, only they are made again.
+  db.tables.course_files = db.tables.course_files.filter(({ name }) =>
+    String(name).startsWith("answers/outline/"),
+  );
+  Object.assign(preparation()!, { status: "running", attempt: 3 });
+  const third = useAnswers({});
+  await prepareCourse(COURSE, 3);
+  expect(preparation()).toMatchObject({ status: "ready" });
+  expect(third.outline.prompts).toHaveLength(0);
+  expect(third.map_part.prompts).toHaveLength(1);
 });
 
 test("answers without any topic are not kept for the next attempt", async () => {

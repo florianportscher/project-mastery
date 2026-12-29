@@ -655,6 +655,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      clear_course_data: {
+        Args: { course_id: string; what: string };
+        Returns: string;
+      };
       move_material: {
         Args: { p_direction: string; p_material_id: string };
         Returns: boolean;

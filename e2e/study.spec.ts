@@ -1,5 +1,5 @@
 import path from "node:path";
-import { expect, test } from "./fixtures";
+import { expect, makeDeveloper, test } from "./fixtures";
 
 const PDF = path.join(
   __dirname,
@@ -9,12 +9,17 @@ const PDF = path.join(
 test("a Student prepares a Course, plans it with the tutor and confirms the plan", async ({
   page,
   course,
+  student,
 }) => {
   test.slow();
   // From the Course list, as after signing in.
   await page.goto("/courses");
   await page.getByRole("link", { name: course.name }).first().click();
   await page.locator("input[type=file]").setInputFiles(PDF);
+  // The upload belongs to this page: leave once the Material is there.
+  await expect(page.getByRole("list", { name: "Materials" })).toContainText(
+    "exercise-sheet",
+  );
   await page
     .getByRole("navigation", { name: "Course" })
     .getByRole("link", { name: "Study" })
@@ -67,4 +72,29 @@ test("a Student prepares a Course, plans it with the tutor and confirms the plan
   await expect(answer).toBeVisible();
   await page.reload();
   await expect(chat).toContainText("/mock plan");
+  await expect(change).toBeHidden();
+
+  // A developer takes the Course back to before its topics and makes them again.
+  await makeDeveloper(student);
+  await page.goto("/developer");
+  await page.getByRole("link", { name: "Clear data" }).click();
+  const stored = page.getByRole("region", { name: course.name });
+  const clearTopics = stored.getByRole("button", { name: "Clear: Topics" });
+  await clearTopics.click();
+  // While the tutor still replies it says so and stays open.
+  const dialog = page.getByRole("alertdialog");
+  await expect(async () => {
+    await dialog.getByRole("button", { name: "Delete" }).click();
+    await expect(dialog).toBeHidden({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await expect(clearTopics).toBeDisabled();
+  await expect(
+    stored.getByRole("button", { name: "Clear: Whole preparation" }),
+  ).toBeEnabled();
+  await page.goto(`/courses/${course.id}`);
+  await prepare.click();
+  await expect(topics.getByRole("listitem")).toHaveCount(1, {
+    timeout: 30_000,
+  });
+  await expect(card).toBeHidden();
 });

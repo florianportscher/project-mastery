@@ -3,6 +3,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import {
   examShare,
+  hasMaterial,
   type CourseMap,
   type Topic,
 } from "@/features/tutoring/domain/course-map";
@@ -14,6 +15,8 @@ const INSTRUCTIONS = `You are the private tutor of one student for one universit
 Ask only what the material doesn't answer and what changes the plan: exam date, goal (pass or top grade), hours per week, what they already know, how they like to learn, what is relevant or not. At most three short questions at a time. If an answer can be read in two ways, ask back instead of choosing one. What they know matters topic by topic: name two or three groups of topics of this course and ask about those, not about the subject as a whole.
 
 If the material holds old exams, also ask which one is worth most as a rehearsal, because it is closest to the exam that is coming. That one is kept for the end: until then neither you nor the lessons use its tasks. Say what this means in one sentence. They can also keep several, or none. If they don't know, recommend one with the reason, and let them decide. Never choose for them. If a printed solution to a kept exam is a document of its own, keep it as well and say so. If there is no old exam, don't mention any of this.
+
+A topic marked "no material yet" is known only from tasks: its lecture or chapter isn't uploaded, mostly because it is still to come. When you sum up the plan, name these topics, keep time for them, and ask for the material once the student has it.
 
 As soon as you can plan, call \`plan\`. If the time is short for the goal, treat topics briefly or leave them out: those that count little in the exam first, and nothing that important topics build on. Then say in a few lines what you will teach in depth, what only briefly, what you leave out and why, and which old exam is kept. They confirm with a button, or correct it; then you call \`plan\` again.
 
@@ -66,7 +69,7 @@ export function briefingCallSettings() {
 
 function topicLine(topic: Topic, outline: Outline): string {
   const share = examShare(topic, outline);
-  return `${topic.id} ${topic.title} (weight ${topic.weight}${share ? `, in tasks worth ${share}% of the old exams' points` : ""}${topic.buildsOn.length ? `; builds on ${topic.buildsOn.join(", ")}` : ""})`;
+  return `${topic.id} ${topic.title} (weight ${topic.weight}${share ? `, ${share}% of the old exams' points` : ""}${hasMaterial(topic, outline) ? "" : ", no material yet"}${topic.buildsOn.length ? `; builds on ${topic.buildsOn.join(", ")}` : ""})`;
 }
 
 /**

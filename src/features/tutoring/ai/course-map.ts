@@ -8,79 +8,57 @@ import { aiTask } from "@/lib/ai/models";
 const idOf = (ids: readonly string[]) =>
   z.string().meta(ids.length > 0 ? { enum: [...ids] } : {});
 
-const PART_INSTRUCTIONS = `You prepare a part of a university course for a private tutor. You get a list of what this part of the material contains: sections with their topics, tasks with their points, facts about the exam. Every entry has an id such as S3 or T7. You turn it into topics.
+const TITLE = z.string().describe("Short, as in a table of contents.");
+const QUESTION =
+  "The question this topic answers, in plain words that somebody who hasn't learned it understands.";
+const ABILITY =
+  "What the student can do afterwards, in one or two sentences of at most 60 words. It names every method, rule and term of its sections, with the condition for using a method. No explanations, formulas, numbers or examples: the tutor reads those in the sections.";
+const CONFUSED = "The similar idea and the difference in one line, or empty.";
 
-A topic answers one question and gives one ability that a student needs, with at most three new ideas, small enough to be learned in one sitting of 20 to 40 minutes. Several sections about the same idea become one topic. A section with two different abilities becomes two topics. Two ideas that students confuse stay two topics, or one topic whose question is the difference.
+const PART_INSTRUCTIONS = `You prepare a part of a university course for a private tutor. You get a list of what this part of the material contains: its sections with the ideas in them. You turn it into topics.
 
-The order is the order of understanding: a topic comes after everything that its explanations and its usual tasks use.
+A topic is one sitting of 30 to 45 minutes: one question, one ability, and everything that is learned for it. An idea, its formula, its worked example, its special cases and its limits are one topic, also when each has a page of its own. Two ideas that students confuse belong into one topic whose question is the difference, unless each fills a sitting. History, motivation and outlooks take one or two topics together, however many pages they have. A summary, a recap or a self-test is no topic: its section belongs to the topic it repeats.
 
-Every section and every task that teaches or tests something has a place. Use ids only in "sections" and "tasks". Never describe a task's story, numbers or special question: whoever reads this map mustn't be able to rebuild it. Write in the language of the material.`;
+You get the most topics this part may have. The student has one semester for the whole course, so more topics would not be learned. Group what belongs together until it fits, and leave nothing out: the tutor knows of an idea only if the ability of a topic names it.
 
-export const partSchema = (sectionIds: string[], taskIds: string[]) =>
+The order is the order of understanding: a topic comes after everything that its explanations use. Every section that teaches something has a place. Use ids only in "sections". Write in the language of the material.`;
+
+export const partSchema = (sectionIds: string[]) =>
   z.object({
     topics: z.array(
       z.object({
-        title: z.string(),
-        question: z
-          .string()
-          .describe(
-            "The question this topic answers, in plain words that somebody who hasn't learned it understands.",
-          ),
-        ability: z
-          .string()
-          .describe(
-            "What the student can do afterwards, one sentence: the method with its condition.",
-          ),
+        title: TITLE,
+        question: z.string().describe(QUESTION),
+        ability: z.string().describe(ABILITY),
         buildsOn: z
           .string()
           .describe(
             'Titles of the topics it needs, from here or, if you know them, from other parts; "assumed: ..." for prior knowledge the course doesn\'t teach. Empty if nothing.',
           ),
-        confusedWith: z
-          .string()
-          .describe(
-            "The similar idea and the difference in one line, or empty.",
-          ),
-        sections: z
-          .array(idOf(sectionIds))
-          .describe(
-            "Ids of its sections, also of printed solutions that belong to it.",
-          ),
-        tasks: z
-          .array(idOf(taskIds))
-          .describe(
-            "Ids of the tasks that need it. A task that needs several topics stands under each.",
-          ),
-        examPoints: z
-          .number()
-          .describe(
-            "The points of the parts of old exams that need it, added up, or 0.",
-          ),
-        announced: z
-          .string()
-          .describe("Announced shares or learning goals about it, or empty."),
+        confusedWith: z.string().describe(CONFUSED),
+        sections: z.array(idOf(sectionIds)).describe("Ids of its sections."),
       }),
     ),
   });
 
-export function mapPartCallSettings(
-  sectionIds: string[] = [],
-  taskIds: string[] = [],
-) {
+export function mapPartCallSettings(sectionIds: string[] = []) {
   return {
     ...aiTask("map_part"),
     reasoning: "high" as const,
     maxOutputTokens: 32_000,
     instructions: PART_INSTRUCTIONS,
-    output: Output.object({ schema: partSchema(sectionIds, taskIds) }),
+    output: Output.object({ schema: partSchema(sectionIds) }),
   };
 }
 
-const JOIN_INSTRUCTIONS = `Several people each mapped a part of the same university course into topics. You make one course of it. You get one line per topic: a key such as a3, the title, its question, what it builds on, and its exam points; and all facts about the exam.
+const JOIN_INSTRUCTIONS = `Several people each mapped a part of the same university course into topics. You make one course of it. You get all facts about the exam, the most topics the course may have, and one line per topic: a key such as a3, the title, its question, the ability it gives, what it is confused with and what it builds on.
 
-- Topics that teach the same ability become one: the first key stays, the others are merged into it.
-- The order is the order of understanding, not of the documents: a topic comes after everything it builds on. Material that only repeats or practises comes with its topic.
-- Each topic gets a weight for the exam. Weights only help if they separate: about a third high, a third medium, a third low. They come from the points, and from what the course announces; one old exam is only a sample. Without either, judge by what other topics build on.`;
+- Topics that teach the same ability become one, wherever they stand: courses introduce an idea, use it again and repeat it. If there are still too many, join neighbours that are learned together. A merged topic still has to fit into one sitting: a large subject that two parts treat stays two topics with different questions.
+- Write the texts of a merged topic anew, so that they cover all topics in it. The tutor knows of an idea only if the ability names it: a method, rule or term that you leave out is lost. A topic that stays alone keeps its texts; leave them empty.
+- The order is the order of understanding, not of the documents: a topic comes after everything it builds on.
+- Each topic gets a weight: how much the exam and the later topics depend on it. Weights only help if they separate: about a third high, a third medium, a third low.`;
+
+const orEmpty = (text: string) => `Of a merged topic, else empty. ${text}`;
 
 export const joinSchema = (keys: string[]) =>
   z.object({
@@ -94,7 +72,11 @@ export const joinSchema = (keys: string[]) =>
         z.object({
           keys: z
             .array(idOf(keys))
-            .describe("The topic's key, then the keys merged into it."),
+            .describe("The topic's key, or the keys of all merged into it."),
+          title: z.string().describe(orEmpty("Short.")),
+          question: z.string().describe(orEmpty(QUESTION)),
+          ability: z.string().describe(orEmpty(ABILITY)),
+          confusedWith: z.string().describe(orEmpty(CONFUSED)),
           weight: z.enum(WEIGHTS),
           buildsOn: z
             .array(idOf(keys))
@@ -108,7 +90,7 @@ export function mapJoinCallSettings(keys: string[] = []) {
   return {
     ...aiTask("map_join"),
     // 312 topics took 17,000 to over 23,000 tokens of reasoning before the
-    // answer. How many it merges varies: 72, then 190 were left.
+    // answer.
     reasoning: "high" as const,
     maxOutputTokens: 56_000,
     instructions: JOIN_INSTRUCTIONS,
@@ -116,17 +98,79 @@ export function mapJoinCallSettings(keys: string[] = []) {
   };
 }
 
-const GAPS_INSTRUCTIONS = `You prepared the map of a university course, and a program found sections and tasks that have no place in it. You get the map and these entries. Name for each entry the topics it belongs to. An entry that belongs to none because it holds nothing to learn gets an empty list.`;
+/** Not an empty text: a provider may refuse one among the values. */
+const NONE = "none";
 
-export const gapsSchema = (entryIds: string[], topicIds: string[]) =>
+const TASKS_INSTRUCTIONS = `You get the finished list of topics of a university course, and questions from its exercises and old exams, each with an id such as T4.2. You say which topic each question tests.
+
+- "main" is the topic you would send a student to who can't answer this question: the one whose ability answers it. Judge each question by itself. The questions of one task often belong to different topics, above all where a task collects short questions from the whole course.
+- "also" are other topics whose ability the answer really uses, at most two. What every student knows by then doesn't count.
+- If no topic's ability answers the question, give "none" as "main" and what is missing as a short topic title in "missing", the same title for questions about the same thing. This is common: old exams ask about chapters whose material isn't there yet. A topic that only mentions the idea in an overview doesn't answer the question.
+
+An id such as S12 is a printed solution. Its "main" is the topic it helps most with.
+
+Give one line for every id.`;
+
+export const tasksSchema = (ids: string[], topicIds: string[]) =>
   z.object({
-    places: z.array(
+    questions: z.array(
       z.object({
-        entry: idOf(entryIds),
-        topics: z.array(idOf(topicIds)),
+        id: idOf(ids),
+        main: idOf([...topicIds, NONE]),
+        also: z.array(idOf(topicIds)),
+        missing: z.string().describe('Only if "main" is none, else empty.'),
       }),
     ),
   });
+
+export function mapTasksCallSettings(
+  ids: string[] = [],
+  topicIds: string[] = [],
+) {
+  return {
+    ...aiTask("map_tasks"),
+    reasoning: "medium" as const,
+    maxOutputTokens: 24_000,
+    instructions: TASKS_INSTRUCTIONS,
+    output: Output.object({ schema: tasksSchema(ids, topicIds) }),
+  };
+}
+
+const GAPS_INSTRUCTIONS = `You prepared the map of a university course. A program found what has no place in it: sections of the material, and questions of exercises and old exams that no topic answers. You get the map and these entries.
+
+- Sections go into "places", each with the topics it belongs to. One that holds nothing to learn gets an empty list.
+- Questions that no topic answers get new topics. Their material isn't there yet, so the tutor knows about these topics only what you write. A topic is one sitting of 30 to 45 minutes: one question, one ability. Questions about the same method belong together. The ability names every method, rule and term the questions ask for.
+- A question that a topic of the map does answer goes into "places" instead.
+
+Never describe a question's story, numbers or special case: whoever reads this map mustn't be able to rebuild it. Write in the language of the map.`;
+
+export const gapsSchema = (entryIds: string[], topicIds: string[]) => {
+  const questionIds = entryIds.filter((id) => id.startsWith("T"));
+  return z.object({
+    places: z.array(
+      z.object({
+        entry: idOf(entryIds),
+        topics: z
+          .array(idOf(topicIds))
+          .describe("The topic it belongs to first."),
+      }),
+    ),
+    topics: z
+      .array(
+        z.object({
+          title: TITLE,
+          question: z.string().describe(QUESTION),
+          ability: z.string().describe(ABILITY),
+          confusedWith: z.string().describe(CONFUSED),
+          buildsOn: z
+            .array(idOf(topicIds))
+            .describe("Topics of the map that it needs, or empty."),
+          questions: z.array(idOf(questionIds)),
+        }),
+      )
+      .describe("New topics, in the order to learn them, or empty."),
+  });
+};
 
 export function mapGapsCallSettings(
   entryIds: string[] = [],

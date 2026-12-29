@@ -1,6 +1,6 @@
 import "server-only";
 import { getMaterialList } from "@/features/courses/server";
-import { examShare } from "@/features/tutoring/domain/course-map";
+import { examShare, hasMaterial } from "@/features/tutoring/domain/course-map";
 import { oldExams } from "@/features/tutoring/domain/outline";
 import { modeOf } from "@/features/tutoring/domain/plan";
 import {
@@ -71,6 +71,7 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
       question: topic.question,
       weight: topic.weight,
       examShare: examShare(topic, outline),
+      hasMaterial: hasMaterial(topic, outline),
       mode: plan && modeOf(plan, topic),
     })),
     plan: plan && {

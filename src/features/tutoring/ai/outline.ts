@@ -41,9 +41,17 @@ const listedSchema = z.object({
       kind: z.enum(["exercise", "exam"]),
       points: z.number().nullable().describe("The total, or null."),
       parts: z
-        .string()
+        .array(
+          z.object({
+            label: z.string().describe("As printed, such as (a)."),
+            points: z.number().nullable().describe("Its points, or null."),
+            asks: z
+              .string()
+              .describe("What it asks for and the ideas it needs, by name."),
+          }),
+        )
         .describe(
-          'Each part with its points and what it asks for: "(a) 2: ...; (b) 4: ...", or empty.',
+          "Every question of the task that is answered on its own, in order. Empty if there is only one.",
         ),
       asks: z
         .string()
@@ -89,7 +97,7 @@ export function listedPortion(output: unknown): ListedPortion {
         type: "section" as const,
         about: topics,
         points: null,
-        parts: "",
+        parts: [],
       })),
       ...tasks.map(({ asks, ...task }) => ({
         ...task,

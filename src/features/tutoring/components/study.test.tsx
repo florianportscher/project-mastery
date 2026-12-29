@@ -44,6 +44,7 @@ const topic = {
   question: "What is typical?",
   weight: "high",
   examShare: 0,
+  hasMaterial: true,
   mode: null,
 };
 const ready: StudyState = {
@@ -97,7 +98,7 @@ test("topics show their share of the old exams, or their weight without one", ()
   show({
     ...ready,
     topics: [
-      { ...topic, examShare: 40, mode: "in depth" },
+      { ...topic, examShare: 40, mode: "in depth", hasMaterial: false },
       { ...topic, id: "t2", title: "2. The $x$ mode", mode: "left out" },
     ],
     notIncluded: ["Slides 9"],
@@ -105,10 +106,10 @@ test("topics show their share of the old exams, or their weight without one", ()
   const [first, second] = within(
     screen.getByRole("list", { name: "Topics" }),
   ).getAllByRole("listitem");
-  expect(first).toHaveTextContent(
-    "In tasks worth 40% of your old exams' points",
-  );
+  expect(first).toHaveTextContent("40% of the points in your old exams");
   expect(first).not.toHaveTextContent("in depth");
+  expect(first).toHaveTextContent("no material yet");
+  expect(second).not.toHaveTextContent("no material yet");
   expect(second).toHaveTextContent("Important for the exam");
   expect(second).toHaveTextContent("left out");
   expect(second).toHaveTextContent("2. The");

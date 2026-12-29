@@ -1,4 +1,8 @@
-import { type Entry, type Outline } from "@/features/tutoring/domain/outline";
+import {
+  isTaught,
+  questionsOf,
+  type Outline,
+} from "@/features/tutoring/domain/outline";
 
 /** How much a topic counts in the exam, compared with the others. */
 export const WEIGHTS = ["high", "medium", "low"] as const;
@@ -15,16 +19,21 @@ export type DraftTopic = {
   buildsOn: string;
   confusedWith: string;
   sections: string[];
-  tasks: string[];
-  examPoints: number;
-  /** Announced shares or learning goals. */
-  announced: string;
 };
+
+/** What a topic says of itself. */
+type TopicText = Pick<
+  DraftTopic,
+  "title" | "question" | "ability" | "confusedWith"
+>;
 
 /** The answer of the join: one line per topic, in the order to learn them. */
 export type JoinedOrder = {
   course: string;
-  order: Array<{ keys: string[]; weight: Weight; buildsOn: string[] }>;
+  order: Array<
+    /** The texts are empty when the topic stays as it was. */
+    { keys: string[]; weight: Weight; buildsOn: string[] } & TopicText
+  >;
 };
 
 export type Topic = {
@@ -37,7 +46,10 @@ export type Topic = {
   buildsOn: string[];
   confusedWith: string;
   sections: string[];
+  /** Ids of the questions that test it. Each question has one such topic. */
   tasks: string[];
+  /** Ids of questions of other topics that need it too. */
+  alsoIn: string[];
   weight: Weight;
 };
 
@@ -53,14 +65,34 @@ export function partLetters(index: number): string {
   return index < 26 ? last : partLetters(Math.floor(index / 26) - 1) + last;
 }
 
-const union = (a: string[], b: string[]) => [...new Set([...a, ...b])];
+const union = (...lists: string[][]) => [...new Set(lists.flat())];
 
 type Placed = { topic: DraftTopic; weight: Weight; buildsOn: string[] };
 
 /**
+ * The text of several topics as one: what the join wrote for them, and for
+ * what it left empty the texts of all, so that nothing they teach is lost.
+ */
+function mergedText(topics: DraftTopic[], written: TopicText): TopicText {
+  const [first] = topics;
+  const all = (field: "ability" | "confusedWith") =>
+    [...new Set(topics.map((topic) => topic[field].trim()))]
+      .filter(Boolean)
+      .join(" ");
+  if (topics.length === 1) return first!;
+  return {
+    title: written.title.trim() || first!.title,
+    question: written.question.trim() || first!.question,
+    ability: written.ability.trim() || all("ability"),
+    confusedWith: written.confusedWith.trim() || all("confusedWith"),
+  };
+}
+
+/**
  * One map from the topics of all parts and the order the join gave them.
  * What the join merged becomes one topic, what it forgot stays behind its
- * neighbour, and no topic comes before one it builds on.
+ * neighbour, and no topic comes before one it builds on. The tasks come later
+ * (`withTasks`).
  */
 export function joinedMap(
   drafts: readonly DraftTopic[],
@@ -70,19 +102,23 @@ export function joinedMap(
   /** Where each topic went: its own key, or the one it was merged into. */
   const into = new Map<string, string>();
   const placed: Placed[] = [];
-  for (const { keys, weight, buildsOn } of order) {
-    const own = keys.filter((key) => byKey.has(key) && !into.has(key));
-    const [first] = own;
-    if (first === undefined) continue;
-    const topic = { ...byKey.get(first)! };
-    for (const key of new Set(own)) {
-      into.set(key, first);
-      const other = byKey.get(key)!;
-      topic.sections = union(topic.sections, other.sections);
-      topic.tasks = union(topic.tasks, other.tasks);
-      topic.confusedWith ||= other.confusedWith;
-    }
-    placed.push({ topic, weight, buildsOn });
+  for (const { keys, weight, buildsOn, ...written } of order) {
+    const own = [...new Set(keys)].filter(
+      (key) => byKey.has(key) && !into.has(key),
+    );
+    const topics = own.map((key) => byKey.get(key)!);
+    const [first] = topics;
+    if (!first) continue;
+    for (const key of own) into.set(key, first.key);
+    placed.push({
+      topic: {
+        ...first,
+        ...mergedText(topics, written),
+        sections: union(topics.flatMap((topic) => topic.sections)),
+      },
+      weight,
+      buildsOn,
+    });
   }
   let before: string | undefined;
   for (const topic of drafts) {
@@ -115,7 +151,8 @@ export function joinedMap(
       buildsOn: buildsOn.map((key) => ids.get(key)!),
       confusedWith: topic.confusedWith,
       sections: topic.sections,
-      tasks: topic.tasks,
+      tasks: [],
+      alsoIn: [],
       weight,
     })),
   };
@@ -138,43 +175,156 @@ function inOrder(list: Placed[]): Placed[] {
   return [...done.values()];
 }
 
-/** The map with the entries it lacked, each under the topics named for it. */
-export function withPlaces(
+/** Which topic a question tests, and which others it needs. */
+export type TaskPlace = { id: string; main: string; also: string[] };
+
+/**
+ * The map with the questions under the topics they test, and printed
+ * solutions with their topics. A question counts for one topic only, so the
+ * shares of the old exams add up.
+ */
+export function withTasks(
   map: CourseMap,
-  places: ReadonlyArray<{ entry: string; topics: string[] }>,
-  entries: readonly Entry[],
+  places: readonly TaskPlace[],
 ): CourseMap {
-  const typeOf = new Map(entries.map((entry) => [entry.id, entry.type]));
+  const main = new Map<string, string>();
+  for (const place of places) {
+    const known = map.topics.some(({ id }) => id === place.main);
+    if (known && !main.has(place.id)) main.set(place.id, place.main);
+  }
   return {
     ...map,
     topics: map.topics.map((topic) => {
-      const added = (type: Entry["type"]) =>
-        places
-          .filter(
-            ({ entry, topics }) =>
-              typeOf.get(entry) === type && topics.includes(topic.id),
-          )
-          .map(({ entry }) => entry);
+      const own = [...main].flatMap(([id, to]) => (to === topic.id ? id : []));
+      const also = places
+        .filter(({ id, also }) => main.has(id) && also.includes(topic.id))
+        .map(({ id }) => id);
+      const isSection = (id: string) => id.startsWith("S");
+      const tasks = union(
+        topic.tasks,
+        own.filter((id) => !isSection(id)),
+      );
       return {
         ...topic,
-        sections: union(topic.sections, added("section")),
-        tasks: union(topic.tasks, added("task")),
+        sections: union(topic.sections, own.filter(isSection)),
+        tasks,
+        alsoIn: union(
+          topic.alsoIn,
+          also.filter((id) => !isSection(id) && !tasks.includes(id)),
+        ),
       };
     }),
   };
 }
 
-/** Drops ids the model made up, or put on the wrong line. */
-export function knownIds(
+/** A topic that only questions ask for, made because no Material teaches it. */
+export type NewTopic = TopicText & { buildsOn: string[]; questions: string[] };
+
+/**
+ * The map with places for what it lacked (`unplaced`), and at its end the
+ * topics that only questions ask for. A new topic without such a question is
+ * dropped.
+ */
+export function withGapsFilled(
+  map: CourseMap,
+  {
+    places,
+    topics,
+  }: {
+    places: ReadonlyArray<{ entry: string; topics: string[] }>;
+    topics: readonly NewTopic[];
+  },
+  unplaced: readonly string[],
+): CourseMap {
+  const open = new Set(unplaced);
+  const known = new Set(map.topics.map(({ id }) => id));
+  const added: Topic[] = [];
+  for (const { buildsOn, questions, ...text } of topics) {
+    const tasks = union(questions).filter(
+      (id) => id.startsWith("T") && open.delete(id),
+    );
+    if (tasks.length === 0) continue;
+    added.push({
+      ...text,
+      id: `t${map.topics.length + added.length + 1}`,
+      buildsOn: union(buildsOn).filter((id) => known.has(id)),
+      sections: [],
+      tasks,
+      alsoIn: [],
+      weight: "medium",
+    });
+  }
+  const placed = withTasks(
+    map,
+    places
+      .filter(({ entry }) => open.has(entry) && entry.startsWith("T"))
+      .map(({ entry, topics: [main = "", ...also] }) => ({
+        id: entry,
+        main,
+        also,
+      })),
+  );
+  return {
+    ...placed,
+    topics: [
+      ...placed.topics.map((topic) => ({
+        ...topic,
+        sections: union(
+          topic.sections,
+          places
+            .filter(
+              ({ entry, topics }) =>
+                open.has(entry) &&
+                entry.startsWith("S") &&
+                topics.includes(topic.id),
+            )
+            .map(({ entry }) => entry),
+        ),
+      })),
+      ...added,
+    ],
+  };
+}
+
+/**
+ * The map with weights that follow the old exams, where they print points: at
+ * least an average share is high, any question at all medium. Without one, a
+ * topic counts at most medium, however central the join found it.
+ */
+export function withExamWeights(map: CourseMap, outline: Outline): CourseMap {
+  if (examPoints(outline).total === 0) return map;
+  const exam = new Set(examPoints(outline).points.keys());
+  const average = 100 / map.topics.length;
+  return {
+    ...map,
+    topics: map.topics.map((topic) => {
+      const asked = [...topic.tasks, ...topic.alsoIn].some((id) =>
+        exam.has(id),
+      );
+      return {
+        ...topic,
+        weight:
+          exactShare(topic, outline) >= average
+            ? "high"
+            : asked || topic.weight === "high"
+              ? "medium"
+              : topic.weight,
+      };
+    }),
+  };
+}
+
+/** Drops ids the model made up. */
+export function knownSections(
   topic: DraftTopic,
   { entries }: Pick<Outline, "entries">,
 ): DraftTopic {
-  const typeOf = new Map(entries.map((entry) => [entry.id, entry.type]));
-  const all = union(topic.sections, topic.tasks);
+  const sections = new Set(
+    entries.filter(({ type }) => type === "section").map(({ id }) => id),
+  );
   return {
     ...topic,
-    sections: all.filter((id) => typeOf.get(id) === "section"),
-    tasks: all.filter((id) => typeOf.get(id) === "task"),
+    sections: union(topic.sections).filter((id) => sections.has(id)),
   };
 }
 
@@ -194,6 +344,7 @@ export function mapText({ about, topics }: CourseMap): string {
         `confused with: ${oneLine(topic.confusedWith) || "-"}`,
         `sections: ${list(topic.sections)}`,
         `tasks: ${list(topic.tasks)}`,
+        `also needed for: ${list(topic.alsoIn)}`,
         `weight: ${topic.weight}`,
       ].join("\n"),
     ),
@@ -223,6 +374,7 @@ export function parseMapText(text: string): CourseMap {
         confusedWith: field("confused with"),
         sections: ids("sections"),
         tasks: ids("tasks"),
+        alsoIn: ids("also needed for"),
         weight:
           WEIGHTS.find((weight) => weight === field("weight")) ?? "medium",
       };
@@ -230,19 +382,43 @@ export function parseMapText(text: string): CourseMap {
   };
 }
 
-/**
- * How much of the old exams' points stands in tasks that need a topic, in
- * whole percent. A task can need several topics, so the shares of all topics
- * add up to more than 100. 0 when no old exam prints points.
- */
-export function examShare(
-  { tasks }: Pick<Topic, "tasks">,
-  { entries }: Pick<Outline, "entries">,
-): number {
-  const exam = entries.filter((entry) => entry.kind === "exam");
-  const points = (list: Entry[]) =>
-    list.reduce((sum, entry) => sum + (entry.points ?? 0), 0);
-  const total = points(exam);
-  const own = points(exam.filter(({ id }) => tasks.includes(id)));
-  return total === 0 ? 0 : Math.round((100 * own) / total);
+/** The points of every question of the old exams, and their sum. */
+function examPoints({ entries }: Pick<Outline, "entries">) {
+  const points = new Map(
+    entries
+      .filter(({ kind }) => kind === "exam")
+      .flatMap(questionsOf)
+      .map((question) => [question.id, question.points]),
+  );
+  const total = [...points.values()].reduce((sum, each) => sum + each, 0);
+  return { points, total };
 }
+
+/** A question that tests the topic counts, one that only needs it doesn't. */
+function exactShare(
+  { tasks }: Pick<Topic, "tasks">,
+  outline: Pick<Outline, "entries">,
+): number {
+  const { points, total } = examPoints(outline);
+  const own = tasks.reduce((sum, id) => sum + (points.get(id) ?? 0), 0);
+  return total === 0 ? 0 : (100 * own) / total;
+}
+
+/**
+ * How much of the old exams' points tests a topic, in whole percent. The
+ * shares of all topics add up to about 100. 0 when no old exam prints points.
+ */
+export const examShare = (
+  topic: Pick<Topic, "tasks">,
+  outline: Pick<Outline, "entries">,
+): number => Math.round(exactShare(topic, outline));
+
+/**
+ * Whether the Materials explain a topic. One without is known only from
+ * tasks, such as a lecture that is still to come.
+ */
+export const hasMaterial = (
+  { sections }: Pick<Topic, "sections">,
+  { entries }: Pick<Outline, "entries">,
+): boolean =>
+  entries.some((entry) => isTaught(entry) && sections.includes(entry.id));

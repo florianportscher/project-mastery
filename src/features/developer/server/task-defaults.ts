@@ -5,6 +5,7 @@ import {
   mapGapsCallSettings,
   mapJoinCallSettings,
   mapPartCallSettings,
+  mapTasksCallSettings,
   outlineCallSettings,
 } from "@/features/tutoring/server";
 import type { TaskDefaults } from "@/features/developer/types";
@@ -19,6 +20,7 @@ const CALL_SETTINGS: Record<
   outline: outlineCallSettings,
   map_part: mapPartCallSettings,
   map_join: mapJoinCallSettings,
+  map_tasks: mapTasksCallSettings,
   map_gaps: mapGapsCallSettings,
   briefing: briefingCallSettings,
 };

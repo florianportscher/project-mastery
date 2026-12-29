@@ -19,8 +19,10 @@ export type TopicItem = {
   title: string;
   question: string;
   weight: string;
-  /** Percent of the old exams' points whose tasks need it; 0 if unknown. */
+  /** Percent of the old exams' points that test it; 0 if unknown. */
   examShare: number;
+  /** False for a topic known only from tasks, such as a lecture to come. */
+  hasMaterial: boolean;
   mode: string | null;
 };
 

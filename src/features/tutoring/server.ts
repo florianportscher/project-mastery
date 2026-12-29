@@ -6,6 +6,7 @@ export {
   mapGapsCallSettings,
   mapJoinCallSettings,
   mapPartCallSettings,
+  mapTasksCallSettings,
 } from "./ai/course-map";
 export { outlineCallSettings } from "./ai/outline";
 export { getStudyState } from "./server/study";

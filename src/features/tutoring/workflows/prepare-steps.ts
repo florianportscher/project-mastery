@@ -6,24 +6,32 @@ import {
   mapGapsCallSettings,
   mapJoinCallSettings,
   mapPartCallSettings,
+  mapTasksCallSettings,
   partSchema,
+  tasksSchema,
 } from "@/features/tutoring/ai/course-map";
 import {
   listedPortion,
   outlineCallSettings,
 } from "@/features/tutoring/ai/outline";
 import {
-  knownIds,
+  knownSections,
   mapText,
   type CourseMap,
   type DraftTopic,
   type JoinedOrder,
+  type TaskPlace,
 } from "@/features/tutoring/domain/course-map";
 import {
   entryText,
   numberedOutline,
+  placeIds,
   portionsOf,
+  questionsOf,
+  topicLimit,
+  type Entry,
   type ListedPortion,
+  type MapPart,
   type Outline,
   type Portion,
   type SourceDocument,
@@ -31,6 +39,8 @@ import {
 import {
   answerFile,
   deleteAnswers,
+  deleteMapAnswers,
+  deletePlan,
   MAP_FILE,
   OUTLINE_FILE,
   readAnswer,
@@ -214,36 +224,37 @@ async function outlineOf(admin: AdminSupabase, run: Preparation) {
   return outline && { course, outline };
 }
 
+const textsOf = (outline: Outline, of: (entry: Entry) => boolean) =>
+  outline.entries
+    .filter(of)
+    .map((entry) => entryText(entry, outline))
+    .join("\n\n");
+
 /** Topics from the sections of one part (task `map_part`). */
 export async function mapPart(
   run: Preparation,
-  part: { sections: string[]; letters: string; ofSeveral: boolean },
-  shared: string[],
+  { sections, most, letters }: MapPart & { letters: string },
 ): Promise<Answer<DraftTopic[]>> {
   "use step";
   const admin = createAdminClient();
   const found = await outlineOf(admin, run);
   if (!found) return { kind: "gone" };
   const { course, outline } = found;
-  const texts = (ids: string[]) =>
-    outline.entries
-      .filter((entry) => ids.includes(entry.id))
-      .map((entry) => entryText(entry, outline))
-      .join("\n\n") || "none";
-  const offered = [...part.sections, ...shared];
-  const taskIds = offered.filter((id) => id.startsWith("T"));
-  const sectionIds = offered.filter((id) => id.startsWith("S"));
   return ask(
     admin,
     course,
     "map_part",
-    mapPartCallSettings(sectionIds, taskIds),
-    `${factsText(outline)}\n\nTHE SECTIONS OF THIS PART\n\n${texts(part.sections)}\n\nTHE TASKS${part.ofSeveral ? " OF THE WHOLE COURSE. Other parts are mapped by others: give a place only to the tasks and printed solutions that need a topic of this part" : ""}\n\n${texts(shared)}`,
+    mapPartCallSettings(sections),
+    `AT MOST ${most} TOPICS\n\n${
+      sections.length > 0
+        ? `THE SECTIONS OF THIS PART\n\n${textsOf(outline, ({ id }) => sections.includes(id))}`
+        : `THERE ARE ONLY TASKS. Make topics of what they need, without their stories and numbers\n\n${textsOf(outline, ({ type }) => type === "task")}`
+    }`,
     (output) =>
-      partSchema(sectionIds, taskIds)
+      partSchema(sections)
         .parse(output)
         .topics.map((topic, index) =>
-          knownIds({ ...topic, key: `${part.letters}${index + 1}` }, outline),
+          knownSections({ ...topic, key: `${letters}${index + 1}` }, outline),
         ),
   );
 }
@@ -256,47 +267,90 @@ export async function joinTopics(
 ): Promise<Answer<JoinedOrder>> {
   "use step";
   const admin = createAdminClient();
-  const found = await outlineOf(admin, run);
-  if (!found) return { kind: "gone" };
-  await keepAlive(admin, run, "Putting the topics in order");
-  const lines = topics.map(
-    (topic) =>
-      `${topic.key} | ${topic.title} | ${topic.question} | builds on: ${topic.buildsOn || "-"} | exam: ${topic.examPoints}${topic.announced ? ` - ${topic.announced}` : ""}`,
+  const course = await keepAlive(admin, run, "Putting the topics in order");
+  const { outline } = await readCourseFiles(admin, run.courseId);
+  if (!course || !outline) return { kind: "gone" };
+  const lines = topics.map((topic) =>
+    [
+      topic.key,
+      topic.title,
+      topic.question,
+      topic.ability,
+      `confused with: ${topic.confusedWith || "-"}`,
+      `builds on: ${topic.buildsOn || "-"}`,
+    ].join(" | "),
   );
   const keys = topics.map((topic) => topic.key);
   return ask(
     admin,
-    found.course,
+    course,
     "map_join",
     mapJoinCallSettings(keys),
-    `${factsText(found.outline)}\n\nTOPICS\n${lines.join("\n")}`,
+    `${factsText(outline)}\n\nAT MOST ${topicLimit(outline)} TOPICS\n\n${lines.join("\n")}`,
     (output) => joinSchema(keys).parse(output),
   );
 }
 joinTopics.maxRetries = RATE_LIMITED_STEP_RETRIES;
 
-/** Places for the entries that no topic took (task `map_gaps`). */
+/** The topics that some tasks and solutions belong to (task `map_tasks`). */
+export async function placeTasks(
+  run: Preparation,
+  map: CourseMap,
+  taskIds: string[],
+): Promise<Answer<Array<TaskPlace & { missing: string }>>> {
+  "use step";
+  const admin = createAdminClient();
+  const course = await keepAlive(admin, run, "Finding what the tasks test");
+  const { outline } = await readCourseFiles(admin, run.courseId);
+  if (!course || !outline) return { kind: "gone" };
+  const isOne = ({ id }: Entry) => taskIds.includes(id);
+  const ids = outline.entries.filter(isOne).flatMap(placeIds);
+  const topicIds = map.topics.map((topic) => topic.id);
+  return ask(
+    admin,
+    course,
+    "map_tasks",
+    mapTasksCallSettings(ids, topicIds),
+    `THE TOPICS\n${map.topics.map(({ id, title, ability }) => `${id} | ${title} | ${ability}`).join("\n")}\n\nTHE QUESTIONS\n\n${textsOf(outline, isOne)}`,
+    (output) => tasksSchema(ids, topicIds).parse(output).questions,
+  );
+}
+placeTasks.maxRetries = RATE_LIMITED_STEP_RETRIES;
+
+/**
+ * Places for the sections that no topic took, and topics for the questions
+ * that none answers (task `map_gaps`).
+ */
 export async function fillGaps(
   run: Preparation,
   map: CourseMap,
   unplaced: string[],
-): Promise<Answer<z.infer<ReturnType<typeof gapsSchema>>["places"]>> {
+  /** What the questions lack, by their ids. */
+  missing: Record<string, string>,
+): Promise<Answer<z.infer<ReturnType<typeof gapsSchema>>>> {
   "use step";
   const admin = createAdminClient();
   const found = await outlineOf(admin, run);
   if (!found) return { kind: "gone" };
   const { course, outline } = found;
   const topicIds = map.topics.map((topic) => topic.id);
-  const entries = outline.entries
-    .filter((entry) => unplaced.includes(entry.id))
-    .map((entry) => entryText(entry, outline));
+  const questions = outline.entries
+    .filter(({ type }) => type === "task")
+    .flatMap((entry) =>
+      questionsOf(entry)
+        .filter(({ id }) => unplaced.includes(id))
+        .map(
+          ({ id, asks }) =>
+            `${id} (${missing[id] || "?"}, in: ${entry.title}): ${asks}`,
+        ),
+    );
   return ask(
     admin,
     course,
     "map_gaps",
     mapGapsCallSettings(unplaced, topicIds),
-    `THE MAP\n${mapText(map)}\n\nENTRIES WITHOUT A PLACE\n${entries.join("\n\n")}`,
-    (output) => gapsSchema(unplaced, topicIds).parse(output).places,
+    `THE MAP\n${mapText(map)}\n\nSECTIONS WITHOUT A PLACE\n${textsOf(outline, ({ id }) => unplaced.includes(id) && id.startsWith("S")) || "none"}\n\nQUESTIONS THAT NO TOPIC ANSWERS\n${questions.join("\n") || "none"}`,
+    (output) => gapsSchema(unplaced, topicIds).parse(output),
   );
 }
 fillGaps.maxRetries = RATE_LIMITED_STEP_RETRIES;
@@ -311,7 +365,9 @@ export async function finishPreparation(
   if (!course) return;
   await writeCourseFile(admin, course, MAP_FILE, mapText(map));
   // Before the end: once the Course is ready, this step runs no second time.
-  await deleteAnswers(admin, course);
+  // The lists of the Materials stay, for a preparation with new ones.
+  await deleteMapAnswers(admin, course);
+  await deletePlan(admin, course);
   await endPreparation(admin, run, { status: "ready", failure: null });
   await recordEvent(admin, {
     ...eventOf(course),
@@ -355,9 +411,8 @@ class CallFailed extends Error {}
 
 /**
  * One call of the preparation with one user message, read by `read`. A good
- * answer is stored until the preparation is ready, so an attempt after a
- * failure makes only the calls that are missing: a large Course takes over
- * 60. A call that sends something else, such as after a new Material or with a
+ * answer is stored, so an attempt after a failure makes only the calls that
+ * are missing: a large Course takes over 50. A call that sends something else, such as after a new Material or with a
  * developer's changed settings, is made.
  */
 async function ask<T>(

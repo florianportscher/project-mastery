@@ -2,13 +2,18 @@ import { expect, test } from "vitest";
 import {
   examShare,
   joinedMap,
-  knownIds,
+  hasMaterial,
+  knownSections,
   mapText,
   parseMapText,
   partLetters,
-  withPlaces,
+  withExamWeights,
+  withGapsFilled,
+  withTasks,
+  type CourseMap,
   type DraftTopic,
 } from "./course-map";
+import type { Outline } from "./outline";
 
 const draft = (key: string, over: Partial<DraftTopic> = {}): DraftTopic => ({
   key,
@@ -18,37 +23,99 @@ const draft = (key: string, over: Partial<DraftTopic> = {}): DraftTopic => ({
   buildsOn: "",
   confusedWith: "",
   sections: [],
-  tasks: [],
-  examPoints: 0,
-  announced: "",
   ...over,
 });
-const line = (keys: string[], buildsOn: string[] = []) => ({
+const line = (keys: string[], buildsOn: string[] = [], ability = "") => ({
   keys,
+  title: ability && `Title of ${ability}`,
+  question: "",
+  ability,
+  confusedWith: "",
   weight: "high" as const,
   buildsOn,
+});
+/** A map of plain topics t1, t2, … */
+const mapOf = (...topics: Array<Partial<CourseMap["topics"][number]>>) => ({
+  about: "",
+  topics: topics.map((topic, index) => ({
+    id: `t${index + 1}`,
+    title: `Topic ${index + 1}`,
+    question: "",
+    ability: "",
+    buildsOn: [],
+    confusedWith: "",
+    sections: [],
+    tasks: [],
+    alsoIn: [],
+    weight: "medium" as const,
+    ...topic,
+  })),
+});
+const exam = (
+  id: string,
+  points: number | null,
+  parts: Array<number | null> = [],
+  kind = "exam",
+) =>
+  ({
+    id,
+    type: "task",
+    kind,
+    about: "",
+    points,
+    parts: parts.map((each) => ({ label: "", points: each, asks: "" })),
+  }) as unknown as Outline["entries"][number];
+const outlineOf = (...entries: Outline["entries"]): Outline => ({
+  documents: [],
+  entries,
+  facts: [],
 });
 const titles = (map: { topics: { title: string }[] }) =>
   map.topics.map(({ title }) => title);
 
-test("merged topics become one with the places of both", () => {
+test("merged topics become one with a new text and the places of both", () => {
   const map = joinedMap(
     [
-      draft("a1", { sections: ["S1"], tasks: ["T1"], examPoints: 4 }),
-      draft("b1", { sections: ["S2"], tasks: ["T1", "T2"], examPoints: 6 }),
+      draft("a1", { sections: ["S1"] }),
+      draft("b1", { sections: ["S2"] }),
       draft("b2"),
     ],
-    { course: "About", order: [line(["a1", "b1"]), line(["b2"], ["b1"])] },
+    {
+      course: "About",
+      order: [line(["a1", "b1"], [], "both"), line(["b2"], ["b1"], "changed")],
+    },
   );
   expect(map.topics).toEqual([
     expect.objectContaining({
       id: "t1",
-      title: "Topic a1",
+      title: "Title of both",
+      ability: "both",
       sections: ["S1", "S2"],
-      tasks: ["T1", "T2"],
     }),
-    // It built on the merged one, so now on the one that stayed.
-    expect.objectContaining({ id: "t2", buildsOn: ["t1"] }),
+    // It built on the merged one, so now on the one that stayed. Alone, it
+    // keeps its text whatever the join wrote.
+    expect.objectContaining({
+      id: "t2",
+      buildsOn: ["t1"],
+      ability: "Can do it",
+    }),
+  ]);
+});
+
+test("without a new text a merged topic still names what all of them teach", () => {
+  const map = joinedMap(
+    [
+      draft("a1", { ability: "Uses L2." }),
+      draft("a2", { ability: "Uses L1.", confusedWith: "L1 and L2" }),
+    ],
+    { course: "", order: [line(["a1", "a2"])] },
+  );
+  expect(map.topics).toEqual([
+    expect.objectContaining({
+      title: "Topic a1",
+      ability: "Uses L2. Uses L1.",
+      confusedWith: "L1 and L2",
+    }),
   ]);
 });
 
@@ -70,22 +137,21 @@ test("nothing comes before what it builds on, and a circle breaks", () => {
 });
 
 test("the text of the map reads back as it was", () => {
-  const map = joinedMap(
-    [
-      draft("a1", {
+  const map = {
+    ...mapOf(
+      {
         title: "Two\nlines: $x_1$",
+        question: "Why?",
+        ability: "Can do it",
         sections: ["S1"],
-        tasks: ["T3"],
-        examPoints: 2.5,
+        tasks: ["T3.1", "T4"],
+        alsoIn: ["T5.2"],
         confusedWith: "the other one",
-      }),
-      draft("a2"),
-    ],
-    {
-      course: "A course.\n## t9 not a topic",
-      order: [line(["a1"]), line(["a2"], ["a1"])],
-    },
-  );
+      },
+      { question: "How?", ability: "Can", buildsOn: ["t1"] },
+    ),
+    about: "A course.\n## t9 not a topic",
+  };
   const read = parseMapText(mapText(map));
   expect(read.topics).toEqual([
     { ...map.topics[0], title: "Two lines: $x_1$" },
@@ -94,57 +160,122 @@ test("the text of the map reads back as it was", () => {
   expect(read.about).toContain("A course.");
 });
 
-test("entries without a place go under the topics named for them", () => {
-  const map = joinedMap([draft("a1", { sections: ["S1"] })], {
-    course: "",
-    order: [line(["a1"])],
-  });
-  const entry = (id: string, type: "section" | "task") =>
-    ({ id, type }) as Parameters<typeof withPlaces>[2][number];
-  const placed = withPlaces(
-    map,
-    [
-      { entry: "S2", topics: ["t1", "t7"] },
-      { entry: "T1", topics: ["t1"] },
-      { entry: "S9", topics: ["t1"] },
-    ],
-    [entry("S2", "section"), entry("T1", "task")],
-  );
-  expect(placed.topics[0]).toMatchObject({
-    sections: ["S1", "S2"],
-    tasks: ["T1"],
-  });
+test("each question counts for one topic, and others may need it too", () => {
+  const map = withTasks(mapOf({}, { sections: ["S1"] }), [
+    { id: "T1.1", main: "t1", also: ["t2", "t1"] },
+    { id: "T1.2", main: "t2", also: [] },
+    { id: "T1.2", main: "t1", also: [] },
+    { id: "S9", main: "t2", also: ["t1"] },
+    { id: "T1.3", main: "none", also: ["t1"] },
+    { id: "T1.4", main: "t7", also: [] },
+  ]);
+  expect(map.topics).toEqual([
+    expect.objectContaining({ tasks: ["T1.1"], alsoIn: [], sections: [] }),
+    expect.objectContaining({
+      tasks: ["T1.2"],
+      alsoIn: ["T1.1"],
+      sections: ["S1", "S9"],
+    }),
+  ]);
 });
 
-test("ids the model made up are dropped, others go to their line", () => {
+test("what had no place gets one, and questions nobody teaches a topic at the end", () => {
+  const added = {
+    title: "Search",
+    question: "",
+    ability: "Finds a way",
+    confusedWith: "",
+  };
+  const map = withGapsFilled(
+    mapOf({ sections: ["S1"] }, {}),
+    {
+      places: [
+        { entry: "S2", topics: ["t1", "t2", "t7"] },
+        { entry: "T1", topics: ["t2", "t1"] },
+        { entry: "T2.1", topics: ["t1"] },
+        { entry: "S9", topics: ["t1"] },
+      ],
+      topics: [
+        { ...added, buildsOn: ["t2", "t8"], questions: ["T2.1", "T9"] },
+        { ...added, title: "Nobody asks", buildsOn: [], questions: ["T2.1"] },
+      ],
+    },
+    ["S2", "T1", "T2.1"],
+  );
+  expect(map.topics).toEqual([
+    expect.objectContaining({ sections: ["S1", "S2"], alsoIn: ["T1"] }),
+    expect.objectContaining({ sections: ["S2"], tasks: ["T1"] }),
+    expect.objectContaining({
+      id: "t3",
+      title: "Search",
+      buildsOn: ["t2"],
+      tasks: ["T2.1"],
+      sections: [],
+    }),
+  ]);
+});
+
+test("ids the model made up are dropped", () => {
   const entries = [
     { id: "S1", type: "section" },
-    { id: "T1", type: "task" },
-  ] as Parameters<typeof knownIds>[1]["entries"];
+    exam("T1", 1),
+  ] as Outline["entries"];
   expect(
-    knownIds(draft("a1", { sections: ["T1", "S8"], tasks: ["S1"] }), {
+    knownSections(draft("a1", { sections: ["T1", "S8", "S1", "S1"] }), {
       entries,
-    }),
-  ).toMatchObject({ sections: ["S1"], tasks: ["T1"] });
+    }).sections,
+  ).toEqual(["S1"]);
 });
 
-test("a topic's share is of the points the old exams print", () => {
-  const entry = (id: string, kind: string, points: number | null) => ({
-    id,
-    kind,
-    points,
-  });
+test("a topic's share is of the points of the questions that test it", () => {
   const entries = [
-    entry("T1", "exam", 20),
-    entry("T2", "exam", 20),
-    entry("T3", "exam", 40),
-    entry("T4", "exercise", 99),
-  ] as Parameters<typeof examShare>[1]["entries"];
-  expect(examShare({ tasks: ["T1", "T2", "T4"] }, { entries })).toBe(50);
-  expect(examShare({ tasks: ["T3"] }, { entries })).toBe(50);
-  expect(examShare({ tasks: ["T4"] }, { entries })).toBe(0);
-  const unpriced = [{ ...entries[0]!, points: null }];
-  expect(examShare({ tasks: ["T1"] }, { entries: unpriced })).toBe(0);
+    exam("T1", 20, [15, 5]),
+    // Only the task prints points: they are spread over its questions.
+    exam("T2", 20, [null, null]),
+    exam("T3", 40),
+    exam("T4", 99, [], "exercise"),
+  ];
+  const share = (...tasks: string[]) => examShare({ tasks }, { entries });
+  expect(share("T1.2")).toBe(6);
+  expect(share("T1.1", "T2.1", "T4")).toBe(31);
+  expect(share("T3")).toBe(50);
+  expect(share("T4")).toBe(0);
+  expect(examShare({ tasks: ["T1"] }, { entries: [exam("T1", null)] })).toBe(0);
+});
+
+test("weights follow the points of old exams, and stay without them", () => {
+  const map = mapOf(
+    { tasks: ["T1.1"], weight: "low" },
+    { tasks: ["T1.2"], weight: "low" },
+    { alsoIn: ["T1.1"], weight: "low" },
+    { weight: "high" },
+    { weight: "low" },
+  );
+  const weights = (outline: Outline) =>
+    withExamWeights(map, outline).topics.map(({ weight }) => weight);
+  expect(weights(outlineOf(exam("T1", 10, [9, 1])))).toEqual([
+    "high",
+    "medium",
+    "medium",
+    "medium",
+    "low",
+  ]);
+  expect(weights(outlineOf(exam("T1", null, [null, null])))).toEqual([
+    "low",
+    "low",
+    "low",
+    "high",
+    "low",
+  ]);
+});
+
+test("a topic has material when a lecture section explains it", () => {
+  const entries = [
+    { id: "S1", type: "section", kind: "lecture" },
+    { id: "S2", type: "section", kind: "solution" },
+  ] as Outline["entries"];
+  expect(hasMaterial({ sections: ["S2", "S1"] }, { entries })).toBe(true);
+  expect(hasMaterial({ sections: ["S2"] }, { entries })).toBe(false);
 });
 
 test("the parts' letters go on after z", () => {

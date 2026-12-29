@@ -19,7 +19,9 @@ export const AI_TASKS = [
   "map_part",
   /** The topics of all parts to one order. */
   "map_join",
-  /** Topics for the sections and tasks that no topic took. */
+  /** The topic that each question of the tasks tests. */
+  "map_tasks",
+  /** Places for sections, and new topics for questions, that no topic took. */
   "map_gaps",
   /** One reply of the tutor while the Student plans their Course. */
   "briefing",

@@ -118,7 +118,12 @@ async function claimPreparation(
   const died =
     data.status === "running" &&
     isBefore(data.heartbeat_at, preparationCutoff());
-  if (data.status !== "failed" && !died) return null;
+  if (data.status !== "failed" && !died) {
+    if (data.status !== "ready") return null;
+    // Ready, but stored by a version of the app that this one can't read.
+    const { outline, map } = await readCourseFiles(supabase, courseId);
+    if (outline && map) return null;
+  }
   // Of two presses at once only one finds the attempt it read.
   const attempt = data.attempt + 1;
   const claimed = await supabase

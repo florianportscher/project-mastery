@@ -38,10 +38,13 @@ export function TopicList({ topics }: { topics: TopicItem[] }) {
               </Line>
               <span className="text-xs text-muted-foreground">
                 {topic.examShare > 0
-                  ? `In tasks worth ${topic.examShare}% of your old exams' points`
+                  ? `${topic.examShare}% of the points in your old exams`
                   : WEIGHT_TEXT[topic.weight]}
               </span>
             </div>
+            {!topic.hasMaterial && (
+              <Badge variant="outline">no material yet</Badge>
+            )}
             {topic.mode && topic.mode !== "in depth" && (
               <Badge variant="secondary">{topic.mode}</Badge>
             )}

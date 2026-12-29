@@ -24,7 +24,11 @@ export async function readCourseFiles(supabase: Supabase, courseId: string) {
   const map = file(MAP_FILE);
   const plan = file(PLAN_FILE);
   return {
-    outline: outline ? outlineSchema.parse(JSON.parse(outline)) : null,
+    // One that an earlier version of the app wrote in another form counts as
+    // missing, so the Student can prepare the Course again.
+    outline: outline
+      ? (outlineSchema.safeParse(JSON.parse(outline)).data ?? null)
+      : null,
     map: map ? parseMapText(map) : null,
     plan: plan ? planSchema.parse(JSON.parse(plan)) : null,
   };
@@ -46,12 +50,17 @@ export async function writeCourseFile(
   if (error) failed(`Writing ${name}`, error);
 }
 
-/** Answers of a preparation that has not finished, for its next attempt. */
+/** Answers of preparations, so that a later one asks only for what is new. */
 const ANSWERS = "answers/";
+/** The ones that make the map, which is stored itself once it is ready. */
+const MAP_ANSWERS = `${ANSWERS}map-`;
 
-/** The file for the answer to a call that sends exactly these texts. */
-export const answerFile = (...sent: string[]) =>
-  `${ANSWERS}${createHash("sha256").update(JSON.stringify(sent)).digest("hex")}.json`;
+/**
+ * The file for a task's answer to a call that sends exactly these texts. The
+ * database function `clear_course_data` knows these names too.
+ */
+export const answerFile = (task: string, ...sent: string[]) =>
+  `${ANSWERS}${task.replaceAll("_", "-")}/${createHash("sha256").update(JSON.stringify(sent)).digest("hex")}.json`;
 
 /** The answer an earlier attempt stored under this name, or undefined. */
 export async function readAnswer(
@@ -70,15 +79,52 @@ export async function readAnswer(
   return data ? JSON.parse(data.content) : undefined;
 }
 
-export async function deleteAnswers(
+export const deleteAnswers = (
   admin: AdminSupabase,
   course: { id: string; owner: string },
+) => deleteStartingWith(admin, course, ANSWERS);
+
+export const deleteMapAnswers = (
+  admin: AdminSupabase,
+  course: { id: string; owner: string },
+) => deleteStartingWith(admin, course, MAP_ANSWERS);
+
+async function deleteStartingWith(
+  admin: AdminSupabase,
+  course: { id: string; owner: string },
+  start: string,
 ): Promise<void> {
   const { error } = await admin
     .from("course_files")
     .delete()
     .eq("course_id", course.id)
     .eq("owner", course.owner)
-    .like("name", `${ANSWERS}%`);
+    .like("name", `${start}%`);
   if (error) failed("Deleting the earlier answers", error);
+}
+
+/**
+ * Deletes the plan and the briefing it came from. They name topics by number,
+ * and in new topics the same numbers mean others.
+ */
+export async function deletePlan(
+  admin: AdminSupabase,
+  course: { id: string; owner: string },
+): Promise<void> {
+  const [plan, briefing] = await Promise.all([
+    admin
+      .from("course_files")
+      .delete()
+      .eq("course_id", course.id)
+      .eq("owner", course.owner)
+      .eq("name", PLAN_FILE),
+    admin
+      .from("sessions")
+      .delete()
+      .eq("course_id", course.id)
+      .eq("owner", course.owner)
+      .eq("kind", "briefing"),
+  ]);
+  if (plan.error) failed("Deleting the old plan", plan.error);
+  if (briefing.error) failed("Deleting the old briefing", briefing.error);
 }

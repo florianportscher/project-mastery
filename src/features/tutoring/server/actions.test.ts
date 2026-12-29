@@ -93,6 +93,8 @@ describe("prepareCourse", () => {
     await prepareCourse(input);
     row.status = "failed";
     await prepareCourse(input);
+    seedPrepared(db);
+    db.tables.preparations.pop();
     row.status = "ready";
     await prepareCourse(input);
     expect(started()).toEqual([
@@ -114,6 +116,19 @@ describe("prepareCourse", () => {
   });
 });
 
+test("a prepared Course is prepared again only when its files can't be read", async () => {
+  seedPrepared(db);
+  await prepareCourse(input);
+  expect(started()).toEqual([]);
+
+  const outline = db.tables.course_files.find(
+    ({ name }) => name === "outline.json",
+  )!;
+  outline.content = '{"entries": [{"parts": "(a) 2: as an older version"}]}';
+  await prepareCourse(input);
+  expect(started()).toEqual([[COURSE, 2]]);
+});
+
 describe("the briefing", () => {
   beforeEach(() => seedPrepared(db));
 
@@ -122,7 +137,13 @@ describe("the briefing", () => {
     expect(started()).toEqual([[session().id, 1]]);
     const opening = JSON.stringify(session().messages);
     expect(opening).toContain("D2 Exam 2025 (holds old exam tasks, 10 points)");
-    expect(opening).toContain("t2 Variance (weight low; builds on t1)");
+    expect(opening).toContain(
+      "t1 Mean (weight high, 100% of the old exams' points)",
+    );
+    // No section explains it.
+    expect(opening).toContain(
+      "t2 Variance (weight low, no material yet; builds on t1)",
+    );
     expect(opening).not.toContain("SECRET");
   });
 

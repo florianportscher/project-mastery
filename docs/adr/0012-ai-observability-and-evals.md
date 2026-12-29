@@ -17,7 +17,7 @@ AI quality is judged by reading real runs. The repository has no eval datasets a
 **Consequences.**
 
 - Students without the flag cannot read contents and events, because they can hold solutions. Through the API they can add only events of what they do, never of what the code decides.
-- Deleting a Material or a Course deletes the contents and events that belong to it; the cost of its calls stays. Deleting the account deletes everything.
+- Deleting a Material or a Course deletes the contents and events that belong to it; the cost of its calls stays. So does clearing the record of a Course in the developer view. Deleting the account deletes everything.
 - Call contents are the largest thing in the database, whose free plan ends at 500 MB.
 - Before real users, the privacy notice has to say what is recorded and who reads it.
 - Langfuse did this until December 2026. Its free plan kept traces for 30 days, too short for a semester, it saw model calls but nothing the Student did, and nothing in the app read from it.

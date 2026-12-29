@@ -1,12 +1,14 @@
 import {
   mapParts,
-  sharedEntries,
-  unplacedEntries,
+  taskGroups,
+  unplacedIds,
 } from "@/features/tutoring/domain/outline";
 import {
   joinedMap,
   partLetters,
-  withPlaces,
+  withExamWeights,
+  withGapsFilled,
+  withTasks,
 } from "@/features/tutoring/domain/course-map";
 import {
   failPreparation,
@@ -15,6 +17,7 @@ import {
   joinTopics,
   listPortion,
   mapPart,
+  placeTasks,
   startPreparation,
   writeOutline,
   type Answer,
@@ -23,8 +26,8 @@ import {
 
 /**
  * Prepares a Course once its Materials are read: lists what they hold,
- * makes topics of it part by part, joins them to one map and stores it
- * (docs/rebuild.md). An answer that is no use is asked for once more. A later attempt or a
+ * makes topics of it part by part, joins them to one map, gives every question
+ * of the tasks its topic and stores the map (docs/rebuild.md). An answer that is no use is asked for once more. A later attempt or a
  * deleted Course stops it quietly.
  */
 export async function prepareCourse(
@@ -50,16 +53,13 @@ export async function prepareCourse(
     const outline = await writeOutline(run, documents, listed);
     if (!outline) return;
 
-    const parts = mapParts(outline);
-    const shared = sharedEntries(outline).map((entry) => entry.id);
     const drafts = await inGroups(
-      parts.map((sections, index) => ({
-        sections,
+      mapParts(outline).map((part, index) => ({
+        ...part,
         letters: partLetters(index),
-        ofSeveral: parts.length > 1,
       })),
       atOnce,
-      (part) => askTwice(() => mapPart(run, part, shared)),
+      (part) => askTwice(() => mapPart(run, part)),
     );
     const topics = drafts.flat();
     if (topics.length === 0) {
@@ -68,13 +68,27 @@ export async function prepareCourse(
       });
     }
 
-    let map = joinedMap(topics, await askTwice(() => joinTopics(run, topics)));
-    const unplaced = unplacedEntries(outline, map.topics).map(({ id }) => id);
+    const joined = joinedMap(
+      topics,
+      await askTwice(() => joinTopics(run, topics)),
+    );
+    const places = (
+      await inGroups(taskGroups(outline), atOnce, (tasks) =>
+        askTwice(() => placeTasks(run, joined, tasks)),
+      )
+    ).flat();
+    let map = withTasks(joined, places);
+    const unplaced = unplacedIds(outline, map.topics);
     if (unplaced.length > 0) {
-      const places = await askTwice(() => fillGaps(run, map, unplaced));
-      map = withPlaces(map, places, outline.entries);
+      const missing = Object.fromEntries(
+        places.map((place) => [place.id, place.missing]),
+      );
+      const filled = await askTwice(() =>
+        fillGaps(run, map, unplaced, missing),
+      );
+      map = withGapsFilled(map, filled, unplaced);
     }
-    await finishPreparation(run, map);
+    await finishPreparation(run, withExamWeights(map, outline));
   } catch (error) {
     if (error instanceof Superseded) return;
     if (!(error instanceof Stopped)) {

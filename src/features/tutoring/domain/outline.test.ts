@@ -4,7 +4,10 @@ import {
   numberedOutline,
   oldExams,
   portionsOf,
-  unplacedEntries,
+  questionsOf,
+  taskGroups,
+  topicLimit,
+  unplacedIds,
   type ListedPortion,
 } from "./outline";
 
@@ -27,7 +30,7 @@ const section = (
   uses: "",
   assumes: "",
   points: null,
-  parts: "",
+  parts: [],
 });
 const task = (title: string, page: number, over: Partial<Listed>): Listed => ({
   ...section(title, page),
@@ -94,22 +97,80 @@ test("old exams are the documents with exam tasks, with their points", () => {
   ]);
   expect(oldExams(outline)).toEqual([{ ...documents[1], points: 10 }]);
   expect(outline.facts).toEqual(["No calculator (Exam 2025)"]);
-  expect(unplacedEntries(outline, [{ sections: [], tasks: ["T2"] }])).toEqual([
-    expect.objectContaining({ id: "T1" }),
-    expect.objectContaining({ id: "T3" }),
+  expect(unplacedIds(outline, [{ sections: [], tasks: ["T2"] }])).toEqual([
+    "T1",
+    "T3",
   ]);
   // No section: one part, whose topics come from the tasks.
-  expect(mapParts(outline)).toEqual([[]]);
+  expect(mapParts(outline)).toEqual([{ sections: [], most: 3 }]);
 });
 
-test("the parts of the map have about 25 pages and lose no section", () => {
-  const list = Array.from({ length: 12 }, (_, i) =>
-    section(`Section ${i}`, i * 5 + 1, i * 5 + 5),
-  );
-  const outline = numberedOutline(documents, [
-    { portion: portion(1, 60), list: { entries: list, facts: [] } },
+test("a task over the border of two portions keeps the questions of both", () => {
+  const part = (label: string) => ({ label, points: 1, asks: label });
+  const half = (page: number, ...labels: string[]) => ({
+    entries: [task("Problem 1", page, { parts: labels.map(part) })],
+    facts: ["90 minutes", " 90 Minutes"],
+  });
+  const { entries, facts } = numberedOutline(documents, [
+    { portion: portion(1, 20), list: half(20, "(a)", "(b)") },
+    { portion: portion(21, 40), list: half(21, "(b)", "(c)") },
   ]);
-  const parts = mapParts(outline);
-  expect(parts.map((part) => part.length)).toEqual([5, 5, 2]);
-  expect(parts.flat()).toEqual(outline.entries.map(({ id }) => id));
+  expect(entries).toHaveLength(1);
+  expect(questionsOf(entries[0]!).map(({ id, label }) => [id, label])).toEqual([
+    ["T1.1", "(a)"],
+    ["T1.2", "(b)"],
+    ["T1.3", "(c)"],
+  ]);
+  // The same fact twice is one.
+  expect(facts).toEqual(["90 minutes (Script)"]);
+});
+
+/** Sections of 1,000 characters, as many as each document is said to have. */
+const outlineWith = (counts: Record<string, number>) =>
+  numberedOutline(
+    documents,
+    Object.entries(counts).map(([document, count]) => ({
+      portion: portion(1, 999, document),
+      list: {
+        entries: Array.from({ length: count }, (_, index) => ({
+          ...section(`Section ${index}`, index + 1),
+          about: "x".repeat(950),
+        })),
+        facts: [],
+      },
+    })),
+  );
+
+test("each lecture is one part, a long script several, and no section is lost", () => {
+  const sizes = (counts: Record<string, number>) =>
+    mapParts(outlineWith(counts)).map(({ sections }) => sections.length);
+  expect(sizes({ D1: 20, D2: 30 })).toEqual([20, 30]);
+  // A sheet too short for a part of its own goes with the next document.
+  expect(sizes({ D1: 3, D2: 30 })).toEqual([33]);
+  const script = mapParts(outlineWith({ D1: 100 }));
+  expect(script.length).toBeGreaterThan(2);
+  expect(script.flatMap(({ sections }) => sections)).toHaveLength(100);
+});
+
+test("a short course gets few topics, a long one no more than fit a semester", () => {
+  expect(topicLimit(outlineWith({ D1: 10 }))).toBeLessThanOrEqual(12);
+  const long = outlineWith({ D1: 300, D2: 100 });
+  expect(topicLimit(long)).toBe(80);
+  const most = mapParts(long).reduce((sum, part) => sum + part.most, 0);
+  expect(most).toBeGreaterThan(75);
+  expect(most).toBeLessThan(85);
+});
+
+test("tasks go to calls in groups, each task whole", () => {
+  const { entries, ...rest } = outlineWith({ D1: 1 });
+  const tasks = Array.from({ length: 5 }, (_, index) => ({
+    ...entries[0]!,
+    ...task("Problem", 1, { about: "x".repeat(5_000) }),
+    id: `T${index + 1}`,
+  }));
+  expect(taskGroups({ ...rest, entries: [...entries, ...tasks] })).toEqual([
+    ["T1", "T2"],
+    ["T3", "T4"],
+    ["T5"],
+  ]);
 });

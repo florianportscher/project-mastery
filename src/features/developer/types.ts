@@ -1,3 +1,4 @@
+import type { StoredData } from "@/features/developer/domain/clearing";
 import type { Json } from "@/lib/supabase/database.types";
 
 /** An AI call's record, without what it was sent and answered. */
@@ -77,6 +78,9 @@ export type CallDetail = {
   /** Null when its Material or Course was deleted, or storing it failed. */
   contents: { request: Json; response: Json | null } | null;
 };
+
+/** A Course with what the app stored for it. */
+export type CourseData = { id: string; name: string; stored: StoredData };
 
 /** What the app uses for a task's calls when nothing was changed. */
 export type TaskDefaults = {

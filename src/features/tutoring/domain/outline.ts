@@ -13,6 +13,13 @@ const documentSchema = z.object({
   name: z.string(),
 });
 
+const taskPartSchema = z.object({
+  /** As printed, such as (a). */
+  label: z.string(),
+  points: z.number().nullable(),
+  asks: z.string(),
+});
+
 const entrySchema = z.object({
   /** S1, S2, … for sections and T1, T2, … for tasks. */
   id: z.string(),
@@ -27,7 +34,8 @@ const entrySchema = z.object({
   uses: z.string(),
   assumes: z.string(),
   points: z.number().nullable(),
-  parts: z.string(),
+  /** The questions of a task, one by one; none when it asks only one. */
+  parts: z.array(taskPartSchema),
 });
 
 export const outlineSchema = z.object({
@@ -50,7 +58,16 @@ export type ListedPortion = {
 };
 
 const PAGES_PER_PORTION = 20;
-const PAGES_PER_MAP_PART = 25;
+
+/** A new document starts a new part of the map once the last holds this much. */
+const PART_FROM_CHARS = 12_000;
+/** A document longer than this is mapped in several parts. */
+const PART_MOST_CHARS = 45_000;
+/** Of the listed text, so a small Course gets few topics. */
+const CHARS_PER_TOPIC = 1_000;
+/** What fits into a semester at 30 to 45 minutes each, however long the Materials. */
+const MOST_TOPICS = 80;
+const TASK_GROUP_CHARS = 12_000;
 
 /** The pages of a document in portions, by the pages its chunks start on. */
 export function portionsOf(
@@ -96,18 +113,28 @@ export function numberedOutline(
         twin.pageTo = Math.max(twin.pageTo, entry.pageTo);
         twin.about = `${twin.about}\n${entry.about}`.trim();
         twin.points ??= entry.points;
+        twin.parts = [
+          ...twin.parts,
+          ...entry.parts.filter(
+            ({ label }) => !twin.parts.some((part) => part.label === label),
+          ),
+        ];
         continue;
       }
       const id = entry.type === "section" ? `S${++sections}` : `T${++tasks}`;
       entries.push({ ...entry, id, document: portion.document });
     }
   }
-  const facts = listed.flatMap(({ portion, list }) =>
-    list.facts.map(
-      (fact) => `${fact} (${nameOf(documents, portion.document)})`,
-    ),
-  );
-  return { documents, entries, facts };
+  // Slides repeat the same fact lecture after lecture.
+  const facts = new Map<string, string>();
+  for (const { portion, list } of listed) {
+    for (const fact of list.facts) {
+      if (facts.has(plain(fact))) continue;
+      const name = nameOf(documents, portion.document);
+      facts.set(plain(fact), `${fact} (${name})`);
+    }
+  }
+  return { documents, entries, facts: [...facts.values()] };
 }
 
 const nameOf = (documents: readonly SourceDocument[], id: string) =>
@@ -115,43 +142,129 @@ const nameOf = (documents: readonly SourceDocument[], id: string) =>
 
 const needsPlace = (entry: Entry) => entry.kind !== "information";
 
+/** A part of the Course that one call makes topics of. */
+export type MapPart = {
+  /** Ids of its sections. */
+  sections: string[];
+  /** The most topics it may give. */
+  most: number;
+};
+
 /**
- * The sections in parts of about 25 pages, in their order, as ids. A Course
- * without sections, such as one with only an old exam, is one empty part,
- * whose topics come from the tasks.
+ * The sections in parts, in their order: a lecture or chapter that is a
+ * document of its own is one part, a long script several. A Course without
+ * sections, such as one with only an old exam, is one part without any, whose
+ * topics come from the tasks.
  */
-export function mapParts({ entries }: Outline): string[][] {
-  const parts: string[][] = [];
-  let pages = 0;
-  for (const entry of entries) {
-    if (entry.type !== "section" || entry.kind !== "lecture") continue;
-    const count = entry.pageTo - entry.pageFrom + 1;
+export function mapParts(outline: Outline): MapPart[] {
+  const parts: Array<{ sections: string[]; chars: number; last: string }> = [];
+  for (const entry of outline.entries) {
+    if (!isTaught(entry)) continue;
+    const chars = entryText(entry, outline).length;
+    const part = parts.at(-1);
     if (
-      parts.length === 0 ||
-      (pages + count > PAGES_PER_MAP_PART && pages >= PAGES_PER_MAP_PART / 2)
+      !part ||
+      part.chars + chars > PART_MOST_CHARS ||
+      (part.last !== entry.document && part.chars >= PART_FROM_CHARS)
     ) {
-      parts.push([]);
-      pages = 0;
+      parts.push({ sections: [entry.id], chars, last: entry.document });
+      continue;
     }
-    parts.at(-1)!.push(entry.id);
-    pages += count;
+    part.sections.push(entry.id);
+    part.chars += chars;
+    part.last = entry.document;
   }
-  return parts.length > 0 ? parts : [[]];
+  if (parts.length === 0) return [{ sections: [], most: topicLimit(outline) }];
+  const total = parts.reduce((sum, part) => sum + part.chars, 0);
+  return parts.map(({ sections, chars }) => ({
+    sections,
+    most: Math.max(2, Math.round((topicLimit(outline) * chars) / total)),
+  }));
 }
 
-/** The entries every part of the map gets: an exam draws on all of them. */
-export const sharedEntries = ({ entries }: Outline) =>
-  entries.filter((entry) => entry.type === "task" || entry.kind === "solution");
+/** Whether an entry explains the subject, so that a topic can be taught from it. */
+export const isTaught = (entry: Entry) =>
+  entry.type === "section" && entry.kind === "lecture";
 
-/** The entries that no topic took although they teach or test something. */
-export function unplacedEntries(
+/** The most topics of a Course: by how much it holds, and never more than fit. */
+export function topicLimit(outline: Outline): number {
+  const texts = (of: (entry: Entry) => boolean) =>
+    outline.entries
+      .filter(of)
+      .reduce((sum, entry) => sum + entryText(entry, outline).length, 0);
+  const chars = texts(isTaught) || texts(({ type }) => type === "task");
+  return Math.min(MOST_TOPICS, Math.max(3, Math.ceil(chars / CHARS_PER_TOPIC)));
+}
+
+/** One question of a task, the smallest thing that is worth points. */
+export type Question = {
+  /** T4.2 for the second part of T4, or T4 when it has no parts. */
+  id: string;
+  label: string;
+  asks: string;
+  points: number;
+};
+
+/**
+ * The questions of a task. Points that only the whole task prints are spread
+ * evenly over the parts without their own.
+ */
+export function questionsOf({
+  id,
+  about,
+  points,
+  parts,
+}: Pick<Entry, "id" | "about" | "points" | "parts">): Question[] {
+  if (parts.length === 0) {
+    return [{ id, label: "", asks: about, points: points ?? 0 }];
+  }
+  const known = parts.reduce((sum, part) => sum + (part.points ?? 0), 0);
+  const open = parts.filter((part) => part.points === null).length;
+  const rest = open > 0 ? Math.max(0, (points ?? 0) - known) / open : 0;
+  return parts.map((part, index) => ({
+    id: `${id}.${index + 1}`,
+    label: part.label,
+    asks: part.asks,
+    points: part.points ?? rest,
+  }));
+}
+
+/** The ids a topic is named for: of a section its own, of a task its questions'. */
+export const placeIds = (entry: Entry): string[] =>
+  entry.type === "task" ? questionsOf(entry).map(({ id }) => id) : [entry.id];
+
+/**
+ * The tasks and printed solutions in groups for one call each, in order. A
+ * task stays whole, because its parts often explain each other.
+ */
+export function taskGroups(outline: Outline): string[][] {
+  const groups: Array<{ ids: string[]; chars: number }> = [];
+  for (const entry of outline.entries) {
+    if (entry.type !== "task" && entry.kind !== "solution") continue;
+    const chars = entryText(entry, outline).length;
+    const group = groups.at(-1);
+    if (group && group.chars + chars <= TASK_GROUP_CHARS) {
+      group.ids.push(entry.id);
+      group.chars += chars;
+    } else {
+      groups.push({ ids: [entry.id], chars });
+    }
+  }
+  return groups.map(({ ids }) => ids);
+}
+
+/** Ids of sections and questions that no topic took although they matter. */
+export function unplacedIds(
   { entries }: Outline,
   topics: ReadonlyArray<{ sections: string[]; tasks: string[] }>,
-): Entry[] {
+): string[] {
   const placed = new Set(
     topics.flatMap((topic) => [...topic.sections, ...topic.tasks]),
   );
-  return entries.filter((entry) => needsPlace(entry) && !placed.has(entry.id));
+  return entries
+    .filter(needsPlace)
+    .flatMap(placeIds)
+    .filter((id) => !placed.has(id));
 }
 
 /** An entry as the model reads it. */
@@ -168,7 +281,13 @@ export function entryText(entry: Entry, { documents }: Outline): string {
           `uses: ${entry.uses || "-"}`,
           `assumes: ${entry.assumes || "-"}`,
         ]
-      : [`parts: ${entry.parts || "-"}`, `asks: ${entry.about || "-"}`];
+      : [
+          `asks: ${entry.about || "-"}`,
+          ...(entry.parts.length > 0 ? questionsOf(entry) : []).map(
+            ({ id, label, asks, points }) =>
+              `${id} ${label} (points: ${points || "-"}): ${asks}`,
+          ),
+        ];
   return [head, ...lines].join("\n");
 }
 
