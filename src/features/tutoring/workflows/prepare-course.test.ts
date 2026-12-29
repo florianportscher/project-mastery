@@ -188,7 +188,9 @@ test("a Course becomes a map of topics, and nothing is left without a place", as
   expect(models.map_gaps.prompts[0]).toContain(
     "T1.2 (Search, in: Problem 1): Find a path",
   );
-  expect(models.map_gaps.prompts[0]).not.toContain("T1.1 (");
+  expect(models.map_gaps.prompts[0]).toContain(
+    "T1.1 (now t2, in: Problem 1): Compute the variance",
+  );
   expect(JSON.parse(fileOf(db, "outline.json")!).documents).toHaveLength(2);
 
   expect(db.tables.events.map(({ type }) => type)).toEqual([
@@ -212,6 +214,41 @@ test("a question the last call passes over is asked for once more", async () => 
   await prepareCourse(COURSE, 1);
   expect(found.map_gaps.prompts).toHaveLength(2);
   expect(fileOf(db, "toc.md")).toContain("## t3 Search");
+});
+
+test("a question about the missing chapter moves to its new topic", async () => {
+  const [filled] = gaps();
+  const topics = filled!.topics.map((each) => ({
+    ...each,
+    entries: ["T1.2", "T1.1"],
+  }));
+  useAnswers({ map_gaps: [{ ...filled, topics }] });
+  await prepareCourse(COURSE, 1);
+  const map = fileOf(db, "toc.md");
+  expect(map).toMatch(/## t2 Variance[^#]*tasks: -\n/);
+  expect(map).toMatch(/## t3 Search[^#]*tasks: T1\.2, T1\.1\n/);
+});
+
+test("an exercise may have no place, a question of an old exam is asked again", async () => {
+  const nowhere = {
+    places: [{ entry: "T1.2", topics: [] }],
+    abilities: [],
+    topics: [],
+  };
+  const exam = useAnswers({ map_gaps: [nowhere, ...gaps()] });
+  await prepareCourse(COURSE, 1);
+  expect(exam.map_gaps.prompts).toHaveLength(2);
+
+  db = createTutoringDb();
+  start();
+  const lists = outlines().map((list) => ({
+    ...list,
+    tasks: list.tasks.map((task: object) => ({ ...task, kind: "exercise" })),
+  }));
+  const exercise = useAnswers({ outline: lists, map_gaps: [nowhere] });
+  await prepareCourse(COURSE, 1);
+  expect(exercise.map_gaps.prompts).toHaveLength(1);
+  expect(preparation()).toMatchObject({ status: "ready" });
 });
 
 test("one without a place in the end is on record", async () => {

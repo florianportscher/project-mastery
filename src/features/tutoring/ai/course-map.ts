@@ -1,7 +1,7 @@
 import "server-only";
 import { Output } from "ai";
 import { z } from "zod";
-import { WEIGHTS } from "@/features/tutoring/domain/course-map";
+import { MOST_SECTIONS, WEIGHTS } from "@/features/tutoring/domain/course-map";
 import { aiTask } from "@/lib/ai/models";
 
 /** An id out of `ids`. The model sees the list; code drops unknown ones. */
@@ -33,7 +33,7 @@ export const partSchema = (sectionIds: string[]) =>
         buildsOn: z
           .string()
           .describe(
-            'Titles of the topics it needs, from here or, if you know them, from other parts; "assumed: ..." for prior knowledge the course doesn\'t teach. Empty if nothing.',
+            'Titles of the topics it needs, exactly as given and separated by semicolons, from here or, if you know them, from other parts; "assumed: ..." for prior knowledge the course doesn\'t teach. Empty if nothing.',
           ),
         confusedWith: z.string().describe(CONFUSED),
         sections: z.array(idOf(sectionIds)).describe("Ids of its sections."),
@@ -51,9 +51,10 @@ export function mapPartCallSettings(sectionIds: string[] = []) {
   };
 }
 
-const JOIN_INSTRUCTIONS = `Several people each mapped a part of the same university course into topics. You make one course of it. You get all facts about the exam, the most topics the course may have, and one line per topic: a key such as a3, the title, its question, the ability it gives, what it is confused with and what it builds on.
+const JOIN_INSTRUCTIONS = `Several people each mapped a part of the same university course into topics. You make one course of it. You get all facts about the exam, the most topics the course may have, and one line per topic: a key such as a3, the title, its question, the ability it gives, what it is confused with, what it builds on and how many sections it has.
 
-- Topics that teach the same ability become one, wherever they stand: courses introduce an idea, use it again and repeat it. If there are still too many, join neighbours that are learned together. A merged topic still has to fit into one sitting: a large subject that two parts treat stays two topics with different questions.
+- Topics that teach the same ability become one, wherever they stand: courses introduce an idea, use it again and repeat it. If there are still too many, join neighbours that are learned together. A merged topic still has to fit into one sitting, which is at most ${MOST_SECTIONS} sections together: a large subject that two parts treat stays two topics with different questions.
+- An introduction stays early. Don't merge it with a later look back or outlook that needs the topics in between, because the merged topic would come after topics that need its first half. The look back joins a topic near it.
 - Write the texts of a merged topic anew, so that they cover all topics in it. The tutor knows of an idea only if the ability names it: a method, rule or term that you leave out is lost. A topic that stays alone keeps its texts; leave them empty.
 - The order is the order of understanding, not of the documents: a topic comes after everything it builds on.
 - Each topic gets a weight: how much the exam and the later topics depend on it. Weights only help if they separate: about a third high, a third medium, a third low.`;
@@ -105,7 +106,8 @@ const TASKS_INSTRUCTIONS = `You get the finished list of topics of a university 
 
 - "main" is the topic you would send a student to who can't answer this question: the one whose ability answers it. Judge each question by itself. The questions of one task often belong to different topics, above all where a task collects short questions from the whole course.
 - "also" are other topics whose ability the answer really uses, at most two. What every student knows by then doesn't count.
-- If no topic's ability answers the question, give "none" as "main" and what is missing as a short topic title in "missing", the same title for questions about the same thing. This is common: old exams ask about chapters whose material isn't there yet. A topic that only mentions the idea in an overview doesn't answer the question.
+- If no topic's ability answers the question, give "none" as "main" and what is missing as a short topic title in "missing", the same title for questions about the same thing. This is common: old exams ask about chapters whose material isn't there yet. A topic doesn't answer the question when it only mentions the idea in an overview, or only teaches a tool that the asked method uses.
+- A question that only points to a file, such as a notebook, belongs to the topic that its task or sheet practises most.
 
 An id such as S12 is a printed solution. Its "main" is the topic it helps most with.
 
@@ -136,17 +138,23 @@ export function mapTasksCallSettings(
   };
 }
 
-const GAPS_INSTRUCTIONS = `You prepared the map of a university course. A program found what has no place in it: sections of the material, and questions of exercises and old exams that no topic answers. You get the map and these entries.
+const GAPS_INSTRUCTIONS = `You prepared the map of a university course. A program found what has no place in it: sections of the material, and questions of exercises and old exams that no topic answers. You get the map and these entries. You also get the other questions of the same tasks, each with the topic it has now.
 
 - Sections go into "places", each with the topics it belongs to. One that holds nothing to learn gets an empty list. The tutor knows of an idea only if the ability of a topic names it: for each topic that gets a section, write its ability anew in "abilities", with everything it named before and the ideas of the section. Sections that fit no topic get a new one.
-- Questions that no topic answers get new topics. Their material mostly isn't there yet, so the tutor knows about these topics only what you write. A topic is one sitting of 30 to 45 minutes: one question, one ability. Questions about the same method belong together. The ability names every method, rule and term the questions ask for.
-- A question that a topic of the map does answer goes into "places" instead.
+- Questions that no topic answers get new topics. Their material mostly isn't there yet, so the tutor knows about these topics only what you write. A topic is one sitting of 30 to 45 minutes: one question, one ability. Questions about the same method belong together, but more than eight are more than one sitting: cut them into topics by what is learned one after another, such as what the problem is, how a method is carried out, and when it is sure to work. The ability names every method, rule and term the questions ask for.
+- One of the other questions may be about the same missing chapter. It then got a topic that only mentions the chapter in an overview, or that teaches a tool the asked method uses. Put its id under your new topic too, and it moves there. Leave out the ones whose topic teaches what they ask.
+- A question that a topic of the map does answer goes into "places" instead. So does one that only points to a file, such as a notebook: its place is the topics its task or sheet practises, and it never gets a topic of its own.
 
-Every entry stands in "places" or under a new topic.
+Every entry without a place stands in "places" or under a new topic.
 
 Never describe a question's story, numbers or special case: whoever reads this map mustn't be able to rebuild it. Write in the language of the map.`;
 
-export const gapsSchema = (entryIds: string[], topicIds: string[]) =>
+export const gapsSchema = (
+  entryIds: string[],
+  topicIds: string[],
+  /** Questions that have a topic and may move to a new one. */
+  near: string[],
+) =>
   z.object({
     places: z.array(
       z.object({
@@ -170,7 +178,7 @@ export const gapsSchema = (entryIds: string[], topicIds: string[]) =>
             .array(idOf(topicIds))
             .describe("Topics of the map that it needs, or empty."),
           entries: z
-            .array(idOf(entryIds))
+            .array(idOf([...entryIds, ...near]))
             .describe("The questions and sections it is made for."),
         }),
       )
@@ -180,12 +188,13 @@ export const gapsSchema = (entryIds: string[], topicIds: string[]) =>
 export function mapGapsCallSettings(
   entryIds: string[] = [],
   topicIds: string[] = [],
+  near: string[] = [],
 ) {
   return {
     ...aiTask("map_gaps"),
     reasoning: "medium" as const,
     maxOutputTokens: 24_000,
     instructions: GAPS_INSTRUCTIONS,
-    output: Output.object({ schema: gapsSchema(entryIds, topicIds) }),
+    output: Output.object({ schema: gapsSchema(entryIds, topicIds, near) }),
   };
 }

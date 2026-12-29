@@ -8,6 +8,9 @@ import {
 export const WEIGHTS = ["high", "medium", "low"] as const;
 type Weight = (typeof WEIGHTS)[number];
 
+/** What still fits into one sitting. Only merging is held to it. */
+export const MOST_SECTIONS = 14;
+
 /** A topic as one part of the map gives it, before the parts are joined. */
 export type DraftTopic = {
   /** a1, a2, … for the first part, b1, … for the second. */
@@ -88,11 +91,57 @@ function mergedText(topics: DraftTopic[], written: TopicText): TopicText {
   };
 }
 
+const plain = (title: string) => title.trim().toLowerCase();
+
+/**
+ * The topics of a merge in groups that can really be one topic: each fits into
+ * one sitting, and none holds an introduction together with a later look back
+ * that needs the topics in between. `late` says that a group is such a look
+ * back at the ones before it. All in the order of the Materials.
+ */
+function groupsOf(
+  keys: readonly string[],
+  drafts: readonly DraftTopic[],
+): Array<{ topics: DraftTopic[]; late: boolean }> {
+  const at = new Map(drafts.map(({ title }, index) => [plain(title), index]));
+  const groups: Array<{ topics: DraftTopic[]; late: boolean }> = [];
+  let from = 0;
+  let size = 0;
+  for (const [index, topic] of drafts.entries()) {
+    if (!keys.includes(topic.key)) continue;
+    const group = groups.at(-1);
+    const start = from;
+    const late =
+      group !== undefined &&
+      topic.buildsOn.split(";").some((title) => {
+        const needed = at.get(plain(title)) ?? -1;
+        return needed > start && !keys.includes(drafts[needed]!.key);
+      });
+    size += topic.sections.length;
+    if (group && !late && size <= MOST_SECTIONS) {
+      group.topics.push(topic);
+      continue;
+    }
+    groups.push({ topics: [topic], late });
+    from = index;
+    size = topic.sections.length;
+  }
+  return groups;
+}
+
+const NO_TEXT: TopicText = {
+  title: "",
+  question: "",
+  ability: "",
+  confusedWith: "",
+};
+
 /**
  * One map from the topics of all parts and the order the join gave them.
- * What the join merged becomes one topic, what it forgot stays behind its
- * neighbour, and no topic comes before one it builds on. The tasks come later
- * (`withTasks`).
+ * What the join merged becomes one topic, or several when it can't be one
+ * (`groupsOf`): an introduction then goes back to its place in the Materials.
+ * What the join forgot stays behind its neighbour, and no topic comes before
+ * one it builds on. The tasks come later (`withTasks`).
  */
 export function joinedMap(
   drafts: readonly DraftTopic[],
@@ -102,30 +151,54 @@ export function joinedMap(
   /** Where each topic went: its own key, or the one it was merged into. */
   const into = new Map<string, string>();
   const placed: Placed[] = [];
+  /** Introductions, by the key of their first topic. */
+  const early = new Map<string, Placed>();
+  const position = new Map(drafts.map(({ key }, index) => [key, index]));
   for (const { keys, weight, buildsOn, ...written } of order) {
     const own = [...new Set(keys)].filter(
       (key) => byKey.has(key) && !into.has(key),
     );
-    const topics = own.map((key) => byKey.get(key)!);
-    const [first] = topics;
-    if (!first) continue;
-    for (const key of own) into.set(key, first.key);
-    placed.push({
-      topic: {
-        ...first,
-        ...mergedText(topics, written),
-        sections: union(topics.flatMap((topic) => topic.sections)),
-      },
-      weight,
-      buildsOn,
-    });
+    const groups = groupsOf(own, drafts);
+    const lastLate = groups.findLastIndex(({ late }) => late);
+    // The new text speaks of all of them, so it fits none of several.
+    const text = groups.length === 1 ? written : NO_TEXT;
+    let previous: string[] = [];
+    for (const [index, { topics }] of groups.entries()) {
+      const [first] = topics;
+      for (const { key } of topics) into.set(key, first!.key);
+      const isEarly = index < lastLate;
+      const item = {
+        topic: {
+          ...first!,
+          ...mergedText(topics, text),
+          sections: union(topics.flatMap((topic) => topic.sections)),
+        },
+        weight,
+        buildsOn: [
+          // The rest is what the look back needs.
+          ...buildsOn.filter(
+            (key) =>
+              !isEarly ||
+              (position.get(key.trim()) ?? 0) < position.get(first!.key)!,
+          ),
+          ...previous,
+        ],
+      };
+      if (isEarly) early.set(first!.key, item);
+      else placed.push(item);
+      previous = [first!.key];
+    }
   }
   let before: string | undefined;
   for (const topic of drafts) {
-    if (!into.has(topic.key)) {
-      into.set(topic.key, topic.key);
+    const forgotten = !into.has(topic.key);
+    if (forgotten) into.set(topic.key, topic.key);
+    const item = forgotten
+      ? { topic, weight: "medium" as const, buildsOn: [] }
+      : early.get(topic.key);
+    if (item) {
       const at = placed.findIndex((other) => other.topic.key === before);
-      placed.splice(at + 1, 0, { topic, weight: "medium", buildsOn: [] });
+      placed.splice(at + 1, 0, item);
     }
     before = into.get(topic.key);
   }
@@ -223,7 +296,8 @@ export type NewTopic = TopicText & { buildsOn: string[]; entries: string[] };
 /**
  * The map with places for what it lacked (`unplaced`), and at its end the new
  * topics. `abilities` are the new texts of topics that got a section, so that
- * they name its ideas too. A new topic without an entry is dropped.
+ * they name its ideas too. A new topic without an entry is dropped. It may
+ * also take questions of `near` from the topics that have them.
  */
 export function withGapsFilled(
   map: CourseMap,
@@ -237,13 +311,21 @@ export function withGapsFilled(
     topics: readonly NewTopic[];
   },
   unplaced: readonly string[],
+  near: readonly string[] = [],
 ): CourseMap {
   const open = new Set(unplaced);
+  const movable = new Set(near);
+  const moved = new Set<string>();
   const known = new Set(map.topics.map(({ id }) => id));
   const added: Topic[] = [];
   for (const { buildsOn, entries, ...text } of topics) {
     const own = union(entries).filter((id) => open.delete(id));
     if (own.length === 0) continue;
+    for (const id of entries) {
+      if (!movable.delete(id)) continue;
+      moved.add(id);
+      own.push(id);
+    }
     added.push({
       ...text,
       id: `t${map.topics.length + added.length + 1}`,
@@ -261,7 +343,13 @@ export function withGapsFilled(
       topics: topics.filter((id) => known.has(id)),
     }));
   const placed = withTasks(
-    map,
+    {
+      ...map,
+      topics: map.topics.map((topic) => ({
+        ...topic,
+        tasks: topic.tasks.filter((id) => !moved.has(id)),
+      })),
+    },
     valid
       .filter(({ entry }) => entry.startsWith("T"))
       .map(({ entry, topics: [main = "", ...also] }) => ({

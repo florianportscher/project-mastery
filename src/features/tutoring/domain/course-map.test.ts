@@ -119,6 +119,64 @@ test("without a new text a merged topic still names what all of them teach", () 
   ]);
 });
 
+test("a merge that is more than one sitting becomes topics that follow each other", () => {
+  const sections = (from: number, count: number) =>
+    Array.from({ length: count }, (_, index) => `S${from + index}`);
+  const map = joinedMap(
+    [
+      draft("a1", { ability: "Starts.", sections: sections(1, 5) }),
+      draft("b1", { ability: "Goes on.", sections: sections(6, 9) }),
+      draft("b2", { sections: sections(15, 1) }),
+      draft("b3"),
+    ],
+    {
+      course: "",
+      order: [line(["a1", "b1", "b2"], [], "all"), line(["b3"], ["b2"])],
+    },
+  );
+  expect(map.topics).toEqual([
+    // The text for all three would name what the first doesn't teach.
+    expect.objectContaining({
+      title: "Topic a1",
+      ability: "Starts. Goes on.",
+      sections: sections(1, 14),
+    }),
+    expect.objectContaining({
+      title: "Topic b2",
+      sections: ["S15"],
+      buildsOn: ["t1"],
+    }),
+    expect.objectContaining({ title: "Topic b3", buildsOn: ["t2"] }),
+  ]);
+});
+
+test("an introduction stays early when a later look back was merged into it", () => {
+  const map = joinedMap(
+    [
+      draft("a1"),
+      draft("a2", { ability: "Begins." }),
+      draft("b1", { title: "Method" }),
+      draft("b2", { ability: "Looks back.", buildsOn: "assumed: x; method" }),
+    ],
+    {
+      course: "",
+      order: [
+        line(["a1"]),
+        line(["b1"], ["a2"]),
+        line(["b2", "a2"], ["a1", "b1"], "all"),
+      ],
+    },
+  );
+  expect(titles(map)).toEqual(["Topic a1", "Topic a2", "Method", "Topic b2"]);
+  expect(map.topics.map(({ buildsOn }) => buildsOn)).toEqual([
+    [],
+    ["t1"],
+    ["t2"],
+    ["t1", "t3", "t2"],
+  ]);
+  expect(map.topics[1]!.ability).toBe("Begins.");
+});
+
 test("a topic the join forgot stays behind its neighbour", () => {
   const map = joinedMap([draft("a1"), draft("a2"), draft("a3")], {
     course: "",
@@ -221,6 +279,28 @@ test("what had no place gets one, and questions nobody teaches a topic at the en
       sections: ["S3"],
       ability: "Finds a way",
     }),
+  ]);
+});
+
+test("a new topic takes questions next to the ones it is made for", () => {
+  const text = { title: "", question: "", ability: "", confusedWith: "" };
+  const map = withGapsFilled(
+    mapOf({ tasks: ["T1.1", "T1.2", "T2"] }),
+    {
+      places: [{ entry: "T1.1", topics: [] }],
+      abilities: [],
+      topics: [
+        { ...text, buildsOn: [], entries: ["T1.1", "T1.3", "T2"] },
+        // Nothing without a place in it, so it is no gap.
+        { ...text, buildsOn: [], entries: ["T1.2"] },
+      ],
+    },
+    ["T1.3"],
+    ["T1.1", "T1.2"],
+  );
+  expect(map.topics.map(({ tasks }) => tasks)).toEqual([
+    ["T1.2", "T2"],
+    ["T1.3", "T1.1"],
   ]);
 });
 

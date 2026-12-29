@@ -274,6 +274,22 @@ export function unplacedIds(
     .filter((id) => !placed.has(id));
 }
 
+/**
+ * The other questions of the tasks that `unplaced` questions belong to. When
+ * one question asks about a chapter that isn't there, the ones next to it
+ * often do too.
+ */
+export function neighbourIds(
+  { entries }: Pick<Outline, "entries">,
+  unplaced: readonly string[],
+): string[] {
+  return entries
+    .filter(({ type }) => type === "task")
+    .map(placeIds)
+    .filter((ids) => ids.some((id) => unplaced.includes(id)))
+    .flatMap((ids) => ids.filter((id) => !unplaced.includes(id)));
+}
+
 /** An entry as the model reads it. */
 export function entryText(entry: Entry, { documents }: Outline): string {
   const pages =

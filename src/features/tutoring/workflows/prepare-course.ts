@@ -1,5 +1,7 @@
 import {
   mapParts,
+  neighbourIds,
+  placeIds,
   taskGroups,
   unplacedIds,
 } from "@/features/tutoring/domain/outline";
@@ -86,16 +88,20 @@ export async function prepareCourse(
     // What the first answer passes over is asked for once more.
     for (let round = 0; round < 2 && open.length > 0; round++) {
       const asked = open;
+      const near = round === 0 ? neighbourIds(outline, asked) : [];
       const filled = await askTwice(() =>
-        fillGaps(run, map, asked, missing, round > 0),
+        fillGaps(run, map, asked, near, missing, round > 0),
       );
-      map = withGapsFilled(map, filled, asked);
+      map = withGapsFilled(map, filled, asked, near);
       unplaced = unplacedIds(outline, map.topics);
-      // A section may hold nothing to learn, a question always tests something.
+      // A section or an exercise may hold nothing to learn, such as one that
+      // only names a file. A question of an old exam always tests something.
+      const inExam = new Set(
+        outline.entries.filter(({ kind }) => kind === "exam").flatMap(placeIds),
+      );
       open = unplaced.filter(
         (id) =>
-          id.startsWith("T") ||
-          !filled.places.some(({ entry }) => entry === id),
+          inExam.has(id) || !filled.places.some(({ entry }) => entry === id),
       );
     }
     await finishPreparation(run, withExamWeights(map, outline), unplaced);

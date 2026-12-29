@@ -279,6 +279,7 @@ export async function joinTopics(
       topic.ability,
       `confused with: ${topic.confusedWith || "-"}`,
       `builds on: ${topic.buildsOn || "-"}`,
+      `${topic.sections.length} sections`,
     ].join(" | "),
   );
   const keys = topics.map((topic) => topic.key);
@@ -326,6 +327,8 @@ export async function fillGaps(
   run: Preparation,
   map: CourseMap,
   unplaced: string[],
+  /** Questions next to them that have a topic, but may fit a new one better. */
+  near: string[],
   /** What the questions lack, by their ids. */
   missing: Record<string, string>,
   /** Whether an earlier answer passed over them. Else that one, which is
@@ -338,23 +341,27 @@ export async function fillGaps(
   if (!found) return { kind: "gone" };
   const { course, outline } = found;
   const topicIds = map.topics.map((topic) => topic.id);
-  const questions = outline.entries
-    .filter(({ type }) => type === "task")
-    .flatMap((entry) =>
-      questionsOf(entry)
-        .filter(({ id }) => unplaced.includes(id))
-        .map(
-          ({ id, asks }) =>
-            `${id} (${missing[id] || "?"}, in: ${entry.title}): ${asks}`,
-        ),
-    );
+  const lines = (ids: string[], note: (id: string) => string) =>
+    outline.entries
+      .filter(({ type }) => type === "task")
+      .flatMap((entry) =>
+        questionsOf(entry)
+          .filter(({ id }) => ids.includes(id))
+          .map(
+            ({ id, asks }) =>
+              `${id} (${note(id)}, in: ${entry.title}): ${asks}`,
+          ),
+      )
+      .join("\n") || "none";
+  const topicOf = (id: string) =>
+    map.topics.find(({ tasks }) => tasks.includes(id))?.id ?? "?";
   return ask(
     admin,
     course,
     "map_gaps",
-    mapGapsCallSettings(unplaced, topicIds),
-    `${again ? "An earlier answer passed over these entries. Give each of them a place.\n\n" : ""}THE MAP\n${mapText(map)}\n\nSECTIONS WITHOUT A PLACE\n${textsOf(outline, ({ id }) => unplaced.includes(id) && id.startsWith("S")) || "none"}\n\nQUESTIONS THAT NO TOPIC ANSWERS\n${questions.join("\n") || "none"}`,
-    (output) => gapsSchema(unplaced, topicIds).parse(output),
+    mapGapsCallSettings(unplaced, topicIds, near),
+    `${again ? "An earlier answer passed over these entries. Give each of them a place.\n\n" : ""}THE MAP\n${mapText(map)}\n\nSECTIONS WITHOUT A PLACE\n${textsOf(outline, ({ id }) => unplaced.includes(id) && id.startsWith("S")) || "none"}\n\nQUESTIONS THAT NO TOPIC ANSWERS\n${lines(unplaced, (id) => missing[id] || "?")}\n\nOTHER QUESTIONS OF THE SAME TASKS\n${lines(near, (id) => `now ${topicOf(id)}`)}`,
+    (output) => gapsSchema(unplaced, topicIds, near).parse(output),
   );
 }
 fillGaps.maxRetries = RATE_LIMITED_STEP_RETRIES;
