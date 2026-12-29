@@ -99,12 +99,13 @@ const tasks = () => [
 const gaps = () => [
   {
     places: [],
+    abilities: [],
     topics: [
       {
         ...topic("Search"),
         buildsOn: [],
         sections: undefined,
-        questions: ["T1.2"],
+        entries: ["T1.2"],
       },
     ],
   },
@@ -203,6 +204,45 @@ test("a Course becomes a map of topics, and nothing is left without a place", as
       run_id: COURSE,
     });
   }
+});
+
+test("a question the last call passes over is asked for once more", async () => {
+  const nothing = { places: [], abilities: [], topics: [] };
+  const found = useAnswers({ map_gaps: [nothing, ...gaps()] });
+  await prepareCourse(COURSE, 1);
+  expect(found.map_gaps.prompts).toHaveLength(2);
+  expect(fileOf(db, "toc.md")).toContain("## t3 Search");
+});
+
+test("one without a place in the end is on record", async () => {
+  const nothing = { places: [], abilities: [], topics: [] };
+  useAnswers({ map_gaps: [nothing, nothing] });
+  await prepareCourse(COURSE, 1);
+  expect(preparation()).toMatchObject({ status: "ready" });
+  expect(db.tables.events.at(-1)).toMatchObject({
+    type: "preparation_finished",
+    data: { topics: 2, unplaced: ["T1.2"] },
+  });
+});
+
+test("a Course with only printed solutions gets its topics from them", async () => {
+  const solution = { ...section("Solution 1", 1), kind: "solution" };
+  const found = useAnswers({
+    outline: [listed({ sections: [solution] }), listed({}), listed({})],
+    map_part: [{ topics: [topic("Mean")] }],
+    map_join: [
+      {
+        course: "",
+        order: [{ ...kept, keys: ["a1"], weight: "low", buildsOn: [] }],
+      },
+    ],
+    map_tasks: [
+      { questions: [{ id: "S1", main: "t1", also: [], missing: "" }] },
+    ],
+  });
+  await prepareCourse(COURSE, 1);
+  expect(preparation()).toMatchObject({ status: "ready" });
+  expect(found.map_part.prompts[0]).toContain("Solution 1: an idea");
 });
 
 test("new topics end the plan and the briefing made for earlier ones", async () => {

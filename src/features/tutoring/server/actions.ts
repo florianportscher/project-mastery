@@ -118,8 +118,8 @@ async function claimPreparation(
   const died =
     data.status === "running" &&
     isBefore(data.heartbeat_at, preparationCutoff());
-  if (data.status !== "failed" && !died) {
-    if (data.status !== "ready") return null;
+  if (data.status === "running" && !died) return null;
+  if (data.status === "ready") {
     // Ready, but stored by a version of the app that this one can't read.
     const { outline, map } = await readCourseFiles(supabase, courseId);
     if (outline && map) return null;

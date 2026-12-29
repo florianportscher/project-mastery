@@ -42,6 +42,11 @@ test("clears what was asked for, and says why it was refused", async () => {
     ok: false,
     message: expect.stringContaining("Wait until it is done"),
   });
+  answer = "reading";
+  expect(await clearCourseData(input)).toMatchObject({
+    ok: false,
+    message: expect.stringContaining("still being read"),
+  });
   answer = "not_found";
   expect(await clearCourseData(input)).toMatchObject({
     ok: false,

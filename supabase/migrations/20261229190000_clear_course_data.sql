@@ -1,6 +1,12 @@
 -- Lets a developer take their own Course back to an earlier state, to run a
 -- part of the app again while looking for a mistake.
 
+-- A cleared preparation keeps its row and so its count of attempts: a workflow
+-- that was stuck and wakes up later must not take a new attempt for its own.
+alter table public.preparations drop constraint preparations_status_check;
+alter table public.preparations add constraint preparations_status_check
+  check (status in ('running', 'ready', 'failed', 'cleared'));
+
 create function public.clear_course_data(course_id uuid, what text)
 returns text
 language plpgsql
@@ -42,14 +48,18 @@ begin
     select 1 from public.sessions as s
     where s.course_id = v_course and s.working
       and s.heartbeat_at > now() - interval '5 minutes'
-  ) or (what = 'reading' and exists (
+  ) then
+    return 'busy';
+  end if;
+  -- Also one that seems dead: it has no count of attempts, and waking up later
+  -- it would read only the pages it still lacked.
+  if what = 'reading' and exists (
     select 1 from public.materials as m
     where m.course_id = v_course
       and m.parse_status in ('queued', 'parsing')
       and not m.parse_start_failed
-      and m.heartbeat_at > now() - interval '30 minutes'
-  )) then
-    return 'busy';
+  ) then
+    return 'reading';
   end if;
 
   delete from public.sessions as s where s.course_id = v_course;
@@ -65,7 +75,9 @@ begin
     return 'cleared';
   end if;
 
-  delete from public.preparations as p where p.course_id = v_course;
+  update public.preparations as p
+  set status = 'cleared', progress = null, failure = null
+  where p.course_id = v_course;
   if what = 'reading' then
     delete from public.chunks as k where k.course_id = v_course;
     delete from public.material_pages as g
@@ -86,7 +98,7 @@ begin
 end;
 $$;
 
-comment on function public.clear_course_data(uuid, text) is 'Deletes data of the caller''s Course, for developers only: the plan with its briefing; also the topics; also everything a preparation stored; also what was read of the Materials; or the record of AI calls and events. Files and costs stay. Returns cleared, busy or not_found.';
+comment on function public.clear_course_data(uuid, text) is 'Deletes data of the caller''s Course, for developers only: the plan with its briefing; also the topics; also everything a preparation stored; also what was read of the Materials; or the record of AI calls and events. Files and costs stay. Returns cleared, busy, reading (a Material is being read) or not_found.';
 revoke execute on function public.clear_course_data(uuid, text) from public, anon;
 grant execute on function public.clear_course_data(uuid, text) to authenticated;
 

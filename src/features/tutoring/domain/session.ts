@@ -16,6 +16,9 @@ export const isBefore = (at: string, cutoff: string) =>
   Date.parse(at) < Date.parse(cutoff);
 
 export const preparationStopped = "The preparation stopped. Try again.";
+/** For topics stored by an earlier version of the app. */
+export const preparationOutdated =
+  "The topics come from an earlier version of the app. Prepare the course again; the plan is made anew too.";
 export const replyStopped: ChatEntry = {
   from: "app",
   text: "The reply did not arrive.",

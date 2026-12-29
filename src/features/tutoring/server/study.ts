@@ -6,6 +6,7 @@ import { modeOf } from "@/features/tutoring/domain/plan";
 import {
   isBefore,
   preparationCutoff,
+  preparationOutdated,
   preparationStopped,
   replyCutoff,
   replyStopped,
@@ -47,7 +48,7 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
     return {
       preparation:
         state.status === "ready"
-          ? { status: "failed", failure: preparationStopped }
+          ? { status: "failed", failure: preparationOutdated }
           : state,
       notIncluded: [],
       hasOldExam: false,
@@ -94,7 +95,7 @@ function toPreparationState(
     heartbeat_at: string;
   } | null,
 ): PreparationState {
-  if (!row) return { status: "none" };
+  if (!row || row.status === "cleared") return { status: "none" };
   if (row.status === "ready") return { status: "ready" };
   if (row.status === "failed") {
     return { status: "failed", failure: row.failure ?? preparationStopped };

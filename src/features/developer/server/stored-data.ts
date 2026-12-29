@@ -19,7 +19,10 @@ export async function getStoredData(): Promise<CourseData[]> {
           .order("name")
           .range(from, to),
       ),
-      supabase.from("preparations").select("course_id"),
+      supabase
+        .from("preparations")
+        .select("course_id")
+        .neq("status", "cleared"),
       supabase.from("sessions").select("course_id"),
       supabase
         .from("materials")

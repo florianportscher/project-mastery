@@ -217,21 +217,23 @@ export function withTasks(
   };
 }
 
-/** A topic that only questions ask for, made because no Material teaches it. */
-export type NewTopic = TopicText & { buildsOn: string[]; questions: string[] };
+/** A topic for sections and questions that fit no other. */
+export type NewTopic = TopicText & { buildsOn: string[]; entries: string[] };
 
 /**
- * The map with places for what it lacked (`unplaced`), and at its end the
- * topics that only questions ask for. A new topic without such a question is
- * dropped.
+ * The map with places for what it lacked (`unplaced`), and at its end the new
+ * topics. `abilities` are the new texts of topics that got a section, so that
+ * they name its ideas too. A new topic without an entry is dropped.
  */
 export function withGapsFilled(
   map: CourseMap,
   {
     places,
+    abilities,
     topics,
   }: {
     places: ReadonlyArray<{ entry: string; topics: string[] }>;
+    abilities: ReadonlyArray<{ topic: string; ability: string }>;
     topics: readonly NewTopic[];
   },
   unplaced: readonly string[],
@@ -239,25 +241,29 @@ export function withGapsFilled(
   const open = new Set(unplaced);
   const known = new Set(map.topics.map(({ id }) => id));
   const added: Topic[] = [];
-  for (const { buildsOn, questions, ...text } of topics) {
-    const tasks = union(questions).filter(
-      (id) => id.startsWith("T") && open.delete(id),
-    );
-    if (tasks.length === 0) continue;
+  for (const { buildsOn, entries, ...text } of topics) {
+    const own = union(entries).filter((id) => open.delete(id));
+    if (own.length === 0) continue;
     added.push({
       ...text,
       id: `t${map.topics.length + added.length + 1}`,
       buildsOn: union(buildsOn).filter((id) => known.has(id)),
-      sections: [],
-      tasks,
+      sections: own.filter((id) => id.startsWith("S")),
+      tasks: own.filter((id) => id.startsWith("T")),
       alsoIn: [],
       weight: "medium",
     });
   }
+  const valid = places
+    .filter(({ entry }) => open.has(entry))
+    .map(({ entry, topics }) => ({
+      entry,
+      topics: topics.filter((id) => known.has(id)),
+    }));
   const placed = withTasks(
     map,
-    places
-      .filter(({ entry }) => open.has(entry) && entry.startsWith("T"))
+    valid
+      .filter(({ entry }) => entry.startsWith("T"))
       .map(({ entry, topics: [main = "", ...also] }) => ({
         id: entry,
         main,
@@ -267,20 +273,21 @@ export function withGapsFilled(
   return {
     ...placed,
     topics: [
-      ...placed.topics.map((topic) => ({
-        ...topic,
-        sections: union(
-          topic.sections,
-          places
-            .filter(
-              ({ entry, topics }) =>
-                open.has(entry) &&
-                entry.startsWith("S") &&
-                topics.includes(topic.id),
-            )
-            .map(({ entry }) => entry),
-        ),
-      })),
+      ...placed.topics.map((topic) => {
+        const sections = valid
+          .filter(
+            ({ entry, topics }) =>
+              entry.startsWith("S") && topics.includes(topic.id),
+          )
+          .map(({ entry }) => entry);
+        if (sections.length === 0) return topic;
+        const rewritten = abilities.find((each) => each.topic === topic.id);
+        return {
+          ...topic,
+          sections: union(topic.sections, sections),
+          ability: rewritten?.ability.trim() || topic.ability,
+        };
+      }),
       ...added,
     ],
   };

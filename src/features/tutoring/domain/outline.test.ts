@@ -125,6 +125,39 @@ test("a task over the border of two portions keeps the questions of both", () =>
   expect(facts).toEqual(["90 minutes (Script)"]);
 });
 
+test("a question before the border stays one when the parts begin after it", () => {
+  const { entries } = numberedOutline(documents, [
+    {
+      portion: portion(1, 20),
+      list: {
+        entries: [task("Problem 1", 20, { points: 8, about: "Explain" })],
+        facts: [],
+      },
+    },
+    {
+      portion: portion(21, 40),
+      list: {
+        entries: [
+          task("Problem 1", 21, {
+            parts: [
+              { label: "", points: 3, asks: "Compute" },
+              { label: "", points: 1, asks: "Draw" },
+            ],
+          }),
+        ],
+        facts: [],
+      },
+    },
+  ]);
+  expect(
+    questionsOf(entries[0]!).map(({ asks, points }) => [asks, points]),
+  ).toEqual([
+    ["Explain", 4],
+    ["Compute", 3],
+    ["Draw", 1],
+  ]);
+});
+
 /** Sections of 1,000 characters, as many as each document is said to have. */
 const outlineWith = (counts: Record<string, number>) =>
   numberedOutline(

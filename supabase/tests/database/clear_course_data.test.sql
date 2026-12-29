@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(17);
+select plan(19);
 
 insert into auth.users (id, email)
 values
@@ -41,7 +41,7 @@ $$ select coalesce(string_agg(name, ' ' order by name), '') from public.course_f
 create function pg_temp.left_over(course uuid) returns text language sql security definer as $$
   select concat_ws(' ',
     (select count(*) from public.sessions where course_id = course),
-    (select count(*) from public.preparations where course_id = course),
+    (select count(*) from public.preparations where course_id = course and status <> 'cleared'),
     (select count(*) from public.chunks where course_id = course),
     (select count(*) from public.material_pages as g join public.materials as m on m.id = g.material_id where m.course_id = course),
     (select count(*) from public.ai_call_contents where course_id = course),
@@ -84,6 +84,14 @@ select is(pg_temp.files('aaaaaaaa-0000-4000-8000-000000000001'), 'answers/outlin
 select public.clear_course_data('aaaaaaaa-0000-4000-8000-000000000001', 'preparation');
 select is(pg_temp.files('aaaaaaaa-0000-4000-8000-000000000001'), '', 'the whole preparation leaves no file');
 select is(pg_temp.left_over('aaaaaaaa-0000-4000-8000-000000000001'), '0 0 1 1 1 1 1 parsed1', 'and the text of the Materials stays');
+reset role;
+update public.materials set parse_status = 'parsing', heartbeat_at = now() - interval '2 hours' where course_id = 'aaaaaaaa-0000-4000-8000-000000000001';
+set local role authenticated;
+select is(public.clear_course_data('aaaaaaaa-0000-4000-8000-000000000001', 'reading'), 'reading', 'the text stays while a Material is read, also by a stuck parse');
+select is((select attempt from public.preparations where course_id = 'aaaaaaaa-0000-4000-8000-000000000001'), 1, 'a cleared preparation keeps its count of attempts');
+reset role;
+update public.materials set parse_status = 'parsed' where course_id = 'aaaaaaaa-0000-4000-8000-000000000001';
+set local role authenticated;
 select public.clear_course_data('aaaaaaaa-0000-4000-8000-000000000001', 'reading');
 select is(pg_temp.left_over('aaaaaaaa-0000-4000-8000-000000000001'), '0 0 0 0 1 1 1 not_parsed0', 'without its text a Material can be parsed again');
 select public.clear_course_data('aaaaaaaa-0000-4000-8000-000000000001', 'record');

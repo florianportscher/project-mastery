@@ -25,6 +25,7 @@ import {
 import {
   entryText,
   numberedOutline,
+  needsPlace,
   placeIds,
   portionsOf,
   questionsOf,
@@ -248,7 +249,7 @@ export async function mapPart(
     `AT MOST ${most} TOPICS\n\n${
       sections.length > 0
         ? `THE SECTIONS OF THIS PART\n\n${textsOf(outline, ({ id }) => sections.includes(id))}`
-        : `THERE ARE ONLY TASKS. Make topics of what they need, without their stories and numbers\n\n${textsOf(outline, ({ type }) => type === "task")}`
+        : `THERE ARE ONLY TASKS OR SOLUTIONS. Make topics of what they need, without their stories and numbers\n\n${textsOf(outline, needsPlace)}`
     }`,
     (output) =>
       partSchema(sections)
@@ -327,6 +328,9 @@ export async function fillGaps(
   unplaced: string[],
   /** What the questions lack, by their ids. */
   missing: Record<string, string>,
+  /** Whether an earlier answer passed over them. Else that one, which is
+   * stored, would answer this call too. */
+  again: boolean,
 ): Promise<Answer<z.infer<ReturnType<typeof gapsSchema>>>> {
   "use step";
   const admin = createAdminClient();
@@ -349,7 +353,7 @@ export async function fillGaps(
     course,
     "map_gaps",
     mapGapsCallSettings(unplaced, topicIds),
-    `THE MAP\n${mapText(map)}\n\nSECTIONS WITHOUT A PLACE\n${textsOf(outline, ({ id }) => unplaced.includes(id) && id.startsWith("S")) || "none"}\n\nQUESTIONS THAT NO TOPIC ANSWERS\n${questions.join("\n") || "none"}`,
+    `${again ? "An earlier answer passed over these entries. Give each of them a place.\n\n" : ""}THE MAP\n${mapText(map)}\n\nSECTIONS WITHOUT A PLACE\n${textsOf(outline, ({ id }) => unplaced.includes(id) && id.startsWith("S")) || "none"}\n\nQUESTIONS THAT NO TOPIC ANSWERS\n${questions.join("\n") || "none"}`,
     (output) => gapsSchema(unplaced, topicIds).parse(output),
   );
 }
@@ -358,6 +362,8 @@ fillGaps.maxRetries = RATE_LIMITED_STEP_RETRIES;
 export async function finishPreparation(
   run: Preparation,
   map: CourseMap,
+  /** What no topic took in the end, for the record. */
+  unplaced: string[],
 ): Promise<void> {
   "use step";
   const admin = createAdminClient();
@@ -372,7 +378,7 @@ export async function finishPreparation(
   await recordEvent(admin, {
     ...eventOf(course),
     type: "preparation_finished",
-    data: { topics: map.topics.length },
+    data: { topics: map.topics.length, unplaced },
   });
 }
 

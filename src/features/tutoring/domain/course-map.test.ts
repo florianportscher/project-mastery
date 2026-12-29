@@ -191,26 +191,35 @@ test("what had no place gets one, and questions nobody teaches a topic at the en
     {
       places: [
         { entry: "S2", topics: ["t1", "t2", "t7"] },
-        { entry: "T1", topics: ["t2", "t1"] },
+        { entry: "T1", topics: ["t99", "t2", "t1"] },
         { entry: "T2.1", topics: ["t1"] },
         { entry: "S9", topics: ["t1"] },
       ],
+      abilities: [
+        { topic: "t1", ability: "Also S2" },
+        { topic: "t3", ability: "Not there" },
+      ],
       topics: [
-        { ...added, buildsOn: ["t2", "t8"], questions: ["T2.1", "T9"] },
-        { ...added, title: "Nobody asks", buildsOn: [], questions: ["T2.1"] },
+        { ...added, buildsOn: ["t2", "t8"], entries: ["T2.1", "S3", "T9"] },
+        { ...added, title: "Nobody asks", buildsOn: [], entries: ["T2.1"] },
       ],
     },
-    ["S2", "T1", "T2.1"],
+    ["S2", "S3", "T1", "T2.1"],
   );
   expect(map.topics).toEqual([
-    expect.objectContaining({ sections: ["S1", "S2"], alsoIn: ["T1"] }),
+    expect.objectContaining({
+      sections: ["S1", "S2"],
+      alsoIn: ["T1"],
+      ability: "Also S2",
+    }),
     expect.objectContaining({ sections: ["S2"], tasks: ["T1"] }),
     expect.objectContaining({
       id: "t3",
       title: "Search",
       buildsOn: ["t2"],
       tasks: ["T2.1"],
-      sections: [],
+      sections: ["S3"],
+      ability: "Finds a way",
     }),
   ]);
 });

@@ -78,17 +78,27 @@ export async function prepareCourse(
       )
     ).flat();
     let map = withTasks(joined, places);
-    const unplaced = unplacedIds(outline, map.topics);
-    if (unplaced.length > 0) {
-      const missing = Object.fromEntries(
-        places.map((place) => [place.id, place.missing]),
-      );
+    const missing = Object.fromEntries(
+      places.map((place) => [place.id, place.missing]),
+    );
+    let unplaced = unplacedIds(outline, map.topics);
+    let open = unplaced;
+    // What the first answer passes over is asked for once more.
+    for (let round = 0; round < 2 && open.length > 0; round++) {
+      const asked = open;
       const filled = await askTwice(() =>
-        fillGaps(run, map, unplaced, missing),
+        fillGaps(run, map, asked, missing, round > 0),
       );
-      map = withGapsFilled(map, filled, unplaced);
+      map = withGapsFilled(map, filled, asked);
+      unplaced = unplacedIds(outline, map.topics);
+      // A section may hold nothing to learn, a question always tests something.
+      open = unplaced.filter(
+        (id) =>
+          id.startsWith("T") ||
+          !filled.places.some(({ entry }) => entry === id),
+      );
     }
-    await finishPreparation(run, withExamWeights(map, outline));
+    await finishPreparation(run, withExamWeights(map, outline), unplaced);
   } catch (error) {
     if (error instanceof Superseded) return;
     if (!(error instanceof Stopped)) {

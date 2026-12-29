@@ -129,6 +129,17 @@ test("a prepared Course is prepared again only when its files can't be read", as
   expect(started()).toEqual([[COURSE, 2]]);
 });
 
+test("a cleared Course is as before, but counts its attempts on", async () => {
+  seedPrepared(db);
+  db.tables.course_files = [];
+  db.tables.preparations[0]!.status = "cleared";
+  expect(await getStudyState(COURSE)).toMatchObject({
+    preparation: { status: "none" },
+  });
+  await prepareCourse(input);
+  expect(started()).toEqual([[COURSE, 2]]);
+});
+
 describe("the briefing", () => {
   beforeEach(() => seedPrepared(db));
 

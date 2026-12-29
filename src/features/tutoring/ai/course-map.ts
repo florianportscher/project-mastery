@@ -138,15 +138,16 @@ export function mapTasksCallSettings(
 
 const GAPS_INSTRUCTIONS = `You prepared the map of a university course. A program found what has no place in it: sections of the material, and questions of exercises and old exams that no topic answers. You get the map and these entries.
 
-- Sections go into "places", each with the topics it belongs to. One that holds nothing to learn gets an empty list.
-- Questions that no topic answers get new topics. Their material isn't there yet, so the tutor knows about these topics only what you write. A topic is one sitting of 30 to 45 minutes: one question, one ability. Questions about the same method belong together. The ability names every method, rule and term the questions ask for.
+- Sections go into "places", each with the topics it belongs to. One that holds nothing to learn gets an empty list. The tutor knows of an idea only if the ability of a topic names it: for each topic that gets a section, write its ability anew in "abilities", with everything it named before and the ideas of the section. Sections that fit no topic get a new one.
+- Questions that no topic answers get new topics. Their material mostly isn't there yet, so the tutor knows about these topics only what you write. A topic is one sitting of 30 to 45 minutes: one question, one ability. Questions about the same method belong together. The ability names every method, rule and term the questions ask for.
 - A question that a topic of the map does answer goes into "places" instead.
+
+Every entry stands in "places" or under a new topic.
 
 Never describe a question's story, numbers or special case: whoever reads this map mustn't be able to rebuild it. Write in the language of the map.`;
 
-export const gapsSchema = (entryIds: string[], topicIds: string[]) => {
-  const questionIds = entryIds.filter((id) => id.startsWith("T"));
-  return z.object({
+export const gapsSchema = (entryIds: string[], topicIds: string[]) =>
+  z.object({
     places: z.array(
       z.object({
         entry: idOf(entryIds),
@@ -155,6 +156,9 @@ export const gapsSchema = (entryIds: string[], topicIds: string[]) => {
           .describe("The topic it belongs to first."),
       }),
     ),
+    abilities: z
+      .array(z.object({ topic: idOf(topicIds), ability: z.string() }))
+      .describe(`Of each topic that gets a section, else empty. ${ABILITY}`),
     topics: z
       .array(
         z.object({
@@ -165,12 +169,13 @@ export const gapsSchema = (entryIds: string[], topicIds: string[]) => {
           buildsOn: z
             .array(idOf(topicIds))
             .describe("Topics of the map that it needs, or empty."),
-          questions: z.array(idOf(questionIds)),
+          entries: z
+            .array(idOf(entryIds))
+            .describe("The questions and sections it is made for."),
         }),
       )
       .describe("New topics, in the order to learn them, or empty."),
   });
-};
 
 export function mapGapsCallSettings(
   entryIds: string[] = [],

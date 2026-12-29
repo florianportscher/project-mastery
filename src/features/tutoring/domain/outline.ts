@@ -111,12 +111,18 @@ export function numberedOutline(
       );
       if (twin) {
         twin.pageTo = Math.max(twin.pageTo, entry.pageTo);
+        // The first half was one question without a label. What it is worth is
+        // what the task's points leave over.
+        if (twin.parts.length === 0 && entry.parts.length > 0 && twin.about) {
+          twin.parts = [{ label: "", points: null, asks: twin.about }];
+        }
         twin.about = `${twin.about}\n${entry.about}`.trim();
         twin.points ??= entry.points;
         twin.parts = [
           ...twin.parts,
           ...entry.parts.filter(
-            ({ label }) => !twin.parts.some((part) => part.label === label),
+            ({ label }) =>
+              !label || !twin.parts.some((part) => part.label === label),
           ),
         ];
         continue;
@@ -140,7 +146,8 @@ export function numberedOutline(
 const nameOf = (documents: readonly SourceDocument[], id: string) =>
   documents.find((document) => document.id === id)?.name ?? id;
 
-const needsPlace = (entry: Entry) => entry.kind !== "information";
+/** Whether an entry teaches or tests something, so that a topic must have it. */
+export const needsPlace = (entry: Entry) => entry.kind !== "information";
 
 /** A part of the Course that one call makes topics of. */
 export type MapPart = {
@@ -192,7 +199,7 @@ export function topicLimit(outline: Outline): number {
     outline.entries
       .filter(of)
       .reduce((sum, entry) => sum + entryText(entry, outline).length, 0);
-  const chars = texts(isTaught) || texts(({ type }) => type === "task");
+  const chars = texts(isTaught) || texts(needsPlace);
   return Math.min(MOST_TOPICS, Math.max(3, Math.ceil(chars / CHARS_PER_TOPIC)));
 }
 

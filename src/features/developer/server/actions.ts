@@ -37,6 +37,13 @@ export async function clearCourseData(input: {
       message: "The app is working on this course. Wait until it is done.",
     };
   }
+  if (data === "reading") {
+    return {
+      ok: false,
+      message:
+        "A material is still being read. If that stopped, start it again on the materials page first.",
+    };
+  }
   if (data !== "cleared") {
     return { ok: false, message: "Only a developer can clear their course." };
   }
