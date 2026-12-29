@@ -11,7 +11,7 @@ const call = (id: string, runId: string, at: string) => ({
   run_id: runId,
   course_id: runId === MATERIAL ? COURSE : null,
   task: "ingest",
-  model_id: "meta/muse-ember",
+  model_id: "meta/muse-ember-1.1",
   cost_usd: "0.5",
   gateway_cost_usd: null,
   failure: null,

@@ -2,15 +2,6 @@ import "server-only";
 import { z } from "zod";
 import { optional, parseEnv } from "@/lib/env";
 
-const modelId = optional(
-  z
-    .string()
-    .regex(
-      /^[\w.-]+\/[\w.:-]+$/,
-      "expected a gateway model id like 'provider/model'",
-    ),
-);
-
 const schema = z
   .object({
     // Where model ids resolve: AI Gateway (locally too, ADR 0006), or
@@ -24,8 +15,6 @@ const schema = z
     AI_GATEWAY_API_KEY: optional(z.string()),
     VERCEL_OIDC_TOKEN: optional(z.string()),
     VERCEL: z.string().optional(),
-    // Optional per-task model overrides, see src/lib/ai/models.ts.
-    AI_MODEL_INGEST: modelId,
     // Requests per minute the key allows (5 on the free credit): the parse
     // starts its calls 60 / AI_RPM seconds apart. Unset, they are not paced.
     AI_RPM: optional(z.coerce.number().positive().max(10_000)),

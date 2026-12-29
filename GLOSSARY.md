@@ -14,11 +14,23 @@ The words the product, the code and the agents use. The rebuild adds its own wor
 
 **Old exam**: a past exam among the Materials. The best evidence for what the next one asks.
 
+**Preparation**: going through the parsed Materials of a Course once to find its topics. The Student starts it.
+
+**Topic**: one question a Course answers, small enough to learn in one sitting, with the sections and tasks that belong to it, its weight for the exam and the topics it builds on. _Avoid_: concept, node, knowledge point.
+
+**Tutor**: the AI in conversation with the Student.
+
+**Briefing**: the conversation in which Student and tutor plan the Course. Only code and docs say it; the app says "planning".
+
+**Plan**: what comes out of the briefing and the Student confirms: exam date, time, goal, which topics are taught in depth, briefly or not at all, and which old exams are kept for the end.
+
+**Kept for the end**: of an old exam, that the Student wants it as a rehearsal, so the tutor uses none of its tasks before. _Avoid_: locked, in texts of the app.
+
 **Daily limit**: the most a Student's AI use may cost per day, in US dollars. _Avoid_: quota, budget, credits.
 
 **Course limit**: the most the AI may cost for one Course in all, in US dollars.
 
-**Run**: one piece of work whose AI calls and events belong together, such as the parse of a Material. Only developers see the word.
+**Run**: one piece of work whose AI calls and events belong together, such as the parse of a Material, a preparation or a briefing. Only developers see the word.
 
 **Developer**: a Student whose account has the developer flag, which opens the developer view of their own data: every run, AI call and event, with whatever could give away a solution covered.
 

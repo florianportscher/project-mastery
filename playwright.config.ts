@@ -46,8 +46,7 @@ export default defineConfig({
     : {
         command: `pnpm start --port ${PORT}`,
         url: baseURL,
-        // The default models, whatever .env.local overrides.
-        env: { AI_PROVIDER: "mock", AI_MODEL_INGEST: "" },
+        env: { AI_PROVIDER: "mock" },
         // A server already on the port is another build, never this one.
         reuseExistingServer: false,
       },

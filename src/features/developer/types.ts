@@ -39,6 +39,8 @@ export type EventRecord = {
 /** A piece of work with its calls, such as the parse of a Material. */
 export type RunSummary = {
   id: string;
+  /** `parse`, `prepare` or `session`, as recorded. */
+  kind: string;
   /** What it worked on, or null when that was deleted. */
   name: string | null;
   courseName: string | null;
@@ -61,6 +63,7 @@ export type TimelineEntry =
 
 export type Run = {
   id: string;
+  kind: string;
   name: string | null;
   courseId: string | null;
   /** The Material it parsed, when it still exists. */

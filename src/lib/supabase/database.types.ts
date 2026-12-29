@@ -255,6 +255,46 @@ export type Database = {
           },
         ];
       };
+      course_files: {
+        Row: {
+          content: string;
+          course_id: string;
+          name: string;
+          owner: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          content: string;
+          course_id: string;
+          name: string;
+          owner?: string;
+          updated_at?: string;
+        };
+        Update: {
+          content?: string;
+          course_id?: string;
+          name?: string;
+          owner?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "course_files_course_id_fkey";
+            columns: ["course_id"];
+            isOneToOne: false;
+            referencedRelation: "courses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "course_files_owner_fkey";
+            columns: ["owner"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       courses: {
         Row: {
           created_at: string;
@@ -481,6 +521,55 @@ export type Database = {
           },
         ];
       };
+      preparations: {
+        Row: {
+          attempt: number;
+          course_id: string;
+          created_at: string;
+          failure: string | null;
+          heartbeat_at: string;
+          owner: string;
+          progress: string | null;
+          status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempt?: number;
+          course_id: string;
+          created_at?: string;
+          failure?: string | null;
+          heartbeat_at?: string;
+          owner?: string;
+          progress?: string | null;
+          status?: string;
+        };
+        Update: {
+          attempt?: number;
+          course_id?: string;
+          created_at?: string;
+          failure?: string | null;
+          heartbeat_at?: string;
+          owner?: string;
+          progress?: string | null;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "preparations_course_id_fkey";
+            columns: ["course_id"];
+            isOneToOne: true;
+            referencedRelation: "courses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "preparations_owner_fkey";
+            columns: ["owner"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       profiles: {
         Row: {
           created_at: string;
@@ -505,6 +594,61 @@ export type Database = {
           updated_at?: string;
         };
         Relationships: [];
+      };
+      sessions: {
+        Row: {
+          chat: NonNullable<Json>;
+          course_id: string;
+          created_at: string;
+          heartbeat_at: string;
+          id: string;
+          kind: string;
+          messages: NonNullable<Json>;
+          owner: string;
+          turn: number;
+          working: boolean;
+        };
+        ComputedFields: never;
+        Insert: {
+          chat?: NonNullable<Json>;
+          course_id: string;
+          created_at?: string;
+          heartbeat_at?: string;
+          id?: string;
+          kind: string;
+          messages: NonNullable<Json>;
+          owner?: string;
+          turn?: number;
+          working?: boolean;
+        };
+        Update: {
+          chat?: NonNullable<Json>;
+          course_id?: string;
+          created_at?: string;
+          heartbeat_at?: string;
+          id?: string;
+          kind?: string;
+          messages?: NonNullable<Json>;
+          owner?: string;
+          turn?: number;
+          working?: boolean;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "sessions_course_id_fkey";
+            columns: ["course_id"];
+            isOneToOne: false;
+            referencedRelation: "courses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "sessions_owner_fkey";
+            columns: ["owner"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
     };
     Views: {

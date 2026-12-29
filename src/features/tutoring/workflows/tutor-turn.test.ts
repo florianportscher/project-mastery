@@ -1,0 +1,165 @@
+// @vitest-environment node
+import { beforeEach, expect, test, vi } from "vitest";
+import {
+  answersModel,
+  COURSE,
+  createTutoringDb,
+  EXAM,
+  fileOf,
+  seedPrepared,
+  SESSION,
+  STUDENT,
+} from "@/features/tutoring/workflows/tutoring-testing";
+import { useMockModels } from "@/lib/ai/testing";
+import { silenceLogs } from "@/lib/log-testing";
+import { markAdminClient, type Supabase } from "@/lib/supabase/types";
+
+vi.mock("server-only", () => ({}));
+let db = createTutoringDb();
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => markAdminClient(db as unknown as Supabase),
+}));
+
+const { tutorTurn } = await import("./tutor-turn");
+
+const session = () => db.tables.sessions[0]!;
+const useAnswers = (list: Parameters<typeof answersModel>[0]) => {
+  const { model, prompts } = answersModel(list);
+  useMockModels({ briefing: model });
+  return prompts;
+};
+const plan = (over: object = {}) => ({
+  tool: "plan",
+  input: {
+    exam_date: "2027-03-01",
+    hours_per_week: 6,
+    goal: "Pass",
+    background: "",
+    wishes: "",
+    briefly: ["t2"],
+    leave_out: [],
+    known: [],
+    keep_for_end: ["D2"],
+    ...over,
+  },
+});
+
+beforeEach(() => {
+  db = createTutoringDb();
+  seedPrepared(db);
+  db.tables.sessions.push({
+    id: SESSION,
+    owner: STUDENT,
+    course_id: COURSE,
+    kind: "briefing",
+    turn: 1,
+    working: true,
+    heartbeat_at: new Date().toISOString(),
+    messages: [{ role: "user", content: "The course." }],
+    chat: [],
+  });
+  silenceLogs("error", "warn");
+});
+
+test("the tutor's question reaches the Student and stays in the conversation", async () => {
+  useAnswers(["When is your exam?"]);
+  await tutorTurn(SESSION, 1);
+  expect(session()).toMatchObject({
+    working: false,
+    chat: [{ from: "tutor", text: "When is your exam?" }],
+  });
+  expect(session().messages).toEqual([
+    { role: "user", content: "The course." },
+    expect.objectContaining({ role: "assistant" }),
+  ]);
+  expect(db.tables.ai_usage).toEqual([
+    expect.objectContaining({
+      task: "briefing",
+      run_kind: "session",
+      run_id: SESSION,
+    }),
+  ]);
+  expect(db.tables.ai_usage[0]!.failure).toBeUndefined();
+});
+
+test("a plan is saved unconfirmed with what the Student keeps, and summed up", async () => {
+  const prompts = useAnswers([plan(), "Here is your plan."]);
+  await tutorTurn(SESSION, 1);
+  expect(JSON.parse(fileOf(db, "plan.json")!)).toEqual({
+    examDate: "2027-03-01",
+    hoursPerWeek: 6,
+    goal: "Pass",
+    background: "",
+    wishes: "",
+    briefly: ["t2"],
+    leftOut: [],
+    known: [],
+    lockedMaterialIds: [EXAM],
+    confirmed: false,
+  });
+  expect(prompts[1]).toContain("Kept for the end: Exam 2025");
+  expect(session()).toMatchObject({
+    working: false,
+    chat: [{ from: "tutor", text: "Here is your plan." }],
+  });
+  // A call that only uses a tool is no failed call.
+  expect(db.tables.ai_usage.map(({ failure }) => failure ?? null)).toEqual([
+    null,
+    null,
+  ]);
+  expect(db.tables.events.map(({ type }) => type)).toEqual([
+    "plan_saved",
+    "tutor_replied",
+  ]);
+});
+
+test("keeping no exam and not knowing the date are both possible", async () => {
+  useAnswers([
+    plan({ keep_for_end: [], exam_date: "unknown", hours_per_week: 0 }),
+    "Done.",
+  ]);
+  await tutorTurn(SESSION, 1);
+  expect(JSON.parse(fileOf(db, "plan.json")!)).toMatchObject({
+    examDate: null,
+    hoursPerWeek: null,
+    lockedMaterialIds: [],
+  });
+});
+
+test("a plan with a made-up topic or document is refused and can be corrected", async () => {
+  const prompts = useAnswers([
+    plan({ briefly: ["t9"], keep_for_end: ["D7"] }),
+    plan(),
+    "Done.",
+  ]);
+  await tutorTurn(SESSION, 1);
+  expect(prompts[1]).toContain("Not saved: t9, D7 is no id of this course");
+  expect(fileOf(db, "plan.json")).toBeDefined();
+});
+
+test("text beside the last tool call counts when nothing follows", async () => {
+  useAnswers([{ ...plan(), text: "This is my proposal." }, " "]);
+  await tutorTurn(SESSION, 1);
+  expect(session().chat).toEqual([
+    { from: "tutor", text: "This is my proposal." },
+  ]);
+});
+
+test("a failed call tells the Student and keeps the conversation as it was", async () => {
+  useAnswers([new Error("broken")]);
+  await tutorTurn(SESSION, 1);
+  expect(session()).toMatchObject({
+    working: false,
+    messages: [{ role: "user", content: "The course." }],
+    chat: [{ from: "app", text: "The reply did not arrive." }],
+  });
+  expect(db.tables.events.at(-1)).toMatchObject({ type: "reply_failed" });
+});
+
+test("a reply to an earlier turn changes nothing", async () => {
+  const prompts = useAnswers(["Late."]);
+  session().turn = 2;
+  await tutorTurn(SESSION, 1);
+  expect(prompts).toHaveLength(0);
+  expect(session()).toMatchObject({ working: true, chat: [] });
+});

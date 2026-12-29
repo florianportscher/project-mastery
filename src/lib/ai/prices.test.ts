@@ -1,15 +1,9 @@
-// @vitest-environment node
 import { expect, test, vi } from "vitest";
-import { AI_TASKS, type TaskConfig } from "./models";
+import { MODEL } from "./models";
 import { MODEL_PRICES } from "./prices";
 
 vi.mock("server-only", () => ({}));
 
-// Every default model of a task.
-const configuredModels = new Set(
-  Object.values<TaskConfig>(AI_TASKS).map((config) => config.model),
-);
-
-test.each([...configuredModels])("%s has a price", (id) => {
-  expect(MODEL_PRICES).toHaveProperty([id]);
+test("the model has a price, since every call is priced", () => {
+  expect(Object.keys(MODEL_PRICES)).toContain(MODEL);
 });

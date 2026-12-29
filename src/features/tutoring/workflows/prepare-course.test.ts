@@ -1,0 +1,209 @@
+// @vitest-environment node
+import { beforeEach, expect, test, vi } from "vitest";
+import {
+  answersModel,
+  COURSE,
+  createTutoringDb,
+  fileOf,
+  STUDENT,
+} from "@/features/tutoring/workflows/tutoring-testing";
+import { useMockModels } from "@/lib/ai/testing";
+import { silenceLogs } from "@/lib/log-testing";
+import { markAdminClient, type Supabase } from "@/lib/supabase/types";
+
+vi.mock("server-only", () => ({}));
+let db = createTutoringDb();
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => markAdminClient(db as unknown as Supabase),
+}));
+
+const { prepareCourse } = await import("./prepare-course");
+
+const section = (title: string, page: number) => ({
+  title,
+  pageFrom: page,
+  pageTo: page,
+  kind: "lecture",
+  topics: `- ${title}: an idea`,
+  uses: "",
+  assumes: "",
+});
+const listed = (over: object) => ({
+  sections: [],
+  tasks: [],
+  facts: [],
+  ...over,
+});
+const topic = (title: string, over: object = {}) => ({
+  title,
+  question: `What is ${title}?`,
+  ability: `Computes ${title}`,
+  buildsOn: "",
+  confusedWith: "",
+  sections: [],
+  tasks: [],
+  examPoints: 0,
+  announced: "",
+  ...over,
+});
+
+/** The answers of a preparation without trouble: two topics, one task left. */
+const outlines = () => [
+  listed({ sections: [section("Mean", 1)] }),
+  listed({ sections: [section("Variance", 30)] }),
+  listed({
+    tasks: [
+      {
+        title: "Problem 1",
+        pageFrom: 1,
+        pageTo: 1,
+        kind: "exam",
+        points: 10,
+        parts: "",
+        asks: "Compute the variance",
+      },
+    ],
+    facts: ["90 minutes"],
+  }),
+];
+const parts = () => [
+  {
+    topics: [
+      topic("Mean", { sections: ["S1"] }),
+      topic("Variance", { sections: ["S2"], examPoints: 10 }),
+    ],
+  },
+];
+const joins = () => [
+  {
+    course: "Statistics for beginners.",
+    order: [
+      { keys: ["a1"], weight: "low", buildsOn: [] },
+      { keys: ["a2"], weight: "high", buildsOn: ["a1"] },
+    ],
+  },
+];
+const gaps = () => [{ places: [{ entry: "T1", topics: ["t2"] }] }];
+
+function useAnswers(over: {
+  outline?: object[];
+  map_part?: object[];
+  map_join?: object[];
+  map_gaps?: object[];
+}) {
+  const models = {
+    outline: answersModel(over.outline ?? outlines()),
+    map_part: answersModel(over.map_part ?? parts()),
+    map_join: answersModel(over.map_join ?? joins()),
+    map_gaps: answersModel(over.map_gaps ?? gaps()),
+  };
+  useMockModels({
+    outline: models.outline.model,
+    map_part: models.map_part.model,
+    map_join: models.map_join.model,
+    map_gaps: models.map_gaps.model,
+  });
+  // One call at a time, so the canned answers come in order.
+  vi.stubEnv("AI_CONCURRENCY", "1");
+  return models;
+}
+
+const start = () =>
+  db.tables.preparations.push({
+    course_id: COURSE,
+    owner: STUDENT,
+    status: "running",
+    progress: null,
+    failure: null,
+    attempt: 1,
+    heartbeat_at: new Date().toISOString(),
+  });
+const preparation = () => db.tables.preparations[0];
+
+beforeEach(() => {
+  db = createTutoringDb();
+  start();
+  silenceLogs("error", "warn");
+});
+
+test("a Course becomes a map of topics, and nothing is left without a place", async () => {
+  const models = useAnswers({});
+
+  await prepareCourse(COURSE, 1);
+
+  expect(preparation()).toMatchObject({
+    status: "ready",
+    failure: null,
+    progress: null,
+  });
+  const map = fileOf(db, "toc.md")!;
+  expect(map).toContain("Statistics for beginners.");
+  expect(map).toContain("## t1 Mean");
+  expect(map).toMatch(
+    /## t2 Variance[^#]*builds on: t1[^#]*sections: S2\ntasks: T1\nexam points: 10\nweight: high/,
+  );
+  expect(models.outline.prompts[0]).toContain("Document: Script");
+  expect(models.outline.prompts[0]).toContain("## 1 Mean");
+  expect(models.outline.prompts[1]).toContain("[p. 30, content]");
+  expect(models.map_part.prompts[0]).toContain("90 minutes (Exam 2025)");
+  expect(models.map_gaps.prompts[0]).toContain("T1 Problem 1");
+  expect(JSON.parse(fileOf(db, "outline.json")!).documents).toHaveLength(2);
+
+  expect(db.tables.events.map(({ type }) => type)).toEqual([
+    "preparation_started",
+    "preparation_finished",
+  ]);
+  expect(db.tables.ai_usage).toHaveLength(6);
+  for (const row of [...db.tables.ai_usage, ...db.tables.events]) {
+    expect(row).toMatchObject({
+      owner: STUDENT,
+      course_id: COURSE,
+      run_kind: "prepare",
+      run_id: COURSE,
+    });
+  }
+});
+
+test("a useless answer is asked for once more", async () => {
+  useAnswers({ map_join: [{ order: "nonsense" }, ...joins()] });
+  await prepareCourse(COURSE, 1);
+  expect(preparation()).toMatchObject({ status: "ready" });
+});
+
+test("two useless answers end it with a reason, and no map", async () => {
+  useAnswers({ map_part: [{ topics: 1 }, new Error("broken")] });
+  await prepareCourse(COURSE, 1);
+  expect(preparation()).toMatchObject({
+    status: "failed",
+    failure: "The AI gave no usable answer. Please try again.",
+  });
+  expect(fileOf(db, "toc.md")).toBeUndefined();
+  expect(db.tables.events.at(-1)).toMatchObject({
+    type: "preparation_failed",
+  });
+});
+
+test("a used-up limit ends it with the limit's words", async () => {
+  const models = useAnswers({});
+  db.tables.ai_usage.push({
+    owner: STUDENT,
+    course_id: COURSE,
+    cost_usd: 1000,
+    created_at: new Date().toISOString(),
+  });
+  await prepareCourse(COURSE, 1);
+  expect(preparation()).toMatchObject({
+    status: "failed",
+    failure: expect.stringMatching(/limit|budget/i),
+  });
+  expect(models.outline.prompts).toHaveLength(0);
+});
+
+test("an attempt that is no longer the Course's changes nothing", async () => {
+  const models = useAnswers({});
+  preparation()!.attempt = 2;
+  await prepareCourse(COURSE, 1);
+  expect(preparation()).toMatchObject({ status: "running", attempt: 2 });
+  expect(models.outline.prompts).toHaveLength(0);
+  expect(db.tables.events).toEqual([]);
+});

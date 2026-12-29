@@ -1,6 +1,6 @@
 # Muse Ember
 
-`meta/muse-ember` through AI Gateway, checked between 2026-11-12 and 2026-12-13. The prototype uses `meta/muse-ember-1.1` ($0.07 input, $0.002 cached, $0.35 output per million tokens); what is known about that version is in [agent-design.md](../agent-design.md#cheap-models-and-cost) and [rebuild.md](../../rebuild.md).
+The app uses `meta/muse-ember-1.1` through AI Gateway ($0.07 input, $0.002 cached, $0.35 output per million tokens). What follows was measured with 1.0 between 2026-11-12 and 2026-12-13 unless it names 1.1; more on 1.1 is in [agent-design.md](../agent-design.md#cheap-models-and-cost).
 
 - **Provider:** only `meta`, with zero retention and no training on prompts. The free credit serves 1.0 and answered 403 for 1.1.
 - **Reasoning** takes `minimal` to `max` and can't be switched off: `"none"` still spends a few tokens. About 70% of the output tokens of real tutoring calls were reasoning. Its text comes back encrypted; the count is in `usage.outputTokenDetails.reasoningTokens`.

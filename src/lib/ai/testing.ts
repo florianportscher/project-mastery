@@ -4,7 +4,7 @@ import {
   simulateReadableStream,
 } from "ai/test";
 import { onTestFinished, vi } from "vitest";
-import { AI_TASKS, type AiTask } from "./models";
+import { MODEL, type AiTask } from "./models";
 import { assertStrictOutputSchema } from "./strict-schema";
 
 /**
@@ -53,13 +53,10 @@ export function mockTextModel(text: string) {
 }
 
 /**
- * A model for `modelId` that hands each call to the mock of the task named
+ * A model that hands each call to the mock of the task named
  * in its gateway tags (`task:<name>`), and fails for a task without one.
  */
-function routedByTask(
-  modelId: string,
-  byTask: Map<string, MockLanguageModelV4>,
-) {
+function routedByTask(byTask: Map<string, MockLanguageModelV4>) {
   const modelFor = (options: {
     providerOptions?: { gateway?: { tags?: string[] } };
   }) => {
@@ -69,12 +66,12 @@ function routedByTask(
     const model =
       task === undefined ? byTask.values().next().value : byTask.get(task);
     if (!model) {
-      throw new Error(`No mock model for task "${task}" (${modelId}).`);
+      throw new Error(`No mock model for task "${task}".`);
     }
     return model;
   };
   return new MockLanguageModelV4({
-    modelId,
+    modelId: MODEL,
     doGenerate: (options) => {
       assertStrictOutputSchema(options.responseFormat);
       return modelFor(options).doGenerate(options);
@@ -89,37 +86,18 @@ function routedByTask(
 type MockModels = { [Task in AiTask]?: MockLanguageModelV4 };
 
 /**
- * Routes the given tasks to mock models for the current test. Model ids
- * resolve through the AI SDK's global provider, which this replaces, so any
- * task without a mock fails instead of reaching AI Gateway. Tasks may share a model id: a call
- * reaches the mock of its task, which `aiTask` names in the call's gateway
- * tags.
+ * Routes the given tasks to mock models for the current test. The model id
+ * resolves through the AI SDK's global provider, which this replaces, so any
+ * task without a mock fails instead of reaching AI Gateway. A call reaches the
+ * mock of its task, which `aiTask` names in the call's gateway tags.
  */
 export function useMockModels(models: MockModels) {
   vi.stubEnv("AI_PROVIDER", "gateway");
   vi.stubEnv("AI_GATEWAY_API_KEY", "test-key");
-  for (const config of Object.values(AI_TASKS)) {
-    vi.stubEnv(config.override, undefined);
-  }
-
-  const languageByModelId: Record<
-    string,
-    Map<string, MockLanguageModelV4>
-  > = {};
-  for (const [task, model] of Object.entries(models)) {
-    const id = AI_TASKS[task as AiTask].model;
-    (languageByModelId[id] ??= new Map()).set(task, model);
-  }
-  const languageModels = Object.fromEntries(
-    Object.entries(languageByModelId).map(([id, byTask]) => [
-      id,
-      routedByTask(id, byTask),
-    ]),
-  );
 
   const previous = globalThis.AI_SDK_DEFAULT_PROVIDER;
   globalThis.AI_SDK_DEFAULT_PROVIDER = new MockProviderV4({
-    languageModels,
+    languageModels: { [MODEL]: routedByTask(new Map(Object.entries(models))) },
   });
   onTestFinished(() => {
     globalThis.AI_SDK_DEFAULT_PROVIDER = previous;

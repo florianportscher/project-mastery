@@ -63,7 +63,7 @@ What is easy to get wrong because it is recent, measured or against intuition. I
 - **Fewer decisions per call beat a stronger model** on a narrow job: the weakest of three models in small steps scored 0.95, the strongest in one go 0.81 (weak).
 - **Read what an automatic prompt optimiser produces**: nearly half of one winning prompt was a memorised answer key.
 
-**Muse Ember 1.1**, mostly from a few users' reports on programming, so watch for these. The lab uses 1.1. The app's `meta/muse-ember` is the first version, measured in [muse-ember.md](notes/muse-ember.md).
+**Muse Ember 1.1**, mostly from a few users' reports on programming, so watch for these. The lab and the app use it; [muse-ember.md](notes/muse-ember.md) has what was measured.
 
 - With no effort set it reasons at the highest level. Set it in every call.
 - It can announce tool calls in ever new words without making one (one reply ran to 64,000 tokens): cap the output. It can also announce the next step and stop: check that every required part is there.

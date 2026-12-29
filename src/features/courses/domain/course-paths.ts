@@ -1,8 +1,8 @@
 export const COURSE_LIST_PATH = "/courses";
 
-/** Where opening a Course leads: its Materials, until the tutor has a page. */
+/** Where opening a Course leads: the next step of studying it. */
 export function coursePath(courseId: string): string {
-  return materialsPath(courseId);
+  return `${COURSE_LIST_PATH}/${courseId}`;
 }
 
 export function materialsPath(courseId: string): string {

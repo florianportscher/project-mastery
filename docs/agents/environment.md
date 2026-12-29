@@ -12,7 +12,7 @@ A session that changes code works in its own worktree under `.claude/worktrees/`
 
 All checkouts share one database, which holds only test data.
 
-- **New migration:** `pnpm db:migration:new <name>`, write it, `pnpm exec supabase migration up --local --include-all`, `pnpm db:types`, and tests for its policies in `supabase/tests/`.
+- **New migration:** `pnpm db:migration:new <name> </dev/null` (it waits for input otherwise), write it, `pnpm exec supabase migration up --local --include-all`, `pnpm db:types`, and tests for its policies in `supabase/tests/`.
 - **A new table is closed to everyone:** enable Row Level Security, write the policies, and grant `authenticated` only what they allow. A function needs its own `grant execute`.
 - **A pushed migration is final.** A ready PR has already run it on staging, which never runs the same version twice. A correction is a new migration file.
 - **Another branch's migration** stops this with `MigrationMissingLocalError`. `pnpm db:reset` rebuilds the database from your checkout. It also wipes what another running session put there, so check for one first.
@@ -22,7 +22,7 @@ All checkouts share one database, which holds only test data.
 
 ## Real model calls
 
-They go through Vercel AI Gateway with the maintainer's money ([ADR 0006](../adr/0006-ai-cost.md)). `pnpm -s agent up` runs on the mock; `--live` calls real models.
+They go through Vercel AI Gateway with the maintainer's money ([ADR 0006](../adr/0006-ai-cost.md)). `pnpm -s agent up` runs on the mock; `--live` calls real models, after a `down` if the app runs already.
 
 - Make one when the task depends on how a model behaves or a provider answers. Say before the first call how many you plan and what they cost, run one, compare, then run the rest.
 - Over $0.10 for a task, ask.

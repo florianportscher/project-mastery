@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { MockLanguageModelV4, MockProviderV4 } from "ai/test";
-import { describe, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { aiTask } from "@/lib/ai/models";
+import { MODEL_PRICES } from "@/lib/ai/prices";
 import { mockTextModel, useMockModels } from "@/lib/ai/testing";
 import { fakeSupabase, type FakeRow } from "@/lib/supabase/testing";
 import {
@@ -18,7 +19,13 @@ const STUDENT = "11111111-1111-1111-1111-111111111111";
 const DEVELOPER = "22222222-2222-2222-2222-222222222222";
 
 describe("a developer's own settings for a task", () => {
-  const OTHER_MODEL = "openai/gpt-6.2-sol";
+  const OTHER_MODEL = "acme/other";
+  beforeAll(() => {
+    MODEL_PRICES[OTHER_MODEL] = { input: 2, output: 10, cachedInput: 0.1 };
+  });
+  afterAll(() => {
+    delete MODEL_PRICES[OTHER_MODEL];
+  });
   const settings = (over: FakeRow) => ({
     task: "ingest",
     model_id: null,

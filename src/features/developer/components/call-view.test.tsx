@@ -9,7 +9,7 @@ const { CallView } = await import("./call-view");
 const call: CallDetail["call"] = {
   id: "c1",
   task: "ingest",
-  modelId: "meta/muse-ember",
+  modelId: "meta/muse-ember-1.1",
   runId: "r1",
   courseId: null,
   effort: "none",

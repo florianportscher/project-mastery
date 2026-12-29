@@ -11,7 +11,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   type DragEvent,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -49,6 +48,7 @@ import {
   type ParseState,
   startMaterialParse,
 } from "@/features/ingestion";
+import { useRefreshWhile } from "@/hooks/use-refresh-while";
 import { runPath } from "@/lib/developer-paths";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -84,7 +84,7 @@ export function Materials({
   });
   const [opened, setOpened] = useState<MaterialListItem | null>(null);
   const [dragging, setDragging] = useState(false);
-  useParsePolling(materials);
+  useRefreshWhile(materials.some((material) => isParseRunning(material.parse)));
   const input = useRef<HTMLInputElement>(null);
 
   function handleDrop(event: DragEvent) {
@@ -359,22 +359,6 @@ function ParseButton({
       )}
     </>
   );
-}
-
-const PARSE_POLL_MS = 2000;
-
-/**
- * Refreshes the page's data while any Material waits or parses, so its
- * state moves on without a reload.
- */
-function useParsePolling(materials: MaterialListItem[]) {
-  const router = useRouter();
-  const running = materials.some((material) => isParseRunning(material.parse));
-  useEffect(() => {
-    if (!running) return;
-    const timer = setInterval(() => router.refresh(), PARSE_POLL_MS);
-    return () => clearInterval(timer);
-  }, [running, router]);
 }
 
 /**

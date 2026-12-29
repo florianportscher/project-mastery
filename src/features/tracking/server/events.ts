@@ -1,4 +1,5 @@
 import "server-only";
+import type { Run } from "@/lib/run";
 import type { Json } from "@/lib/supabase/database.types";
 import type { AdminSupabase, Supabase } from "@/lib/supabase/types";
 
@@ -13,10 +14,21 @@ type EventType =
   | "material_opened"
   | "material_deleted"
   | "parse_requested"
+  | "preparation_requested"
+  | "briefing_opened"
+  | "message_sent"
+  | "reply_requested"
+  | "plan_confirmed"
   | "parse_started"
   | "pages_read"
   | "parse_finished"
-  | "parse_failed";
+  | "parse_failed"
+  | "preparation_started"
+  | "preparation_finished"
+  | "preparation_failed"
+  | "tutor_replied"
+  | "reply_failed"
+  | "plan_saved";
 
 type TrackedEvent = {
   type: EventType;
@@ -24,7 +36,7 @@ type TrackedEvent = {
   /** The Material it is about. The event is deleted with it. */
   materialId?: string;
   /** The piece of work it belongs to, as in the records of AI calls. */
-  run?: { kind: "parse"; id: string };
+  run?: Run;
   data?: { [key: string]: Json | undefined };
 };
 

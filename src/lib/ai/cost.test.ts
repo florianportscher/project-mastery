@@ -29,14 +29,14 @@ describe("costUsd", () => {
   });
 
   test("a call without cached tokens costs input plus output", () => {
-    // GPT-6.2 Sol: 2,000 × $2 + 500 × $10 per million.
-    const cost = costUsd("openai/gpt-6.2-sol", {
-      inputTokens: 2_000,
+    // 200,000 × $0.07 + 100,000 × $0.35 per million.
+    const cost = costUsd("meta/muse-ember-1.1", {
+      inputTokens: 200_000,
       cachedInputTokens: 0,
-      outputTokens: 500,
+      outputTokens: 100_000,
     });
 
-    expect(cost).toBeCloseTo(0.009, 10);
+    expect(cost).toBeCloseTo(0.049, 10);
   });
 
   test("refuses a model without a price", () => {

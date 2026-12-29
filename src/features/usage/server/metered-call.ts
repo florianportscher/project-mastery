@@ -1,5 +1,10 @@
 import "server-only";
-import { streamText, type LanguageModelUsage } from "ai";
+import {
+  streamText,
+  type LanguageModelUsage,
+  type StepResult,
+  type ToolSet,
+} from "ai";
 import { RetryableError } from "workflow";
 import { dailyLimitReason } from "@/features/usage/domain/daily-limit";
 import {
@@ -13,7 +18,6 @@ import { withOwnSettings } from "@/features/usage/server/task-settings";
 import {
   recordCallEnd,
   recordCallStart,
-  type CallRun,
 } from "@/features/usage/server/usage-store";
 import {
   CALL_TIMEOUT_MS,
@@ -23,6 +27,7 @@ import {
 import { estimatedUsage, tokenUsage, type SentFile } from "@/lib/ai/cost";
 import type { AiTask } from "@/lib/ai/models";
 import { gatewayRateLimitWaitMs, isDailyQuotaError } from "@/lib/ai/rate-limit";
+import type { Run } from "@/lib/run";
 import type { AdminSupabase } from "@/lib/supabase/types";
 
 /**
@@ -37,7 +42,7 @@ type MeteredScope = {
   task: AiTask;
   /** The Course the call is for, whose limit it counts against. */
   courseId?: string;
-  run?: CallRun;
+  run?: Run;
   /**
    * Turns any other error of the model call itself into the step's own, for
    * a step that reports a failed call differently. Without it, the error is
@@ -48,11 +53,17 @@ type MeteredScope = {
 
 /** A finished call, or the limit that stopped it, in words for the Student. */
 type MeteredResult =
-  { ok: true; output: Promise<unknown> } | { ok: false; reason: string };
+  | {
+      ok: true;
+      output: Promise<unknown>;
+      /** The last step: its text, tool calls and messages to go on from. */
+      reply: StepResult<ToolSet>;
+    }
+  | { ok: false; reason: string };
 
 /**
- * One `streamText` call with structured output that a workflow makes for a
- * Student, read to its end: checks their Daily limit and the Course's limit,
+ * One `streamText` call, with structured output or tools, that a workflow
+ * makes for a Student, read to its end: checks their Daily limit and the Course's limit,
  * uses a developer's own settings for the task, and records the call with all
  * it sent, answered and cost. Not ok when a
  * limit is reached or the provider's daily quota is used up, so each step
@@ -131,7 +142,7 @@ export async function meteredStream(
     finishReason: result.steps.at(-1)?.finishReason,
     response: responseContents(result.steps),
   });
-  return { ok: true, output: result.output };
+  return { ok: true, output: result.output, reply: result.steps.at(-1)! };
 }
 
 const NO_USAGE = {

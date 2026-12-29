@@ -115,10 +115,10 @@ const BATCH_INSTRUCTIONS = `You transcribe consecutive pages of a Student's cour
 export function batchCallSettings() {
   return {
     ...aiTask("ingest"),
-    // With reasoning on, a model (MiMo observed) can answer a structured output with an empty
-    // text (docs/agents/notes/ai-sdk.md).
-    reasoning: "none" as const,
-    maxOutputTokens: 16000,
+    // Muse Ember 1.1 reasons at its highest when no effort is set. On low it
+    // read formulas without an error (docs/agents/notes/muse-ember.md).
+    reasoning: "low" as const,
+    maxOutputTokens: 24_000,
     instructions: BATCH_INSTRUCTIONS,
     output: Output.object({ schema: batchResultSchema }),
   };

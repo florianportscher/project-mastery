@@ -19,7 +19,7 @@ select throws_ok('select * from public.ai_task_settings', '42501', null, 'anon h
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "22222222-2222-2222-2222-222222222222", "role": "authenticated"}';
 select throws_ok(
-  $$insert into public.ai_task_settings (task, model_id) values ('other', 'openai/gpt-6.2-sol')$$,
+  $$insert into public.ai_task_settings (task, model_id) values ('other', 'meta/muse-ember-1.1')$$,
   '42501', null, 'a Student without the flag cannot choose a model');
 select is_empty('select * from public.ai_task_settings', 'nor read what is stored');
 

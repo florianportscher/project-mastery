@@ -11,6 +11,6 @@ The installed `ai` package is version 7; most training data is version 5 or 6. R
 - **Several steps:** `streamText` runs one step unless `stopWhen` is set. `onEnd`'s `usage` covers only the last step: record `totalUsage`.
 - **A malformed tool input** reaches the UI stream's `onError` twice, as an error and as a string.
 - **Offered ids:** `z.enum(ids)` in an output schema makes one unknown id fail the whole answer. `z.string().meta({ enum: ids })` shows the model the same list, and code drops unknown ids.
-- **Reasoning can leave a structured output empty** (seen on MiMo): the text is `""` and no usage is reported. Page reads therefore set `reasoning: "none"`.
+- **Reasoning can leave a structured output empty** (seen on MiMo): the text is `""` and no usage is reported. Muse Ember reasons in every call, so an empty answer is asked for again instead.
 - **`convertToModelMessages`** is async and drops `data-*` parts unless `convertDataPart` returns something for them. File parts in UI messages are URLs only; a hosted URL the model doesn't support is downloaded before the call.
 - **Slow answers:** a non-streaming `generateText` sends no headers until the whole answer is ready, and Node gives up after 5 minutes. Stream long answers.

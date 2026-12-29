@@ -188,3 +188,59 @@ describe("a mock fault", () => {
     vi.unstubAllEnvs();
   });
 });
+
+describe("tool calls on AI_PROVIDER=mock", () => {
+  const callWith = async (
+    messages: import("ai").ModelMessage[],
+    offered = true,
+  ) => {
+    vi.stubEnv("AI_PROVIDER", "mock");
+    const { streamText, tool } = await import("ai");
+    const { z } = await import("zod");
+    const { aiTask } = await import("./models");
+    const { toolCalls, text } = streamText({
+      model: aiTask("briefing").model,
+      messages,
+      tools: offered
+        ? { plan: tool({ inputSchema: z.object({ goal: z.string() }) }) }
+        : {},
+    });
+    return { toolCalls: await toolCalls, text: await text };
+  };
+  const ask = {
+    role: "user" as const,
+    content: '/mock plan {"goal": "Pass"}',
+  };
+
+  test("a message can ask for one, whose result gets the usual reply", async () => {
+    const { toolCalls } = await callWith([ask]);
+    expect(toolCalls).toEqual([
+      expect.objectContaining({ toolName: "plan", input: { goal: "Pass" } }),
+    ]);
+    const { toolCallId, toolName, input } = toolCalls[0]!;
+    const after = await callWith([
+      ask,
+      {
+        role: "assistant",
+        content: [{ type: "tool-call", toolCallId, toolName, input }],
+      },
+      {
+        role: "tool",
+        content: [
+          {
+            type: "tool-result",
+            toolCallId,
+            toolName,
+            output: { type: "text", value: "Saved" },
+          },
+        ],
+      },
+    ]);
+    expect(after.toolCalls).toEqual([]);
+    expect(after.text).toContain("Mock reply to");
+  });
+
+  test("a tool the call doesn't offer is not called", async () => {
+    expect((await callWith([ask], false)).toolCalls).toEqual([]);
+  });
+});

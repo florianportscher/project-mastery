@@ -10,7 +10,7 @@ import { fakeStorage } from "./testing-storage";
  * An in-memory stand-in for the Supabase server client in unit tests, so
  * tests check the rows a module stores instead of mocking query chains. It
  * supports the query builder calls the app uses (select, insert, upsert,
- * update, delete, eq, neq, is, not, in, contains, lt, gt, gte, order, limit,
+ * update, delete, eq, neq, is, not, in, contains, lt, gt, gte, lte, order, limit,
  * range, single, maybeSingle, and `rpc` through the test's `functions`) and
  * emulates Row Level Security with `canAccess`: rows it rejects are invisible
  * to reads, updates and deletes, and inserting one fails with `42501`, as
@@ -120,18 +120,19 @@ function jsonContains(stored: unknown, value: unknown): boolean {
   return stored === value;
 }
 
+/** Numbers in numeric order, as Postgres compares them; the rest as text. */
+const compare = (a: unknown, b: unknown) =>
+  typeof a === "number" && typeof b === "number"
+    ? a - b
+    : String(a).localeCompare(String(b));
+
 function sorted(
   rows: FakeRow[],
   orders: Array<{ column: string; ascending: boolean }>,
 ): FakeRow[] {
   return rows.sort((a, b) => {
     for (const { column, ascending } of orders) {
-      const [x, y] = [a[column], b[column]];
-      // Numbers in numeric order, as Postgres sorts integer columns.
-      const order =
-        typeof x === "number" && typeof y === "number"
-          ? x - y
-          : String(x).localeCompare(String(y));
+      const order = compare(a[column], b[column]);
       if (order !== 0) return ascending ? order : -order;
     }
     return 0;
@@ -432,15 +433,19 @@ export function fakeSupabase<Table extends string>(
         return builder;
       },
       lt(column: string, value: unknown) {
-        filters.push((row) => String(row[column]) < String(value));
+        filters.push((row) => compare(row[column], value) < 0);
         return builder;
       },
       gt(column: string, value: unknown) {
-        filters.push((row) => String(row[column]) > String(value));
+        filters.push((row) => compare(row[column], value) > 0);
         return builder;
       },
       gte(column: string, value: unknown) {
-        filters.push((row) => String(row[column]) >= String(value));
+        filters.push((row) => compare(row[column], value) >= 0);
+        return builder;
+      },
+      lte(column: string, value: unknown) {
+        filters.push((row) => compare(row[column], value) <= 0);
         return builder;
       },
       order(
