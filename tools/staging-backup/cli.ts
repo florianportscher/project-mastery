@@ -30,6 +30,7 @@ import { fileURLToPath } from "node:url";
 const KEEP = 30;
 const PARTIAL = ".partial";
 const FILES = "files";
+const SCRIPT = "backup.mts";
 const PAGE = 1000;
 /** Must be at least the major version of the staging database. */
 const PG_IMAGE = "postgres:17-alpine";
@@ -155,7 +156,7 @@ const objectRoute = (stored: StoredFile) =>
   `/storage/v1/object/${encodeURIComponent(stored.bucket)}/${encodePath(stored.path)}`;
 
 /** Downloads every file that is not here yet. Returns all of them. */
-export async function backUpFiles(
+async function backUpFiles(
   project: Project,
   folder: string,
 ): Promise<{ files: StoredFile[]; downloaded: number }> {
@@ -164,7 +165,8 @@ export async function backUpFiles(
   let downloaded = 0;
   for (const stored of files) {
     const target = path.join(folder, stored.file);
-    if (existsSync(target)) continue;
+    // The size tells a copy that a hard stop of the machine cut off.
+    if (existsSync(target) && statSync(target).size === stored.size) continue;
     const body = await request(project, objectRoute(stored));
     const bytes = Buffer.from(await body.arrayBuffer());
     if (bytes.length !== stored.size) {
@@ -182,6 +184,7 @@ export async function backUpFiles(
 interface User {
   id: string;
   email?: string;
+  email_confirmed_at?: string | null;
   user_metadata?: object;
   app_metadata?: object;
 }
@@ -259,14 +262,36 @@ async function dumpDatabase(databaseUrl: string, target: string) {
 /**
  * Replaces the rows of every table in the dump, in one transaction: when the
  * tables no longer fit the dump, nothing changes. `replica` turns off foreign
- * keys and triggers, which would depend on the order and rewrite rows.
+ * keys and triggers, which would depend on the order and rewrite rows. Accounts
+ * newer than the backup get their profile back, as the signup trigger made it.
  */
 const RESTORE_ROWS = `set -e
 cat > /tmp/dump
 pg_restore --list /tmp/dump | sed -n 's/.* TABLE DATA public \\([^ ]*\\) .*/truncate public."\\1" cascade;/p' > /tmp/empty.sql
 pg_restore --data-only --file=/tmp/rows.sql /tmp/dump
 exec psql "$DB_URL" --quiet --output=/dev/null --set=ON_ERROR_STOP=1 --single-transaction \\
-  --command='set session_replication_role = replica; set client_min_messages = warning' --file=/tmp/empty.sql --file=/tmp/rows.sql`;
+  --command='set session_replication_role = replica; set client_min_messages = warning' --file=/tmp/empty.sql --file=/tmp/rows.sql \\
+  --command="insert into public.profiles (id, display_name) select id, left(nullif(trim(raw_user_meta_data ->> 'display_name'), ''), 100) from auth.users on conflict (id) do nothing"`;
+
+function loadRows(databaseUrl: string, dump: string) {
+  return run([...DOCKER, "-e", "DB_URL", PG_IMAGE, "sh", "-c", RESTORE_ROWS], {
+    env: { DB_URL: databaseUrl },
+    stdin: dump,
+  });
+}
+
+/** Whether a connection string belongs to the project with this API URL. */
+export function sameProject(apiUrl: string, databaseUrl: string): boolean {
+  const { hostname } = new URL(apiUrl);
+  const database = new URL(databaseUrl);
+  const ref = /^([a-z0-9]+)\.supabase\.co$/.exec(hostname)?.[1];
+  if (!ref) return database.hostname === hostname;
+  return (
+    database.hostname === `db.${ref}.supabase.co` ||
+    (database.hostname.endsWith(".pooler.supabase.com") &&
+      database.username.endsWith(`.${ref}`))
+  );
+}
 
 function projectOf(env: Env, fetchFn: typeof fetch): Project {
   return {
@@ -278,52 +303,62 @@ function projectOf(env: Env, fetchFn: typeof fetch): Project {
 
 /**
  * Puts one backup back: missing accounts with their old id and no password,
- * then the rows, then missing files. The database URL needs a role that can
+ * then the rows, then files that are missing or were replaced. The database URL needs a role that can
  * write, which this machine does not keep.
  */
-async function restore(folder: string, env: Env = process.env) {
+export async function restore(
+  folder: string,
+  env: Env = process.env,
+  {
+    fetchFn = fetch,
+    load = loadRows,
+  }: { fetchFn?: typeof fetch; load?: typeof loadRows } = {},
+): Promise<string> {
   const databaseUrl = env.RESTORE_DATABASE_URL;
   if (!databaseUrl) {
     throw new Error(
       "Set RESTORE_DATABASE_URL to the connection string of the role postgres (Supabase dashboard > Connect).",
     );
   }
-  const project = projectOf(env, fetch);
+  const project = projectOf(env, fetchFn);
+  if (!sameProject(project.url, databaseUrl)) {
+    throw new Error(
+      "RESTORE_DATABASE_URL belongs to another project than STAGING_SUPABASE_URL. Nothing was changed.",
+    );
+  }
   const read = <T>(name: string) =>
     JSON.parse(readFileSync(path.join(folder, name), "utf8")) as T;
 
   const present = new Set((await listUsers(project)).map(({ id }) => id));
   const users = read<User[]>("users.json").filter(({ id }) => !present.has(id));
-  for (const { id, email, user_metadata, app_metadata } of users) {
+  for (const user of users) {
     await request(project, "/auth/v1/admin/users", {
       method: "POST",
       body: JSON.stringify({
-        id,
-        email,
-        user_metadata,
-        app_metadata,
-        email_confirm: true,
+        id: user.id,
+        email: user.email,
+        user_metadata: user.user_metadata,
+        app_metadata: user.app_metadata,
+        email_confirm: Boolean(user.email_confirmed_at),
       }),
     });
   }
 
-  await run([...DOCKER, "-e", "DB_URL", PG_IMAGE, "sh", "-c", RESTORE_ROWS], {
-    env: { DB_URL: databaseUrl },
-    stdin: path.join(folder, "public.dump"),
-  });
+  await load(databaseUrl, path.join(folder, "public.dump"));
 
-  const stored = new Set((await listFiles(project)).map(objectRoute));
+  // The name in the backup holds the version, so a replaced file differs.
+  const stored = new Set((await listFiles(project)).map(({ file }) => file));
   const files = read<StoredFile[]>("files.json").filter(
-    (file) => !stored.has(objectRoute(file)),
+    ({ file }) => !stored.has(file),
   );
   for (const file of files) {
     await request(project, objectRoute(file), {
       method: "POST",
-      headers: { "Content-Type": file.contentType },
+      headers: { "Content-Type": file.contentType, "x-upsert": "true" },
       body: readFileSync(path.join(folder, "..", FILES, file.file)),
     });
   }
-  return `restored all rows, ${users.length} missing users and ${files.length} missing files`;
+  return `restored all rows, ${users.length} missing users and ${files.length} missing or replaced files`;
 }
 
 export async function backUp(
@@ -377,7 +412,7 @@ export async function backUp(
 }
 
 /** The systemd units: once a day, later when the machine was off at that time. */
-export function units(node: string, script: string, envFile: string) {
+export function units(node: string, root: string, envFile: string) {
   return {
     service: `[Unit]
 Description=Backup of the Project Mastery staging project
@@ -386,7 +421,8 @@ StartLimitBurst=5
 
 [Service]
 Type=oneshot
-ExecStart="${node}" "--env-file=${envFile}" "${script}"
+Environment="STAGING_BACKUP_DIR=${root}"
+ExecStart="${node}" "--env-file=${envFile}" "${path.join(root, SCRIPT)}"
 Restart=on-failure
 RestartSec=15min
 `,
@@ -406,8 +442,7 @@ WantedBy=timers.target
 async function install(root: string, envFile: string) {
   if (!existsSync(envFile)) throw new Error(`${envFile} does not exist.`);
   mkdirSync(root, { recursive: true });
-  const script = path.join(root, "backup.mts");
-  copyFileSync(fileURLToPath(import.meta.url), script);
+  copyFileSync(fileURLToPath(import.meta.url), path.join(root, SCRIPT));
 
   // fnm's alias outlives a Node update, the path of this process may not.
   const alias = path.join(
@@ -415,7 +450,7 @@ async function install(root: string, envFile: string) {
     ".local/share/fnm/aliases/default/bin/node",
   );
   const node = existsSync(alias) ? alias : process.execPath;
-  const { service, timer } = units(node, script, envFile);
+  const { service, timer } = units(node, root, envFile);
   const folder = path.join(homedir(), ".config/systemd/user");
   mkdirSync(folder, { recursive: true });
   writeFileSync(path.join(folder, `${UNIT}.service`), service);

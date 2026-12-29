@@ -10,7 +10,14 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { backUp, expired, units, type StoredFile } from "./cli";
+import {
+  backUp,
+  expired,
+  restore,
+  sameProject,
+  units,
+  type StoredFile,
+} from "./cli";
 
 const ENV = {
   STAGING_SUPABASE_URL: "https://abcd1234.supabase.co/",
@@ -21,10 +28,15 @@ const ENV = {
 /** Staging's API with these files in one bucket: path to content. */
 function staging(files: Record<string, string>, reportedSize?: number) {
   const downloads: string[] = [];
+  const writes: { path: string; body: unknown }[] = [];
   const fetchFn = ((input: string, init?: RequestInit) => {
     const { pathname, searchParams } = new URL(input);
     const json = (value: unknown) =>
       Promise.resolve(new Response(JSON.stringify(value)));
+    if (init?.method === "POST" && !pathname.includes("/object/list/")) {
+      writes.push({ path: pathname, body: init.body });
+      return json({});
+    }
     if (pathname === "/auth/v1/admin/users") {
       const count = searchParams.get("page") === "1" ? 1000 : 1;
       return json({
@@ -66,7 +78,7 @@ function staging(files: Record<string, string>, reportedSize?: number) {
     downloads.push(name);
     return Promise.resolve(new Response(files[name]));
   }) as typeof fetch;
-  return { fetchFn, downloads };
+  return { fetchFn, downloads, writes };
 }
 
 const dump = (_url: string, target: string) => {
@@ -142,10 +154,79 @@ describe("backUp", () => {
     expect(readdirSync(root).sort()).toEqual(["2026-12-02T12-00-00Z", "files"]);
   });
 
+  it("downloads a local copy again that was cut off", async () => {
+    const { fetchFn, downloads } = staging({ a: "whole" });
+    await backUp(root, ENV, { fetchFn, dump, now: day(1) });
+    const [file = ""] = readdirSync(path.join(root, "files"));
+    writeFileSync(path.join(root, "files", file), "");
+    await backUp(root, ENV, { fetchFn, dump, now: day(2) });
+    expect(downloads).toEqual(["a", "a"]);
+    expect(readFileSync(path.join(root, "files", file), "utf8")).toBe("whole");
+  });
+
   it("names a missing key", async () => {
     await expect(
       backUp(root, { ...ENV, STAGING_DATABASE_URL: "" }),
     ).rejects.toThrow("STAGING_DATABASE_URL");
+  });
+});
+
+describe("restore", () => {
+  const WRITE_ENV = {
+    ...ENV,
+    RESTORE_DATABASE_URL:
+      "postgresql://postgres:secret@db.abcd1234.supabase.co:5432/postgres",
+  };
+
+  it("uploads files that are missing or were replaced, and no others", async () => {
+    const before = staging({ same: "same", changed: "old", gone: "gone" });
+    await backUp(root, ENV, { fetchFn: before.fetchFn, dump, now: day(1) });
+    const after = staging({ same: "same", changed: "new" });
+    const loaded: string[] = [];
+    await restore(path.join(root, "2026-12-01T12-00-00Z"), WRITE_ENV, {
+      fetchFn: after.fetchFn,
+      load: (_url, file) => {
+        loaded.push(readFileSync(file, "utf8"));
+        return Promise.resolve();
+      },
+    });
+    expect(loaded).toEqual(["rows"]);
+    expect(
+      after.writes.map(({ path: route, body }) => [
+        route.split("/").at(-1),
+        String(body),
+      ]),
+    ).toEqual([
+      ["changed", "old"],
+      ["gone", "gone"],
+    ]);
+  });
+
+  it("touches nothing when the database is another project's", async () => {
+    const { fetchFn, writes } = staging({});
+    await expect(
+      restore(
+        root,
+        {
+          ...WRITE_ENV,
+          RESTORE_DATABASE_URL:
+            "postgresql://postgres:secret@db.other.supabase.co/postgres",
+        },
+        { fetchFn, load: () => Promise.reject(new Error("loaded")) },
+      ),
+    ).rejects.toThrow("another project");
+    expect(writes).toEqual([]);
+  });
+});
+
+describe("sameProject", () => {
+  it.each([
+    ["postgresql://postgres:x@db.abcd1234.supabase.co/postgres", true],
+    ["postgresql://postgres.abcd1234:x@aws-1.pooler.supabase.com/p", true],
+    ["postgresql://postgres.other:abcd1234@aws-1.pooler.supabase.com/p", false],
+    ["postgresql://postgres:x@127.0.0.1:54322/postgres", false],
+  ])("%s: %s", (databaseUrl, same) => {
+    expect(sameProject("https://abcd1234.supabase.co", databaseUrl)).toBe(same);
   });
 });
 
@@ -164,10 +245,11 @@ describe("expired", () => {
 
 describe("units", () => {
   it("quotes the paths and catches up on a missed day", () => {
-    const { service, timer } = units("/a b/node", "/b/backup.mts", "/c/.env");
+    const { service, timer } = units("/a b/node", "/b", "/c/.env");
     expect(service).toContain(
       'ExecStart="/a b/node" "--env-file=/c/.env" "/b/backup.mts"',
     );
+    expect(service).toContain('Environment="STAGING_BACKUP_DIR=/b"');
     expect(timer).toContain("Persistent=true");
   });
 });
