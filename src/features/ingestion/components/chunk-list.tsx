@@ -6,7 +6,7 @@ import { PageFrame } from "@/components/page-frame";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  COVERED_LABELS,
+  OPEN_LABELS,
   type ChunkLabel,
   type ChunkView,
   type MaterialChunks,
@@ -83,10 +83,10 @@ function ChunkCard({ chunk }: { chunk: ChunkView }) {
         <Badge variant="secondary">{LABEL_NAMES[chunk.label]}</Badge>
         <span>{pageRange(chunk)}</span>
       </header>
-      {COVERED_LABELS.has(chunk.label) ? (
-        <Covered what={LABEL_NAMES[chunk.label]}>{text}</Covered>
-      ) : (
+      {OPEN_LABELS.has(chunk.label) ? (
         text
+      ) : (
+        <Covered what={LABEL_NAMES[chunk.label]}>{text}</Covered>
       )}
     </article>
   );

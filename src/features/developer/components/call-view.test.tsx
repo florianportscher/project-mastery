@@ -50,8 +50,10 @@ const answered = (text: string) => ({
   steps: [{ finishReason: "stop", content: [{ type: "text", text }] }],
 });
 
-const show = (response: CallDetail["contents"]) =>
-  render(<CallView detail={{ call, contents: response }} />);
+const show = (
+  contents: CallDetail["contents"],
+  failure: string | null = null,
+) => render(<CallView detail={{ call: { ...call, failure }, contents }} />);
 
 /** The closed covers an element is under: none when a reader sees it. */
 const cover = (text: RegExp) =>
@@ -59,22 +61,33 @@ const cover = (text: RegExp) =>
     .getAllByText(text)
     .map((element) => element.closest("details")?.textContent ?? null);
 
-test("an answer is readable, with exercises and solutions covered", () => {
+test("an answer shows teaching content and covers everything else", () => {
   show({
     request,
     response: answered(
       JSON.stringify({
+        notes: "Vectors are rows",
         units: [
+          { label: "heading", markdown: "Chapter one" },
           { label: "content", markdown: "A definition" },
+          { label: "heading", markdown: "Exam task 3" },
           { label: "exercise", markdown: "A task" },
           { label: "solution", markdown: "The result" },
+          { label: "Solution", markdown: "Another result" },
         ],
+        pictures: [{ pageNumber: 1, description: "The solved graph" }],
       }),
     ),
   });
 
   // The first match is the readable answer, the last the raw record.
   expect(cover(/A definition/)[0]).toBeNull();
+  expect(cover(/Chapter one/)[0]).toBeNull();
+  expect(cover(/Exam task 3/)[0]).toContain("Heading is covered.");
+  expect(cover(/Another result/)[0]).toContain("Solution is covered.");
+  for (const text of [/Vectors are rows/, /The solved graph/]) {
+    expect(cover(text)[0]).toContain("The rest of the answer is covered.");
+  }
   expect(cover(/A task/)[0]).toContain("Exercise is covered.");
   expect(cover(/The result/)[0]).toContain("Solution is covered.");
   for (const text of [/A definition/, /The result/]) {
@@ -93,6 +106,33 @@ test("what was sent is covered, the instructions are not marked as such", () => 
 test("a cut-off or invalid answer is covered as a whole", () => {
   show({ request, response: answered('{"units":[{"markdown":"The resu') });
   expect(cover(/The resu/)[0]).toContain("unfinished or invalid answer");
+});
+
+test("an answer of the wrong form is covered as a whole, even a readable one", () => {
+  const units = [{ label: "content", markdown: "A definition" }];
+  show(
+    { request, response: answered(JSON.stringify({ units })) },
+    "Error: No object generated",
+  );
+  expect(cover(/A definition/)[0]).toContain("unfinished or invalid answer");
+});
+
+test("plain text and tool calls are covered", () => {
+  show({
+    request: { prompt: "Hi" },
+    response: {
+      steps: [
+        {
+          content: [
+            { type: "text", text: "It is 42" },
+            { type: "tool-call", input: { answer: "It is 43" } },
+          ],
+        },
+      ],
+    },
+  });
+  expect(cover(/It is 42/)[0]).toContain("Its answer is covered.");
+  expect(cover(/It is 43/)[0]).toContain("Its answer is covered.");
 });
 
 test("what a broken-off call had received is covered too", () => {

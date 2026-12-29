@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { Covered } from "@/components/covered";
 import { LocalTime } from "@/components/local-time";
-import { Markdown } from "@/components/markdown";
 import { PageFrame } from "@/components/page-frame";
 import { BackLink } from "@/features/developer/components/back-link";
 import { Section } from "@/features/developer/components/section";
@@ -10,6 +9,7 @@ import {
   answerParts,
   requestSettings,
   sentMessages,
+  splitAnswer,
   type ContentPart,
 } from "@/features/developer/domain/contents";
 import {
@@ -17,8 +17,9 @@ import {
   exactCostText,
   gatewayCostText,
 } from "@/features/developer/domain/costs";
-import { durationText } from "@/features/developer/domain/event-text";
+import { durationText, title } from "@/features/developer/domain/event-text";
 import type { CallDetail, CallRecord } from "@/features/developer/types";
+import { OPEN_LABELS } from "@/features/ingestion";
 import type { Json } from "@/lib/supabase/database.types";
 import { DEVELOPER_PATH, runPath } from "@/lib/developer-paths";
 
@@ -52,7 +53,11 @@ export function CallView({
       )}
       <Facts call={call} />
       {contents ? (
-        <Contents {...contents} finished={call.finishedAt !== null} />
+        <Contents
+          {...contents}
+          finished={call.finishedAt !== null}
+          valid={call.failure === null}
+        />
       ) : (
         <p className="text-sm text-muted-foreground">
           What went in and came out is gone: its material or course was deleted,
@@ -103,10 +108,13 @@ function Contents({
   request,
   response,
   finished,
+  valid,
 }: {
   request: Json;
   response: Json | null;
   finished: boolean;
+  /** Whether the call ended with an answer of the form it asked for. */
+  valid: boolean;
 }) {
   const { instructions, structured } = requestSettings(request);
   const answer = answerParts(response, { structured });
@@ -141,7 +149,7 @@ function Contents({
           </p>
         )}
         {answer.map((part, index) => (
-          <Answered key={index} part={part} />
+          <Answered key={index} part={part} valid={valid} />
         ))}
       </Section>
       <Section title="As it was stored">
@@ -171,42 +179,57 @@ function Sent({ part }: { part: ContentPart }) {
   );
 }
 
-function Answered({ part }: { part: ContentPart }) {
-  switch (part.kind) {
-    case "file":
-      return <Sent part={part} />;
-    case "reasoning":
-      return (
-        <Covered what="Its reasoning">
-          <Exact>{part.text}</Exact>
-        </Covered>
-      );
-    case "broken":
-      return (
-        <Covered what="An unfinished or invalid answer">
-          <Exact>{part.text}</Exact>
-        </Covered>
-      );
-    case "text":
-      return (
-        <Card>
-          <Markdown>{part.text}</Markdown>
-        </Card>
-      );
-    case "value":
-      return (
-        <Card>
-          <Value value={part.value} />
-        </Card>
-      );
+/** A part of an answer, covered as far as it can tell a solution. */
+function Answered({ part, valid }: { part: ContentPart; valid: boolean }) {
+  if (part.kind === "reasoning") {
+    return (
+      <Covered what="Its reasoning">
+        <Exact>{part.text}</Exact>
+      </Covered>
+    );
   }
-}
-
-function Card({ children }: { children: ReactNode }) {
+  if (part.kind !== "value" || !valid) {
+    return (
+      <Covered
+        what={
+          valid && part.kind !== "broken"
+            ? "Its answer"
+            : "An unfinished or invalid answer"
+        }
+      >
+        <Sent part={part} />
+      </Covered>
+    );
+  }
+  const { items, rest } = splitAnswer(part.value, OPEN_LABELS);
   return (
-    <div className="min-w-0 rounded-xl border bg-card p-4 text-sm">
-      {children}
-    </div>
+    <>
+      {items.length > 0 && (
+        <ol
+          aria-label="Answer"
+          className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 text-sm"
+        >
+          {items.map(({ label, value, covered }, index) => (
+            <li key={index} className="min-w-0">
+              {covered ? (
+                <Covered what={title(label)}>
+                  <Value value={value} />
+                </Covered>
+              ) : (
+                <Value value={value} />
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+      {rest !== null && (
+        <Covered
+          what={items.length > 0 ? "The rest of the answer" : "Its answer"}
+        >
+          <Value value={rest} />
+        </Covered>
+      )}
+    </>
   );
 }
 

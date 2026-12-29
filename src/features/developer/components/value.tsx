@@ -1,14 +1,10 @@
-import { Covered } from "@/components/covered";
 import { Markdown } from "@/components/markdown";
 import { title } from "@/features/developer/domain/event-text";
-import { labelOf } from "@/features/developer/domain/contents";
-import { COVERED_LABELS } from "@/features/ingestion";
 import type { Json } from "@/lib/supabase/database.types";
 
 /**
- * Structured output as a person reads it: fields with their names, lists as
- * lists, text as Markdown. Whatever carries the label of a solution or an
- * exercise is covered.
+ * JSON as a person reads it: fields with their names, lists as lists, text as
+ * Markdown. It covers nothing itself.
  */
 export function Value({ value }: { value: Json | undefined }) {
   if (value === null || value === undefined || value === "") {
@@ -32,7 +28,7 @@ export function Value({ value }: { value: Json | undefined }) {
       <ol className="flex min-w-0 flex-col gap-3">
         {value.map((item, index) => (
           <li key={index} className="min-w-0 border-l-2 pl-3">
-            <Item value={item} />
+            <Value value={item} />
           </li>
         ))}
       </ol>
@@ -73,15 +69,4 @@ function shortText(value: Json | undefined): string {
   if (typeof value === "boolean") return value ? "yes" : "no";
   if (typeof value === "number") return String(value);
   return typeof value === "string" && value ? value : "none";
-}
-
-function Item({ value }: { value: Json }) {
-  const label = labelOf(value);
-  return label !== null && COVERED_LABELS.has(label) ? (
-    <Covered what={title(label)}>
-      <Value value={value} />
-    </Covered>
-  ) : (
-    <Value value={value} />
-  );
 }

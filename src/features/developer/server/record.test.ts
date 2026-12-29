@@ -76,6 +76,21 @@ test("the overview lists runs by their latest activity, deleted ones too", async
   expect(courseNames).toEqual({ [COURSE]: "Statistics" });
 });
 
+test("a run without calls stays listed after many later events", async () => {
+  const late = Array.from({ length: 250 }, (_, i) =>
+    event(`late${i}`, null, "material_opened", "2026-12-30T10:00:00+00:00"),
+  );
+  const run = "aaaaaaaa-0000-4000-8000-000000000003";
+  const early = event("f1", run, "parse_failed", "2026-12-27T10:00:00+00:00");
+  db.tables.events.push(early, ...late);
+
+  const { runs, events } = await getOverview();
+  db.tables.events.splice(-251);
+
+  expect(events).toHaveLength(200);
+  expect(runs.map(({ id }) => id)).toContain(run);
+});
+
 test("a run mixes its calls and events in the order they happened", async () => {
   const run = await getRun(MATERIAL);
   expect(run).toMatchObject({ name: "Lecture 1", materialId: MATERIAL });

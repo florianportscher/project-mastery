@@ -70,31 +70,42 @@ const time = (at: string) => new Date(at).getTime();
 
 export async function getOverview(): Promise<Overview> {
   const supabase = await createClient();
-  const [callRows, eventRows, courses, materials] = await Promise.all([
-    allRows("Loading the AI calls", (from, to) =>
+  const [callRows, eventRows, runEvents, courses, materials] =
+    await Promise.all([
+      allRows("Loading the AI calls", (from, to) =>
+        supabase
+          .from("ai_usage")
+          .select(CALL_COLUMNS)
+          .order("created_at")
+          .order("id")
+          .range(from, to),
+      ),
       supabase
-        .from("ai_usage")
-        .select(CALL_COLUMNS)
-        .order("created_at")
-        .order("id")
-        .range(from, to),
-    ),
-    supabase
-      .from("events")
-      .select(EVENT_COLUMNS)
-      .order("created_at", { ascending: false })
-      .limit(LATEST_EVENTS),
-    allRows("Loading the Courses", (from, to) =>
-      supabase.from("courses").select("id, name").order("id").range(from, to),
-    ),
-    allRows("Loading the Materials", (from, to) =>
-      supabase
-        .from("materials")
-        .select("id, name, course_id")
-        .order("id")
-        .range(from, to),
-    ),
-  ]);
+        .from("events")
+        .select(EVENT_COLUMNS)
+        .order("created_at", { ascending: false })
+        .limit(LATEST_EVENTS),
+      // All of them: a run that made no call is known only by its events.
+      allRows("Loading the runs' events", (from, to) =>
+        supabase
+          .from("events")
+          .select("id, run_id, created_at")
+          .not("run_id", "is", null)
+          .order("created_at")
+          .order("id")
+          .range(from, to),
+      ),
+      allRows("Loading the Courses", (from, to) =>
+        supabase.from("courses").select("id, name").order("id").range(from, to),
+      ),
+      allRows("Loading the Materials", (from, to) =>
+        supabase
+          .from("materials")
+          .select("id, name, course_id")
+          .order("id")
+          .range(from, to),
+      ),
+    ]);
   if (eventRows.error) failed("Loading the events", eventRows.error);
 
   const calls = callRows.map(toCall);
@@ -105,7 +116,7 @@ export async function getOverview(): Promise<Overview> {
   const materialById = new Map(materials.map((row) => [row.id, row]));
 
   const callsByRun = Map.groupBy(calls, (call) => call.runId);
-  const eventsByRun = Map.groupBy(events, (event) => event.runId);
+  const eventsByRun = Map.groupBy(runEvents, (event) => event.run_id);
   const runIds = new Set([...callsByRun.keys(), ...eventsByRun.keys()]);
   const runs = [...runIds]
     .filter((id) => id !== null)
@@ -118,8 +129,11 @@ export async function getOverview(): Promise<Overview> {
         name: material?.name ?? null,
         courseName: (courseId && courseNames[courseId]) || null,
         calls: runCalls,
-        // Calls come oldest first, events newest first.
-        lastAt: [runCalls.at(-1)?.startedAt, eventsByRun.get(id)?.[0]?.at]
+        // Both come oldest first.
+        lastAt: [
+          runCalls.at(-1)?.startedAt,
+          eventsByRun.get(id)?.at(-1)?.created_at,
+        ]
           .filter((at) => at !== undefined)
           .toSorted((a, b) => time(a) - time(b))
           .at(-1)!,
