@@ -359,6 +359,31 @@ test("a new version takes the place of the old one, with all that was done", asy
   expect(db.tables.materials.map(({ id }) => id)).toEqual([EXAM, NEW]);
 });
 
+test("a new version read during an update waits for the next one", async () => {
+  giveAnswers();
+  await prepare();
+  giveAnswers({
+    place_questions: () => {
+      if (!db.tables.materials.some(({ id }) => id === NEW)) {
+        upload(NEW, { name: "Script", replaces: SCRIPT }, ["The mean."]);
+      }
+      return usual.place_questions();
+    },
+  });
+  await prepare();
+  expect(material(SCRIPT)).toBeDefined();
+  expect(map().documents.map(({ materialId }) => materialId)).toContain(SCRIPT);
+
+  giveAnswers();
+  await prepare();
+  expect(material(SCRIPT)).toBeUndefined();
+  expect(
+    map()
+      .parts.map(({ id }) => id)
+      .toSorted(),
+  ).toEqual(["P1", "P2"]);
+});
+
 test("until a new version is read, the old one is used", async () => {
   giveAnswers();
   await prepare();

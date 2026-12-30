@@ -99,7 +99,9 @@ test("uploading, renaming, opening and deleting Materials", async ({
     .click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
   const confirm = page.getByRole("alertdialog", { name: "Delete material?" });
-  await expect(confirm).toContainText("“whiteboard” will be deleted for good.");
+  await expect(confirm).toContainText(
+    "“whiteboard” will be deleted for good, and with it the topics that only this file teaches. A topic you have begun stays in your list.",
+  );
   await confirm.getByRole("button", { name: "Delete" }).click();
 
   await expect(confirm).toBeHidden();

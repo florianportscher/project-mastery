@@ -249,11 +249,14 @@ export async function finishPreparation(
     ...moved,
     [MAP_FILE]: JSON.stringify(map, null, 1),
   });
-  const used = usedMaterials(materials);
+  // Only what the stored map has left behind: a version that was read since
+  // this run began still needs the one before it, for the next update.
   await deleteMaterialsOf(
     admin,
     course.owner,
-    used.flatMap(({ id }) => versionsBefore(materials, id)),
+    map.documents.flatMap(({ materialId }) =>
+      versionsBefore(materials, materialId),
+    ),
   );
   // Before the end: once the Course is ready, this step runs no second time.
   // The answers about each Material stay, for a preparation with new ones.
