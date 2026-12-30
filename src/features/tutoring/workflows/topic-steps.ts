@@ -300,7 +300,8 @@ export async function giveTask(
   await recordEvent(admin, {
     ...eventOf(session),
     type: "task_given",
-    data: { topic: session.topic, ...task },
+    // Never the solution: the Student may read their events.
+    data: { topic: session.topic, text: task.text, source: task.source },
   });
 }
 
@@ -356,7 +357,8 @@ export async function storeVerdict(
   await recordEvent(admin, {
     ...eventOf(session),
     type: "answer_checked",
-    data: { topic: session.topic, verdict, mistake, feedback },
+    // Nor the mistake, which can give it away.
+    data: { topic: session.topic, verdict, feedback },
   });
 }
 

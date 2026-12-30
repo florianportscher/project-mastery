@@ -19,8 +19,8 @@ export type PageBox = {
   bottom: number;
 };
 
-/** The margin around a box, in thousandths of the page. */
-const MARGIN = 15;
+/** Around a box, in thousandths of the page: the boxes found cut labels off. */
+const MARGIN = 30;
 const PAGE_SIZE = 1000;
 // A4 until the page says otherwise.
 const DEFAULT_ASPECT = 1.414;

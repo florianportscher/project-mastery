@@ -98,3 +98,114 @@ test("a Student prepares a Course, plans it with the tutor and confirms the plan
   });
   await expect(card).toBeHidden();
 });
+
+test("a Student tries a task, reads the chapter written after it and has a passage changed", async ({
+  page,
+  course,
+  student,
+}) => {
+  test.slow();
+  await page.goto(`/courses/${course.id}/materials`);
+  await page.locator("input[type=file]").setInputFiles(PDF);
+  await expect(page.getByRole("list", { name: "Materials" })).toContainText(
+    "exercise-sheet",
+  );
+  await page.goto(`/courses/${course.id}`);
+  const prepare = page.getByRole("button", { name: "Prepare", exact: true });
+  await expect(prepare).toBeVisible({ timeout: 30_000 });
+  await prepare.click();
+  const start = page.getByRole("button", { name: "Start planning" });
+  await expect(start).toBeVisible({ timeout: 30_000 });
+  await start.click();
+  const chat = page.getByRole("list", { name: "Conversation" });
+  await expect(chat).toContainText("Mock reply to", { timeout: 30_000 });
+  const plan = {
+    exam_date: "unknown",
+    hours_per_week: 0,
+    goal: "Pass",
+    background: "",
+    wishes: "",
+    briefly: [],
+    leave_out: [],
+    known: [],
+    keep_for_end: [],
+  };
+  const message = page.getByRole("textbox", { name: "Your answer" });
+  await message.fill(`/mock plan ${JSON.stringify(plan)}`);
+  await message.press("Enter");
+  await page
+    .getByRole("button", { name: "Confirm this plan" })
+    .click({ timeout: 30_000 });
+
+  await page
+    .getByRole("region", { name: "Next topic" })
+    .getByRole("link", { name: "Start" })
+    .click();
+  await page.getByRole("button", { name: "Give me a task" }).dblclick();
+  const task = page.getByRole("region", { name: "Task" });
+  await expect(task).toContainText("Mock task", { timeout: 30_000 });
+  await task.getByRole("textbox", { name: "Your answer" }).fill("I think 5");
+  await task.getByRole("button", { name: "Check my answer" }).dblclick();
+  await expect(task).toContainText("the sum does not hold", {
+    timeout: 30_000,
+  });
+  await expect(task).toContainText("Not solved");
+  // The chapter is written meanwhile, also when the page is left.
+  await page.reload();
+  const chapter = page.getByRole("article", { name: "Chapter" });
+  await expect(chapter).toContainText("Mock chapter", { timeout: 60_000 });
+
+  await chapter
+    .getByRole("button", { name: "exercise-sheet p. 1" })
+    .first()
+    .click();
+  await expect(page.getByRole("dialog")).toContainText("Page 1 of", {
+    timeout: 15_000,
+  });
+  await page.keyboard.press("Escape");
+
+  const marks = chapter.getByRole("button", { name: "Something is off here" });
+  await marks.nth(1).click();
+  await chapter.getByRole("textbox", { name: "Note" }).fill("Who is Ana?");
+  await chapter.getByRole("button", { name: "Unclear" }).click();
+  await expect(chapter).toContainText("written anew because it was unclear", {
+    timeout: 30_000,
+  });
+  await expect(chapter).toContainText("You: Unclear. Who is Ana?");
+
+  await page.getByRole("button", { name: "I have read it" }).click();
+  await page.getByRole("link", { name: "Back to your plan" }).click();
+  const topics = page.getByRole("list", { name: "Topics" });
+  await expect(topics).toContainText("read");
+
+  // The plan of the chapter was calculated with real Python, which only a
+  // developer sees.
+  await makeDeveloper(student);
+  await page.goto("/developer");
+  await page
+    .getByRole("link", { name: /Learning a topic of/ })
+    .first()
+    .click();
+  await page
+    .getByRole("link", { name: /chapter plan/i })
+    .nth(1)
+    .click();
+  await page.getByText("The course content it was sent is covered").click();
+  await expect(page.getByText(/Python says 4/).first()).toBeVisible();
+
+  // Cleared, the topic can be learned again under the same plan.
+  await page.goto("/developer/clear");
+  await page
+    .getByRole("region", { name: course.name })
+    .getByRole("button", { name: "Clear: Learning" })
+    .click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Delete" })
+    .click();
+  await expect(page.getByRole("alertdialog")).toBeHidden();
+  await page.goto(`/courses/${course.id}`);
+  await expect(page.getByRole("region", { name: "Next topic" })).toContainText(
+    "Next: topic 1",
+  );
+});

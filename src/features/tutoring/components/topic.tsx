@@ -40,8 +40,8 @@ export function Topic({ courseId, topicId, state }: TopicProps) {
         </span>
       }
       title={<Line>{state.title}</Line>}
-      description={<Line>{state.question}</Line>}
     >
+      <Line className="text-muted-foreground">{state.question}</Line>
       {step === null && (
         <Beginning
           courseId={courseId}

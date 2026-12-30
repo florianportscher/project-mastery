@@ -39,7 +39,7 @@ export type ChapterNote = z.infer<typeof notesSchema>[number];
 const UNCERTAIN = "[[uncertain]]";
 const DRAWING = /^```draw[ \t]+(\w+)[^\n]*\n([\s\S]*?)\n?```[ \t]*$/;
 
-export type ChapterPart =
+type ChapterPart =
   | { kind: "text" | "key"; text: string }
   | { kind: "question"; question: string; answer: string }
   | { kind: "drawing"; drawing: Drawing }
@@ -128,7 +128,7 @@ export function placeOf(
   return match && { document: match[1]!.trim(), page: Number(match[2]) };
 }
 
-export function parsePassage(source: string): ChapterPassage {
+function parsePassage(source: string): ChapterPassage {
   const uncertain = source.includes(UNCERTAIN);
   const text = source.replaceAll(UNCERTAIN, "").trim();
   return { source, uncertain, part: partOf(text) };

@@ -9,7 +9,11 @@ import { CostTable } from "@/features/developer/components/cost-table";
 import { EventLine } from "@/features/developer/components/event-line";
 import { Section } from "@/features/developer/components/section";
 import { costLines, exactCostText } from "@/features/developer/domain/costs";
-import { durationText, runTitle } from "@/features/developer/domain/event-text";
+import {
+  durationText,
+  runTitle,
+  title,
+} from "@/features/developer/domain/event-text";
 import type { CallRecord, Run } from "@/features/developer/types";
 import { callPath, DEVELOPER_PATH } from "@/lib/developer-paths";
 
@@ -90,7 +94,10 @@ function CallLine({ call }: { call: CallRecord }) {
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex flex-wrap items-center gap-2 font-medium">
           <Badge variant="secondary">AI call</Badge>
-          {call.modelId}
+          {title(call.task)}
+          <span className="font-normal text-muted-foreground">
+            {call.modelId}
+          </span>
         </span>
         {call.failure && (
           <span className="break-words text-destructive">{call.failure}</span>

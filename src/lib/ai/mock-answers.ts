@@ -116,14 +116,26 @@ Mock reply: said in other words.`;
   },
 };
 
-/** The answer for the task in a call's Gateway tags, if it needs its own. */
+/** The task in a call's Gateway tags. */
+function taskOf(providerOptions: unknown): AiTask | undefined {
+  const { tags = [] } =
+    (providerOptions as { gateway?: { tags?: string[] } } | undefined)
+      ?.gateway ?? {};
+  return tags.find((tag) => tag.startsWith("task:"))?.slice(5) as
+    AiTask | undefined;
+}
+
+/** The answer for a call's task, if it needs its own. */
 export function mockAnswer(
   providerOptions: unknown,
   sent: string,
 ): string | null {
-  const { tags = [] } =
-    (providerOptions as { gateway?: { tags?: string[] } } | undefined)
-      ?.gateway ?? {};
-  const task = tags.find((tag) => tag.startsWith("task:"))?.slice(5);
-  return ANSWERS[task as AiTask]?.(sent) ?? null;
+  const task = taskOf(providerOptions);
+  return (task && ANSWERS[task]?.(sent)) ?? null;
 }
+
+/** The plan of a chapter calculates first, so that tests run real Python. */
+export const mockPython = (providerOptions: unknown): string | null =>
+  taskOf(providerOptions) === "chapter_plan"
+    ? "import sympy\nprint('Python says', sympy.Integer(2) + 2)"
+    : null;

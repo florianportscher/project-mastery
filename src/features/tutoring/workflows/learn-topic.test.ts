@@ -138,6 +138,8 @@ describe("a task", () => {
       failure: null,
     });
     expect(sent.solve[0]).toContain("Compute the mean of 1 and 3.");
+    // The Student may read their events, and never the solution.
+    expect(JSON.stringify(db.tables.events)).not.toContain("Add and halve.");
     // The old exam is kept for the end: no call may see its tasks.
     expect(sent.try_task[0]).toContain("The mean is");
     expect(sent.try_task[0] + sent.solve[0]!).not.toMatch(
@@ -194,6 +196,7 @@ describe("an answer", () => {
       feedback: 'You wrote "4".',
     });
     expect(events()).toEqual(["answer_checked"]);
+    expect(JSON.stringify(db.tables.events)).not.toContain("added only");
   });
 
   test.each(["wrong", "unclear"])(

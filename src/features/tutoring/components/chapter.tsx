@@ -73,7 +73,10 @@ export function Chapter({
   };
 
   return (
-    <article aria-label="Chapter" className="flex flex-col gap-4">
+    <article
+      aria-label="Chapter"
+      className="flex flex-col gap-4 [&_h1]:text-2xl [&_h2]:text-xl"
+    >
       {!sentHere && status}
       {passages.map((passage, index) => (
         <section key={index} className="group flex flex-col gap-2">

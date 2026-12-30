@@ -145,6 +145,7 @@ test("an answer is sent once, and stays in the field when it fails", async () =>
   expect(field).toHaveValue("In March");
 
   actions.sendMessage.mockResolvedValue({ ok: true, data: undefined });
+  await waitFor(() => expect(button("Send")).toBeEnabled());
   fireEvent.click(button("Send"));
   await waitFor(() => expect(field).toHaveValue(""));
 });

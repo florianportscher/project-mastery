@@ -1,7 +1,7 @@
 import "server-only";
 import { simulateReadableStream, type JSONSchema7 } from "ai";
 import { getAiEnv } from "./env";
-import { mockAnswer } from "./mock-answers";
+import { mockAnswer, mockPython } from "./mock-answers";
 import { assertStrictOutputSchema } from "./strict-schema";
 
 /**
@@ -71,8 +71,21 @@ export function mockReply(prompt: Prompt): string {
  * `/mock <tool> <input as JSON>`, if the call offers that tool. Its result
  * is then the last message, which the mock answers with its usual reply.
  */
-function mockToolCall(prompt: Prompt, tools: OfferedTools) {
+function mockToolCall(
+  prompt: Prompt,
+  tools: OfferedTools,
+  providerOptions: unknown,
+) {
   if (prompt.at(-1)?.role !== "user") return null;
+  const code = mockPython(providerOptions);
+  if (code) {
+    return {
+      type: "tool-call" as const,
+      toolCallId: `mock-${prompt.length}`,
+      toolName: "python",
+      input: JSON.stringify({ code }),
+    };
+  }
   const text = lastUserParts(prompt)
     .map((part) => part.text ?? "")
     .join(" ");
@@ -214,7 +227,7 @@ function languageModel(modelId: string) {
       abortSignal?: AbortSignal;
     }) => {
       await failCall(abortSignal);
-      const toolCall = mockToolCall(prompt, tools);
+      const toolCall = mockToolCall(prompt, tools, providerOptions);
       if (toolCall) {
         return {
           content: [toolCall],
@@ -249,7 +262,7 @@ function languageModel(modelId: string) {
       abortSignal?: AbortSignal;
     }) => {
       await failCall(abortSignal);
-      const toolCall = mockToolCall(prompt, tools);
+      const toolCall = mockToolCall(prompt, tools, providerOptions);
       if (toolCall) {
         return {
           stream: simulateReadableStream({

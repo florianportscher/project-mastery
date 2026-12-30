@@ -57,8 +57,8 @@ One session and one pull request each, or a few small ones.
 2. **Daily backup of staging** (`tools/staging-backup`, [ADR 0035](adr/0035-daily-backup-of-staging.md)). **Built.** A timer copies it to the maintainer's VM every day, never to GitHub, and `restore` puts a backup back.
 3. **One topic from start to end** on the real course. Ugly is fine. Three pull requests, then a small one for photos of handwriting:
    1. Preparation and briefing. **Built.** A press on "Prepare" makes `outline.json` (what the Materials hold) and `toc.md` (the topics); the briefing makes `plan.json`, which the Student confirms. A topic without a lecture section is known only from tasks, mostly because its lecture is still to come. The answers about the Materials are kept, so preparing again after a new one asks only for the new pages. `plan.json` names the Materials kept for the end: no later step may give their tasks to a model or show them.
-   2. First try and chapter, with a quick "unclear", "wrong" or "too long" and a note. A model's Python, which the prototype runs in Docker, runs in Pyodide inside our own function: free, about 5 s and 350 MB for numpy, sympy and matplotlib, tried on this machine but not on Vercel. It needs a process of its own with an empty environment, since Node's `--permission` breaks it. If it doesn't work there, Vercel Sandbox has a free allowance.
-   3. Explaining from memory, and new tasks with feedback. A topic is finished after one task solved without help.
+   2. First try and chapter. **Built.** One session per topic (`sessions`, kind `topic`) with one workflow (`learn-topic.ts`) for everything the tutor does there; the page polls. The task is solved by another call before it is given, and the answer is judged by a third, which also writes the feedback without the solution. A right answer finishes the topic. Otherwise the chapter is written from what went wrong: choose passages, find a case, plan and calculate with Python ([ADR 0036](adr/0036-python-in-a-closed-process.md)), write, read as the Student, write again, check the facts, correct, check again; what stays in doubt is marked. The Student marks a passage as unclear, wrong or too long, and it is rewritten or defended. Tasks and answers are in `tasks`, chapters in `course_files` under `chapters/`. Not taken from the prototype: matplotlib drawings, looking at the finished drawings as pictures, a second look at an answer.
+   3. Explaining from memory, and new tasks with feedback. A topic is finished after one task solved without help. Until then a chapter that was read counts as done when the next topic is chosen (`nextTopic`).
 4. **Reviews, practice, the old exam and the calculated plan.** They never ran with real replies in the prototype.
 5. New slides added to a course that is in use, a course that doesn't calculate, and one with slides only.
 
@@ -66,11 +66,11 @@ One session and one pull request each, or a few small ones.
 
 Working parts that nothing uses now are in the tag [`before-rebuild-2026-12-27`](https://github.com/florianportscher/project-mastery/tree/before-rebuild-2026-12-27); take one from there before you write it again (`git show before-rebuild-2026-12-27:<path>`):
 
-- cutouts of figures from a PDF (`pdf-picture*`) and the pane that opens a cited page (`source-pane`)
+- the pane that opens a cited page beside the text (`source-pane`); a chapter opens it in a dialog
 - streaming replies with stop, retry and error messages (`features/brief/server/handler.ts`), and the chat components in `components/ai-elements`
 - metered calls that return text or objects without streaming, and the 80% notice of the Daily limit (`features/usage`)
 - dictation (`features/dictation`)
 - days in the Student's time zone (`lib/time-zone*`)
-- the sandboxed math runner, and the graph with React Flow and ELK
+- the graph with React Flow and ELK
 - the waiting and error states, and the page frame with a footer or a full canvas (`components/`)
 - `agent up --standalone`
