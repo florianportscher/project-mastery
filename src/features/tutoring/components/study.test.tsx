@@ -113,7 +113,7 @@ test("preparing says what will be missing, and what went wrong", async () => {
 test("the countdown can be cut short or stopped", async () => {
   const startsAt = new Date(Date.now() + 40_000).toISOString();
   show({ preparation: { status: "none", startsAt } });
-  expect(await screen.findByText(/prepared in (40|39) seconds/)).toBeVisible();
+  expect(await screen.findByText(/starts in (40|39) seconds/)).toBeVisible();
   fireEvent.click(button("Start now"));
   expect(actions.prepareCourse).toHaveBeenCalledOnce();
   await waitFor(() => expect(button("Start now")).toBeEnabled());

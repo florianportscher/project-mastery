@@ -14,7 +14,13 @@ type Row = { place: Place } & (
   | { kind: "topic"; topic: Topic }
   /** In no topic, and why. */
   | { kind: "aside"; why: string }
-  | { kind: "question"; question: Question; topic: Topic | null }
+  | {
+      kind: "question";
+      question: Question;
+      topic: Topic | null;
+      /** The announced lecture that will teach it. */
+      announced: string | null;
+    }
   | { kind: "solution"; of: Question[] }
 );
 type MaterialRow = Row & { passages: Passage[] };
@@ -26,7 +32,7 @@ export type MaterialTopics = SourceDocument & {
 
 /** Each Material with its parts, and the topic of all that stands in them. */
 export function topicsByMaterial(
-  { documents, parts, topics, questions }: CourseMap,
+  { documents, parts, topics, questions, announced }: CourseMap,
   passages: readonly Passage[],
 ): MaterialTopics[] {
   const rows: Row[] = [
@@ -41,6 +47,8 @@ export function topicsByMaterial(
       place: question.place,
       question,
       topic: topics.find(({ id }) => id === question.topic) ?? null,
+      announced:
+        announced.find(({ id }) => id === question.announced)?.title ?? null,
     })),
     ...solutionRows(questions),
   ];

@@ -32,7 +32,7 @@ test("a Student prepares a Course, plans it with the tutor and confirms the plan
   await expect(materials).toContainText("Exam 2025");
   // Once both are read it says when it starts by itself, and can be stopped.
   const notice = page.getByRole("region", { name: "Preparation" });
-  await expect(notice).toContainText(/is prepared in \d+ seconds/, {
+  await expect(notice).toContainText(/Preparation starts in \d+ seconds/, {
     timeout: 30_000,
   });
   await notice
@@ -109,9 +109,7 @@ test("a Student prepares a Course, plans it with the tutor and confirms the plan
   await expect(
     page.getByRole("heading", { name: `Topics of ${course.name}` }),
   ).toBeVisible();
-  const material = page
-    .locator("details")
-    .filter({ has: page.getByRole("region", { name: "Lecture 1" }) });
+  const material = page.locator("details").filter({ hasText: /^Lecture 1/ });
   await material.locator("summary").first().click();
   await material.getByRole("link", { name: /^t1 / }).first().click();
   await expect(

@@ -4,7 +4,7 @@ import type { ChatEntry } from "@/features/tutoring/types";
 const PREPARATION_LEASE_MS = 15 * 60_000;
 /** The same for one reply, whose model call ends after 170 seconds. */
 const REPLY_LEASE_MS = 5 * 60_000;
-/** The same for a start by itself after its countdown. */
+/** The same for a start by itself: the calls about a long file may outlast the countdown. */
 const START_LEASE_MS = 2 * 60_000;
 
 const ago = (ms: number, now: number) => new Date(now - ms).toISOString();

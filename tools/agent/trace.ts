@@ -289,19 +289,19 @@ async function storedMap(
 
 async function showMaterials(read: Read, run: string, loaded: Loaded) {
   const map = await storedMap(read, run, loaded);
-  const gone = ({ topic }: { topic: { id: string; title: string } | null }) =>
-    topic ? `${topic.id} ${topic.title}` : "NO TOPIC";
-  const files = topicsByMaterial(map, []).map(({ name, parts }) =>
+  const name = ({ id: topicId, title }: { id: string; title: string }) =>
+    `${topicId} ${title}`;
+  const files = topicsByMaterial(map, []).map(({ name: file, parts }) =>
     [
-      `# ${name}`,
+      `# ${file}`,
       ...parts.flatMap(({ part, rows }) => [
         `## ${part.id} ${part.title} (${part.kind}, ${placePages(part.place)})`,
         ...rows.map((row) => {
           const at = placePages(row.place).padEnd(10);
-          if (row.kind === "topic") return `${at}→ ${gone(row)}`;
+          if (row.kind === "topic") return `${at}→ ${name(row.topic)}`;
           if (row.kind === "aside") return `${at}in no topic: ${row.why}`;
           return row.kind === "question"
-            ? `${at}${row.question.id} ${row.question.label}: ${row.question.asks} → ${gone(row)}`
+            ? `${at}${row.question.id} ${row.question.label}: ${row.question.asks} → ${row.topic ? name(row.topic) : row.announced ? `no material yet: ${row.announced}` : "NO TOPIC"}`
             : `${at}solution of ${row.of.map(({ id }) => id).join(", ")}`;
         }),
       ]),

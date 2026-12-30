@@ -107,6 +107,11 @@ export function briefingOpening({
             ),
         ],
   );
+  const missing = map.questions.filter(
+    (question) =>
+      uncovered(question) &&
+      exams.some(({ part }) => part.id === question.part),
+  ).length;
   return `# This course: ${courseName}
 
 # What the materials say about the course and its exam
@@ -121,9 +126,7 @@ ${exams.map(({ part, points }) => `${part.id} ${part.title}${points > 0 ? `, ${p
 
 ${topics.join("\n")}
 
-Not covered by the materials${share(uncovered)}: ${map.questions.filter((question) => uncovered(question) && exams.some(({ part }) => part.id === question.part)).length} questions of old exams
-
-[The student opens this course for the first time. Today is ${today}.]`;
+${missing > 0 ? `Not covered by the materials${share(uncovered)}: ${missing} questions of old exams\n\n` : ""}[The student opens this course for the first time. Today is ${today}.]`;
 }
 
 /** What the tutor is told when the Student comes back to change the plan. */

@@ -29,9 +29,9 @@ export function TopicsView({
       actions={<UncoverSwitch />}
     >
       <p className="text-sm text-muted-foreground">
-        A row is a piece of the material that follows itself, with the headings
-        in it. Yellow rows are in no topic, with the reason. Open a page to see
-        the slide, or a topic to see all its passages and questions.
+        A row is a run of passages that went to the same place, with the
+        headings in it. Yellow rows are in no topic, with the reason. Open a
+        page to see the slide, or a topic to see all its passages and questions.
       </p>
       {map.announced.length > 0 && (
         <p className="text-sm text-muted-foreground">
@@ -120,7 +120,9 @@ function RowText({ row, runId }: { row: Row; runId: string }) {
           {row.topic ? (
             <TopicLink runId={runId} topic={row.topic} />
           ) : (
-            <span className="text-muted-foreground">no topic</span>
+            <span className="text-muted-foreground">
+              {row.announced ? `no material yet: ${row.announced}` : "no topic"}
+            </span>
           )}
         </Covered>
       </div>

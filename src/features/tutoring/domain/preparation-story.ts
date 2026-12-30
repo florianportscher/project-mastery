@@ -115,16 +115,16 @@ export function attemptsOf(
   });
 }
 
-/** Where each step stands in the diagram: no two arrows cross. */
+/** Where each step stands in the diagram: no arrow crosses or goes up. */
 const SPOTS = {
   find_parts: [1, 0],
-  cut_topics: [1, 1],
-  check: [1, 2],
-  list_tasks: [2, 0],
-  join_parts: [2, 2],
+  cut_topics: [2, 0],
+  check: [3, 0],
+  list_tasks: [1, 1],
+  join_parts: [3, 1],
   place_questions: [2, 1],
-  match_solutions: [3, 0],
-  save: [3, 1],
+  match_solutions: [1, 2],
+  save: [2, 2],
 } satisfies Record<string, [number, number]>;
 
 const NOT_RECORDED = "done, but the record doesn't hold what came out";
@@ -294,12 +294,6 @@ export function preparationStory(
         title: `Text of ${counted(materials.length, "material")}`,
       },
       {
-        id: "aside",
-        at: [0, 2],
-        kind: "dropped",
-        title: "In no topic, with the reason",
-      },
-      {
         id: "map",
         at: [3, 2],
         kind: "stored",
@@ -311,7 +305,6 @@ export function preparationStory(
       { from: "find_parts", to: "cut_topics", what: "each lecture" },
       { from: "find_parts", to: "list_tasks", what: "exams and sheets" },
       { from: "cut_topics", to: "check", what: came("cut_topics", "topics") },
-      { from: "check", to: "aside", what: "dates, title pages" },
       { from: "check", to: "join_parts", what: "topics, one line each" },
       { from: "join_parts", to: "place_questions", what: "topics in order" },
       {

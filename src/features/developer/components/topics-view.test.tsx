@@ -86,6 +86,7 @@ const topics: RunTopics = {
               place: at(3),
               question,
               topic,
+              announced: null,
               passages: [],
             },
             { kind: "solution", place: at(4), of: [question], passages: [] },

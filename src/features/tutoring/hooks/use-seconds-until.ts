@@ -23,7 +23,7 @@ export function useSecondsUntil(at: string | null): number | null {
 /** What the countdown to the preparation says. */
 export const startText = (seconds: number | null) =>
   seconds === null
-    ? "Your course is about to be prepared"
+    ? "Preparation is about to start"
     : seconds === 0
-      ? "Starting to prepare your course"
-      : `Your course is prepared in ${seconds} ${seconds === 1 ? "second" : "seconds"}`;
+      ? "Preparation is starting"
+      : `Preparation starts in ${seconds} ${seconds === 1 ? "second" : "seconds"}`;
