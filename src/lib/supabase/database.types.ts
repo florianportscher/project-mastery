@@ -671,6 +671,7 @@ export type Database = {
           feedback: string | null;
           id: string;
           kind: string;
+          material_ids: string[];
           mistake: string | null;
           owner: string;
           solution: string;
@@ -688,6 +689,7 @@ export type Database = {
           feedback?: string | null;
           id?: string;
           kind: string;
+          material_ids?: string[];
           mistake?: string | null;
           owner: string;
           solution: string;
@@ -704,6 +706,7 @@ export type Database = {
           feedback?: string | null;
           id?: string;
           kind?: string;
+          material_ids?: string[];
           mistake?: string | null;
           owner?: string;
           solution?: string;

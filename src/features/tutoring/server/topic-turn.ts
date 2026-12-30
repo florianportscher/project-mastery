@@ -24,7 +24,19 @@ type StudentEvent = {
   type: Parameters<typeof recordEvent>[1]["type"];
   data?: { [key: string]: Json };
 };
-type Move = { job: TopicJob; step?: TopicStep; event: StudentEvent };
+type Move = {
+  job: TopicJob;
+  step?: TopicStep;
+  event: StudentEvent;
+  /** Stores what the Student sent, once the turn is theirs; false if it can't. */
+  store?: () => Promise<boolean>;
+};
+/** What the Student acted on is no longer so. */
+export const changedMeanwhile = {
+  ok: false,
+  message: "This page has changed meanwhile. Look at it again.",
+} as const;
+
 type Decide = (session: {
   step: TopicStep;
 }) => Promise<Move | ActionResult<undefined>>;
@@ -74,7 +86,24 @@ export async function goOnWithTopic(
     .eq("turn", data.turn)
     .select("id");
   if (claimed.error) failed("Going on with the topic", claimed.error);
-  if (claimed.data.length > 0) {
+  const isMine = claimed.data.length > 0;
+  if (!isMine && move.store) {
+    revalidatePath("/", "layout");
+    return changedMeanwhile;
+  }
+  if (isMine && move.store) {
+    let isStored = false;
+    try {
+      isStored = await move.store();
+    } finally {
+      if (!isStored) await release(supabase, data.id, turn);
+    }
+    if (!isStored) {
+      revalidatePath("/", "layout");
+      return changedMeanwhile;
+    }
+  }
+  if (isMine) {
     await startTopicWork(
       supabase,
       { courseId, topicId, sessionId: data.id, turn },
@@ -84,6 +113,20 @@ export async function goOnWithTopic(
   }
   revalidatePath("/", "layout");
   return { ok: true, data: undefined };
+}
+
+/** Gives a turn back that no work was started for. */
+async function release(
+  supabase: Supabase,
+  sessionId: string,
+  turn: number,
+): Promise<void> {
+  const { error } = await supabase
+    .from("sessions")
+    .update({ working: false })
+    .eq("id", sessionId)
+    .eq("turn", turn);
+  if (error) failed("Giving the turn back", error);
 }
 
 /** Records what the Student did and starts the work it asks for. */

@@ -12,6 +12,7 @@ import { nextTopic } from "@/features/tutoring/domain/plan";
 import {
   isBefore,
   replyCutoff,
+  taskWithheld,
   topicStopped,
   type TopicStep,
 } from "@/features/tutoring/domain/session";
@@ -40,31 +41,54 @@ export async function getTopicSteps(
   );
 }
 
-/** The task of a topic, without its solution, which stays on the server. */
+/**
+ * The task of a topic, without its solution, which stays on the server. None
+ * when it was made from a Material that is kept for the end by now.
+ */
 export async function getTask(
   supabase: Supabase,
   courseId: string,
   topicId: string,
+  locked: readonly string[],
 ): Promise<TaskView | null> {
   const { data, error } = await supabase
     .from("tasks")
-    .select("id, text, source, answer, verdict, feedback")
+    .select("id, text, source, answer, verdict, feedback, material_ids")
     .eq("course_id", courseId)
     .eq("topic", topicId)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
   if (error) failed("Loading the task", error);
-  return (
-    data && {
-      id: data.id,
-      text: data.text,
-      source: data.source,
-      answer: data.answer,
-      verdict: data.verdict as TaskView["verdict"],
-      feedback: data.feedback,
-    }
-  );
+  if (!data || data.material_ids.some((id) => locked.includes(id))) return null;
+  return {
+    id: data.id,
+    text: data.text,
+    source: data.source,
+    answer: data.answer,
+    verdict: data.verdict as TaskView["verdict"],
+    feedback: data.feedback,
+  };
+}
+
+type SessionRow = {
+  step: string | null;
+  working: boolean;
+  heartbeat_at: string;
+  failure: string | null;
+};
+
+/** Why nothing goes on by itself, so that the page offers to try again. */
+function failureOf(row: SessionRow, task: TaskView | null): string | null {
+  const isTry = row.step === "try";
+  // The Student can answer, whatever happened before.
+  if (isTry && task && task.answer === null) return null;
+  if (row.working) {
+    return isBefore(row.heartbeat_at, replyCutoff()) ? topicStopped : null;
+  }
+  if (row.failure) return row.failure;
+  if (isTry && !task) return taskWithheld;
+  return isTry && task?.verdict === null ? topicStopped : null;
 }
 
 /** A topic's page for the signed-in Student, or null when there is none. */
@@ -87,7 +111,7 @@ export async function getTopicState(
       .eq("topic", topicId)
       .maybeSingle(),
     getTopicSteps(supabase, courseId),
-    getTask(supabase, courseId, topicId),
+    getTask(supabase, courseId, topicId, plan?.lockedMaterialIds ?? []),
     readFiles(supabase, courseId, [chapterName, notesName]),
   ]);
   if (session.error) failed("Loading the topic's session", session.error);
@@ -107,7 +131,7 @@ export async function getTopicState(
     step: (row?.step as TopicStep | undefined) ?? null,
     working: Boolean(row?.working) && !died,
     progress: row?.progress ?? null,
-    failure: died ? topicStopped : (row?.failure ?? null),
+    failure: row && failureOf(row, task),
     task,
     chapter: passages && {
       passages,

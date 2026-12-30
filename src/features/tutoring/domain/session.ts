@@ -34,3 +34,6 @@ export const withoutFailure = (chat: ChatEntry[]): ChatEntry[] =>
  */
 export type TopicStep = "try" | "chapter" | "read" | "solved";
 export const topicStopped = "Your tutor stopped working. Try again.";
+/** Of a first try whose task is withheld: see `tasks.material_ids`. */
+export const taskWithheld =
+  "This task may come from an exam that you now keep for the end. Try again for another one.";

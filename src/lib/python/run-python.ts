@@ -7,8 +7,8 @@ import path from "node:path";
  * Runs Python that a model wrote: Pyodide (CPython as WebAssembly, with numpy
  * and sympy) in a process of its own (ADR 0036). What the code is made of
  * comes from uploaded files, so it counts as hostile. The process gets an empty
- * environment, reads nothing but Pyodide's own files, starts no other process and cannot
- * make JavaScript out of text, which are the ways out of Pyodide.
+ * environment, reads nothing but Pyodide's own files, opens no connection,
+ * starts no other process and cannot make JavaScript out of text.
  */
 
 export type PythonResult = { ok: boolean; text: string };
@@ -17,6 +17,8 @@ export type PythonResult = { ok: boolean; text: string };
 const RUN_LIMIT_MS = 20_000;
 /** Loading takes one second here, and longer on a function that just started. */
 const START_LIMIT_MS = 30_000;
+/** The most that one run can take in all. */
+export const PYTHON_LIMIT_MS = START_LIMIT_MS + RUN_LIMIT_MS;
 /** 512 MB in the 64 KB pages of WebAssembly. */
 const MEMORY_PAGES = 8192;
 const MAX_OUTPUT_CHARS = 4_000;
@@ -26,8 +28,40 @@ const PYODIDE_DIR = path.join(process.cwd(), "node_modules/pyodide");
 
 /** The process's program. Its first line of output says that Python is ready. */
 const RUNNER = String.raw`
+import dgram from "node:dgram";
+import dns from "node:dns";
 import { constants } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+import net from "node:net";
 import { pathToFileURL } from "node:url";
+
+// Python can reach Pyodide's own JavaScript, and with it whatever that can
+// load. Node 24 has no permission for the network, so every way to it is
+// replaced before Pyodide starts, and nothing keeps the original.
+const refuse = () => {
+  throw new Error("There is no network here.");
+};
+const close = (object, names) => {
+  for (const name of names) {
+    Object.defineProperty(object, name, { value: refuse, writable: false, configurable: false });
+  }
+};
+// fetch, http and tls all connect through net.Socket.
+close(net.Socket.prototype, ["connect"]);
+close(net.Server.prototype, ["listen"]);
+close(dgram.Socket.prototype, ["bind", "connect", "send"]);
+const lookups = (object) =>
+  Object.keys(object).filter((name) => /^(lookup|resolve|reverse)/.test(name));
+close(dns, lookups(dns));
+close(dns.promises, lookups(dns.promises));
+for (const { prototype } of [dns.Resolver, dns.promises.Resolver]) {
+  for (let each = prototype; each && each !== Object.prototype; each = Object.getPrototypeOf(each)) {
+    close(each, Object.getOwnPropertyNames(each).filter((name) => /^(resolve|reverse)/.test(name)));
+  }
+}
+close(globalThis, ["fetch", "WebSocket", "EventSource"]);
+syncBuiltinESMExports();
+
 // Pyodide asks for these numbers in a way Node's permissions refuse.
 process.binding = () => ({ fs: constants });
 const dir = process.argv[1];
@@ -40,9 +74,20 @@ const python = await loadPyodide({
   stderr() {},
 });
 await python.loadPackagesFromImports(code, { messageCallback() {}, errorCallback() {} });
+await python.runPythonAsync(${"`"}
+from pyodide.code import eval_code_async
+async def _run(code):
+    try:
+        await eval_code_async(code, {"__name__": "__main__"})
+    except SystemExit as end:
+        if isinstance(end.code, str):
+            print(end.code)
+        return end.code in (None, 0)
+    return True
+${"`"});
 process.stdout.write("ready\n");
 try {
-  await python.runPythonAsync(code);
+  if (!(await python.globals.get("_run")(code))) process.exitCode = 3;
 } catch (error) {
   process.stdout.write("\n" + String(error.message ?? error).trim().split("\n").slice(-3).join("\n"));
   process.exitCode = 3;
@@ -53,7 +98,13 @@ export async function runPython(code: string): Promise<PythonResult> {
   if (code.length > MAX_CODE_CHARS) {
     return { ok: false, text: "Not run: the code is too long." };
   }
-  const dir = realpathSync(PYODIDE_DIR);
+  let dir: string;
+  try {
+    dir = realpathSync(PYODIDE_DIR);
+  } catch (error) {
+    // Such as a deployed function without these files.
+    return unavailable(String(error));
+  }
   return new Promise((resolve) => {
     const child = spawn(
       process.execPath,
@@ -112,7 +163,10 @@ export async function runPython(code: string): Promise<PythonResult> {
       if (!ready) return finish(unavailable(errors || `exit ${exitCode}`));
       if (exitCode === 0) return finish(printed(output, true));
       if (exitCode === 3) return finish(printed(output, false));
-      finish({ ok: false, text: "Stopped: it needed too much memory." });
+      finish({
+        ok: false,
+        text: "Stopped: Python broke down, most likely because it needed too much memory.",
+      });
     });
     child.stdin.on("error", () => {});
     child.stdin.end(code);

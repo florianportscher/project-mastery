@@ -41,6 +41,7 @@ import {
 } from "@/features/tutoring/server/briefing-store";
 import { getTask } from "@/features/tutoring/server/topic";
 import {
+  changedMeanwhile,
   goOnWithTopic,
   startTopicWork,
 } from "@/features/tutoring/server/topic-turn";
@@ -62,9 +63,6 @@ const done = { ok: true, data: undefined } as const;
 const refused = (message: string) => ({ ok: false, message }) as const;
 const courseNotFound = refused("This course does not exist.");
 const topicNotFound = refused("This topic does not exist.");
-const changedMeanwhile = refused(
-  "This page has changed meanwhile. Look at it again.",
-);
 const tutorBusy = refused("The tutor is still replying.");
 
 /**
@@ -368,6 +366,12 @@ export async function startTopic(
   return done;
 }
 
+/** The task as the Student sees it under the plan of now. */
+async function openTask(supabase: Supabase, { courseId, topicId }: TopicInput) {
+  const { plan } = await readCourseFiles(supabase, courseId);
+  return getTask(supabase, courseId, topicId, plan?.lockedMaterialIds ?? []);
+}
+
 /** Hands in the answer to the task; the tutor checks it in the background. */
 export async function answerTask(
   input: TopicInput & { taskId: string; answer: string },
@@ -380,20 +384,23 @@ export async function answerTask(
   const { taskId, answer, ...topic } = parsed.data;
   const supabase = await createClient();
   return goOnWithTopic(supabase, topic, async ({ step }) => {
-    if (step !== "try") return changedMeanwhile;
-    const { data, error } = await supabase
-      .from("tasks")
-      .update({ answer, answered_at: new Date().toISOString() })
-      .eq("id", taskId)
-      .eq("course_id", topic.courseId)
-      .eq("topic", topic.topicId)
-      .is("answer", null)
-      .select("id");
-    if (error) failed("Storing the answer", error);
-    if (data.length === 0) return changedMeanwhile;
+    const task = await openTask(supabase, topic);
+    if (step !== "try" || task?.id !== taskId || task.answer !== null) {
+      return changedMeanwhile;
+    }
     return {
       job: { kind: "answer" },
       event: { type: "task_answered", data: { answer } },
+      store: async () => {
+        const { data, error } = await supabase
+          .from("tasks")
+          .update({ answer, answered_at: new Date().toISOString() })
+          .eq("id", taskId)
+          .is("answer", null)
+          .select("id");
+        if (error) failed("Storing the answer", error);
+        return data.length > 0;
+      },
     };
   });
 }
@@ -453,7 +460,7 @@ export async function retryTopic(input: TopicInput): Promise<ActionResult> {
   return goOnWithTopic(supabase, parsed.data, async ({ step }) => {
     const event = { type: "topic_retried" } as const;
     if (step === "try") {
-      const task = await getTask(supabase, courseId, topicId);
+      const task = await openTask(supabase, { courseId, topicId });
       if (!task) return { job: { kind: "task" }, event };
       if (!task.answer) return done;
       return { job: { kind: "answer" }, event };

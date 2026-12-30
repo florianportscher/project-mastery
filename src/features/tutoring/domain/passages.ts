@@ -119,6 +119,24 @@ export function sheet(
   return lines.join("\n\n");
 }
 
+const PLACE = /^\[(.+) p\. \d+(?:-\d+)?\]$/;
+
+/** A `sheet` without what it holds of the documents with these names. */
+export function withoutDocuments(
+  text: string,
+  names: readonly string[],
+): string {
+  let isOut = false;
+  return text
+    .split("\n\n")
+    .filter((part) => {
+      const [, name] = PLACE.exec(part.split("\n").at(-1)!) ?? [];
+      if (name) isOut = names.includes(name);
+      return !isOut;
+    })
+    .join("\n\n");
+}
+
 /** Every section and exercise of the open documents, one line each. */
 export function contents(
   { entries }: Pick<Outline, "entries">,

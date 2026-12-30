@@ -39,6 +39,7 @@ create table public.tasks (
   kind text not null check (kind in ('try')),
   text text not null check (char_length(text) between 1 and 20000),
   source text check (char_length(source) <= 300),
+  material_ids uuid[] not null default '{}',
   solution text not null check (char_length(solution) <= 40000),
   created_at timestamptz not null default now(),
   answer text check (char_length(answer) between 1 and 10000),
@@ -53,6 +54,7 @@ create table public.tasks (
 comment on table public.tasks is 'Every task the tutor gave, with the answer and its verdict. The dates of reviews and all statistics come from here.';
 comment on column public.tasks.kind is 'try: before the chapter of its topic.';
 comment on column public.tasks.source is 'The exercise of the Materials it was copied from, or null for a new one.';
+comment on column public.tasks.material_ids is 'The Materials it was made from. When the Student keeps one of them for the end later, the task is neither shown nor used any more.';
 comment on column public.tasks.solution is 'Made by the AI before the Student sees the task. Not readable for them.';
 comment on column public.tasks.verdict is 'unclear: the check could not tell. Such an answer counts as not solved.';
 comment on column public.tasks.mistake is 'What was wrong, for the tutor. It can give the solution away, so the Student cannot read it.';
@@ -72,7 +74,7 @@ using ((select auth.uid()) = owner and answer is null)
 with check ((select auth.uid()) = owner);
 
 revoke all on table public.tasks from anon, authenticated;
-grant select (id, course_id, owner, topic, kind, text, source, created_at, answer, answered_at, verdict, feedback)
+grant select (id, course_id, owner, topic, kind, text, source, material_ids, created_at, answer, answered_at, verdict, feedback)
 on table public.tasks to authenticated;
 grant update (answer, answered_at) on table public.tasks to authenticated;
 

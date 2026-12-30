@@ -10,6 +10,7 @@ import {
   searchPassages,
   sheet,
   type SourceChunk,
+  withoutDocuments,
 } from "./passages";
 
 const documents = [
@@ -144,4 +145,14 @@ test("a sheet names each place once and says when it is cut", () => {
     "[Script p. 1]\n\nThe mean is typical.",
   );
   expect(sheet(passages, { most: 30 })).toMatch(/left out here/);
+});
+
+test("a sheet loses what it holds of a document that is kept for the end", () => {
+  const text =
+    "[Script p. 1]\n\nA.\n\n[Exam p. 2-3]\n\nSecret.\n\nMore.\n\nFROM EARLIER TOPICS\n[Script p. 4]\n\nB.";
+
+  expect(withoutDocuments(text, ["Exam"])).toBe(
+    "[Script p. 1]\n\nA.\n\nFROM EARLIER TOPICS\n[Script p. 4]\n\nB.",
+  );
+  expect(withoutDocuments(text, [])).toBe(text);
 });

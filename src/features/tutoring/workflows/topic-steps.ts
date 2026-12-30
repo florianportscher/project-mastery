@@ -40,6 +40,7 @@ import {
   passagesFor,
   passagesOf,
   sheet,
+  withoutDocuments,
 } from "@/features/tutoring/domain/passages";
 import { modeOf } from "@/features/tutoring/domain/plan";
 import {
@@ -148,10 +149,18 @@ async function loadCourse(admin: AdminSupabase, session: TopicSession) {
   };
 }
 
-const lastTask = async (admin: AdminSupabase, session: TopicSession) => {
+/**
+ * The task given last. One made from a Material that the Student keeps for the
+ * end since then counts as none.
+ */
+const lastTask = async (
+  admin: AdminSupabase,
+  session: TopicSession,
+  locked: readonly string[],
+) => {
   const { data, error } = await admin
     .from("tasks")
-    .select("id, text, solution, answer, verdict, mistake")
+    .select("id, text, solution, answer, verdict, mistake, material_ids")
     .eq("course_id", session.courseId)
     .eq("owner", session.owner)
     .eq("topic", session.topic)
@@ -159,26 +168,30 @@ const lastTask = async (admin: AdminSupabase, session: TopicSession) => {
     .limit(1)
     .maybeSingle();
   if (error) failed("Loading the task", error);
-  return data;
+  return data?.material_ids.some((id) => locked.includes(id)) ? null : data;
 };
 
 /** The texts about the topic; null when the work is over. */
 export async function openTopic(
   run: Turn,
   progress: string,
-): Promise<TopicTexts | null> {
+): Promise<(TopicTexts & { materialIds: string[] }) | null> {
   "use step";
   const admin = createAdminClient();
   const session = await loadTopic(admin, run, { progress });
   if (!session) return null;
-  const [course, tried] = await Promise.all([
-    loadCourse(admin, session),
-    lastTask(admin, session),
-  ]);
+  const course = await loadCourse(admin, session);
   if (!course) throw new Error("The course of this topic has no plan.");
   const { outline, map, plan, topic, documents, passages } = course;
   const own = passagesFor(topic, outline, passages);
+  const used = new Set(
+    Object.values(own).flatMap((each) => each.map(({ document }) => document)),
+  );
+  const tried = await lastTask(admin, session, plan.lockedMaterialIds);
   return {
+    materialIds: documents
+      .filter(({ id }) => used.has(id))
+      .map(({ materialId }) => materialId),
     topic: topicText(topic),
     around: aroundText(map, topic),
     student: studentText(
@@ -231,6 +244,7 @@ export async function callStep(
   progress?: string,
 ): Promise<CallResult> {
   "use step";
+  const startedAt = Date.now();
   const admin = createAdminClient();
   const session = await loadTopic(admin, run, progress ? { progress } : {});
   if (!session) return { kind: "gone" };
@@ -264,6 +278,7 @@ export async function callStep(
   const results = await toolResults(
     reply,
     async () => (await loadCourse(admin, session))?.passages ?? [],
+    startedAt,
   );
   return {
     kind: "tools",
@@ -280,22 +295,32 @@ callStep.maxRetries = RATE_LIMITED_STEP_RETRIES;
 /** Gives the Student a task that was solved before. */
 export async function giveTask(
   run: Turn,
-  task: { text: string; source: string; solution: string },
+  task: {
+    text: string;
+    source: string;
+    solution: string;
+    materialIds: string[];
+  },
 ): Promise<void> {
   "use step";
   const admin = createAdminClient();
   const session = await loadTopic(admin, run);
   if (!session) return;
-  const { error } = await admin.from("tasks").insert({
-    course_id: session.courseId,
-    owner: session.owner,
-    topic: session.topic,
-    kind: "try",
-    text: task.text,
-    source: task.source || null,
-    solution: task.solution,
-  });
-  if (error) failed("Storing the task", error);
+  // A step that runs twice finds the task already there.
+  const given = await lastTask(admin, session, []);
+  if (given?.text !== task.text || given.answer !== null) {
+    const { error } = await admin.from("tasks").insert({
+      course_id: session.courseId,
+      owner: session.owner,
+      topic: session.topic,
+      kind: "try",
+      text: task.text,
+      source: task.source || null,
+      material_ids: task.materialIds,
+      solution: task.solution,
+    });
+    if (error) failed("Storing the task", error);
+  }
   await loadTopic(admin, run, done);
   await recordEvent(admin, {
     ...eventOf(session),
@@ -319,7 +344,9 @@ export async function loadAnswer(run: Turn): Promise<AnsweredTask | null> {
   const session = await loadTopic(admin, run, {
     progress: "Checking your answer",
   });
-  const task = session && (await lastTask(admin, session));
+  const course = session && (await loadCourse(admin, session));
+  const task =
+    course && (await lastTask(admin, session, course.plan.lockedMaterialIds));
   return task?.answer ? { ...task, answer: task.answer } : null;
 }
 
@@ -438,9 +465,17 @@ export async function openChapter(run: Turn): Promise<{
     chapterFile(session.topic),
     chapterSourcesFile(session.topic),
   ] as const;
-  const files = await readFiles(admin, session.courseId, [...names]);
+  const [files, { outline, plan }] = await Promise.all([
+    readFiles(admin, session.courseId, [...names]),
+    readCourseFiles(admin, session.courseId),
+  ]);
   const [chapter, pages] = names.map((name) => files[name]);
-  return chapter === undefined ? null : { chapter, pages: pages ?? "" };
+  if (chapter === undefined) return null;
+  // The pages were chosen under the plan of that time.
+  const kept = (outline?.documents ?? [])
+    .filter(({ materialId }) => plan?.lockedMaterialIds.includes(materialId))
+    .map(({ name }) => name);
+  return { chapter, pages: withoutDocuments(pages ?? "", kept) };
 }
 
 /** Puts the new passage into the chapter, with the reply beside it. */
@@ -475,7 +510,13 @@ export async function storePassage(
           ...notes.map((each) =>
             each.passage === passage ? { ...each, passage: now } : each,
           ),
-          { passage: now, mark, note, reply, changed: replacement !== null },
+          {
+            passage: now,
+            mark,
+            note,
+            reply,
+            changed: parts.join("\n\n") !== passage,
+          },
         ],
         null,
         1,

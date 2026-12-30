@@ -163,6 +163,7 @@ async function findTask(run: Turn): Promise<void> {
       return giveTask(run, {
         text,
         source: isNone(source) ? "" : source.slice(0, 300),
+        materialIds: texts.materialIds,
         solution: ["RESULT", "SOLUTION", "NEEDED", "DEFENSIBLE"]
           .map((name) => `=== ${name} ===\n${block(solved, name)}`)
           .join("\n"),
@@ -348,10 +349,13 @@ async function changePassage(run: Turn, marked: MarkedPassage): Promise<void> {
       )),
     ].filter(({ serious }) => serious);
     if (problems.length === 0 || attempt === 2) {
-      return storePassage(run, marked, {
-        replacement: withoutBrokenDrawings(markUncertain(passage, problems)),
-        reply,
-      });
+      const replacement = withoutBrokenDrawings(
+        markUncertain(passage, problems),
+      );
+      if (!replacement.trim()) {
+        throw new Stopped("The new drawing did not work. Please try again.");
+      }
+      return storePassage(run, marked, { replacement, reply });
     }
     messages = [
       ...answer.messages,

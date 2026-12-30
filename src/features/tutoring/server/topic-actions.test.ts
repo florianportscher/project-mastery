@@ -77,6 +77,7 @@ const giveTask = () =>
     kind: "try",
     text: "Compute it.",
     source: null,
+    material_ids: [] as string[],
     solution: "SECRET",
     answer: null,
     answered_at: null,
@@ -156,6 +157,58 @@ test("an answer is checked once and cannot be changed", async () => {
   rest();
   expect((await answer("4")).ok).toBe(false);
   expect(db.tables.tasks[0]).toMatchObject({ answer: "2" });
+});
+
+test("an answer that loses the turn to the chapter is refused, not swallowed", async () => {
+  await startTopic({ ...input, with: "try" });
+  rest();
+  giveTask();
+
+  const [skipped, answered] = await Promise.all([
+    requestChapter(input),
+    answerTask({ ...input, taskId: TASK, answer: "2" }),
+  ]);
+
+  // Whichever came first, an answer is stored only when it is also checked.
+  expect([skipped.ok, answered.ok]).toContain(true);
+  expect(db.tables.tasks[0]!.answer !== null).toBe(jobs().includes("answer"));
+  expect(answered.ok).toBe(jobs().includes("answer"));
+});
+
+test("an answer that was stored but never checked can be sent on", async () => {
+  await startTopic({ ...input, with: "try" });
+  rest();
+  giveTask();
+  expect(await getTopicState(COURSE, "t1")).toMatchObject({ failure: null });
+
+  // The server died between the answer and the start of its check.
+  Object.assign(db.tables.tasks[0]!, { answer: "2" });
+  expect(await getTopicState(COURSE, "t1")).toMatchObject({
+    working: false,
+    failure: "Your tutor stopped working. Try again.",
+  });
+  await retryTopic(input);
+  expect(jobs()).toEqual(["task", "answer"]);
+});
+
+test("a task from an exam that is kept for the end by now is withheld", async () => {
+  savePlan({ lockedMaterialIds: [] });
+  await startTopic({ ...input, with: "try" });
+  rest();
+  giveTask();
+  Object.assign(db.tables.tasks[0]!, { material_ids: [EXAM] });
+  expect((await getTopicState(COURSE, "t1"))?.task).not.toBeNull();
+
+  savePlan({ lockedMaterialIds: [EXAM] });
+
+  expect(await getTopicState(COURSE, "t1")).toMatchObject({
+    task: null,
+    failure: expect.stringContaining("keep for the end"),
+  });
+  const late = await answerTask({ ...input, taskId: TASK, answer: "2" });
+  expect(late.ok).toBe(false);
+  await retryTopic(input);
+  expect(jobs()).toEqual(["task", "task"]);
 });
 
 test("the page never holds the solution", async () => {

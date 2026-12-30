@@ -21,7 +21,10 @@ vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => markAdminClient(db as unknown as Supabase),
 }));
 const runPython = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/python/run-python", () => ({ runPython }));
+vi.mock("@/lib/python/run-python", () => ({
+  runPython,
+  PYTHON_LIMIT_MS: 50_000,
+}));
 
 const { learnTopic } = await import("./learn-topic");
 
@@ -89,6 +92,7 @@ const hand = (answer: string) =>
     kind: "try",
     text: "Compute the mean of 1 and 3.",
     solution: "THE SOLUTION is 2",
+    material_ids: [] as string[],
     answer,
     created_at: new Date().toISOString(),
   });
@@ -145,6 +149,20 @@ describe("a task", () => {
     expect(sent.try_task[0] + sent.solve[0]!).not.toMatch(
       /Problem 1|Exam 2025/,
     );
+  });
+
+  test("remembers the Materials it was made from, and is stored once", async () => {
+    begin("try");
+    useAnswers({ try_task: [TASK, TASK], solve: [SOLVED, SOLVED] });
+    await learnTopic(SESSION, 1, { kind: "task" });
+    // The step that stored it died before its end, so it runs again.
+    session().working = true;
+    await learnTopic(SESSION, 1, { kind: "task" });
+
+    expect(db.tables.tasks).toHaveLength(1);
+    const { material_ids: ids } = db.tables.tasks[0]!;
+    expect(ids).not.toHaveLength(0);
+    expect(ids).not.toContain(EXAM);
   });
 
   test("with a flaw is never given: the next one is told why", async () => {
@@ -247,6 +265,19 @@ describe("a chapter", () => {
       run_kind: "topic",
       run_id: SESSION,
     });
+  });
+
+  test("knows nothing of a task whose exam is kept for the end since", async () => {
+    begin("chapter");
+    hand("The answer 4");
+    Object.assign(db.tables.tasks[0]!, { material_ids: [EXAM] });
+    const sent = useAnswers(chapterAnswers());
+
+    await learnTopic(SESSION, 1, { kind: "chapter" });
+
+    expect(fileOf(db, "chapters/t1.md")).toBeDefined();
+    expect(JSON.stringify(sent)).not.toContain("Compute the mean of 1 and 3.");
+    expect(JSON.stringify(sent)).not.toContain("The answer 4");
   });
 
   test("without a usable choice rests on the topic's own pages", async () => {
@@ -409,6 +440,24 @@ describe("a marked passage", () => {
 
     expect(fileOf(db, "chapters/t1.md")).toBe(CHAPTER);
     expect(fileOf(db, "chapters/t1-notes.json")).toContain("There are three.");
+  });
+
+  test("that comes back as a drawing which can't be drawn stays, and the Student hears why", async () => {
+    const broken =
+      "=== DECISION ===\nreplace\n=== PASSAGE ===\n```draw nonsense\nx\n```\n=== REPLY ===\nI drew it anew.";
+    useAnswers({
+      chapter_passage: [broken, broken],
+      chapter_facts: [NO_PROBLEMS, NO_PROBLEMS],
+    });
+
+    await learnTopic(SESSION, 1, job);
+
+    expect(fileOf(db, "chapters/t1.md")).toBe(CHAPTER);
+    expect(fileOf(db, "chapters/t1-notes.json")).toBeUndefined();
+    expect(session()).toMatchObject({
+      working: false,
+      failure: "The new drawing did not work. Please try again.",
+    });
   });
 
   test("whose new text is false is written once more, then marked as open", async () => {
