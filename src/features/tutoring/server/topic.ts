@@ -7,6 +7,10 @@ import {
   type ChapterPassage,
 } from "@/features/tutoring/domain/chapter";
 import { hasMaterial } from "@/features/tutoring/domain/course-map";
+import {
+  figuresSchema,
+  type FigurePage,
+} from "@/features/tutoring/domain/figures";
 import { openDocuments } from "@/features/tutoring/domain/passages";
 import { nextTopic } from "@/features/tutoring/domain/plan";
 import {
@@ -53,7 +57,9 @@ export async function getTask(
 ): Promise<TaskView | null> {
   const { data, error } = await supabase
     .from("tasks")
-    .select("id, text, source, answer, verdict, feedback, material_ids")
+    .select(
+      "id, text, source, answer, verdict, feedback, material_ids, figures",
+    )
     .eq("course_id", courseId)
     .eq("topic", topicId)
     .order("created_at", { ascending: false })
@@ -68,6 +74,7 @@ export async function getTask(
     answer: data.answer,
     verdict: data.verdict as TaskView["verdict"],
     feedback: data.feedback,
+    figures: await withPictures(supabase, figuresSchema.parse(data.figures)),
   };
 }
 
@@ -143,8 +150,8 @@ export async function getTopicState(
   };
 }
 
-/** The pictures of the pages that a chapter shows. */
-async function figuresOf(
+/** The pages that a chapter shows, with their pictures. */
+function figuresOf(
   supabase: Supabase,
   passages: readonly ChapterPassage[],
   documents: readonly { materialId: string; name: string }[],
@@ -152,16 +159,32 @@ async function figuresOf(
   const wanted = passages.flatMap(({ part }) => {
     if (part.kind !== "figure") return [];
     const document = documents.find(({ name }) => name === part.document);
-    return document ? [{ ...part, materialId: document.materialId }] : [];
+    return document
+      ? [
+          {
+            document: part.document,
+            page: part.page,
+            materialId: document.materialId,
+          },
+        ]
+      : [];
   });
-  if (wanted.length === 0) return [];
+  return withPictures(supabase, wanted);
+}
+
+/** Each page with the pictures that stand on it. */
+async function withPictures(
+  supabase: Supabase,
+  pages: readonly FigurePage[],
+): Promise<Figure[]> {
+  if (pages.length === 0) return [];
   const { data, error } = await supabase
     .from("material_pages")
     .select("material_id, page_number, pictures")
-    .in("material_id", [...new Set(wanted.map((each) => each.materialId))])
-    .in("page_number", [...new Set(wanted.map((each) => each.page))]);
+    .in("material_id", [...new Set(pages.map((each) => each.materialId))])
+    .in("page_number", [...new Set(pages.map((each) => each.page))]);
   if (error) failed("Loading the figures", error);
-  return wanted.map(({ document, page, materialId }) => ({
+  return pages.map(({ document, page, materialId }) => ({
     document,
     page,
     materialId,

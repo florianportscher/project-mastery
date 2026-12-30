@@ -5,6 +5,7 @@ import { Markdown } from "@/components/markdown";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { MaterialPicture } from "@/features/courses";
 import { MAX_ANSWER_LENGTH } from "@/features/tutoring/schemas";
 import type { TaskView } from "@/features/tutoring/types";
 
@@ -36,6 +37,22 @@ export function TaskCard({
   const content = (
     <div className="flex flex-col gap-4">
       <Markdown>{task.text}</Markdown>
+      {task.figures.map(({ document, page, materialId, pictures }) => {
+        const name = `${document} p. ${page}`;
+        return (
+          <figure key={name} className="flex flex-col gap-2">
+            <MaterialPicture
+              materialId={materialId}
+              page={page}
+              pictures={pictures}
+              label={name}
+            />
+            <figcaption className="text-xs text-muted-foreground">
+              {name}
+            </figcaption>
+          </figure>
+        );
+      })}
       {task.source && (
         <p className="text-xs text-muted-foreground">
           From your material: {task.source}

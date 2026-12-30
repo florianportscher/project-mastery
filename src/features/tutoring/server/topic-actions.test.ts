@@ -4,6 +4,7 @@ import {
   COURSE,
   createTutoringDb,
   EXAM,
+  SCRIPT,
   seedPrepared,
   STUDENT,
 } from "@/features/tutoring/workflows/tutoring-testing";
@@ -78,6 +79,7 @@ const giveTask = () =>
     text: "Compute it.",
     source: null,
     material_ids: [] as string[],
+    figures: [],
     solution: "SECRET",
     answer: null,
     answered_at: null,
@@ -209,6 +211,38 @@ test("a task from an exam that is kept for the end by now is withheld", async ()
   expect(late.ok).toBe(false);
   await retryTopic(input);
   expect(jobs()).toEqual(["task", "task"]);
+});
+
+test("the page holds the pictures of the figures that stand under the task", async () => {
+  await startTopic({ ...input, with: "try" });
+  rest();
+  giveTask();
+  Object.assign(db.tables.tasks[0]!, {
+    material_ids: [SCRIPT],
+    figures: [{ materialId: SCRIPT, document: "Script", page: 2 }],
+  });
+  const picture = {
+    description: "A graph",
+    box: { left: 1, top: 2, right: 3, bottom: 4 },
+  };
+  db.tables.material_pages.push(
+    {
+      owner: STUDENT,
+      material_id: SCRIPT,
+      page_number: 2,
+      pictures: [picture],
+    },
+    { owner: STUDENT, material_id: SCRIPT, page_number: 3, pictures: [] },
+  );
+
+  expect((await getTopicState(COURSE, "t1"))?.task?.figures).toEqual([
+    {
+      materialId: SCRIPT,
+      document: "Script",
+      page: 2,
+      pictures: [picture],
+    },
+  ]);
 });
 
 test("the page never holds the solution", async () => {
