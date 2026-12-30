@@ -1,6 +1,7 @@
 // Public API of the developer feature for any code, client or server.
 // Server-only exports live in `server.ts`.
 export { CallView } from "./components/call-view";
+export { ClearView } from "./components/clear-view";
 export { OverviewView } from "./components/overview-view";
 export { RunView } from "./components/run-view";
 export { SettingsView } from "./components/settings-view";

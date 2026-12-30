@@ -7,12 +7,10 @@ import { allRows } from "@/lib/supabase/all-rows";
 import type { Json } from "@/lib/supabase/database.types";
 import { FOREIGN_KEY_VIOLATION } from "@/lib/supabase/error-codes";
 import { failed } from "@/lib/supabase/failed";
+import type { Run } from "@/lib/run";
 import type { AdminSupabase, Supabase } from "@/lib/supabase/types";
 
 type JsonObject = { [key: string]: Json | undefined };
-
-/** The piece of work a call belongs to: for a parse, the Material. */
-export type CallRun = { kind: "parse"; id: string };
 
 export type StartedCall = {
   studentId: string;
@@ -20,7 +18,7 @@ export type StartedCall = {
   /** The model that answers, as priced in MODEL_PRICES. */
   modelId: string;
   courseId?: string;
-  run?: CallRun;
+  run?: Run;
   effort?: string;
   instructions?: string;
   /** What the call costs at least, until its real usage is known. */

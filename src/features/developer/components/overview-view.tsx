@@ -13,8 +13,13 @@ import {
   costLines,
   exactCostText,
 } from "@/features/developer/domain/costs";
+import { runTitle } from "@/features/developer/domain/event-text";
 import type { Overview, RunSummary } from "@/features/developer/types";
-import { DEVELOPER_SETTINGS_PATH, runPath } from "@/lib/developer-paths";
+import {
+  DEVELOPER_CLEAR_PATH,
+  DEVELOPER_SETTINGS_PATH,
+  runPath,
+} from "@/lib/developer-paths";
 
 const LIST = "flex flex-col divide-y rounded-xl border bg-card";
 
@@ -28,16 +33,21 @@ export function OverviewView({
 }) {
   const courseOf = (courseId: string | null) =>
     (courseId && courseNames[courseId]) || "No course, or a deleted one";
-  const runNames = new Map(runs.map((run) => [run.id, run.name]));
+  const runNames = new Map(runs.map((run) => [run.id, runTitle(run)]));
   return (
     <PageFrame
       variant="wide"
       eyebrow={<BackLink href={backHref} label="Courses" />}
       title="Developer view"
       actions={
-        <Button variant="outline" asChild>
-          <Link href={DEVELOPER_SETTINGS_PATH}>Models and prompts</Link>
-        </Button>
+        <>
+          <Button variant="outline" asChild>
+            <Link href={DEVELOPER_CLEAR_PATH}>Clear data</Link>
+          </Button>
+          <Button variant="outline" asChild>
+            <Link href={DEVELOPER_SETTINGS_PATH}>Models and prompts</Link>
+          </Button>
+        </>
       }
       description="What the app recorded about your own account: every AI call, what it cost, and what happened."
     >
@@ -93,7 +103,7 @@ export function OverviewView({
                         href={runPath(event.runId)}
                         className="underline-offset-4 hover:underline"
                       >
-                        {runNames.get(event.runId) ?? "a deleted material"}
+                        {runNames.get(event.runId) ?? "a deleted run"}
                       </Link>
                     )
                   }
@@ -107,9 +117,6 @@ export function OverviewView({
   );
 }
 
-const runName = ({ name }: RunSummary) =>
-  `Parse of ${name ?? "a deleted material"}`;
-
 function RunLine({ run }: { run: RunSummary }) {
   const { calls, failed, costUsd } = costLine(run.id, run.calls);
   return (
@@ -121,8 +128,8 @@ function RunLine({ run }: { run: RunSummary }) {
         <LocalTime at={run.lastAt} />
       </span>
       <span className="min-w-0 flex-1 truncate font-medium">
-        {runName(run)}
-        {run.courseName && (
+        {runTitle(run)}
+        {run.kind === "parse" && run.courseName && (
           <span className="font-normal text-muted-foreground">
             {" "}
             in {run.courseName}

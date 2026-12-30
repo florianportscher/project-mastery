@@ -22,12 +22,12 @@ import { createClient } from "@/lib/supabase/server";
 const LATEST_EVENTS = 200;
 
 const CALL_COLUMNS =
-  "id, task, model_id, run_id, course_id, effort, prompt_version, app_commit, input_tokens, cached_input_tokens, output_tokens, reasoning_tokens, cost_usd, gateway_cost_usd, estimated, finish_reason, failure, created_at, finished_at";
-const EVENT_COLUMNS = "id, type, run_id, course_id, data, created_at";
+  "id, task, model_id, run_kind, run_id, course_id, effort, prompt_version, app_commit, input_tokens, cached_input_tokens, output_tokens, reasoning_tokens, cost_usd, gateway_cost_usd, estimated, finish_reason, failure, created_at, finished_at";
+const EVENT_COLUMNS = "id, type, run_kind, run_id, course_id, data, created_at";
 
 const isUuid = (id: string) => z.uuid().safeParse(id).success;
 
-const toCall = (row: Omit<Tables<"ai_usage">, "owner" | "run_kind">) =>
+const toCall = (row: Omit<Tables<"ai_usage">, "owner">) =>
   ({
     id: row.id,
     task: row.task,
@@ -89,7 +89,7 @@ export async function getOverview(): Promise<Overview> {
       allRows("Loading the runs' events", (from, to) =>
         supabase
           .from("events")
-          .select("id, run_id, created_at")
+          .select("id, run_kind, run_id, course_id, created_at")
           .not("run_id", "is", null)
           .order("created_at")
           .order("id")
@@ -115,6 +115,9 @@ export async function getOverview(): Promise<Overview> {
   );
   const materialById = new Map(materials.map((row) => [row.id, row]));
 
+  const kinds = new Map(
+    [...callRows, ...runEvents].map((row) => [row.run_id, row.run_kind]),
+  );
   const callsByRun = Map.groupBy(calls, (call) => call.runId);
   const eventsByRun = Map.groupBy(runEvents, (event) => event.run_id);
   const runIds = new Set([...callsByRun.keys(), ...eventsByRun.keys()]);
@@ -123,11 +126,17 @@ export async function getOverview(): Promise<Overview> {
     .map((id): RunSummary => {
       const material = materialById.get(id);
       const runCalls = callsByRun.get(id) ?? [];
-      const courseId = material?.course_id ?? runCalls[0]?.courseId;
+      const courseId =
+        material?.course_id ??
+        runCalls[0]?.courseId ??
+        eventsByRun.get(id)?.[0]?.course_id;
+      const courseName = (courseId && courseNames[courseId]) || null;
+      const kind = kinds.get(id) ?? "parse";
       return {
         id,
-        name: material?.name ?? null,
-        courseName: (courseId && courseNames[courseId]) || null,
+        kind,
+        name: kind === "parse" ? (material?.name ?? null) : courseName,
+        courseName,
         calls: runCalls,
         // Both come oldest first.
         lastAt: [
@@ -187,13 +196,35 @@ export async function getRun(runId: string): Promise<Run | null> {
     })),
   ].toSorted((a, b) => time(a.at) - time(b.at));
   if (timeline.length === 0 && !material.data) return null;
+  const rows = [...callRows, ...eventRows];
+  const kind = rows[0]?.run_kind ?? "parse";
+  const courseId =
+    material.data?.course_id ??
+    rows.find((row) => row.course_id !== null)?.course_id ??
+    null;
   return {
     id: runId,
-    name: material.data?.name ?? null,
-    courseId: material.data?.course_id ?? null,
+    kind,
+    name:
+      kind === "parse"
+        ? (material.data?.name ?? null)
+        : await courseName(courseId),
+    courseId,
     materialId: material.data ? runId : null,
     timeline,
   };
+}
+
+async function courseName(courseId: string | null): Promise<string | null> {
+  if (courseId === null) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("courses")
+    .select("name")
+    .eq("id", courseId)
+    .maybeSingle();
+  if (error) failed("Loading the run's Course", error);
+  return data?.name ?? null;
 }
 
 /** One AI call with everything it was sent and answered. */

@@ -6,6 +6,8 @@ import { SettingsProvider, UserMenu } from "@/features/auth";
 import { getProfile } from "@/features/auth/server";
 import {
   COURSE_LIST_PATH,
+  CourseNav,
+  coursePath,
   CourseSwitcher,
   materialsPath,
 } from "@/features/courses";
@@ -43,16 +45,20 @@ export default async function CourseLayout({
       <AppShell
         defaultOpen={isSidebarOpen(cookieStore)}
         homeHref={COURSE_LIST_PATH}
-        header={<CourseSwitcher course={course} courses={courses} />}
+        header={
+          <>
+            <CourseSwitcher course={course} courses={courses} />
+            <CourseNav courseId={course.id} />
+          </>
+        }
         breadcrumb={
           <PathBreadcrumb
             sections={[
+              { path: coursePath(course.id), label: course.name, exact: true },
               {
                 path: materialsPath(course.id),
                 label: "Materials",
-                parents: [
-                  { href: materialsPath(course.id), label: course.name },
-                ],
+                parents: [{ href: coursePath(course.id), label: course.name }],
                 href: materialsPath(course.id),
               },
             ]}

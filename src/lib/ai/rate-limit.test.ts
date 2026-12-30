@@ -1,6 +1,10 @@
 import { APICallError, RetryError } from "ai";
 import { describe, expect, test } from "vitest";
-import { gatewayRateLimitWaitMs, isDailyQuotaError } from "@/lib/ai/rate-limit";
+import {
+  gatewayRateLimitWaitMs,
+  isAppBudgetError,
+  isDailyQuotaError,
+} from "@/lib/ai/rate-limit";
 
 const rateLimit = (message: string) =>
   Object.assign(new Error(message), { name: "GatewayRateLimitError" });
@@ -111,5 +115,36 @@ describe("isDailyQuotaError", () => {
       responseBody: "daily",
     });
     expect(isDailyQuotaError(error)).toBe(false);
+  });
+});
+
+describe("isAppBudgetError", () => {
+  const gateway = (message: string, statusCode: number) =>
+    Object.assign(new Error(message), {
+      name: "GatewayInternalServerError",
+      statusCode,
+    });
+
+  test("is true for a used-up team budget and for used-up credit", () => {
+    const budget = gateway(
+      "Team budget exceeded. Current spend: $5.00, limit: $5.00.",
+      500,
+    );
+    expect(isAppBudgetError(budget)).toBe(true);
+    expect(isAppBudgetError(gateway("Payment required", 402))).toBe(true);
+    expect(
+      isAppBudgetError(
+        new RetryError({
+          message: "Failed after 3 attempts",
+          reason: "maxRetriesExceeded",
+          errors: [budget],
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  test("is false for another error", () => {
+    expect(isAppBudgetError(gateway("Internal server error", 500))).toBe(false);
+    expect(isAppBudgetError(new Error("budget exceeded"))).toBe(false);
   });
 });

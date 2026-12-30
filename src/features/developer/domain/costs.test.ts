@@ -10,7 +10,7 @@ import type { CallRecord } from "@/features/developer/types";
 const call = (over: Partial<CallRecord>): CallRecord => ({
   id: "c",
   task: "ingest",
-  modelId: "meta/muse-ember",
+  modelId: "meta/muse-ember-1.1",
   runId: null,
   courseId: null,
   effort: null,

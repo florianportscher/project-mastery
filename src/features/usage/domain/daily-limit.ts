@@ -4,6 +4,10 @@ export const dailyLimitReason = "Daily limit reached";
 /** Why a parse stopped when the Course has cost as much as it may. */
 export const courseLimitReason = "This course has reached its AI cost limit";
 
+/** Why work stopped when AI Gateway refuses to spend more of the app's money. */
+export const appBudgetReason =
+  "The app's AI budget is used up. Try again once it is raised.";
+
 /** How much of the Daily limit is left, in whole percent rounded down. */
 export function dailyLimitPercentLeft(
   spentUsd: number,

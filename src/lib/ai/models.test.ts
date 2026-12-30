@@ -9,7 +9,7 @@ import {
   test,
   vi,
 } from "vitest";
-import { AI_TASKS, aiTask, modelIdFor } from "./models";
+import { aiTask, MODEL } from "./models";
 import { mockTextModel, useMockModels } from "./testing";
 
 vi.mock("server-only", () => ({}));
@@ -23,66 +23,21 @@ beforeEach(() => {
   vi.stubEnv("AI_PROVIDER", undefined);
 });
 
-describe("modelIdFor", () => {
-  test("uses the configured model for a task", () => {
-    vi.stubEnv("AI_GATEWAY_API_KEY", "test-key");
-    vi.stubEnv("AI_MODEL_INGEST", undefined);
-
-    expect(modelIdFor("ingest")).toBe(AI_TASKS.ingest.model);
-  });
-
-  test("lets an environment variable override a task's model", () => {
-    vi.stubEnv("AI_GATEWAY_API_KEY", "test-key");
-    vi.stubEnv("AI_MODEL_INGEST", "openai/gpt-6.2-sol");
-
-    expect(modelIdFor("ingest")).toBe("openai/gpt-6.2-sol");
-  });
-
-  test("rejects an override that is not a gateway model id", () => {
-    vi.stubEnv("AI_GATEWAY_API_KEY", "test-key");
-    vi.stubEnv("AI_MODEL_INGEST", "gpt");
-
-    expect(() => modelIdFor("ingest")).toThrow(/AI_MODEL_INGEST/);
-  });
-
-  test("treats an empty override as unset", () => {
-    vi.stubEnv("AI_GATEWAY_API_KEY", "test-key");
-    vi.stubEnv("AI_MODEL_INGEST", "");
-
-    expect(modelIdFor("ingest")).toBe(AI_TASKS.ingest.model);
-  });
-
-  test.each([" openai/gpt-6.2-sol", "openai/gpt-6.2-sol x"])(
-    "rejects an override with junk around the id: %j",
-    (id) => {
-      vi.stubEnv("AI_GATEWAY_API_KEY", "test-key");
-      vi.stubEnv("AI_MODEL_INGEST", id);
-
-      expect(() => modelIdFor("ingest")).toThrow(/AI_MODEL_INGEST/);
-    },
-  );
-
-  test("rejects an override without a price, since every call is priced", () => {
-    vi.stubEnv("AI_GATEWAY_API_KEY", "test-key");
-    vi.stubEnv("AI_MODEL_INGEST", "acme/unpriced");
-
-    expect(() => modelIdFor("ingest")).toThrow(/acme\/unpriced.*price/);
-  });
-
+describe("the AI environment", () => {
   test("requires an AI Gateway key outside Vercel", () => {
     // Empty, as copied from .env.example.
     vi.stubEnv("AI_GATEWAY_API_KEY", "");
     vi.stubEnv("VERCEL_OIDC_TOKEN", undefined);
     vi.stubEnv("VERCEL", undefined);
 
-    expect(() => modelIdFor("ingest")).toThrow(/AI_GATEWAY_API_KEY/);
+    expect(() => aiTask("ingest")).toThrow(/AI_GATEWAY_API_KEY/);
   });
 
   test("accepts OIDC on Vercel without a key", () => {
     vi.stubEnv("AI_GATEWAY_API_KEY", undefined);
     vi.stubEnv("VERCEL", "1");
 
-    expect(() => modelIdFor("ingest")).not.toThrow();
+    expect(() => aiTask("ingest")).not.toThrow();
   });
 });
 
@@ -102,7 +57,7 @@ describe("AI_PROVIDER=mock", () => {
     stubMockProvider();
     vi.stubEnv("VERCEL", "1");
 
-    expect(() => modelIdFor("ingest")).toThrow(/AI_PROVIDER/);
+    expect(() => aiTask("ingest")).toThrow(/AI_PROVIDER/);
   });
 
   test("streams a deterministic reply without any key", async () => {
@@ -139,7 +94,7 @@ describe("aiTask", () => {
     vi.stubEnv("AI_GATEWAY_API_KEY", "test-key");
 
     expect(aiTask("ingest")).toEqual({
-      model: AI_TASKS.ingest.model,
+      model: MODEL,
       maxRetries: 3,
       providerOptions: {
         gateway: { tags: ["task:ingest"] },

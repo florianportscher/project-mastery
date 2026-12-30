@@ -15,6 +15,27 @@ export function title(name: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+const RUN_TITLES: Record<string, { of: string; gone: string }> = {
+  parse: { of: "Parse of", gone: "a deleted material" },
+  prepare: { of: "Preparation of", gone: "a deleted course" },
+  session: { of: "Planning of", gone: "a deleted course" },
+};
+
+/** What a run is called: the kind of work and what it worked on. */
+export function runTitle({
+  kind,
+  name,
+}: {
+  kind: string;
+  name: string | null;
+}): string {
+  const { of, gone } = RUN_TITLES[kind] ?? {
+    of: `${title(kind)} of`,
+    gone: "something deleted",
+  };
+  return `${of} ${name ?? gone}`;
+}
+
 const pagesReadSchema = z.object({
   pages: z.array(
     z.object({

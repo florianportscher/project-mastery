@@ -9,7 +9,7 @@ import { CostTable } from "@/features/developer/components/cost-table";
 import { EventLine } from "@/features/developer/components/event-line";
 import { Section } from "@/features/developer/components/section";
 import { costLines, exactCostText } from "@/features/developer/domain/costs";
-import { durationText } from "@/features/developer/domain/event-text";
+import { durationText, runTitle } from "@/features/developer/domain/event-text";
 import type { CallRecord, Run } from "@/features/developer/types";
 import { callPath, DEVELOPER_PATH } from "@/lib/developer-paths";
 
@@ -29,7 +29,7 @@ export function RunView({
     <PageFrame
       variant="wide"
       eyebrow={<BackLink href={DEVELOPER_PATH} label="Developer view" />}
-      title={`Parse of ${run.name ?? "a deleted material"}`}
+      title={runTitle(run)}
       actions={
         resultHref && (
           <Button variant="outline" asChild>

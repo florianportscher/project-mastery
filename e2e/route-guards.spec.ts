@@ -14,6 +14,7 @@ const coursePages = [
 const developerPages = [
   ["the developer view", () => "/developer"],
   ["models and prompts", () => "/developer/settings"],
+  ["clearing data", () => "/developer/clear"],
   ["a run", (id: string) => `/developer/runs/${id}`],
   ["an AI call", (id: string) => `/developer/calls/${id}`],
 ] as const;

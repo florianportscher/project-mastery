@@ -1,29 +1,33 @@
 import "server-only";
-import { getAiEnv, type AiEnv } from "./env";
+import { getAiEnv } from "./env";
 import { routeToMockModels } from "./mock-provider";
-import { MODEL_PRICES } from "./prices";
 
-export type TaskConfig = {
-  /** Gateway model id (`provider/model`), resolved through AI Gateway. */
-  model: string;
-  /** Environment variable that overrides `model` without a code change. */
-  override: Extract<keyof AiEnv, `AI_MODEL_${string}`>;
-};
+/** The model of every call, resolved through AI Gateway. */
+export const MODEL = "meta/muse-ember-1.1";
 
 /**
- * The single per-task model configuration (ADR 0005). Feature code asks for
- * a task through `aiTask`, never for a model id. A new kind of AI work is a
- * new task here, so its model, spend and mock are its own.
+ * The kinds of AI work (ADR 0005). Feature code asks for a task through
+ * `aiTask`, never for a model id. A new kind of work is a new task here, so
+ * its spend, its settings and its mock are its own.
  */
-export const AI_TASKS = {
+export const AI_TASKS = [
   /** Vision: page images of a Material to labeled markdown units. */
-  ingest: {
-    model: "meta/muse-ember",
-    override: "AI_MODEL_INGEST",
-  },
-} as const satisfies Record<string, TaskConfig>;
+  "ingest",
+  /** The text of some pages to a list of their sections, tasks and facts. */
+  "outline",
+  /** The sections of a part of the Course to topics. */
+  "map_part",
+  /** The topics of all parts to one order. */
+  "map_join",
+  /** The topic that each question of the tasks tests. */
+  "map_tasks",
+  /** Places for sections, and new topics for questions, that no topic took. */
+  "map_gaps",
+  /** One reply of the tutor while the Student plans their Course. */
+  "briefing",
+] as const;
 
-export type AiTask = keyof typeof AI_TASKS;
+export type AiTask = (typeof AI_TASKS)[number];
 
 /**
  * Retries per call for retryable errors such as `429` from rate limits. The
@@ -32,35 +36,15 @@ export type AiTask = keyof typeof AI_TASKS;
 const AI_MAX_RETRIES = 3;
 
 /**
- * The env override of a task's default model. Configured models are checked
- * for prices by a unit test, overrides here, since every call is priced.
- */
-function overrideFor(task: AiTask): string | undefined {
-  const config = AI_TASKS[task];
-  const override = getAiEnv()[config.override];
-  if (override !== undefined && !(override in MODEL_PRICES)) {
-    throw new Error(
-      `${config.override}="${override}" has no price. Add it to MODEL_PRICES in src/lib/ai/prices.ts.`,
-    );
-  }
-  return override;
-}
-
-export function modelIdFor(task: AiTask): string {
-  return overrideFor(task) ?? AI_TASKS[task].model;
-}
-
-/**
  * Call settings for one AI task: model, retries and Gateway tags. Spread it
  * into every AI SDK call so each call is configured the same way:
  *
  *   streamText({ ...aiTask("ingest"), instructions, messages })
  */
 export function aiTask(task: AiTask) {
-  const model = modelIdFor(task);
   if (getAiEnv().AI_PROVIDER === "mock") routeToMockModels();
   return {
-    model,
+    model: MODEL,
     maxRetries: AI_MAX_RETRIES,
     providerOptions: {
       gateway: {

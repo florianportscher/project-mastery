@@ -11,7 +11,7 @@ const { TaskSettingsForm } = await import("./task-settings-form");
 
 const defaults = {
   task: "ingest",
-  modelId: "meta/muse-ember",
+  modelId: "meta/muse-ember-1.1",
   effort: "none",
   instructions: "The app's prompt",
 };

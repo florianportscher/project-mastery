@@ -26,6 +26,7 @@ const usage = {
 };
 
 const finishReason = { unified: "stop" as const, raw: undefined };
+const toolCallsReason = { unified: "tool-calls" as const, raw: undefined };
 
 type Prompt = ReadonlyArray<{ role: string; content: unknown }>;
 
@@ -63,6 +64,29 @@ export function mockReply(prompt: Prompt): string {
   const attached = files.length > 0 ? ` Attached: ${files.join(", ")}.` : "";
   return `${MOCK_REPLY_START}${text}".${attached} This is a deterministic answer from the mock AI. It streams word by word, slowly enough for an end-to-end test to stop it before it ends, and it never calls a real model.`;
 }
+
+/**
+ * The tool call a test asks the mock for with a last message
+ * `/mock <tool> <input as JSON>`, if the call offers that tool. Its result
+ * is then the last message, which the mock answers with its usual reply.
+ */
+function mockToolCall(prompt: Prompt, tools: OfferedTools) {
+  if (prompt.at(-1)?.role !== "user") return null;
+  const text = lastUserParts(prompt)
+    .map((part) => part.text ?? "")
+    .join(" ");
+  const [, toolName, input] = text.match(/^\/mock (\w+) ([^]+)$/) ?? [];
+  if (!toolName || !input) return null;
+  if (!tools?.some(({ name }) => name === toolName)) return null;
+  return {
+    type: "tool-call" as const,
+    toolCallId: `mock-${prompt.length}`,
+    toolName,
+    input,
+  };
+}
+
+type OfferedTools = ReadonlyArray<{ name: string }> | undefined;
 
 /** The text of every string in a mock object: inline math, so it renders. */
 const MOCK_OBJECT_TEXT =
@@ -171,13 +195,24 @@ function languageModel(modelId: string) {
     doGenerate: async ({
       prompt,
       responseFormat,
+      tools,
       abortSignal,
     }: {
       prompt: Prompt;
       responseFormat?: ResponseFormat;
+      tools?: OfferedTools;
       abortSignal?: AbortSignal;
     }) => {
       await failCall(abortSignal);
+      const toolCall = mockToolCall(prompt, tools);
+      if (toolCall) {
+        return {
+          content: [toolCall],
+          finishReason: toolCallsReason,
+          usage,
+          warnings: [],
+        };
+      }
       return {
         content: [
           { type: "text" as const, text: mockText(prompt, responseFormat) },
@@ -190,13 +225,27 @@ function languageModel(modelId: string) {
     doStream: async ({
       prompt,
       responseFormat,
+      tools,
       abortSignal,
     }: {
       prompt: Prompt;
       responseFormat?: ResponseFormat;
+      tools?: OfferedTools;
       abortSignal?: AbortSignal;
     }) => {
       await failCall(abortSignal);
+      const toolCall = mockToolCall(prompt, tools);
+      if (toolCall) {
+        return {
+          stream: simulateReadableStream({
+            chunks: [
+              { type: "stream-start" as const, warnings: [] },
+              toolCall,
+              { type: "finish" as const, finishReason: toolCallsReason, usage },
+            ],
+          }),
+        };
+      }
       return {
         stream: simulateReadableStream({
           initialDelayInMs: null,

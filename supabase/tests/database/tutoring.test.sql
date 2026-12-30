@@ -1,0 +1,101 @@
+-- Row Level Security tests for public.course_files, public.preparations and
+-- public.sessions. Run with `pnpm db:test`.
+begin;
+create extension if not exists pgtap with schema extensions;
+
+select plan(20);
+
+insert into auth.users (id, email)
+values
+  ('11111111-1111-1111-1111-111111111111', 'alice@example.com'),
+  ('22222222-2222-2222-2222-222222222222', 'bob@example.com');
+insert into public.courses (id, owner, name)
+values
+  ('aaaaaaaa-0000-4000-8000-000000000001', '11111111-1111-1111-1111-111111111111', 'Hers'),
+  ('bbbbbbbb-0000-4000-8000-000000000001', '22222222-2222-2222-2222-222222222222', 'His');
+insert into public.course_files (course_id, owner, name, content)
+values
+  ('aaaaaaaa-0000-4000-8000-000000000001', '11111111-1111-1111-1111-111111111111', 'plan.json', '{}'),
+  ('bbbbbbbb-0000-4000-8000-000000000001', '22222222-2222-2222-2222-222222222222', 'plan.json', '{}');
+insert into public.preparations (course_id, owner)
+values ('bbbbbbbb-0000-4000-8000-000000000001', '22222222-2222-2222-2222-222222222222');
+insert into public.sessions (course_id, owner, kind, messages)
+values ('bbbbbbbb-0000-4000-8000-000000000001', '22222222-2222-2222-2222-222222222222', 'briefing', '[]');
+
+set local role anon;
+set local request.jwt.claims = '{"role": "anon"}';
+select throws_ok('select * from public.course_files', '42501', null, 'anon cannot read files');
+select throws_ok('select * from public.preparations', '42501', null, 'anon cannot read preparations');
+select throws_ok('select * from public.sessions', '42501', null, 'anon cannot read sessions');
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "11111111-1111-1111-1111-111111111111", "role": "authenticated"}';
+
+-- Files: read and change their content, nothing else.
+select is((select count(*)::int from public.course_files), 1, 'a Student reads only their own files');
+update public.course_files set content = '{"confirmed": true}';
+select throws_ok(
+  $$insert into public.course_files (course_id, name, content) values ('aaaaaaaa-0000-4000-8000-000000000001', 'x.md', '')$$,
+  '42501', null, 'a Student cannot add files');
+select throws_ok(
+  $$update public.course_files set owner = '22222222-2222-2222-2222-222222222222'$$,
+  '42501', null, 'a Student cannot give files away');
+select throws_ok('delete from public.course_files', '42501', null, 'a Student cannot delete files');
+
+-- Preparations: start their own, once.
+select lives_ok(
+  $$insert into public.preparations (course_id) values ('aaaaaaaa-0000-4000-8000-000000000001')$$,
+  'a Student prepares their own Course');
+select throws_ok(
+  $$insert into public.preparations (course_id) values ('aaaaaaaa-0000-4000-8000-000000000001')$$,
+  '23505', null, 'a Course has one preparation');
+select throws_ok(
+  $$insert into public.preparations (course_id) values ('bbbbbbbb-0000-4000-8000-000000000001')$$,
+  '42501', null, 'a Student cannot prepare another''s Course');
+select results_eq(
+  $$update public.preparations set status = 'failed' returning course_id$$,
+  $$values ('aaaaaaaa-0000-4000-8000-000000000001'::uuid)$$,
+  'a Student changes only their own preparation');
+
+-- Sessions: open and write in their own.
+select lives_ok(
+  $$insert into public.sessions (course_id, kind, messages) values ('aaaaaaaa-0000-4000-8000-000000000001', 'briefing', '[]')$$,
+  'a Student opens a briefing in their own Course');
+select throws_ok(
+  $$insert into public.sessions (course_id, kind, messages) values ('aaaaaaaa-0000-4000-8000-000000000001', 'briefing', '[]')$$,
+  '23505', null, 'a Course has one briefing');
+select throws_ok(
+  $$insert into public.sessions (course_id, kind, messages) values ('bbbbbbbb-0000-4000-8000-000000000001', 'briefing', '[]')$$,
+  '42501', null, 'a Student cannot open one in another''s Course');
+select results_eq(
+  $$update public.sessions set turn = 2 returning course_id$$,
+  $$values ('aaaaaaaa-0000-4000-8000-000000000001'::uuid)$$,
+  'a Student writes only in their own session');
+select throws_ok('delete from public.sessions', '42501', null, 'a Student cannot delete sessions');
+
+-- Events: what a Student causes, not what the code did.
+select lives_ok(
+  $$insert into public.events (type, course_id) values ('plan_confirmed', 'aaaaaaaa-0000-4000-8000-000000000001')$$,
+  'a Student records that they confirmed');
+select throws_ok(
+  $$insert into public.events (type, course_id) values ('plan_saved', 'aaaaaaaa-0000-4000-8000-000000000001')$$,
+  '42501', null, 'a Student cannot invent what the tutor did');
+
+reset role;
+select results_eq(
+  $$select owner, content from public.course_files
+    where owner in ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222') order by owner$$,
+  $$values ('11111111-1111-1111-1111-111111111111'::uuid, '{"confirmed": true}'),
+    ('22222222-2222-2222-2222-222222222222'::uuid, '{}')$$,
+  'a Student changed only their own file');
+delete from public.courses where id = 'aaaaaaaa-0000-4000-8000-000000000001';
+select is(
+  (select count(*)::int from (
+    select owner from public.course_files
+    union all select owner from public.preparations
+    union all select owner from public.sessions
+  ) as rows where owner in ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222')),
+  3, 'all of it goes with the Course, another''s stays');
+
+select * from finish();
+rollback;

@@ -10,7 +10,10 @@ import { Button } from "@/components/ui/button";
 import { NameDialog } from "@/components/name-dialog";
 import { DeleteCourseDialog } from "@/features/courses/components/delete-course-dialog";
 import { createCourse, renameCourse } from "@/features/courses/server/actions";
-import { coursePath } from "@/features/courses/domain/course-paths";
+import {
+  coursePath,
+  materialsPath,
+} from "@/features/courses/domain/course-paths";
 import { MAX_COURSE_NAME_LENGTH } from "@/features/courses/schemas";
 import type { CourseWithCounts } from "@/features/courses/types";
 
@@ -87,7 +90,12 @@ function CourseListEntry({ course }: { course: CourseWithCounts }) {
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         {/* The link covers the card; the menu sits above it. */}
         <Link
-          href={coursePath(course.id)}
+          // Without Materials the next step is to upload them.
+          href={
+            course.materialCount === 0
+              ? materialsPath(course.id)
+              : coursePath(course.id)
+          }
           className="font-medium break-words outline-none after:absolute after:inset-0 after:rounded-xl"
         >
           {course.name}

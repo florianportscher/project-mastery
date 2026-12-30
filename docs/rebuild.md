@@ -16,7 +16,7 @@ On 29 December 2026 the maintainer decided to build the prototype into the app a
 | Events (`features/tracking`)          | What a Student did and the code decided. The new tutoring records everything here: task given, answer, verdict, hint, chapter read, step skipped.              |
 | AI calls (`lib/ai`, `features/usage`) | Every call has a task, a price, a full record, a daily limit and a limit per Course. The new tutoring adds its tasks here.                                     |
 
-After opening a Course the Student sees its Materials and nothing else yet. Nothing marks a Course as fully parsed: a step that needs all Materials has to define that, and what happens when slides are added later.
+A Student prepares a Course by hand once every Material is read, and plans it with the tutor (`features/tutoring`). Materials added after that are named on the page as not included; step 5 takes them in.
 
 ## What the prototype is
 
@@ -28,7 +28,7 @@ Keep that simplicity. The map that was removed had 49 tables and tens of thousan
 
 - **One separate check per answer is enough on calculating tasks** (36 of 36 verdicts right), but it rejected right answers where several are defensible, in law and marketing: it held on to the prepared solution. Not solved yet.
 - **For chapters only the stronger model's check found serious errors.** The cheap model read the false sentence and saw what ought to be there. About one chapter in four still had a serious error afterwards. A rule that an example suggests but that is false in general passes every check.
-- **The table of contents is only as good as its input.** With a detailed outline (smallest headings, points per part, stated weights) the same model made no serious error, with a coarse one five. As built it doesn't scale to 800 pages.
+- **The table of contents is only as good as its input.** With a detailed outline (smallest headings, points per part, stated weights) the same model made no serious error, with a coarse one five. On a real course of 658 pages the first version in the app made 190 topics, gave a topic the points of a whole exam task for one of its questions, and lost what it merged. So a lecture is mapped as a whole with a most number of topics, a merged topic gets a new text, and every single question goes to the one topic it tests. The second version made 83 good topics, but trusted the model with three things that code or the next call can settle: a merge that is too large or that pulls an introduction behind its look back is now undone in code, and the call that makes topics for missing chapters also gets the questions next to them, because those had landed in overview topics.
 - **Repairs and late sentences are where errors enter:** what is rewritten after the check needs a check too.
 - **Judge all attempts at a task together,** or a repaired answer can never become right.
 - **Feedback gives the solution away unless told how not to:** quote the wrong step, say what is right, leave the repair to the student.
@@ -38,13 +38,14 @@ From the maintainer's first session: show a cutout of a figure, not the whole pa
 
 ## Open decisions for the maintainer
 
-1. Files or tables: does the text-file memory move into the database as it is, one row per file, or does the log become a table? A table makes due reviews and later statistics easy.
-2. Whether students may upload their lecturers' slides to an outside provider, and how photos and learning data are protected, before the first real user.
+1. Whether students may upload their lecturers' slides to an outside provider, and how photos and learning data are protected, before the first real user.
 
 ## Decided by the maintainer (29 December 2026)
 
 - A Course may cost $5 (`AI_COURSE_LIMIT_USD`).
-- The checks by GPT-6.2 Sol get a switch per user. The maintainer studies with them off and accepts the risk; real users get them.
+- Every call uses `meta/muse-ember-1.1`, and the app knows no other model. So chapters are checked by the same model that wrote them, although only a stronger one found their serious errors in the prototype.
+- The memory of a Course stays plain text, one row per file (`course_files`). Only answered tasks get a table, so that due reviews and statistics are easy.
+- No old exam is locked by itself. The tutor asks in the briefing which one is worth most as a rehearsal at the end; the Student can keep one, several or none.
 - A developer flag per user opens a view of everything underneath, readable for a human: what went into a model, what came out, what happened before what, what is stored, what it cost. It shows only that user's own data, and covers solutions and the locked old exam until they are uncovered.
 - Prompts, models and efforts change often, so switching them must be quick.
 
@@ -52,13 +53,14 @@ From the maintainer's first session: show a cutout of a figure, not the whole pa
 
 One session and one pull request each, or a few small ones.
 
-1. **Developer view** (`features/developer`). **Built.** Runs, AI calls, events, both costs, and for the own account another prompt, model or effort per task from the next call on (`ai_task_settings`, applied in `meteredStream`). Every new task of the tutoring shows up by itself; its answers are covered as a whole until its own open labels are in `OPEN_LABELS`, a new kind of run needs its name, and the task's defaults go into `task-defaults.ts`.
+1. **Developer view** (`features/developer`). **Built.** Runs, AI calls, events, both costs, and for the own account another prompt, model or effort per task from the next call on (`ai_task_settings`, applied in `meteredStream`). "Clear data" takes a course back to an earlier step (`clear_course_data`): a later step that stores something of its own adds it there. Every new task of the tutoring shows up by itself; its answers are covered as a whole until its own open labels are in `OPEN_LABELS`, a new kind of run needs its name (`RUN_TITLES`), and the task's defaults go into `task-defaults.ts`.
 2. **Daily backup of staging** (`tools/staging-backup`, [ADR 0035](adr/0035-daily-backup-of-staging.md)). **Built.** A timer copies it to the maintainer's VM every day, never to GitHub, and `restore` puts a backup back.
-3. **One topic from start to end** on the real course: preparation, briefing, first try, chapter, explaining from memory, tasks with feedback, and a quick "unclear", "wrong" or "too long" with a note. Ugly is fine. The prototype runs a model's Python in Docker, which Vercel cannot do: find the replacement first, and ask if it costs money.
+3. **One topic from start to end** on the real course. Ugly is fine. Three pull requests, then a small one for photos of handwriting:
+   1. Preparation and briefing. **Built.** A press on "Prepare" makes `outline.json` (what the Materials hold) and `toc.md` (the topics); the briefing makes `plan.json`, which the Student confirms. A topic without a lecture section is known only from tasks, mostly because its lecture is still to come. The answers about the Materials are kept, so preparing again after a new one asks only for the new pages. `plan.json` names the Materials kept for the end: no later step may give their tasks to a model or show them.
+   2. First try and chapter, with a quick "unclear", "wrong" or "too long" and a note. A model's Python, which the prototype runs in Docker, runs in Pyodide inside our own function: free, about 5 s and 350 MB for numpy, sympy and matplotlib, tried on this machine but not on Vercel. It needs a process of its own with an empty environment, since Node's `--permission` breaks it. If it doesn't work there, Vercel Sandbox has a free allowance.
+   3. Explaining from memory, and new tasks with feedback. A topic is finished after one task solved without help.
 4. **Reviews, practice, the old exam and the calculated plan.** They never ran with real replies in the prototype.
 5. New slides added to a course that is in use, a course that doesn't calculate, and one with slides only.
-
-Switching a task to `meta/muse-ember-1.1` needs more than the id: set an effort in every call (it otherwise reasons at its highest), cap the output, and note that the free credit answered 403 for it.
 
 ## On the shelf
 

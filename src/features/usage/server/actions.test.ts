@@ -25,7 +25,7 @@ const { saveTaskSettings } = await import("./actions");
 
 const input = {
   task: "ingest",
-  modelId: "openai/gpt-6.2-sol",
+  modelId: "meta/muse-ember-1.1",
   effort: "high" as const,
   instructions: "My prompt",
 };
