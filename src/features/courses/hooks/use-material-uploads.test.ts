@@ -84,9 +84,9 @@ describe("useMaterialUploads", () => {
     },
   );
 
-  test("refuses a file over 20 MB before uploading it", async () => {
+  test("refuses a file over 50 MB before uploading it", async () => {
     const big = pdf();
-    Object.defineProperty(big, "size", { value: 20 * 1024 * 1024 + 1 });
+    Object.defineProperty(big, "size", { value: 50 * 1024 * 1024 + 1 });
     const { result } = renderUploads();
 
     act(() => result.current.add([big]));
@@ -95,7 +95,7 @@ describe("useMaterialUploads", () => {
       expect(result.current.uploads).toEqual([
         expect.objectContaining({
           status: "failed",
-          message: "Keep each file to 20 MB or smaller.",
+          message: "Keep each file to 50 MB or smaller.",
           canRetry: false,
         }),
       ]),
