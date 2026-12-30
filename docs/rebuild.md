@@ -84,11 +84,11 @@ It exists for the tutor and makes three things. Everything else is made when a t
 
 ### How it works
 
-The answers of the calls are kept in `course_files`, so a call is paid once for the same text and the same prompt. The result is `map.json` (`domain/course-map.ts`).
+The answers of the calls are kept in `course_files`, so a call is paid once for the same text and the same prompt, unless a second one starts while the first is on its way. The result is `map.json` (`domain/course-map.ts`).
 
-1. **For each Material, as soon as it is read** (`follow-material.ts`): `find_parts` finds where each lecture, sheet, exam and document of solutions starts, from the first words of every passage. `cut_topics` divides one lecture into topics, `list_tasks` lists the questions of one sheet or exam. Code puts every passage that a call forgot into the topic before it, and cuts a very long part at its headings, so no call grows with the file.
-2. **For the whole Course, after the countdown** (`prepare-course.ts`): `join_parts` puts the lectures in order and names what is taught twice or announced, `place_questions` finds the topic of each question, `match_solutions` the question of each solution. They see one line per topic or question, not the pages.
-3. **Nobody starts or stops anything through a flag in the database:** the run that follows a Material sees that a later one came or that the Student said "Wait", and ends.
+1. **For each Material, as soon as it is read** (`follow-material.ts`): `find_parts` finds where each lecture, sheet, exam and document of solutions starts, from the first words of every passage. `cut_topics` divides one lecture into topics, `list_tasks` lists the questions of one sheet or exam. Code puts every passage that a call forgot into the topic before it, and cuts a very long part at its headings, so a call that reads the text gets no more than a portion.
+2. **For the whole Course, after the countdown** (`prepare-course.ts`): `join_parts` puts the lectures in order and names what is taught twice or announced, `place_questions` finds the topic of each question, `match_solutions` the question of each solution. They see one line per topic or question of the Course, and of the pages only the exam, the sheet or the solutions they are about. A question that an answer forgot is asked about again. Then code looks at the passages once more (`checked-map.ts`): which exams are printed twice, so that a kept one is kept whole, and what no question or solution points to, which the developer view shows.
+3. **The start:** the run that follows a Material sees that the Student said "Wait", and ends. Files on their way count like files being read (`preparations.progress`), so an upload that fails only starts the countdown again.
 
 ### Who decides what a call sees
 

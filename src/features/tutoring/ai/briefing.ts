@@ -3,6 +3,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import {
   examShare,
+  knowsShares,
   oldExams,
   sectionsOf,
   uncovered,
@@ -90,7 +91,7 @@ export function briefingOpening({
   const exams = oldExams(map);
   const share = (is: (question: Question) => boolean) => {
     const percent = Math.round(examShare(map, is));
-    return exams.length > 0 ? ` (${percent}% of the old exams)` : "";
+    return knowsShares(map) ? ` (${percent}% of the old exams)` : "";
   };
   const topics = sectionsOf(map).flatMap((section) =>
     "announced" in section
@@ -120,7 +121,7 @@ ${organisation || "nothing"}
 
 # Old exams
 
-${exams.map(({ part, points }) => `${part.id} ${part.title}${points > 0 ? `, ${points} points` : ""}`).join("\n") || "none"}
+${exams.map(({ part, points, questions }) => `${part.id} ${part.title}${points > 0 ? `, ${points} points` : ""}${questions.length > 0 ? "" : ", its questions were not found"}`).join("\n") || "none"}
 
 # All topics, in the order they are taught
 

@@ -2,6 +2,7 @@ import "server-only";
 import { getMaterialList } from "@/features/courses/server";
 import {
   examShare,
+  knowsShares,
   oldExams,
   sectionsOf,
   uncovered,
@@ -81,10 +82,9 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
       id: topic.id,
       title: topic.title,
       question: topic.question,
-      examShare:
-        exams.length > 0
-          ? examShare(map, (question) => question.topic === topic.id)
-          : null,
+      examShare: knowsShares(map)
+        ? examShare(map, (question) => question.topic === topic.id)
+        : null,
       mode: plan && modeOf(plan, topic),
       step: steps.get(topic.id) ?? null,
     })),

@@ -1,9 +1,14 @@
-import type { SourceDocument } from "@/features/tutoring/domain/course-map";
+import type {
+  CourseMap,
+  Part,
+  SourceDocument,
+} from "@/features/tutoring/domain/course-map";
 import type { FilePart } from "@/features/tutoring/domain/file-parts";
 import {
   connected,
   partsToPlace,
 } from "@/features/tutoring/domain/joined-course";
+import type { Answer } from "@/features/tutoring/workflows/ask-preparation";
 import {
   cutTopics,
   failPreparation,
@@ -14,7 +19,6 @@ import {
   matchSolutions,
   placeQuestions,
   startPreparation,
-  type Answer,
   type Preparation,
 } from "@/features/tutoring/workflows/prepare-steps";
 
@@ -46,9 +50,7 @@ export async function prepareCourse(
     const course = await askTwice(() => joinParts(run, documents, parts));
     const hasQuestions = course.questions.length > 0;
     const [placed, solved] = await Promise.all([
-      atOnce(partsToPlace(course), (part) =>
-        askTwice(() => placeQuestions(run, course, part)),
-      ),
+      atOnce(partsToPlace(course), (part) => placeAll(run, course, part)),
       atOnce(
         course.parts.filter(({ kind }) => hasQuestions && kind === "solutions"),
         (part) => askTwice(() => matchSolutions(run, course, part)),
@@ -84,7 +86,9 @@ export async function readParts(
       atOnce(part.portions, (portion) =>
         askTwice(() => cutTopics(run, document, part, portion)),
       ),
-      part.hasTasks ? askTwice(() => listTasks(run, document, part)) : null,
+      part.hasTasks
+        ? askTwice((isLast) => listTasks(run, document, part, isLast))
+        : null,
     ]);
     const { title, kind, place, call } = part;
     return {
@@ -99,10 +103,28 @@ export async function readParts(
       calls: {
         find_parts: [call],
         cut_topics: cuts.map((cut) => cut.call),
-        list_tasks: tasks ? [tasks.call] : [],
+        list_tasks: tasks?.calls ?? [],
       },
     };
   });
+}
+
+/** The topic of every question of a part; what was forgotten is asked again. */
+async function placeAll(run: Preparation, course: CourseMap, part: Part) {
+  const first = await askTwice(() => placeQuestions(run, course, part));
+  const forgotten = course.questions
+    .filter((question) => question.part === part.id)
+    .map(({ id }) => id)
+    .filter((id) => !first.questions.some((placed) => placed.id === id));
+  if (forgotten.length === 0) return { part: part.id, ...first };
+  const second = await askTwice(() =>
+    placeQuestions(run, course, part, forgotten),
+  );
+  return {
+    part: part.id,
+    calls: [...first.calls, ...second.calls],
+    questions: [...first.questions, ...second.questions],
+  };
 }
 
 /**
@@ -121,9 +143,11 @@ class Stopped extends Error {
 export class Superseded extends Error {}
 
 /** The value of an answer, asked for once more when it was no use. */
-async function askTwice<T>(ask: () => Promise<Answer<T>>): Promise<T> {
-  let answer = await ask();
-  if (answer.kind === "useless") answer = await ask();
+async function askTwice<T>(
+  ask: (isLast: boolean) => Promise<Answer<T>>,
+): Promise<T> {
+  let answer = await ask(false);
+  if (answer.kind === "useless") answer = await ask(true);
   if (answer.kind === "value") return answer.value;
   if (answer.kind === "gone") throw new Superseded();
   throw new Stopped(

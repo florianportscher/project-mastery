@@ -56,7 +56,7 @@ const fresh: TopicState = {
   failure: null,
   task: null,
   chapter: null,
-  documents: [{ materialId: "m1", name: "Script" }],
+  documents: [{ materialId: "m1", name: "Script", closedPages: [] }],
   next: { id: "t4", title: "Mode" },
 };
 const task = {

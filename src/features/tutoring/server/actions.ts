@@ -27,6 +27,7 @@ import {
 import {
   answerTaskSchema,
   courseActionSchema,
+  waitForFilesSchema,
   followReadingSchema,
   markPassageSchema,
   sendMessageSchema,
@@ -46,6 +47,7 @@ import { loadChunks } from "@/features/tutoring/server/passages";
 import {
   claimPreparation,
   holdPreparation,
+  noteUploading,
 } from "@/features/tutoring/server/preparation-store";
 import { getTask } from "@/features/tutoring/server/topic";
 import {
@@ -124,16 +126,21 @@ export async function prepareCourse(input: {
   return done;
 }
 
-/** Keeps the preparation from starting by itself: more files are coming. */
+/**
+ * Keeps the preparation from starting by itself: more files are coming. While
+ * they are being uploaded (`isUploading`), only for that long.
+ */
 export async function waitForFiles(input: {
   courseId: string;
+  isUploading?: boolean;
 }): Promise<ActionResult> {
-  const parsed = parseActionInput(courseActionSchema, input);
+  const parsed = parseActionInput(waitForFilesSchema, input);
   if (!parsed.ok) return parsed;
   if (!(await getUser())) return signedOut;
-  const { courseId } = parsed.data;
+  const { courseId, isUploading } = parsed.data;
   if (!(await getCourse(courseId))) return courseNotFound;
-  await holdPreparation(await createClient(), courseId);
+  const hold = isUploading ? noteUploading : holdPreparation;
+  await hold(await createClient(), courseId);
   revalidatePath("/", "layout");
   return done;
 }

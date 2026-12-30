@@ -2,6 +2,8 @@ import { expect, test } from "vitest";
 import {
   closedParts,
   examShare,
+  isOpenPage,
+  knowsShares,
   oldExams,
   openDocuments,
   sectionsOf,
@@ -21,7 +23,7 @@ const part = (
   id: string,
   kind: CourseMap["parts"][number]["kind"],
   place: ReturnType<typeof at>,
-) => ({ id, title: id, kind, place, aside: [], calls: {} });
+) => ({ id, title: id, kind, place, aside: [], copies: [], calls: {} });
 const question = (
   id: string,
   inPart: string,
@@ -122,4 +124,39 @@ test("a task remembers the exams and sheets it may come from", () => {
     { document: "D2", number: 1 },
   ];
   expect(taskMaterialIds(map, shown)).toEqual(["mD2"]);
+});
+
+test("an exam that is there twice counts once and is kept whole", () => {
+  const twice: CourseMap = {
+    ...map,
+    parts: map.parts.map((each) => {
+      if (each.id === "P3") return { ...each, copies: ["P4"] };
+      return each.id === "P4" ? { ...each, copies: ["P3"] } : each;
+    }),
+  };
+  expect(oldExams(twice).map(({ part }) => part.id)).toEqual(["P3"]);
+  // With the solutions of both.
+  expect(closedParts(twice, ["P3"]).map(({ id }) => id)).toEqual([
+    "P3",
+    "P4",
+    "P5",
+    "P6",
+  ]);
+});
+
+test("an exam whose questions weren't found can be kept, and says nothing about the topics", () => {
+  const unread = { ...map, questions: [] };
+  expect(oldExams(unread).map(({ part }) => part.id)).toEqual(["P3", "P4"]);
+  expect(knowsShares(unread)).toBe(false);
+  expect(examShare(unread, () => true)).toBe(0);
+  expect(knowsShares(map)).toBe(true);
+});
+
+test("the pages of a kept exam are closed in a document that is open", () => {
+  const exams = openDocuments(map, ["P3"]).find(({ id }) => id === "D2")!;
+  expect([1, 4, 5].map((page) => isOpenPage(exams, page))).toEqual([
+    false,
+    false,
+    true,
+  ]);
 });

@@ -96,7 +96,7 @@ function MaterialParts({
                     to={row.place.pageTo}
                   />
                 </span>
-                <RowText row={row} runId={runId} />
+                <RowText row={row} runId={runId} isTaught={teaches(part)} />
               </li>
             ))}
           </ol>
@@ -106,8 +106,22 @@ function MaterialParts({
   );
 }
 
-/** What stands there and where it went; a question stays covered. */
-function RowText({ row, runId }: { row: Row; runId: string }) {
+const teaches = ({ kind }: { kind: string }) =>
+  kind === "teaching" || kind === "other";
+
+/**
+ * What stands there and where it went. A question stays covered, and so do
+ * the headings of an exam, which can say what it asks.
+ */
+function RowText({
+  row,
+  runId,
+  isTaught,
+}: {
+  row: Row;
+  runId: string;
+  isTaught: boolean;
+}) {
   if (row.kind === "question") {
     const { label, asks, points } = row.question;
     return (
@@ -141,7 +155,7 @@ function RowText({ row, runId }: { row: Row; runId: string }) {
   return (
     <>
       <span className="min-w-0 break-words text-muted-foreground">
-        {[...headings].join(" · ") || "without a heading"}
+        {isTaught && ([...headings].join(" · ") || "without a heading")}
       </span>
       {row.kind === "topic" ? (
         <TopicLink runId={runId} topic={row.topic} />

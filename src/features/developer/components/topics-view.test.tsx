@@ -39,6 +39,7 @@ const part = {
   kind: "teaching" as const,
   place: { ...at(1), to: 4 },
   aside: [{ place: at(1), why: "organisation" }],
+  copies: [],
   calls: { find_parts: ["c1"], cut_topics: ["c2", "c3"], list_tasks: ["c4"] },
 };
 const passage = (number: number, label: string, markdown: string) => ({

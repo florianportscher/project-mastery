@@ -165,19 +165,22 @@ test("a question gets its topic from where it stands, or from the answer", () =>
     {
       placed: [
         { question: 1, topic: 1 },
-        { question: 2, topic: 99 },
+        { question: 2, topic: null },
+        { question: 3, topic: 99 },
       ],
     },
     course,
-    exam!,
+    course.questions.filter(({ part }) => part === exam!.id),
   );
+  // Only "none" is an answer: a wrong number or nothing has to be asked again.
+  expect(placed.map(({ id }) => id)).toEqual(["q2", "q3"]);
   const map = connected(
     course,
-    [{ part: exam!.id, call: "c1", questions: placed }],
+    [{ part: exam!.id, calls: ["c1"], questions: placed }],
     [
       {
         part: exam!.id,
-        call: "c2",
+        calls: ["c2"],
         solutions: [{ question: "q2", places: [at("D3", 4)] }],
       },
     ],
@@ -186,7 +189,6 @@ test("a question gets its topic from where it stands, or from the answer", () =>
     ["q1", "t2"],
     ["q2", "t1"],
     ["q3", null],
-    // The answer passed over it.
     ["q4", null],
   ]);
   expect(map.questions[1]!.solutions).toEqual([at("D3", 4)]);

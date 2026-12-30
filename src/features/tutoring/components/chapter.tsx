@@ -17,6 +17,7 @@ import {
   type ChapterPassage,
   type Mark,
 } from "@/features/tutoring/domain/chapter";
+import { isOpenPage } from "@/features/tutoring/domain/course-map";
 import { useAction } from "@/features/tutoring/hooks/use-action";
 import { MAX_NOTE_LENGTH } from "@/features/tutoring/schemas";
 import { markPassage } from "@/features/tutoring/server/actions";
@@ -63,7 +64,9 @@ export function Chapter({
   const openPlace = (text: string) => {
     const found = placeOf(text);
     const document = documents.find(({ name }) => name === found?.document);
-    if (!found || !document) return undefined;
+    if (!found || !document || !isOpenPage(document, found.page)) {
+      return undefined;
+    }
     return () =>
       setPlace({
         id: document.materialId,

@@ -40,8 +40,10 @@ const partSchema = z.object({
   title: z.string(),
   kind: z.enum(PART_KINDS),
   place: placeSchema,
-  /** Passages that no topic has, and why. */
+  /** Passages that no topic, question or solution has, and why. */
   aside: z.array(z.object({ place: placeSchema, why: z.string() })),
+  /** Other parts that print the same tasks, such as the exam with solutions. */
+  copies: z.array(z.string()),
   /** The AI calls that looked at it, by their task. */
   calls: z.record(z.string(), z.array(z.string())),
 });
@@ -125,19 +127,34 @@ export const placePages = ({
 }: Pick<Place, "pageFrom" | "pageTo">) =>
   pageFrom === pageTo ? `p. ${pageFrom}` : `p. ${pageFrom}-${pageTo}`;
 
-/** The parts that are old exams, with the points they print. */
+/**
+ * The parts that are old exams, with the points they print. One that is there
+ * twice counts once. One whose questions weren't found is there too, because
+ * the Student may want to keep it.
+ */
 export function oldExams({
   parts,
   questions,
 }: Pick<CourseMap, "parts" | "questions">) {
-  return parts.flatMap((part) => {
-    if (part.kind !== "exam") return [];
-    const own = questions.filter((question) => question.part === part.id);
-    if (own.length === 0) return [];
-    const points = own.reduce((sum, { points }) => sum + (points ?? 0), 0);
-    return [{ part, questions: own, points }];
-  });
+  const exams = parts.filter(({ kind }) => kind === "exam");
+  return exams
+    .filter(
+      ({ copies }, index) =>
+        !exams.slice(0, index).some(({ id }) => copies.includes(id)),
+    )
+    .map((part) => {
+      const own = questions.filter((question) => question.part === part.id);
+      const points = own.reduce((sum, { points }) => sum + (points ?? 0), 0);
+      return { part, questions: own, points };
+    });
 }
+
+const examsWithQuestions = (map: Pick<CourseMap, "parts" | "questions">) =>
+  oldExams(map).filter(({ questions }) => questions.length > 0);
+
+/** Whether anything is known about what the exam asks. */
+export const knowsShares = (map: Pick<CourseMap, "parts" | "questions">) =>
+  examsWithQuestions(map).length > 0;
 
 /**
  * How many percent of the old exams the questions picked by `is` make up, by
@@ -149,7 +166,7 @@ export function examShare(
   map: Pick<CourseMap, "parts" | "questions">,
   is: (question: Question) => boolean,
 ): number {
-  const exams = oldExams(map);
+  const exams = examsWithQuestions(map);
   if (exams.length === 0) return 0;
   const worth = (points: number, question: Question) =>
     points > 0 ? (question.points ?? 0) / points : 1;
@@ -197,20 +214,25 @@ export function sectionsOf({
 
 /**
  * What stays closed while the Student keeps these parts for the end: the
- * parts and the documents or sections with their printed solutions.
+ * parts, others that print the same tasks, and the documents or sections with
+ * their printed solutions.
  */
 export function closedParts(
   { parts, questions }: Pick<CourseMap, "parts" | "questions">,
   kept: readonly string[],
 ): Part[] {
+  const printed = parts.filter(
+    ({ id, copies }) =>
+      kept.includes(id) || copies.some((copy) => kept.includes(copy)),
+  );
   const solutions = questions
-    .filter(({ part }) => kept.includes(part))
+    .filter(({ part }) => printed.some(({ id }) => id === part))
     .flatMap((question) => question.solutions);
   return parts.filter(
-    ({ id, kind, place }) =>
-      kept.includes(id) ||
-      (kind === "solutions" &&
-        solutions.some((solution) => isWithin(solution, place))),
+    (part) =>
+      printed.includes(part) ||
+      (part.kind === "solutions" &&
+        solutions.some((solution) => isWithin(solution, part.place))),
   );
 }
 
@@ -238,15 +260,35 @@ export const materialIdsOf = (
     .filter(({ id }) => ids.includes(id))
     .map(({ materialId }) => materialId);
 
+/** A document with the pages of it that are not open. */
+type OpenDocument = SourceDocument & {
+  closedPages: Array<Pick<Place, "pageFrom" | "pageTo">>;
+};
+
 /** The documents of which something is open. */
 export function openDocuments(
   map: CourseMap,
   kept: readonly string[],
-): SourceDocument[] {
+): OpenDocument[] {
   const closed = closedParts(map, kept);
-  return map.documents.filter(({ id }) =>
-    map.parts.some(
-      (part) => part.place.document === id && !closed.includes(part),
-    ),
-  );
+  return map.documents
+    .filter(({ id }) =>
+      map.parts.some(
+        (part) => part.place.document === id && !closed.includes(part),
+      ),
+    )
+    .map((document) => ({
+      ...document,
+      closedPages: closed
+        .filter(({ place }) => place.document === document.id)
+        .map(({ place: { pageFrom, pageTo } }) => ({ pageFrom, pageTo })),
+    }));
 }
+
+export const isOpenPage = (
+  { closedPages }: Pick<OpenDocument, "closedPages">,
+  page: number,
+) =>
+  !closedPages.some(
+    ({ pageFrom, pageTo }) => page >= pageFrom && page <= pageTo,
+  );

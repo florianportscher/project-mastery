@@ -17,11 +17,16 @@ export const startCutoff = (now = Date.now()) => ago(START_LEASE_MS, now);
 
 /** How long the Student has to add files before the preparation starts. */
 const COUNTDOWN_MS = 60_000;
+/** In `preparations.progress` while files are on their way to the app. */
+export const UPLOADING = "uploading";
+/** The page says every 20 seconds that they still are. */
+const UPLOADING_LEASE_MS = 45_000;
 
 /**
  * When the preparation starts by itself: a while after the last Material was
- * read. Not while one is still being read, and not again after it has run or
- * the Student said that more files are coming, until a later one is read.
+ * read. Not while one is still being uploaded or read, and not again after it
+ * has run or the Student said that more files are coming, until a later one is
+ * read. An upload that fails or breaks off only starts the countdown again.
  */
 export function automaticStart(
   materials: ReadonlyArray<{
@@ -29,7 +34,12 @@ export function automaticStart(
     isBeingRead: boolean;
     heartbeatAt: string;
   }>,
-  preparation: { status: string; heartbeat_at: string } | null,
+  preparation: {
+    status: string;
+    progress: string | null;
+    heartbeat_at: string;
+  } | null,
+  now = Date.now(),
 ): "reading" | "never" | { at: string } {
   if (materials.some(({ isBeingRead }) => isBeingRead)) return "reading";
   const last = Math.max(
@@ -38,6 +48,13 @@ export function automaticStart(
       .map(({ heartbeatAt }) => Date.parse(heartbeatAt)),
   );
   if (last === -Infinity) return "never";
+  if (preparation?.status === "cleared" && preparation.progress === UPLOADING) {
+    const signal = Date.parse(preparation.heartbeat_at);
+    if (signal > last && now - signal < UPLOADING_LEASE_MS) return "reading";
+    return {
+      at: new Date(Math.max(last, signal) + COUNTDOWN_MS).toISOString(),
+    };
+  }
   const isOpen =
     preparation === null ||
     (["cleared", "failed"].includes(preparation.status) &&

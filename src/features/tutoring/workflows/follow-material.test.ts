@@ -43,8 +43,12 @@ vi.mock("./prepare-course", () => ({
 }));
 
 const { followMaterial } = await import("./follow-material");
+const { holdPreparation, noteUploading } =
+  await import("@/features/tutoring/server/preparation-store");
 
 const NOW = Date.parse("2026-12-30T10:00:00Z");
+/** The Student's own request, on the client of the page. */
+const client = () => db as unknown as Supabase;
 const at = (second: number) => new Date(NOW + second * 1_000).toISOString();
 const material = (id: string) =>
   db.tables.materials.find((row) => row.id === id)!;
@@ -152,4 +156,56 @@ test("trouble with one Material doesn't keep the Course from being prepared", as
   readParts.mockRejectedValue(new Error("The AI gave no usable answer."));
   await followMaterial(COURSE, SCRIPT);
   expect(prepareCourse).toHaveBeenCalledOnce();
+});
+
+test("an upload that takes long holds it up, and one that breaks off doesn't", async () => {
+  // The page says every 20 seconds that a file is on its way, up to 191.
+  for (let second = 51; second <= 191; second += 20) {
+    during[second] = () => void noteUploading(client(), COURSE);
+  }
+  await followMaterial(COURSE, SCRIPT);
+  expect(prepareCourse).toHaveBeenCalledOnce();
+  expect(passed).toBeGreaterThanOrEqual(191 + 60);
+  expect(passed).toBeLessThan(191 + 70);
+});
+
+test("what the Student does at the last moment counts more than the start", async () => {
+  let isHeld = false;
+  // "Wait" arrives after the countdown was looked at, before the claim.
+  const from = db.from.bind(db);
+  vi.spyOn(db, "from").mockImplementation((table) => {
+    const query = from(table);
+    if (table === "preparations" && passed >= 91 && !isHeld) {
+      const insert = query.insert.bind(query);
+      query.insert = (row) => {
+        if (!isHeld) {
+          isHeld = true;
+          db.tables.preparations.push({
+            course_id: COURSE,
+            owner: STUDENT,
+            status: "cleared",
+            progress: null,
+            attempt: 1,
+            heartbeat_at: at(92),
+          });
+        }
+        return insert(row);
+      };
+    }
+    return query;
+  });
+  await followMaterial(COURSE, SCRIPT);
+  expect(isHeld).toBe(true);
+  expect(prepareCourse).not.toHaveBeenCalled();
+});
+
+test("an upload changes nothing after the Student said wait", async () => {
+  finishReading(SCRIPT, 0);
+  finishReading(EXAM, 0);
+  vi.setSystemTime(NOW + 5_000);
+  await holdPreparation(client(), COURSE);
+  await noteUploading(client(), COURSE);
+  expect(db.tables.preparations).toEqual([
+    expect.objectContaining({ status: "cleared", progress: null }),
+  ]);
 });

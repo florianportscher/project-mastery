@@ -105,7 +105,11 @@ export type TopicState = {
     notes: ChapterNote[];
     figures: Figure[];
   } | null;
-  /** The Materials that a chapter can link to. */
-  documents: Array<{ materialId: string; name: string }>;
+  /** The Materials that a chapter can link to, but for the closed pages. */
+  documents: Array<{
+    materialId: string;
+    name: string;
+    closedPages: Array<{ pageFrom: number; pageTo: number }>;
+  }>;
   next: { id: string; title: string } | null;
 };

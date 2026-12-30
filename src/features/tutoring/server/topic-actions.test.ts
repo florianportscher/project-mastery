@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, expect, test, vi } from "vitest";
 import {
+  courseMap,
   COURSE,
   createTutoringDb,
   EXAM,
@@ -313,6 +314,26 @@ test("a chapter shows its figures and links only to Materials that are open", as
     expect.objectContaining({ document: "Script", page: 1, pictures }),
   ]);
   expect(state?.documents.map(({ name }) => name)).toEqual(["Script"]);
+});
+
+test("a chapter shows nothing of a kept exam that is part of an open file", async () => {
+  await startTopic({ ...input, with: "chapter" });
+  rest();
+  file("chapters/t1.md", "[[show: Script p. 1]]\n\n[[show: Script p. 40]]");
+  const [lecture, exam] = courseMap.parts;
+  const place = { document: "D1", from: 9, to: 9, pageFrom: 40, pageTo: 41 };
+  db.tables.course_files.find(({ name }) => name === "map.json")!.content =
+    JSON.stringify({ ...courseMap, parts: [lecture, { ...exam, place }] });
+
+  const state = await getTopicState(COURSE, "t1");
+
+  expect(state?.chapter?.figures.map(({ page }) => page)).toEqual([1]);
+  expect(state?.documents).toEqual([
+    expect.objectContaining({
+      name: "Script",
+      closedPages: [{ pageFrom: 40, pageTo: 41 }],
+    }),
+  ]);
 });
 
 test("the next topic is the one begun, then the first that is open", async () => {

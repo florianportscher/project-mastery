@@ -35,7 +35,10 @@ export default async function MaterialsPage({
       developer={developer}
       materials={materials}
       notice={<PreparationNotice courseId={course.id} state={preparation} />}
-      onUploading={waitForFiles.bind(null, { courseId: course.id })}
+      onUploading={waitForFiles.bind(null, {
+        courseId: course.id,
+        isUploading: true,
+      })}
       onReading={followReading.bind(null, course.id)}
     />
   );

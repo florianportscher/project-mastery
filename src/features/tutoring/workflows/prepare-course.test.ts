@@ -2,6 +2,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   courseMapSchema,
+  oldExams,
   type CourseMap,
 } from "@/features/tutoring/domain/course-map";
 import {
@@ -379,4 +380,86 @@ test("an attempt that is no longer the Course's changes nothing", async () => {
   expect(preparation()).toMatchObject({ status: "running", attempt: 2 });
   expect(models.find_parts.prompts).toHaveLength(0);
   expect(db.tables.events).toEqual([]);
+});
+
+test("a question that the answer forgot is asked about again, alone", async () => {
+  const models = giveAnswers({
+    place_questions: [
+      { placed: [{ question: 1, topic: 2 }] },
+      { placed: [{ question: 1, topic: 1 }] },
+    ],
+  });
+  await prepareCourse(COURSE, 1);
+  expect(storedMap().questions.map(({ topic }) => topic)).toEqual(["t2", "t1"]);
+  const [, second] = models.place_questions.prompts;
+  expect(second).toContain("1. Problem 1 (b)");
+  expect(second).not.toContain("Problem 1 (a): Compute");
+  const exam = storedMap().parts.find(({ kind }) => kind === "exam")!;
+  expect(exam.calls.place_questions).toHaveLength(2);
+});
+
+test("a question that is forgotten every time doesn't pass for one that nothing teaches", async () => {
+  giveAnswers({
+    place_questions: () => ({ placed: [{ question: 9, topic: 2 }] }),
+  });
+  await prepareCourse(COURSE, 1);
+  expect(preparation()).toMatchObject({ status: "failed" });
+});
+
+test("an exam in which no task is found is asked about twice, and stays an old exam", async () => {
+  const models = giveAnswers({ list_tasks: () => ({ tasks: [] }) });
+  await prepareCourse(COURSE, 1);
+  expect(preparation()).toMatchObject({ status: "ready" });
+  expect(models.list_tasks.prompts).toHaveLength(2);
+  const [exam] = oldExams(storedMap());
+  expect(exam!.part).toMatchObject({
+    title: "Exam 2025",
+    aside: [{ why: "no question was found here" }],
+  });
+});
+
+test("a long collection of tasks goes out in portions", async () => {
+  const exam = db.tables.materials.find(({ name }) => name === "Exam 2025")!;
+  const [first] = db.tables.chunks.filter(
+    ({ material_id }) => material_id === exam.id,
+  );
+  for (let position = 1; position < 40; position++) {
+    db.tables.chunks.push({
+      ...first,
+      id: `task-${position}`,
+      position,
+      heading: `Problem ${position + 1}`,
+      markdown: "Compute it. ".repeat(250),
+    });
+  }
+  const models = giveAnswers({
+    list_tasks: (sent) => {
+      const numbers = [...sent.matchAll(/^\[(\d+)\]/gm)].map(([, n]) => +n!);
+      return {
+        tasks: numbers.map((from) => ({
+          label: `Problem ${from}`,
+          from,
+          to: from,
+          points: 1,
+          questions: [],
+        })),
+      };
+    },
+    place_questions: (sent) => ({
+      placed: [...sent.split("QUESTIONS\n")[1]!.matchAll(/^(\d+)\./gm)].map(
+        ([, question]) => ({ question: +question!, topic: 1 }),
+      ),
+    }),
+  });
+  await prepareCourse(COURSE, 1);
+
+  const { questions } = storedMap();
+  expect(questions).toHaveLength(40);
+  expect(questions.every(({ topic }) => topic === "t1")).toBe(true);
+  for (const task of ["list_tasks", "place_questions"] as const) {
+    expect(models[task].prompts.length).toBeGreaterThan(2);
+    for (const prompt of models[task].prompts) {
+      expect(prompt.length).toBeLessThan(60_000);
+    }
+  }
 });

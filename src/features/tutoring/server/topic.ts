@@ -6,7 +6,10 @@ import {
   notesSchema,
   type ChapterPassage,
 } from "@/features/tutoring/domain/chapter";
-import { openDocuments } from "@/features/tutoring/domain/course-map";
+import {
+  isOpenPage,
+  openDocuments,
+} from "@/features/tutoring/domain/course-map";
 import { isWithheld, nextTopic } from "@/features/tutoring/domain/plan";
 import {
   isBefore,
@@ -138,7 +141,11 @@ export async function getTopicState(
       notes: notesSchema.parse(JSON.parse(files[notesName] ?? "[]")),
       figures: await figuresOf(supabase, passages, documents),
     },
-    documents: documents.map(({ materialId, name }) => ({ materialId, name })),
+    documents: documents.map(({ materialId, name, closedPages }) => ({
+      materialId,
+      name,
+      closedPages,
+    })),
     next: next && { id: next.id, title: next.title },
   };
 }
@@ -147,12 +154,14 @@ export async function getTopicState(
 async function figuresOf(
   supabase: Supabase,
   passages: readonly ChapterPassage[],
-  documents: readonly { materialId: string; name: string }[],
+  documents: ReturnType<typeof openDocuments>,
 ): Promise<Figure[]> {
   const wanted = passages.flatMap(({ part }) => {
     if (part.kind !== "figure") return [];
     const document = documents.find(({ name }) => name === part.document);
-    return document ? [{ ...part, materialId: document.materialId }] : [];
+    return document && isOpenPage(document, part.page)
+      ? [{ ...part, materialId: document.materialId }]
+      : [];
   });
   if (wanted.length === 0) return [];
   const { data, error } = await supabase

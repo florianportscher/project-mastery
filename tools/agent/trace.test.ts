@@ -57,6 +57,7 @@ const map = {
       kind: "teaching",
       place: { ...place, to: 2, pageTo: 2 },
       aside: [],
+      copies: [],
       calls: { cut_topics: [CALL] },
     },
   ],

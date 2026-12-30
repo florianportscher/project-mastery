@@ -6,7 +6,7 @@ import {
 } from "@/features/tutoring/domain/chapter";
 import {
   examShare,
-  oldExams,
+  knowsShares,
   sectionsOf,
   type CourseMap,
   type Topic,
@@ -47,9 +47,7 @@ export function topicText(map: CourseMap, { id, ...topic }: Topic): string {
     topic.title,
     `Question: ${topic.question}`,
     `What is learned in it: ${orNone(topic.terms.join(", "))}`,
-    ...(oldExams(map).length > 0
-      ? [`In the old exams: ${share}% of the points`]
-      : []),
+    ...(knowsShares(map) ? [`In the old exams: ${share}% of the points`] : []),
   ].join("\n");
 }
 

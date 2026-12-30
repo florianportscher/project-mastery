@@ -27,7 +27,7 @@ export class UnusableAnswer extends Error {}
 export type FoundPart = Pick<Part, "title" | "kind" | "place">;
 
 /** A part with all that the calls about its Material say. */
-export type FilePart = Omit<Part, "id"> & {
+export type FilePart = Omit<Part, "id" | "copies"> & {
   /** What it prints about its own place, and of the plan of the Course. */
   printed: string;
   plan: string;
@@ -146,6 +146,9 @@ export function partsOf(
 /** What one call can divide well. A normal lecture has half of it. */
 const MOST_CHARS = 80_000;
 
+/** The same of a call that lists every question or solution. */
+export const MOST_TASK_CHARS = 40_000;
+
 /** The passages of a part in portions, cut where a new heading starts. */
 export function portionsOf(
   passages: readonly Passage[],
@@ -245,13 +248,30 @@ export function topicsOf(
 
 const MOST_PLAN_CHARS = 1_500;
 
+type ListedTasks = z.infer<typeof listTasksSchema>["tasks"];
+
+/**
+ * The tasks of an answer. It is refused when it lists none in an exam or a
+ * sheet, or some that stand nowhere, unless it `mayMiss` them.
+ */
+export function listedTasks(
+  { tasks }: z.infer<typeof listTasksSchema>,
+  passages: readonly Passage[],
+  { hasTasks, mayMiss }: { hasTasks: boolean; mayMiss: boolean },
+): ListedTasks {
+  const known = tasks.filter((task) => passagesIn(passages, task).length > 0);
+  if (!mayMiss && (known.length < tasks.length || (hasTasks && !known.length)))
+    throw new UnusableAnswer("Tasks are missing.");
+  return known;
+}
+
 /**
  * The questions of a part's tasks. Points that only the whole task prints are
  * spread over the questions without their own. A solution printed in the same
  * part belongs to the task before it.
  */
 export function questionsOf(
-  { tasks }: z.infer<typeof listTasksSchema>,
+  tasks: ListedTasks,
   /** All passages of the part, also the ones that the call didn't get. */
   passages: readonly Passage[],
 ): FilePart["questions"] {

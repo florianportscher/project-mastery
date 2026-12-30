@@ -48,6 +48,7 @@ const map: CourseMap = {
       kind: "teaching",
       place: at("D1", 1, 4, [1, 5]),
       aside: [{ place: at("D1", 1, 1), why: "organisation" }],
+      copies: [],
       calls: {},
     },
     {
@@ -56,6 +57,7 @@ const map: CourseMap = {
       kind: "exam",
       place: at("D2", 1, 1),
       aside: [],
+      copies: [],
       calls: {},
     },
   ],

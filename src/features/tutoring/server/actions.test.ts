@@ -166,6 +166,23 @@ describe("the start by itself", () => {
     });
   });
 
+  test("waits while files are on their way, and only then", async () => {
+    const read = new Date(Date.now() - 1_000).toISOString();
+    for (const row of db.tables.materials) {
+      Object.assign(row, { parse_status: "parsed", heartbeat_at: read });
+    }
+    await waitForFiles({ ...input, isUploading: true });
+    expect(await preparationOf()).toEqual({ status: "none", startsAt: null });
+    // The page said nothing any more: the upload has failed or broken off.
+    const last = new Date(Date.now() - 50_000).toISOString();
+    db.tables.preparations[0]!.heartbeat_at = last;
+    for (const row of db.tables.materials) row.heartbeat_at = LONG_AGO;
+    expect(await preparationOf()).toEqual({
+      status: "none",
+      startsAt: new Date(Date.parse(last) + 60_000).toISOString(),
+    });
+  });
+
   test("a preparation that runs or is ready goes on", async () => {
     await prepareCourse(input);
     await waitForFiles(input);

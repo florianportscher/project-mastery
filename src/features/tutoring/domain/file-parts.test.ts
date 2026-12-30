@@ -1,11 +1,13 @@
 import { expect, test } from "vitest";
 import {
+  listedTasks,
   partsOf,
   placesOf,
   portionsOf,
   questionsOf,
   skeleton,
   topicsOf,
+  UnusableAnswer,
 } from "./file-parts";
 import type { Passage } from "./passages";
 
@@ -157,23 +159,21 @@ test("a task's points are spread over the questions without their own", () => {
     passage(3, { label: "exercise" }),
   ];
   const questions = questionsOf(
-    {
-      tasks: [
-        { label: "Problem 2", from: 3, to: 3, points: 5, questions: [] },
-        {
-          label: "Problem 1",
-          from: 1,
-          to: 1,
-          points: 10,
-          questions: [
-            question("a)", 4),
-            question("b)", null),
-            question("c)", null),
-          ],
-        },
-        { label: "Gone", from: 9, to: 9, points: 1, questions: [] },
-      ],
-    },
+    [
+      { label: "Problem 2", from: 3, to: 3, points: 5, questions: [] },
+      {
+        label: "Problem 1",
+        from: 1,
+        to: 1,
+        points: 10,
+        questions: [
+          question("a)", 4),
+          question("b)", null),
+          question("c)", null),
+        ],
+      },
+      { label: "Gone", from: 9, to: 9, points: 1, questions: [] },
+    ],
     passages,
   );
   expect(
@@ -200,4 +200,30 @@ test("the outline of a file shows the headings inside a passage", () => {
   ]);
   expect(text).toContain("[1] p. 1, content: Intro");
   expect(text).toContain("headings inside: Lecture 5 | Bold line");
+});
+
+test("an exam without tasks, or with one that stands nowhere, is asked about again", () => {
+  const passages = [passage(1, { label: "exercise" })];
+  const task = (from: number) => ({
+    label: "Problem",
+    from,
+    to: from,
+    points: null,
+    questions: [],
+  });
+  const listed = (tasks: ReturnType<typeof task>[], hasTasks: boolean) =>
+    listedTasks({ tasks }, passages, { hasTasks, mayMiss: false });
+
+  expect(listed([task(1)], true)).toHaveLength(1);
+  expect(() => listed([], true)).toThrow(UnusableAnswer);
+  expect(() => listed([task(1), task(9)], true)).toThrow(UnusableAnswer);
+  // The exercises of a lecture may turn out to be none.
+  expect(listed([], false)).toEqual([]);
+  // The last answer counts as it is.
+  expect(
+    listedTasks({ tasks: [task(9)] }, passages, {
+      hasTasks: true,
+      mayMiss: true,
+    }),
+  ).toEqual([]);
 });

@@ -1,20 +1,20 @@
 import "server-only";
 import {
-  cutTopicsCallSettings,
-  findPartsCallSettings,
-  joinPartsCallSettings,
-  listTasksCallSettings,
-  matchSolutionsCallSettings,
-  placeQuestionsCallSettings,
-} from "@/features/tutoring/ai/preparation";
+  checkedMap,
+  partsToCheck,
+} from "@/features/tutoring/domain/checked-map";
 import {
+  isInPlace,
   MAP_FILE,
   uncovered,
   type CourseMap,
   type Part,
+  type Place,
   type SourceDocument,
 } from "@/features/tutoring/domain/course-map";
 import {
+  listedTasks,
+  MOST_TASK_CHARS,
   numberedText,
   partsOf,
   passagesIn,
@@ -31,8 +31,8 @@ import {
   inFixedOrder,
   joinedCourse,
   joinText,
-  partQuestions,
   placedQuestions,
+  questionLines,
   solvedQuestions,
   topicsText,
   type Placed,
@@ -47,24 +47,23 @@ import {
   matchSolutionsSchema,
   partHead,
   placeQuestionsSchema,
-  type PreparationTask,
 } from "@/features/tutoring/domain/preparation-calls";
 import {
-  answerFile,
   deleteAnswers,
   deleteCourseAnswers,
   deletePlan,
-  readAnswer,
-  writeAnswer,
   writeCourseFile,
 } from "@/features/tutoring/server/course-files";
 import { loadChunks } from "@/features/tutoring/server/passages";
 import { recordEvent } from "@/features/tracking/server";
+import { RATE_LIMITED_STEP_RETRIES } from "@/features/usage/server";
 import {
-  meteredStream,
-  RATE_LIMITED_STEP_RETRIES,
-  withOwnSettings,
-} from "@/features/usage/server";
+  ask,
+  askAll,
+  eventOf,
+  type Answer,
+  type Course,
+} from "@/features/tutoring/workflows/ask-preparation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { failed } from "@/lib/supabase/failed";
 import type { AdminSupabase } from "@/lib/supabase/types";
@@ -80,16 +79,6 @@ export type Preparation = {
   /** Null for the work on one Material before the preparation starts. */
   attempt: number | null;
 };
-
-/** What a model call came to. */
-export type Answer<T> =
-  | { kind: "value"; value: T }
-  /** The call failed or its answer has the wrong form. */
-  | { kind: "useless" }
-  | { kind: "limit"; reason: string }
-  | { kind: "gone" };
-
-type Course = { id: string; owner: string };
 
 /** The Course, if this work still counts; notes what it does now. */
 async function openCourse(
@@ -131,12 +120,6 @@ async function openCourse(
   if (error) failed("Loading the preparation", error);
   return data && { id: courseId, owner: data.owner };
 }
-
-const eventOf = ({ id, owner }: Course) => ({
-  studentId: owner,
-  courseId: id,
-  run: { kind: "prepare" as const, id },
-});
 
 /** The Materials to prepare from; null when it was superseded. */
 export async function startPreparation(
@@ -258,12 +241,17 @@ export async function cutTopics(
 }
 cutTopics.maxRetries = RATE_LIMITED_STEP_RETRIES;
 
-/** The questions of a sheet, an exam or a lecture (task `list_tasks`). */
+/**
+ * The questions of a sheet, an exam or a lecture (task `list_tasks`). An
+ * answer without any, or with one that stands nowhere, is no use, unless
+ * this `isLast`: some exams are only pictures, and the Course goes on.
+ */
 export async function listTasks(
   run: Preparation,
   document: SourceDocument,
   part: PartToRead,
-): Promise<Answer<Pick<FilePart, "questions"> & { call: string }>> {
+  isLast: boolean,
+): Promise<Answer<Pick<FilePart, "questions"> & { calls: string[] }>> {
   "use step";
   const admin = createAdminClient();
   const course = await openCourse(admin, run);
@@ -273,21 +261,34 @@ export async function listTasks(
     part.place,
   );
   // Of a lecture its exercises are enough, and nobody here needs a solution.
+  const isTaught = part.portions.length > 0;
   const sent = passages.filter((passage) =>
-    part.portions.length > 0
-      ? isExercise(passage)
-      : passage.label !== "solution",
+    isTaught ? isExercise(passage) : passage.label !== "solution",
   );
-  return ask(
-    admin,
-    course,
-    "list_tasks",
-    `${partHead(document.name, part.title)}\n\n${numberedText(sent)}`,
-    (output, call) => ({
-      questions: questionsOf(listTasksSchema.parse(output), passages),
-      call,
-    }),
+  const listed = await askAll(portionsOf(sent, MOST_TASK_CHARS), (portion) =>
+    ask(
+      admin,
+      course,
+      "list_tasks",
+      `${partHead(document.name, part.title)}\n\n${numberedText(portion)}`,
+      (output, call) => ({
+        tasks: listedTasks(listTasksSchema.parse(output), portion, {
+          hasTasks: !isTaught,
+          mayMiss: isLast,
+        }),
+        call,
+      }),
+    ),
   );
+  if (listed.kind !== "value") return listed;
+  const tasks = listed.value.flatMap((each) => each.tasks);
+  return {
+    kind: "value",
+    value: {
+      questions: questionsOf(tasks, passages),
+      calls: listed.value.map(({ call }) => call),
+    },
+  };
 }
 listTasks.maxRetries = RATE_LIMITED_STEP_RETRIES;
 
@@ -327,12 +328,16 @@ async function loadPart(
   return { document, passages: passagesIn(passages, part.place) };
 }
 
-/** The topics that an exam or a sheet tests (task `place_questions`). */
+/**
+ * The topics that an exam or a sheet tests (task `place_questions`). With
+ * `forgotten`, it asks about these questions alone, and needs all of them.
+ */
 export async function placeQuestions(
   run: Preparation,
   map: CourseMap,
   part: Part,
-): Promise<Answer<{ part: string; call: string; questions: Placed }>> {
+  forgotten?: string[],
+): Promise<Answer<{ calls: string[]; questions: Placed }>> {
   "use step";
   const admin = createAdminClient();
   const course = await openCourse(
@@ -343,17 +348,52 @@ export async function placeQuestions(
   if (!course) return { kind: "gone" };
   const { document, passages } = await loadPart(admin, course, map, part);
   const sent = passages.filter(({ label }) => label !== "solution");
-  return ask(
-    admin,
-    course,
-    "place_questions",
-    `${topicsText(map)}\n\nEXAM OR SHEET\n${partHead(document.name, part.title)}\n\n${numberedText(sent)}\n\nQUESTIONS\n${partQuestions(map, part)}`,
-    (output, call) => ({
-      part: part.id,
-      call,
-      questions: placedQuestions(placeQuestionsSchema.parse(output), map, part),
-    }),
+  const wanted = map.questions.filter(
+    (question) =>
+      question.part === part.id &&
+      (!forgotten || forgotten.includes(question.id)),
   );
+  // A task may go on in the next portion; its questions are asked once.
+  const isFirstWith = (place: Place, index: number, all: Passage[][]) =>
+    Math.max(
+      0,
+      all.findIndex((portion) =>
+        portion.some((passage) => isInPlace(place, passage)),
+      ),
+    ) === index;
+  const portions = portionsOf(sent, MOST_TASK_CHARS)
+    .map((portion, index, all) => ({
+      portion,
+      questions: wanted.filter(({ place }) => isFirstWith(place, index, all)),
+    }))
+    .filter(({ questions }) => questions.length > 0);
+  const placed = await askAll(portions, ({ portion, questions }) =>
+    ask(
+      admin,
+      course,
+      "place_questions",
+      `${topicsText(map)}\n\nEXAM OR SHEET\n${partHead(document.name, part.title)}\n\n${numberedText(portion)}\n\nQUESTIONS\n${questionLines(questions)}`,
+      (output, call) => {
+        const found = placedQuestions(
+          placeQuestionsSchema.parse(output),
+          map,
+          questions,
+        );
+        if (forgotten && found.length < questions.length) {
+          throw new UnusableAnswer("Questions are missing.");
+        }
+        return { found, call };
+      },
+    ),
+  );
+  if (placed.kind !== "value") return placed;
+  return {
+    kind: "value",
+    value: {
+      questions: placed.value.flatMap(({ found }) => found),
+      calls: placed.value.map(({ call }) => call),
+    },
+  };
 }
 placeQuestions.maxRetries = RATE_LIMITED_STEP_RETRIES;
 
@@ -362,38 +402,57 @@ export async function matchSolutions(
   run: Preparation,
   map: CourseMap,
   part: Part,
-): Promise<Answer<{ part: string; call: string; solutions: Solved }>> {
+): Promise<Answer<{ part: string; calls: string[]; solutions: Solved }>> {
   "use step";
   const admin = createAdminClient();
   const course = await openCourse(admin, run);
   if (!course) return { kind: "gone" };
   const { document, passages } = await loadPart(admin, course, map, part);
-  return ask(
-    admin,
-    course,
-    "match_solutions",
-    `QUESTIONS\n${allQuestions(map)}\n\nDOCUMENT WITH SOLUTIONS\n${partHead(document.name, part.title)}\n\n${numberedText(passages)}`,
-    (output, call) => ({
-      part: part.id,
-      call,
-      solutions: solvedQuestions(
-        matchSolutionsSchema.parse(output),
-        map,
-        passages,
+  const solved = await askAll(
+    portionsOf(passages, MOST_TASK_CHARS),
+    (portion) =>
+      ask(
+        admin,
+        course,
+        "match_solutions",
+        `QUESTIONS\n${allQuestions(map)}\n\nDOCUMENT WITH SOLUTIONS\n${partHead(document.name, part.title)}\n\n${numberedText(portion)}`,
+        (output, call) => ({
+          found: solvedQuestions(
+            matchSolutionsSchema.parse(output),
+            map,
+            portion,
+          ),
+          call,
+        }),
       ),
-    }),
   );
+  if (solved.kind !== "value") return solved;
+  return {
+    kind: "value",
+    value: {
+      part: part.id,
+      solutions: solved.value.flatMap(({ found }) => found),
+      calls: solved.value.map(({ call }) => call),
+    },
+  };
 }
 matchSolutions.maxRetries = RATE_LIMITED_STEP_RETRIES;
 
 export async function finishPreparation(
   run: Preparation,
-  map: CourseMap,
+  found: CourseMap,
 ): Promise<void> {
   "use step";
   const admin = createAdminClient();
   const course = await openCourse(admin, run);
   if (!course) return;
+  const wanted = partsToCheck(found).map(({ place }) => place.document);
+  const passages = await Promise.all(
+    found.documents
+      .filter(({ id }) => wanted.includes(id))
+      .map((document) => loadDocument(admin, course, document)),
+  );
+  const map = checkedMap(found, passages.flat());
   await writeCourseFile(admin, course, MAP_FILE, JSON.stringify(map, null, 1));
   // Before the end: once the Course is ready, this step runs no second time.
   // The answers about each Material stay, for a preparation with new ones.
@@ -446,90 +505,3 @@ async function endPreparation(
     .eq("attempt", attempt!);
   if (error) failed("Ending the preparation", error);
 }
-
-const CALLS = {
-  find_parts: { settings: findPartsCallSettings, about: "material" },
-  cut_topics: { settings: cutTopicsCallSettings, about: "material" },
-  list_tasks: { settings: listTasksCallSettings, about: "material" },
-  join_parts: { settings: joinPartsCallSettings, about: "course" },
-  place_questions: { settings: placeQuestionsCallSettings, about: "course" },
-  match_solutions: { settings: matchSolutionsCallSettings, about: "course" },
-} as const satisfies Record<PreparationTask, object>;
-
-class CallFailed extends Error {}
-
-/**
- * One call of the preparation with one user message, read by `read`, which
- * also gets the call's id. A good answer is stored under exactly what was
- * sent. So the work on a Material before the preparation counts for it, and
- * an attempt after a failure makes only the calls that are missing. A call
- * that sends something else, such as with a developer's changed settings, is
- * made.
- */
-async function ask<T>(
-  admin: AdminSupabase,
-  course: Course,
-  task: PreparationTask,
-  prompt: string,
-  read: (output: unknown, call: string) => T,
-): Promise<Answer<T>> {
-  const { settings, about } = CALLS[task];
-  const call = await withOwnSettings(admin, course.owner, task, {
-    ...settings(),
-    prompt,
-  } as Parameters<typeof meteredStream>[2]);
-  const file = answerFile(
-    about,
-    task,
-    call.model,
-    String(call.reasoning),
-    String(call.instructions),
-    prompt,
-  );
-  const earlier = await readAnswer(admin, course, file);
-  if (earlier !== undefined) {
-    try {
-      const value = read(earlier.output, earlier.call);
-      await recordEvent(admin, {
-        ...eventOf(course),
-        type: "answer_reused",
-        data: { task, call: earlier.call },
-      });
-      return { kind: "value", value };
-    } catch (error) {
-      // Stored by a version of the app that asked for another form.
-      if (!isUnusable(error)) throw error;
-    }
-  }
-  try {
-    const result = await meteredStream(
-      admin,
-      {
-        studentId: course.owner,
-        task,
-        courseId: course.id,
-        run: { kind: "prepare", id: course.id },
-        callFailed: (error) => {
-          throw new CallFailed(String(error), { cause: error });
-        },
-      },
-      call,
-    );
-    if (!result.ok) return { kind: "limit", reason: result.reason };
-    const output = await result.output.catch((error: unknown) => {
-      throw new CallFailed(String(error), { cause: error });
-    });
-    const value = read(output, result.callId);
-    await writeAnswer(admin, course, file, { call: result.callId, output });
-    return { kind: "value", value };
-  } catch (error) {
-    if (!(error instanceof CallFailed) && !isUnusable(error)) throw error;
-    console.error(`The ${task} call gave nothing usable:`, error);
-    return { kind: "useless" };
-  }
-}
-
-/** An answer of the wrong form (Zod's error), or one that code refused. */
-const isUnusable = (error: unknown) =>
-  error instanceof UnusableAnswer ||
-  (error instanceof Error && error.name === "ZodError");

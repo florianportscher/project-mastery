@@ -4,6 +4,7 @@ import {
   type CourseMap,
   type Part,
   type Place,
+  type Question,
   type SourceDocument,
 } from "@/features/tutoring/domain/course-map";
 import {
@@ -161,6 +162,7 @@ export function joinedCourse(
       kind: part.kind,
       place: part.place,
       aside: part.aside,
+      copies: [],
       calls: part.calls,
     })),
     topics,
@@ -199,10 +201,8 @@ export const partsToPlace = ({ parts, questions, topics }: CourseMap): Part[] =>
       !topics.some(({ part }) => part === id),
   );
 
-const questionLine = (
-  { label, asks }: CourseMap["questions"][number],
-  index: number,
-) => `${index + 1}. ${label}: ${asks}`;
+const questionLine = ({ label, asks }: Question, index: number) =>
+  `${index + 1}. ${label}: ${asks}`;
 
 /** What the call that places the questions of one part is sent before it. */
 export const topicsText = ({ topics, announced }: CourseMap): string =>
@@ -221,36 +221,33 @@ export const topicsText = ({ topics, announced }: CourseMap): string =>
       : ["none"]),
   ].join("\n");
 
-export const partQuestions = ({ questions }: CourseMap, part: Part): string =>
-  questions
-    .filter((question) => question.part === part.id)
-    .map(questionLine)
-    .join("\n");
+export const questionLines = (questions: readonly Question[]): string =>
+  questions.map(questionLine).join("\n");
 
-/** Where each question of a part belongs, by the ids of the map. */
-export type Placed = Pick<
-  CourseMap["questions"][number],
-  "id" | "topic" | "announced"
->[];
+/** Where questions belong, by the ids of the map. */
+export type Placed = Pick<Question, "id" | "topic" | "announced">[];
 
+/**
+ * The answer about these questions. One that it forgot, or put at a number
+ * that isn't there, is left out: only "none" means that nothing teaches it.
+ */
 export function placedQuestions(
   { placed }: z.infer<typeof placeQuestionsSchema>,
-  { topics, announced, questions }: CourseMap,
-  part: Part,
+  { topics, announced }: CourseMap,
+  questions: readonly Question[],
 ): Placed {
-  return questions
-    .filter((question) => question.part === part.id)
-    .map(({ id }, index) => {
-      const number = placed.find(
-        ({ question }) => question === index + 1,
-      )?.topic;
-      return {
-        id,
-        topic: (number && topics[number - 1]?.id) || null,
-        announced:
-          (number && announced[number - topics.length - 1]?.id) || null,
-      };
-    });
+  const targets = [
+    ...topics.map(({ id }) => ({ topic: id, announced: null })),
+    ...announced.map(({ id }) => ({ topic: null, announced: id })),
+  ];
+  return questions.flatMap(({ id }, index) => {
+    const answer = placed.find(({ question }) => question === index + 1);
+    const target =
+      answer?.topic === null
+        ? { topic: null, announced: null }
+        : answer && targets[answer.topic - 1];
+    return target ? [{ id, ...target }] : [];
+  });
 }
 
 /** All questions of the Course, numbered, under the part they stand in. */
@@ -285,15 +282,17 @@ export function solvedQuestions(
 /** The finished map: with the topics of the questions and their solutions. */
 export function connected(
   map: CourseMap,
-  placed: Array<{ part: string; call: string; questions: Placed }>,
-  solved: Array<{ part: string; call: string; solutions: Solved }>,
+  placed: Array<{ part: string; calls: string[]; questions: Placed }>,
+  solved: Array<{ part: string; calls: string[]; solutions: Solved }>,
 ): CourseMap {
   const places = new Map(
     placed.flatMap(({ questions }) => questions).map((each) => [each.id, each]),
   );
   const solutions = solved.flatMap((each) => each.solutions);
-  const callsOf = (id: string, list: Array<{ part: string; call: string }>) =>
-    list.filter(({ part }) => part === id).map(({ call }) => call);
+  const callsOf = (
+    id: string,
+    list: Array<{ part: string; calls: string[] }>,
+  ) => list.filter(({ part }) => part === id).flatMap(({ calls }) => calls);
   return {
     ...map,
     parts: map.parts.map((part) => ({
