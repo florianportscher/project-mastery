@@ -54,11 +54,12 @@ export function TopicView({
         <ul aria-label="Drafts" className={LIST}>
           {origin.drafts.map((draft) => (
             <Line
-              key={`${draft.call} ${draft.title}`}
+              key={`${draft.call} ${draft.key} ${draft.title}`}
               call={draft.call}
               label="The call that made it"
             >
-              Draft {draft.key}: {draft.title} ({draft.sections.join(", ")})
+              {draft.key ? `Draft ${draft.key}` : "Draft"}: {draft.title} (
+              {draft.sections.join(", ") || "without a section"})
             </Line>
           ))}
           {origin.joins.map((join) => (
@@ -101,12 +102,10 @@ export function TopicView({
                   key={entry.id}
                   call={origin.listedBy[entry.id]}
                   label="The call that listed it"
+                  placedBy={origin.placedBy[entry.id]}
                 >
-                  <span className="font-medium">
-                    {entry.id} {entry.title}
-                  </span>{" "}
                   <span className="text-muted-foreground">
-                    {material.name},{" "}
+                    {entry.id} · {material.name},{" "}
                     <PageLink
                       materialId={material.materialId}
                       name={material.name}
@@ -116,12 +115,10 @@ export function TopicView({
                   </span>
                   {entry.kind === "solution" ? (
                     <Covered what="Solution">
-                      <Value value={entry.about} />
+                      <Titled title={entry.title} text={entry.about} />
                     </Covered>
                   ) : (
-                    <div className="text-muted-foreground">
-                      <Value value={entry.about} />
-                    </div>
+                    <Titled title={entry.title} text={entry.about} />
                   )}
                 </Line>
               ))}
@@ -143,15 +140,13 @@ export function TopicView({
                   call={origin.placedBy[id]}
                   label="The call that placed it"
                 >
-                  <span className="font-medium">
-                    {id} {line?.entry.title}
-                  </span>{" "}
                   <span className="text-muted-foreground">
-                    {line?.material.name}
+                    {id} · {line?.material.name}
                   </span>
                   <Covered what="What it asks">
-                    <Value
-                      value={
+                    <Titled
+                      title={line?.entry.title}
+                      text={
                         part
                           ? line?.entry.parts[Number(part) - 1]?.asks
                           : line?.entry.about
@@ -168,28 +163,56 @@ export function TopicView({
   );
 }
 
+function Titled({
+  title,
+  text,
+}: {
+  title: string | undefined;
+  text: string | undefined;
+}) {
+  return (
+    <>
+      <p className="font-medium">{title}</p>
+      <div className="text-muted-foreground">
+        <Value value={text} />
+      </div>
+    </>
+  );
+}
+
 function Line({
   call,
   label,
+  placedBy,
   children,
 }: {
   call: string | undefined;
   label: string;
+  /** A later call that put it into this topic. */
+  placedBy?: string;
   children: ReactNode;
 }) {
+  const links = [
+    [call, label],
+    [placedBy, "The call that placed it here"],
+  ] as const;
   return (
     <li className="flex flex-col gap-x-4 gap-y-1 px-4 py-2.5 sm:flex-row">
-      <div className="flex min-w-0 flex-1 flex-col gap-1 break-words">
-        <div>{children}</div>
+      <div className="min-w-0 flex-1 break-words">{children}</div>
+      <div className="flex shrink-0 flex-col gap-1 sm:items-end">
+        {links.map(
+          ([id, name]) =>
+            id && (
+              <Link
+                key={name}
+                href={callPath(id)}
+                className="text-muted-foreground underline underline-offset-4"
+              >
+                {name}
+              </Link>
+            ),
+        )}
       </div>
-      {call && (
-        <Link
-          href={callPath(call)}
-          className="shrink-0 text-muted-foreground underline underline-offset-4"
-        >
-          {label}
-        </Link>
-      )}
     </li>
   );
 }

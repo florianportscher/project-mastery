@@ -14,22 +14,23 @@ import type { RecordedCall } from "@/lib/ai/recorded-call";
 export type TopicOrigin = {
   /** The calls that listed its sections, by section id. */
   listedBy: Record<string, string>;
-  /** The drafts that hold its sections, with the call that made them. */
+  /** The drafts it was made from, with the call that made them. */
   drafts: Array<{
     call: string;
-    key: string;
+    /** Its key in the join, or null when the join isn't in the record. */
+    key: string | null;
     title: string;
     sections: string[];
   }>;
   /** What the join did with these drafts. */
   joins: Array<{
     call: string;
-    merged: Array<{ key: string; title: string }>;
+    merged: Array<{ key: string | null; title: string }>;
     weight: string;
     /** Whether our code took the merge apart again. */
     undone: boolean;
   }>;
-  /** The calls that gave it its tasks, by question or solution id. */
+  /** The calls that placed its tasks, solutions and late sections, by id. */
   placedBy: Record<string, string>;
   /** The call that made it for questions no topic answered, if one did. */
   madeBy: string | null;
@@ -38,6 +39,7 @@ export type TopicOrigin = {
 type FinalTopic = {
   id: string;
   title: string;
+  question: string;
   sections: string[];
   tasks: string[];
 };
@@ -68,37 +70,7 @@ export function topicOrigin(
     }),
   );
 
-  const join = answered(calls, "map_join", joinSchema).at(-1);
-  const lines = join ? topicLines(join.call) : [];
-  const allDrafts = answered(calls, "map_part", partSchema).flatMap(
-    ({ call, answer }) =>
-      answer.topics.map(({ title, question, sections }) => ({
-        call: call.id,
-        key:
-          lines.find(
-            (line) =>
-              line.title === title.trim() && line.text === question.trim(),
-          )?.key ?? "?",
-        title,
-        sections,
-      })),
-  );
-  const holds = (own: { sections: string[] }, other: { sections: string[] }) =>
-    own.sections.some((id) => other.sections.includes(id));
-  const drafts = allDrafts.filter((draft) => holds(draft, topic));
-  const joins = (join?.answer.order ?? [])
-    .filter(({ keys }) => drafts.some(({ key }) => keys.includes(key)))
-    .map(({ keys, weight }) => {
-      const merged = allDrafts.filter(({ key }) => keys.includes(key));
-      return {
-        call: join!.call.id,
-        merged: merged.map(({ key, title }) => ({ key, title })),
-        weight,
-        undone:
-          allTopics.filter((each) => merged.some((draft) => holds(draft, each)))
-            .length > 1,
-      };
-    });
+  const { drafts, joins } = draftsOf(topic, allTopics, entries, calls);
 
   const gaps = answered(calls, "map_gaps", gapsSchema);
   const own = new Set([...topic.tasks, ...topic.sections]);
@@ -128,4 +100,87 @@ export function topicOrigin(
           answer.topics.some(({ title }) => title.trim() === topic.title),
         )?.call.id ?? null);
   return { listedBy, drafts, joins, placedBy, madeBy };
+}
+
+/**
+ * The drafts a topic was made from: those with its text, or merged into it.
+ * Sections alone can't tell, because two drafts may share one or have none.
+ */
+function draftsOf(
+  topic: FinalTopic,
+  allTopics: readonly FinalTopic[],
+  entries: Outline["entries"],
+  calls: readonly RecordedCall[],
+): Pick<TopicOrigin, "drafts" | "joins"> {
+  const join = answered(calls, "map_join", joinSchema).at(-1);
+  const lines = join ? topicLines(join.call) : [];
+  const known = new Set(entries.map(({ id }) => id));
+  const all = answered(calls, "map_part", partSchema).flatMap(
+    ({ call, answer }) =>
+      answer.topics.map(({ title, question, sections }) => ({
+        call: call.id,
+        key:
+          lines.find(({ line }) =>
+            line.startsWith(`${title.trim()} | ${question.trim()} |`),
+          )?.key ?? null,
+        title: title.trim(),
+        question: question.trim(),
+        sections: sections.filter((id) => known.has(id)),
+      })),
+  );
+  type Draft = (typeof all)[number];
+  const isIn = (draft: Draft, other: FinalTopic) =>
+    draft.sections.length > 0
+      ? draft.sections.every((id) => other.sections.includes(id))
+      : draft.title === other.title && draft.question === other.question;
+  const merges = (join?.answer.order ?? []).map((item) => ({
+    ...item,
+    drafts: all.filter(({ key }) => key !== null && item.keys.includes(key)),
+  }));
+
+  const written = merges.find(
+    (merge) =>
+      merge.drafts.length > 1 &&
+      merge.title.trim() === topic.title &&
+      merge.drafts.every(
+        (draft) => draft.sections.length === 0 || isIn(draft, topic),
+      ),
+  );
+  const same = all.find(
+    ({ title, question }) =>
+      title === topic.title && question === topic.question,
+  );
+  const merge =
+    written ?? merges.find((each) => same && each.drafts.includes(same));
+  const own =
+    written?.drafts ??
+    (same
+      ? (merge?.drafts ?? [same]).filter(
+          (draft) => draft === same || isIn(draft, topic),
+        )
+      : all.filter((draft) => isIn(draft, topic)));
+  return {
+    drafts: own.map(({ call, key, title, sections }) => ({
+      call,
+      key,
+      title,
+      sections,
+    })),
+    joins: merge
+      ? [
+          {
+            call: join!.call.id,
+            merged: merge.drafts.map(({ key, title }) => ({ key, title })),
+            weight: merge.weight,
+            undone: merge.drafts.some(
+              (draft) =>
+                !own.includes(draft) &&
+                allTopics.some(
+                  (other) => other.id !== topic.id && isIn(draft, other),
+                ),
+            ),
+          },
+        ]
+      : [],
+  };
 }

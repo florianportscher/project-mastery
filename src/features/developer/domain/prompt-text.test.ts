@@ -23,6 +23,9 @@ test("lines with the same columns become a table, others keep their breaks", () 
   expect(readable("a1 | Mean | What?\na2 | Variance | Why?\nend")).toBe(
     "|  |  |  |\n| --- | --- | --- |\n| a1 | Mean | What? |\n| a2 | Variance | Why? |\n\nend",
   );
+  expect(readable("a1 | P(A | B) | What?\na2 | Bayes | Why?")).toContain(
+    "| a1 | P(A \\| B) | What? |\n| a2 | Bayes | Why? |",
+  );
   expect(readable("[p. 3, content]\n- one\nuses: -")).toBe(
     "**p. 3, content**  \n- one  \n\nuses: -",
   );

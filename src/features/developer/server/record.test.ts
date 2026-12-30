@@ -181,7 +181,13 @@ test("a run shows one preparation, the last unless another is asked for", async 
   const { runs } = await getOverview();
   expect(runs.find(({ id }) => id === PREPARED)?.preparations).toBe(2);
 
-  // Finished, but its map was cleared since.
+  // Finished, but its topics were cleared since, or are of an old form.
+  expect(last?.hasTopics).toBe(false);
+  db.tables.course_files.push(
+    { course_id: PREPARED, name: "toc.md", content: "# Course\nAlgebra" },
+    { course_id: PREPARED, name: "outline.json", content: '{"entries":[1]}' },
+  );
+  expect((await getRun(PREPARED))?.hasTopics).toBe(false);
   expect(await getRunTopics(PREPARED)).toBeNull();
   expect(await getTopicStory(PREPARED, "t1")).toBeNull();
 });

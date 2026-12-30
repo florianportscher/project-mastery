@@ -331,3 +331,40 @@ test("lists kept before calls were noted with them come from the attempt before"
   expect(second!.attempt.reused).toHaveLength(3);
   expect(second!.story.steps[0]!.calls).toHaveLength(3);
 });
+
+test("a list of a Material that was removed since doesn't count", async () => {
+  await usePreparation(1);
+  const { attempt, calls } = record()[0]!;
+  const story = preparationStory(
+    {
+      ...attempt,
+      materials: ["Exam 2025"],
+      calls: [],
+      reused: calls.map(({ id }) => id),
+    },
+    calls,
+  );
+  expect(story.steps[0]).toMatchObject({
+    gave: "no lecture sections, 1 task and no solutions, no information sections, no facts",
+    calls: [{ about: "Exam 2025, p. 1" }],
+  });
+});
+
+test("what was cleared from the record is not told as nothing", async () => {
+  await usePreparation(1);
+  const { attempt, calls } = record()[0]!;
+  const reused = calls.filter(({ task }) => task === "outline");
+  const story = preparationStory(
+    { ...attempt, reused: reused.map(({ id }) => id) },
+    calls.map((call) =>
+      reused.includes(call) ? { ...call, sent: "", answer: null } : call,
+    ),
+  );
+  const [lists, number] = story.steps;
+  expect(lists!.gave).toBe("done, but the record doesn't hold what came out");
+  expect(lists!.calls[0]).toMatchObject({ about: "no longer in the record" });
+  expect(number!.gave).toBe(lists!.gave);
+  expect(diagramText(story)).toContain(
+    'number -->|"lecture sections"| map_part',
+  );
+});

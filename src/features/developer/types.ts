@@ -86,6 +86,8 @@ export type Run = {
   calls: Record<string, CallRecord>;
   /** The preparations of a Course, and which of them this is. */
   attempts: Attempt[];
+  /** Whether the topics of the last preparation are stored and readable. */
+  hasTopics: boolean;
   attempt: Attempt | null;
 };
 

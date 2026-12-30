@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { RecordedCall } from "@/lib/ai/recorded-call";
+import { sentColumns, type RecordedCall } from "@/lib/ai/recorded-call";
 
 /** Reads back what the calls of a preparation were sent and answered. */
 
@@ -77,8 +77,11 @@ export function entriesSent(
 
 /** The lines `<key> | <title> | <question or ability> | …` of a prompt. */
 export const topicLines = ({ sent }: RecordedCall) =>
-  [...sent.matchAll(/^([a-z]+\d+) \| (.*?) \| (.*?)(?: \||$)/gm)].map(
-    ([, key = "", title = "", text = ""]) => ({ key, title, text }),
+  [...sent.matchAll(/^([a-z]+\d+) \| (.*)$/gm)].map(
+    ([, key = "", line = ""]) => {
+      const [title = "", text = ""] = sentColumns(line);
+      return { key, title, text, line };
+    },
   );
 
 /**

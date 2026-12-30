@@ -50,7 +50,7 @@ export function RunView({
               <Link href={resultHref}>View chunks</Link>
             </Button>
           )}
-          {attempts.at(-1)?.outcome === "ready" && (
+          {run.hasTopics && (
             <Button asChild>
               <Link href={runTopicsPath(run.id)}>
                 Compare topics and materials

@@ -14,7 +14,12 @@ import { namesSent } from "@/features/tutoring/domain/preparation-calls";
 import { topicOrigin } from "@/features/tutoring/domain/topic-origin";
 import { TUTORING_TASK_TEXTS } from "@/features/tutoring/domain/task-texts";
 import { topicsByMaterial } from "@/features/tutoring/domain/topics-by-material";
-import { recordedCall, requestSettings } from "@/lib/ai/recorded-call";
+import {
+  answerParts,
+  recordedCall,
+  requestSettings,
+  type ContentPart,
+} from "@/lib/ai/recorded-call";
 import { diagramText, type RunStory, type StepText } from "@/lib/run-story";
 import { AgentError } from "./config";
 import { readStaging } from "./staging";
@@ -64,9 +69,15 @@ export async function trace(args: string[]): Promise<string> {
 async function listRuns(read: Read): Promise<string> {
   const rows = await read(`
     select u.run_kind, u.run_id, coalesce(m.name, c.name, '(deleted)') as name,
-           count(*) as calls, count(u.failure) as failed,
-           sum(u.cost_usd) as cost, max(u.created_at) as last
-    from public.ai_usage u
+           count(u.cost_usd) as calls, count(u.failure) as failed,
+           coalesce(sum(u.cost_usd), 0) as cost, max(u.created_at) as last
+    from (
+      select run_kind, run_id, course_id, cost_usd, failure, created_at
+      from public.ai_usage
+      union all
+      select run_kind, run_id, course_id, null, null, created_at
+      from public.events
+    ) u
     left join public.materials m on m.id = u.run_id
     left join public.courses c on c.id = u.course_id
     where u.run_id is not null
@@ -87,11 +98,10 @@ async function loadRun(read: Read, run: string, wanted?: string) {
   const calls = await read(
     `select id, task, run_kind, failure, cost_usd, created_at, finished_at from public.ai_usage where run_id = ${runId} order by created_at, id`,
   );
-  const events = (
-    await read(
-      `select type, run_kind, data, created_at from public.events where run_id = ${runId} order by created_at, id`,
-    )
-  ).map(({ type, data, created_at }) => ({
+  const eventRows = await read(
+    `select type, run_kind, data, created_at from public.events where run_id = ${runId} order by created_at, id`,
+  );
+  const events = eventRows.map(({ type, data, created_at }) => ({
     type: String(type),
     data,
     at: at(created_at),
@@ -99,7 +109,8 @@ async function loadRun(read: Read, run: string, wanted?: string) {
   if (calls.length === 0 && events.length === 0) {
     throw new AgentError(`Nothing is recorded for the run ${run}.`);
   }
-  const kind = String(calls[0]?.run_kind ?? "parse");
+  // A run that stopped before its first call has only events.
+  const kind = String((calls[0] ?? eventRows[0])?.run_kind ?? "parse");
   const moments = calls.map((call) => ({
     id: String(call.id),
     task: String(call.task),
@@ -223,15 +234,36 @@ async function showCall(read: Read, callId: string | undefined) {
     "\n## What went in\n",
     sent || "(gone)",
     "\n## What came out\n",
-    typeof answer === "string" ? answer : JSON.stringify(answer, null, 1),
+    ...(contents
+      ? answerParts(contents.response, requestSettings(contents.request)).map(
+          partText,
+        )
+      : ["(gone)"]),
     ...(names.length > 0
       ? ["\n## Ids\n", ...names.map(([key, name]) => `${key}: ${name}`)]
       : []),
   ].join("\n");
 }
 
+/** A part of an answer: also what broke off, and tools with their results. */
+function partText(part: ContentPart): string {
+  if (part.kind === "reasoning") return `(reasoning) ${part.text}\n`;
+  if (part.kind === "broken")
+    return `(broke off or is no valid JSON) ${part.text}`;
+  if (part.kind === "text") return part.text;
+  if (part.kind === "file") return `(file, ${part.mediaType})`;
+  return JSON.stringify(part.value, null, 1);
+}
+
 /** The stored map, which is always that of the last finished preparation. */
-async function storedMap(read: Read, run: string, { attempts }: Loaded) {
+async function storedMap(
+  read: Read,
+  run: string,
+  { attempts, attempt }: Loaded,
+) {
+  if (attempt !== attempts.at(-1)) {
+    throw new AgentError("Topics are stored only of the latest attempt.");
+  }
   const files = await read(
     `select name, content from public.course_files where course_id = ${id(run)} and name in ('outline.json', 'toc.md')`,
   );
@@ -244,10 +276,13 @@ async function storedMap(read: Read, run: string, { attempts }: Loaded) {
       "This needs a course whose latest preparation is finished.",
     );
   }
-  return {
-    outline: outlineSchema.parse(JSON.parse(String(outline))),
-    map: parseMapText(String(map)),
-  };
+  const { data } = outlineSchema.safeParse(JSON.parse(String(outline)));
+  if (!data) {
+    throw new AgentError(
+      "The stored list is of an earlier version of the app. Prepare the course again.",
+    );
+  }
+  return { outline: data, map: parseMapText(String(map)) };
 }
 
 const pages = ({ pageFrom, pageTo }: { pageFrom: number; pageTo: number }) =>
@@ -278,10 +313,6 @@ async function showTopic(
   loaded: Loaded,
   topicId: string | undefined,
 ) {
-  const last = loaded.attempts.at(-1);
-  if (loaded.attempt !== last) {
-    throw new AgentError("Topics are stored only of the latest attempt.");
-  }
   const { outline, map } = await storedMap(read, run, loaded);
   const topic = map.topics.find((each) => each.id === topicId);
   if (!topic) {
@@ -300,19 +331,19 @@ async function showTopic(
     ...topic.sections.map((sectionId) => {
       const entry = outline.entries.find((each) => each.id === sectionId);
       return entry
-        ? `${sectionId} ${entry.title} (${nameOf(entry.document)}, ${pages(entry)}) · ${origin.listedBy[sectionId] ?? "?"}`
+        ? `${sectionId} ${entry.title} (${nameOf(entry.document)}, ${pages(entry)}) · ${origin.listedBy[sectionId] ?? "?"}${origin.placedBy[sectionId] ? ` · placed here by ${origin.placedBy[sectionId]}` : ""}`
         : sectionId;
     }),
     "\n## The drafts it came from, with the call that made them",
     ...origin.drafts.map(
       ({ key, title, sections, call }) =>
-        `${key} ${title} (${sections.join(", ")}) · ${call}`,
+        `${key ?? "?"} ${title} (${sections.join(", ") || "no sections"}) · ${call}`,
     ),
     ...(origin.madeBy ? [`made to fill a gap · ${origin.madeBy}`] : []),
     "\n## What the join did",
     ...origin.joins.map(
       ({ merged, weight, undone, call }) =>
-        `${merged.map(({ key, title }) => `${key} ${title}`).join(" + ")} · weight ${weight}${undone ? " · our code took this merge apart" : ""} · ${call}`,
+        `${merged.map(({ key, title }) => `${key ?? "?"} ${title}`).join(" + ")} · weight ${weight}${undone ? " · our code took this merge apart" : ""} · ${call}`,
     ),
     "\n## Its tasks, with the call that placed them",
     ...topic.tasks.map(

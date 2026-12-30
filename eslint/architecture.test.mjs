@@ -129,9 +129,15 @@ const cases = {
       expected: [],
     },
     {
-      name: "the agent CLI cannot use a feature's other code",
+      name: "the agent CLI cannot use a feature's server code",
       file: "tools/agent/example.ts",
       code: 'export { getStudyState } from "@/features/tutoring/server";',
+      expected: ["boundaries/dependencies"],
+    },
+    {
+      name: "the agent CLI cannot use domain code that explains no run",
+      file: "tools/agent/example.ts",
+      code: 'export { planSchema } from "@/features/tutoring/domain/plan";',
       expected: ["boundaries/dependencies"],
     },
     {

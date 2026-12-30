@@ -15,6 +15,13 @@ import { cn } from "@/lib/utils";
 type Material = RunTopics["materials"][number];
 type Line = Material["entries"][number];
 
+/** A task or solution is covered with its title and topics, as in a call. */
+const isOpen = ({ kind }: Line["entry"]) =>
+  kind === "lecture" || kind === "information";
+
+const COLUMNS =
+  "grid min-w-0 gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]";
+
 /** Each Material page by page, with the topic the app made of each section. */
 export function TopicsView({
   topics: { runId, courseName, topics, materials },
@@ -84,24 +91,15 @@ function MaterialTopics({
       <ol aria-label={name} className="border-t text-sm">
         {entries.map((line, index) => {
           const { entry } = line;
-          const isNew = index === 0 || key(line) !== key(entries[index - 1]);
-          return (
-            <li
-              key={entry.id}
-              className={cn(
-                "grid gap-x-4 gap-y-1 px-4 py-1.5 sm:grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,20rem)]",
-                isNew && index > 0 && "border-t",
-                entry.kind === "information" && "bg-amber-500/10",
-              )}
-            >
-              <span>
-                <PageLink
-                  materialId={material.materialId}
-                  name={name}
-                  from={entry.pageFrom}
-                  to={entry.pageTo}
-                />
-              </span>
+          const isCovered = !isOpen(entry);
+          const before = entries[index - 1];
+          const isNew =
+            !before ||
+            isCovered ||
+            !isOpen(before.entry) ||
+            key(line) !== key(before);
+          const row = (
+            <>
               <Entry entry={entry} />
               <span>
                 {isNew &&
@@ -116,6 +114,32 @@ function MaterialTopics({
                   </span>
                 )}
               </span>
+            </>
+          );
+          return (
+            <li
+              key={entry.id}
+              className={cn(
+                "grid gap-x-4 gap-y-1 px-4 py-1.5 sm:grid-cols-[4.5rem_minmax(0,1fr)]",
+                isNew && index > 0 && "border-t",
+                entry.kind === "information" && "bg-amber-500/10",
+              )}
+            >
+              <span>
+                <PageLink
+                  materialId={material.materialId}
+                  name={name}
+                  from={entry.pageFrom}
+                  to={entry.pageTo}
+                />
+              </span>
+              {isCovered ? (
+                <Covered what={`${title(entry.kind)} ${entry.id}`}>
+                  <div className={COLUMNS}>{row}</div>
+                </Covered>
+              ) : (
+                <div className={COLUMNS}>{row}</div>
+              )}
             </li>
           );
         })}
@@ -130,7 +154,6 @@ function Entry({ entry }: { entry: Line["entry"] }) {
       {[entry.about, ...entry.parts.map((part) => `- ${part.asks}`)].join("\n")}
     </Markdown>
   );
-  const isOpen = entry.kind === "lecture" || entry.kind === "information";
   return (
     <details open={entry.kind === "information"} className="min-w-0">
       <summary className="cursor-pointer break-words">
@@ -142,9 +165,7 @@ function Entry({ entry }: { entry: Line["entry"] }) {
           <Badge variant="secondary">{title(entry.kind)}</Badge>
         )}
       </summary>
-      <div className="py-1 pl-4">
-        {isOpen ? about : <Covered what={title(entry.kind)}>{about}</Covered>}
-      </div>
+      <div className="py-1 pl-4">{about}</div>
     </details>
   );
 }

@@ -204,7 +204,9 @@ export const architecture = [
               from: { element: { type: "tools" } },
               allow: {
                 to: [
-                  featureEntries("domain/**"),
+                  featureEntries(
+                    "domain/{*-story,preparation-calls,topic-origin,topics-by-material,task-texts,course-map,outline}.ts",
+                  ),
                   {
                     element: {
                       type: "lib",

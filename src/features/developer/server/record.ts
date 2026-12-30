@@ -252,10 +252,18 @@ async function loadRun(runId: string, wanted?: number) {
       !attempt || attempt.calls.includes(id) || attempt.reused.includes(id),
   );
   const isExplained = kind === "parse" || attempt !== null;
-  const [name, recorded] = await Promise.all([
+  const [name, recorded, files] = await Promise.all([
     kind === "parse" ? (material.data?.name ?? null) : courseName(courseId),
     isExplained ? withContents(supabase, told) : [],
+    // Only the topics of the last preparation are stored.
+    attempts.at(-1)?.outcome === "ready"
+      ? readCourseFiles(supabase, runId)
+      : null,
   ]);
+  const stored =
+    files?.outline && files.map
+      ? { outline: files.outline, map: files.map }
+      : null;
   const run: Run = {
     id: runId,
     kind,
@@ -271,8 +279,9 @@ async function loadRun(runId: string, wanted?: number) {
     calls: Object.fromEntries(told.map((call) => [call.id, call])),
     attempts,
     attempt,
+    hasTopics: stored !== null,
   };
-  return { run, recorded };
+  return { run, recorded, stored };
 }
 
 /** Few enough ids for one request's URL. */
@@ -308,15 +317,11 @@ async function withContents(
   return calls.map((call) => recordedCall(call, byCall.get(call.id)));
 }
 
-/**
- * The topics of a Course beside its Materials, or null when its last
- * preparation didn't end with topics: only the last ones are stored.
- */
+/** The topics of a Course beside its Materials, or null without topics. */
 async function loadTopics(runId: string) {
   const loaded = await loadRun(runId);
-  if (!loaded || loaded.run.attempt?.outcome !== "ready") return null;
-  const { outline, map } = await readCourseFiles(await createClient(), runId);
-  if (!outline || !map) return null;
+  if (!loaded?.stored) return null;
+  const { outline, map } = loaded.stored;
   const topics: RunTopics = {
     runId,
     courseName: loaded.run.name,

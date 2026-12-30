@@ -135,6 +135,8 @@ const SPOTS = {
   save: [2, 3],
 } satisfies Record<string, [number, number]>;
 
+const NOT_RECORDED = "done, but the record doesn't hold what came out";
+
 type AiStep = "outline" | "map_part" | "map_join" | "map_tasks" | "map_gaps";
 
 /** One attempt, explained step by step. `calls` are its own and the reused. */
@@ -144,7 +146,20 @@ export function preparationStory(
 ): RunStory {
   const { materials } = attempt;
   const isReused = new Set(attempt.reused);
-  const allLists = answered(calls, "outline", listSchema);
+  const isReady = attempt.outcome === "ready";
+  // Of an answer stored without its call we only know the attempt before, so
+  // it may be of a Material that was removed since.
+  const allLists = answered(calls, "outline", listSchema).filter(
+    ({ call }) =>
+      !isReused.has(call.id) ||
+      materials.length === 0 ||
+      materials.includes(pagesSent(call).document),
+  );
+  /** Whether what some lists held was cleared from the record since. */
+  const isCleared = calls.some(
+    ({ id, task, sent }) =>
+      task === "outline" && sent === "" && isReused.has(id),
+  );
   // A block of pages that was listed again counts once, with its last answer.
   const lists = [
     ...new Map(
@@ -176,6 +191,7 @@ export function preparationStory(
     .filter(({ main }) => main === "none").length;
 
   const about = (call: RecordedCall): string => {
+    if (call.sent === "") return "no longer in the record";
     if (call.task === "outline") {
       const { document, from, to } = pagesSent(call);
       return `${document}, ${from === to ? `p. ${from}` : `p. ${from}–${to}`}`;
@@ -202,6 +218,7 @@ export function preparationStory(
     return "what has no place yet";
   };
   const gave = (call: RecordedCall): string => {
+    if (call.sent === "") return "no longer in the record";
     const list = listSchema.safeParse(call.answer);
     if (call.task === "outline" && list.success) {
       return `${counted(list.data.sections.length, "section")}, ${counted(list.data.tasks.length, "task")}, ${counted(list.data.facts.length, "fact")}`;
@@ -239,8 +256,11 @@ export function preparationStory(
     calls
       .filter((call) => call.task === task)
       .filter(
-        ({ id }) =>
-          !isReused.has(id) || task !== "outline" || usedLists.has(id),
+        ({ id, sent }) =>
+          !isReused.has(id) ||
+          task !== "outline" ||
+          usedLists.has(id) ||
+          sent === "",
       )
       .toSorted((a, b) => position(a) - position(b))
       .map((call) => ({
@@ -268,12 +288,22 @@ export function preparationStory(
     gave: result,
     calls: [],
   });
+  /** What a step gave; a finished attempt did it even if no call tells. */
+  const known = (isKnown: boolean, result: () => string) =>
+    isKnown ? result() : isReady ? NOT_RECORDED : null;
   const some = <T>(list: readonly T[], result: string) =>
-    list.length > 0 ? result : null;
+    known(list.length > 0, () => result);
   const topics = attempt.topics;
-  const lecture = counted(ofKind("lecture"), "lecture section");
-  const tasks = `${counted(taskCount, "task")} and ${counted(ofKind("solution"), "solution")}`;
-  const information = counted(ofKind("information"), "information section");
+  const hasLists = lists.length > 0 && !isCleared;
+  const lecture = hasLists
+    ? counted(ofKind("lecture"), "lecture section")
+    : "lecture sections";
+  const tasks = hasLists
+    ? `${counted(taskCount, "task")} and ${counted(ofKind("solution"), "solution")}`
+    : "tasks and solutions";
+  const information = hasLists
+    ? counted(ofKind("information"), "information section")
+    : "information sections";
 
   return {
     about:
@@ -281,34 +311,45 @@ export function preparationStory(
     steps: [
       ai(
         "outline",
-        some(
-          lists,
-          `${lecture}, ${tasks}, ${information}, ${counted(facts, "fact")}`,
+        known(
+          hasLists,
+          () =>
+            `${lecture}, ${tasks}, ${information}, ${counted(facts, "fact")}`,
         ),
       ),
       code(
         "number",
-        some(
-          parts,
-          `${counted(sections.length, "section")} and ${counted(taskCount, "task")} in one list`,
+        known(
+          hasLists && parts.length > 0,
+          () =>
+            `${counted(sections.length, "section")} and ${counted(taskCount, "task")} in one list`,
         ),
       ),
       ai("map_part", some(parts, counted(drafts, "draft topic"))),
-      ai("map_join", join ? counted(join.answer.order.length, "topic") : null),
-      code("check", checked === null ? null : counted(checked, "topic")),
+      ai(
+        "map_join",
+        known(join !== undefined, () =>
+          counted(join!.answer.order.length, "topic"),
+        ),
+      ),
+      code(
+        "check",
+        known(checked !== null, () => counted(checked!, "topic")),
+      ),
       ai(
         "map_tasks",
-        some(placed, `${counted(homeless, "question")} without a topic`),
+        hasLists && taskCount + ofKind("solution") === 0 && isReady
+          ? "no tasks, so no call"
+          : some(placed, `${counted(homeless, "question")} without a topic`),
       ),
       ai(
         "map_gaps",
-        some(
-          gaps,
-          counted(
-            sum(gaps.map(({ answer }) => answer.topics.length)),
-            "new topic",
-          ),
-        ),
+        gaps.length > 0
+          ? counted(
+              sum(gaps.map(({ answer }) => answer.topics.length)),
+              "new topic",
+            )
+          : null,
       ),
       code("save", topics === null ? null : counted(topics, "topic")),
     ],
@@ -342,7 +383,8 @@ export function preparationStory(
       {
         from: "map_part",
         to: "map_join",
-        what: counted(drafts, "draft topic"),
+        what:
+          parts.length > 0 ? counted(drafts, "draft topic") : "draft topics",
       },
       {
         from: "map_join",
@@ -357,7 +399,10 @@ export function preparationStory(
       {
         from: "map_tasks",
         to: "map_gaps",
-        what: `${counted(homeless, "question")} without a topic`,
+        what:
+          placed.length > 0
+            ? `${counted(homeless, "question")} without a topic`
+            : "questions without a topic",
       },
       { from: "map_gaps", to: "save", what: "all topics with their tasks" },
       {

@@ -94,3 +94,46 @@ it("says so when the topics are not stored", async () => {
   await expect(trace([RUN, "materials"])).rejects.toThrow("finished");
   await expect(trace([RUN, "nonsense"])).rejects.toThrow('no "nonsense"');
 });
+
+it("knows a preparation that stopped before its first call", async () => {
+  const usual = local.getMockImplementation()!;
+  local.mockImplementation(async (query) =>
+    query.includes("public.events") ? usual(query) : [],
+  );
+  expect(await trace([RUN])).toContain("A preparation turns the materials");
+});
+
+it("prints what arrived of a call that broke off, and what tools gave", async () => {
+  const usual = local.getMockImplementation()!;
+  const answerWith = (response: object) =>
+    local.mockImplementation(async (query) =>
+      query.includes("public.ai_call_contents")
+        ? [{ ...contents, response }]
+        : usual(query),
+    );
+  answerWith({ reasoning: "First I", text: '{"topics":[{"ti' });
+  const broken = await trace(["call", CALL]);
+  expect(broken).toContain("(reasoning) First I");
+  expect(broken).toContain('{"topics":[{"ti');
+
+  answerWith({
+    steps: [
+      { content: [{ type: "tool-result", toolName: "python", output: "4" }] },
+      { content: [{ type: "text", text: "{}" }] },
+    ],
+  });
+  expect(await trace(["call", CALL])).toContain('"toolName": "python"');
+});
+
+it("doesn't pass the latest topics off as those of an earlier attempt", async () => {
+  const usual = local.getMockImplementation()!;
+  local.mockImplementation(async (query) => {
+    const rows = await usual(query);
+    return query.includes("public.events")
+      ? [...rows, event("preparation_started", 5, { materials: ["Script"] })]
+      : rows;
+  });
+  await expect(trace([RUN, "materials", "--attempt", "1"])).rejects.toThrow(
+    "only of the latest",
+  );
+});

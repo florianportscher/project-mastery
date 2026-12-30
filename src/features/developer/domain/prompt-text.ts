@@ -1,3 +1,5 @@
+import { sentColumns } from "@/lib/ai/recorded-call";
+
 /** A part of a prompt under one of the headings it sets in capitals. */
 type PromptBlock = { title: string | null; text: string };
 
@@ -24,7 +26,6 @@ export function promptBlocks(sent: string): PromptBlock[] {
 /** The first line of a section or task, such as "S12 Mean (Script p. 3, lecture)". */
 const ENTRY = /^[ST]\d+ .+\)$/;
 
-const cells = (line: string) => line.split(" | ");
 const isListItem = (line: string) => /^\s*([-*]|\d+\.) /.test(line);
 
 /**
@@ -36,17 +37,18 @@ export function readable(text: string): string {
   const out: string[] = [];
   for (let at = 0; at < lines.length; at++) {
     const line = lines[at]!;
-    const width = cells(line).length;
+    const width = sentColumns(line).length;
     if (width >= 3 && !line.startsWith("|")) {
       const rows = [line];
-      while (cells(lines[at + 1] ?? "").length === width) {
+      while (sentColumns(lines[at + 1] ?? "").length === width) {
         rows.push(lines[++at]!);
       }
       if (rows.length > 1) {
-        const row = (values: string[]) => `| ${values.join(" | ")} |`;
+        const row = (values: string[]) =>
+          `| ${values.map((value) => value.replaceAll("|", "\\|")).join(" | ")} |`;
         const columns = Array.from({ length: width }, () => "");
         out.push("", row(columns), row(columns.map(() => "---")));
-        out.push(...rows.map((each) => row(cells(each))), "");
+        out.push(...rows.map((each) => row(sentColumns(each))), "");
         continue;
       }
     }

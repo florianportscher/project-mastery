@@ -157,3 +157,25 @@ export function recordedCall(
     answer: failure === null ? answer : null,
   };
 }
+
+/**
+ * The columns of a line that our prompts write as `a3 | title | question`. A
+ * bar inside brackets, as in P(A | B), belongs to the text.
+ */
+export function sentColumns(line: string): string[] {
+  const columns = [""];
+  let depth = 0;
+  for (const part of line.split(/( \| )/)) {
+    if (part === " | " && depth <= 0) {
+      columns.push("");
+      depth = 0;
+      continue;
+    }
+    columns.push(columns.pop()! + part);
+    depth +=
+      (part.match(/[([{]/g)?.length ?? 0) -
+      (part.match(/[)\]}]/g)?.length ?? 0);
+  }
+  // A bracket that is never closed: the bars after it are columns after all.
+  return depth > 0 ? line.split(" | ") : columns;
+}
