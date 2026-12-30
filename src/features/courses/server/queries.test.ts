@@ -61,6 +61,7 @@ function seedMaterial(owner: string, courseId: string, name = "Lecture 1") {
 describe("getCourseList", () => {
   test("lists the Student's Courses, most recently updated first, with their counts", async () => {
     const old = seedCourse(STUDENT, "Analysis", "2026-01-01T00:00:00Z");
+    const middle = seedCourse(STUDENT, "Logic", "2026-02-01T00:00:00Z");
     const recent = seedCourse(STUDENT, "Statistics", "2026-03-01T00:00:00Z");
     seedCourse(CLASSMATE, "Thermodynamics", "2026-04-01T00:00:00Z");
     seedMaterial(STUDENT, recent);
@@ -76,6 +77,11 @@ describe("getCourseList", () => {
         id: recent,
         name: "Statistics",
         materialCount: 2,
+      },
+      {
+        id: middle,
+        name: "Logic",
+        materialCount: 0,
       },
       {
         id: old,
