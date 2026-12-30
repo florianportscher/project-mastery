@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   closedParts,
+  isTaught,
   materialIdsOf,
   type CourseMap,
   type Topic,
@@ -88,6 +89,8 @@ export function nextTopic(
   const open = topics.filter(
     (topic) =>
       topic.id !== except &&
+      // Of the others only what the Student did in them is left.
+      isTaught(topic) &&
       modeOf(plan, topic) !== "left out" &&
       !["read", "solved"].includes(steps.get(topic.id) ?? ""),
   );

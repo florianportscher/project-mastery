@@ -3,7 +3,9 @@ import {
   nextStart,
   whenRead,
 } from "@/features/tutoring/workflows/follow-steps";
+import type { Change } from "@/features/tutoring/workflows/map-steps";
 import {
+  changeTopics,
   prepareCourse,
   readParts,
   Superseded,
@@ -38,10 +40,34 @@ export async function followMaterial(
       }
     }
   }
+  await prepareWhenDue(courseId);
+}
+
+/**
+ * Prepares a Course now, or changes the topics of one lecture, when an
+ * `attempt` was claimed for that. After it, or without one, it waits like
+ * `followMaterial` for an update that is due: a file may have been read, or
+ * deleted, while the preparation ran.
+ */
+export async function followCourse(
+  courseId: string,
+  attempt: number | null,
+  change?: Change,
+): Promise<void> {
+  "use workflow";
+  if (attempt !== null) {
+    await (change
+      ? changeTopics(courseId, attempt, change)
+      : prepareCourse(courseId, attempt));
+  }
+  await prepareWhenDue(courseId);
+}
+
+async function prepareWhenDue(courseId: string): Promise<void> {
   for (;;) {
     const next = await nextStart(courseId);
     if (next === "never") return;
-    if ("attempt" in next) return prepareCourse(courseId, next.attempt);
-    await sleep(next.waitMs);
+    if ("attempt" in next) await prepareCourse(courseId, next.attempt);
+    else await sleep(next.waitMs);
   }
 }

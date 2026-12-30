@@ -26,14 +26,16 @@ export class UnusableAnswer extends Error {}
 /** A part as it was found, before anything looked into it. */
 export type FoundPart = Pick<Part, "title" | "kind" | "place">;
 
-/** A part with all that the calls about its Material say. */
-export type FilePart = Omit<Part, "id" | "copies" | "repeats"> & {
-  /** What it prints about its own place, and of the plan of the Course. */
-  printed: string;
-  plan: string;
-  topics: Array<Omit<Topic, "id" | "part">>;
+/**
+ * A part with all that the calls about its Material say. It and its topics
+ * have an id when the Course knew them before.
+ */
+export type FilePart = Omit<Part, "id" | "copies" | "repeats" | "gone"> & {
+  id?: string;
+  topics: FileTopic[];
   questions: Array<Omit<Question, "id" | "part" | "topic" | "announced">>;
 };
+export type FileTopic = Omit<Topic, "id" | "part"> & { id?: string };
 
 type Range = { from: number; to: number };
 

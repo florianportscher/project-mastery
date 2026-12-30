@@ -5,6 +5,7 @@ import {
 } from "@/features/tutoring/domain/course-map";
 import { passagesIn, placesOf } from "@/features/tutoring/domain/file-parts";
 import type { Passage } from "@/features/tutoring/domain/passages";
+import { phrasesOf } from "@/features/tutoring/domain/phrases";
 
 /**
  * What code finds out about the exams, sheets and solutions of a finished map
@@ -19,10 +20,8 @@ const HOLDS_TASKS: ReadonlyArray<Part["kind"]> = [
 
 /** The parts whose passages `checkedMap` needs. */
 export const partsToCheck = ({ parts }: Pick<CourseMap, "parts">): Part[] =>
-  parts.filter(({ kind }) => HOLDS_TASKS.includes(kind));
+  parts.filter(({ kind, gone }) => HOLDS_TASKS.includes(kind) && !gone);
 
-/** Words in a row that count as one phrase. */
-const PHRASE = 4;
 /** Fewer say nothing: every exam has "Name, number, signature". */
 const LEAST_PHRASES = 12;
 /**
@@ -32,18 +31,10 @@ const LEAST_PHRASES = 12;
 const SAME = 0.6;
 
 /** The phrases of a part's tasks, without its solutions and its cover. */
-function phrasesOf(passages: readonly Passage[]): Set<string> {
-  const words = passages
-    .filter(({ label }) => label !== "solution" && label !== "admin")
-    .flatMap(
-      ({ markdown }) => markdown.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [],
-    );
-  return new Set(
-    words
-      .slice(0, Math.max(0, words.length - PHRASE + 1))
-      .map((_, index) => words.slice(index, index + PHRASE).join(" ")),
+const taskPhrases = (passages: readonly Passage[]) =>
+  phrasesOf(
+    passages.filter(({ label }) => label !== "solution" && label !== "admin"),
   );
-}
 
 /** How much of the shorter and of the longer text the other one prints too. */
 function shared(one: Set<string>, other: Set<string>) {
@@ -76,7 +67,7 @@ export function checkedMap(
     ]),
   );
   const phrases = new Map(
-    [...own].map(([id, printed]) => [id, phrasesOf(printed)]),
+    [...own].map(([id, printed]) => [id, taskPhrases(printed)]),
   );
   const compared = (id: string, other: string) =>
     shared(phrases.get(id)!, phrases.get(other)!);

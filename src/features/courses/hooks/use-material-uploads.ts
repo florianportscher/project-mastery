@@ -9,6 +9,12 @@ import { registerMaterial } from "@/features/courses/server/actions";
 import { MATERIALS_BUCKET } from "@/lib/supabase/buckets";
 import { removeUploadedFile, uploadFile } from "@/lib/supabase/upload";
 
+/** A file to upload, and the Material of which it is a new version. */
+export type PickedFile = {
+  file: File;
+  replaces?: { id: string; name: string };
+};
+
 export type MaterialUpload = {
   key: string;
   filename: string;
@@ -51,7 +57,7 @@ export function useMaterialUploads({
 }) {
   const router = useRouter();
   const [uploads, setUploads] = useState<MaterialUpload[]>([]);
-  const files = useRef(new Map<string, File>());
+  const files = useRef(new Map<string, PickedFile>());
   const controllers = useRef(new Map<string, AbortController>());
   // The Material id of each upload, and whether its file reached Storage.
   const stored = useRef(
@@ -93,7 +99,7 @@ export function useMaterialUploads({
   }, []);
 
   const run = useCallback(
-    async (key: string, file: File) => {
+    async (key: string, { file, replaces }: PickedFile) => {
       const check = materialFileSchema.safeParse({
         mediaType: file.type,
         sizeBytes: file.size,
@@ -107,7 +113,7 @@ export function useMaterialUploads({
         return;
       }
 
-      const name = materialNameFromFilename(file.name);
+      const name = replaces?.name ?? materialNameFromFilename(file.name);
       const attempt = stored.current.get(key) ?? {
         materialId: crypto.randomUUID(),
         uploaded: false,
@@ -155,6 +161,7 @@ export function useMaterialUploads({
           name,
           mediaType: file.type,
           sizeBytes: file.size,
+          replaces: replaces?.id,
         });
       } catch (error) {
         // The Material may be stored and only the answer lost, so the file
@@ -180,11 +187,11 @@ export function useMaterialUploads({
   );
 
   const add = useCallback(
-    (picked: Iterable<File>) => {
-      const added = [...picked].map((file) => {
+    (picked: readonly PickedFile[]) => {
+      const added = picked.map((each) => {
         const key = crypto.randomUUID();
-        files.current.set(key, file);
-        return { key, file };
+        files.current.set(key, each);
+        return { key, ...each };
       });
       setUploads((current) => [
         ...current,
@@ -197,16 +204,16 @@ export function useMaterialUploads({
           canRetry: true,
         })),
       ]);
-      for (const { key, file } of added) void run(key, file);
+      for (const { key, ...each } of added) void run(key, each);
     },
     [run],
   );
 
   const retry = useCallback(
     (key: string) => {
-      const file = files.current.get(key);
+      const picked = files.current.get(key);
       // One run at a time: a running upload keeps its controller.
-      if (file && !controllers.current.has(key)) void run(key, file);
+      if (picked && !controllers.current.has(key)) void run(key, picked);
     },
     [run],
   );

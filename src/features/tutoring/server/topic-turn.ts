@@ -1,12 +1,14 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { start } from "workflow/api";
+import { isTaught } from "@/features/tutoring/domain/course-map";
 import {
   isBefore,
   replyCutoff,
   topicStopped,
   type TopicStep,
 } from "@/features/tutoring/domain/session";
+import { readCourseFiles } from "@/features/tutoring/server/course-files";
 import {
   learnTopic,
   type TopicJob,
@@ -70,6 +72,17 @@ export async function goOnWithTopic(
   if ("ok" in move) {
     revalidatePath("/", "layout");
     return move;
+  }
+  if (["task", "chapter"].includes(move.job.kind)) {
+    const { map } = await readCourseFiles(supabase, courseId);
+    const topic = map?.topics.find(({ id }) => id === topicId);
+    if (topic && !isTaught(topic)) {
+      return {
+        ok: false,
+        message:
+          "The pages of this topic are gone, so there is nothing to teach it from.",
+      };
+    }
   }
   const turn = data.turn + 1;
   const claimed = await supabase

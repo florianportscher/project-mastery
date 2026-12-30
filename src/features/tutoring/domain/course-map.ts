@@ -40,6 +40,14 @@ const partSchema = z.object({
   title: z.string(),
   kind: z.enum(PART_KINDS),
   place: placeSchema,
+  /** What it prints about its own place, and of the plan of the Course. */
+  printed: z.string().default(""),
+  plan: z.string().default(""),
+  /**
+   * Whether its file was deleted. It stays for the topics the Student began
+   * in it, or as an exam they keep, which may be uploaded again.
+   */
+  gone: z.boolean().default(false),
   /** Passages that no topic, question or solution has, and why. */
   aside: z.array(z.object({ place: placeSchema, why: z.string() })),
   /** Other parts that print most of its tasks, or whose tasks it prints. */
@@ -62,8 +70,12 @@ const topicSchema = z.object({
   /** The question it answers, for somebody who hasn't learned it. */
   question: z.string(),
   terms: z.array(z.string()),
-  /** Also in later parts that teach the same again. */
-  places: z.array(placeSchema),
+  /**
+   * Also in later parts that teach the same again. Empty when its passages are
+   * gone or belong to another topic by now, and only what the Student did in
+   * it is left. `added` is when a later file brought them to the topic.
+   */
+  places: z.array(placeSchema.extend({ added: z.iso.datetime().optional() })),
 });
 
 const questionSchema = z.object({
@@ -100,6 +112,13 @@ export const courseMapSchema = z.object({
   topics: z.array(topicSchema),
   questions: z.array(questionSchema),
   announced: z.array(announcedSchema),
+  /**
+   * The highest numbers given so far. An id is never given again, also when
+   * what it named is gone, because a plan or a chapter may still name it.
+   */
+  last: z
+    .object({ documents: z.number(), parts: z.number(), topics: z.number() })
+    .optional(),
   /** The AI calls that looked at the whole Course, by their task. */
   calls: z.record(z.string(), z.array(z.string())),
 });
@@ -119,7 +138,7 @@ export const isInPlace = (
   passage.number >= from &&
   passage.number <= to;
 
-const isWithin = (inner: Place, outer: Place) =>
+export const isWithin = (inner: Place, outer: Place) =>
   isInPlace(outer, { document: inner.document, number: inner.from });
 
 /** "p. 3" or "p. 3-5". */
@@ -128,6 +147,29 @@ export const placePages = ({
   pageTo,
 }: Pick<Place, "pageFrom" | "pageTo">) =>
   pageFrom === pageTo ? `p. ${pageFrom}` : `p. ${pageFrom}-${pageTo}`;
+
+/**
+ * Whether the Materials still teach a topic, or only what the Student did in
+ * it is left.
+ */
+export const isTaught = ({ places }: Pick<Topic, "places">) =>
+  places.length > 0;
+
+/**
+ * The passages of a topic that a later file brought to it after the Student
+ * last saw all of it. Without a time they have not begun it, so that nothing
+ * in it is newer than the rest.
+ */
+export const newPlaces = (
+  { places }: Pick<Topic, "places">,
+  seenAt: string | undefined,
+) =>
+  places.filter(
+    ({ added }) =>
+      added !== undefined &&
+      seenAt !== undefined &&
+      Date.parse(added) > Date.parse(seenAt),
+  );
 
 /**
  * The parts that are old exams, with the points they print. One that is there
@@ -139,7 +181,9 @@ export function oldExams({
   questions,
 }: Pick<CourseMap, "parts" | "questions">) {
   return parts
-    .filter(({ kind, repeats }) => kind === "exam" && repeats === null)
+    .filter(
+      ({ kind, repeats, gone }) => kind === "exam" && repeats === null && !gone,
+    )
     .map((part) => {
       const own = questions.filter((question) => question.part === part.id);
       const points = own.reduce((sum, { points }) => sum + (points ?? 0), 0);

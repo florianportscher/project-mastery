@@ -6,8 +6,8 @@ import {
   inFixedOrder,
   joinedCourse,
   joinText,
-  partsToPlace,
   placedQuestions,
+  questionsToPlace,
   topicsText,
 } from "./joined-course";
 
@@ -53,6 +53,7 @@ const documents = ["D1", "D2", "D3"].map((id) => ({
   name: `File ${id}`,
 }));
 const nothing = { order: [], same: [], announced: [] };
+const first = { calls: [], now: "2027-01-01T00:00:00Z" };
 
 test("the files have an order that the uploads don't change", () => {
   const file = (name: string, id = name) => ({ name, id });
@@ -84,7 +85,7 @@ test("the lectures stand in the order of the answer, and none is lost", () => {
     files,
     // The third is forgotten: it stays behind the one before it in its file.
     { ...nothing, order: [2, 1, 2, 9] },
-    ["call"],
+    { ...first, calls: ["call"] },
   );
   expect(course.parts.map(({ title }) => title)).toEqual([
     "First",
@@ -114,7 +115,7 @@ test("a topic taught twice is one, with the passages of both", () => {
         { topic: 7, again: 1 },
       ],
     },
-    [],
+    first,
   );
   expect(topics.map(({ title, places }) => [title, places])).toEqual([
     ["c", [at("D2", 1), at("D1", 1)]],
@@ -132,7 +133,12 @@ test("only a lecture that is printed and isn't there is announced", () => {
   const announced = ["Testing", "Regression", "Regression", "Clustering"].map(
     (title) => ({ title, after: 2 }),
   );
-  const course = joinedCourse(documents, files, { ...nothing, announced }, []);
+  const course = joinedCourse(
+    documents,
+    files,
+    { ...nothing, announced },
+    first,
+  );
   expect(course.announced).toEqual([
     { id: "a1", title: "Regression", after: "P2" },
   ]);
@@ -144,7 +150,10 @@ test("only a lecture that is printed and isn't there is announced", () => {
 test("a question gets its topic from where it stands, or from the answer", () => {
   const files = [
     part("Lecture", "D1", ["a", "b"], {
-      questions: [question("Exercise 1", "D1", 2)],
+      questions: [
+        question("Exercise 1", "D1", 2),
+        question("Self-test", "D1", 9),
+      ],
     }),
     part("Exam", "D2", [], {
       kind: "exam",
@@ -155,9 +164,15 @@ test("a question gets its topic from where it stands, or from the answer", () =>
       ],
     }),
   ];
-  const course = joinedCourse(documents, files, nothing, []);
+  const course = joinedCourse(documents, files, nothing, first);
   expect(course.questions[0]).toMatchObject({ id: "q1", topic: "t2" });
-  const [exam, ...others] = partsToPlace(course);
+  // Also of a lecture what stands in none of its topics.
+  const [lecture, { part: exam } = { part: null }, ...others] =
+    questionsToPlace(course);
+  expect(lecture).toMatchObject({
+    part: { title: "Lecture" },
+    questions: ["q2"],
+  });
   expect(exam).toMatchObject({ title: "Exam" });
   expect(others).toEqual([]);
 
@@ -173,7 +188,7 @@ test("a question gets its topic from where it stands, or from the answer", () =>
     course.questions.filter(({ part }) => part === exam!.id),
   );
   // Only "none" is an answer: a wrong number or nothing has to be asked again.
-  expect(placed.map(({ id }) => id)).toEqual(["q2", "q3"]);
+  expect(placed.map(({ id }) => id)).toEqual(["q3", "q4"]);
   const map = connected(
     course,
     [{ part: exam!.id, calls: ["c1"], questions: placed }],
@@ -181,23 +196,24 @@ test("a question gets its topic from where it stands, or from the answer", () =>
       {
         part: exam!.id,
         calls: ["c2"],
-        solutions: [{ question: "q2", places: [at("D3", 4)] }],
+        solutions: [{ question: "q3", places: [at("D3", 4)] }],
       },
     ],
   );
   expect(map.questions.map(({ id, topic }) => [id, topic])).toEqual([
     ["q1", "t2"],
-    ["q2", "t1"],
-    ["q3", null],
+    ["q2", null],
+    ["q3", "t1"],
     ["q4", null],
+    ["q5", null],
   ]);
-  expect(map.questions[1]!.solutions).toEqual([at("D3", 4)]);
+  expect(map.questions[2]!.solutions).toEqual([at("D3", 4)]);
   expect(map.parts.find(({ id }) => id === exam!.id)!.calls).toEqual({
     place_questions: ["c1"],
     match_solutions: ["c2"],
   });
   // Numbered through, under the part they stand in.
   expect(allQuestions(course)).toBe(
-    "Lecture\n1. Exercise 1: Do it\n\nExam\n2. Problem 1: Do it\n3. Problem 2: Do it\n4. Problem 3: Do it",
+    "Lecture\n1. Exercise 1: Do it\n2. Self-test: Do it\n\nExam\n3. Problem 1: Do it\n4. Problem 2: Do it\n5. Problem 3: Do it",
   );
 });

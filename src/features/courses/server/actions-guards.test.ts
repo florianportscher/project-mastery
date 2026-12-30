@@ -168,6 +168,18 @@ describe("registerMaterial", () => {
     expect(db.files.paths(BUCKET)).toContain(path);
   });
 
+  test("a new version points to the Material it replaces, if that is there", async () => {
+    for (const replaces of [materialId, randomUUID()]) {
+      const { id, input } = upload();
+      const result = await actions.registerMaterial({ ...input, replaces });
+      expect(result).toEqual({ ok: true, data: { id } });
+      expect(db.tables.materials.at(-1)).toMatchObject({
+        id,
+        replaces_id: replaces === materialId ? replaces : null,
+      });
+    }
+  });
+
   test("reports a refused insert as a missing Course, and removes the upload", async () => {
     const { id, path, input } = upload();
     materialsDenied = true;

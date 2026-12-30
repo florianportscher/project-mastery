@@ -459,6 +459,7 @@ export type Database = {
           parse_start_failed: boolean;
           parse_status: string;
           position: number;
+          replaces_id: string | null;
           size_bytes: number;
           storage_path: string;
           updated_at: string;
@@ -480,6 +481,7 @@ export type Database = {
           parse_start_failed?: boolean;
           parse_status?: string;
           position?: number;
+          replaces_id?: string | null;
           size_bytes: number;
           storage_path: string;
           updated_at?: string;
@@ -500,6 +502,7 @@ export type Database = {
           parse_start_failed?: boolean;
           parse_status?: string;
           position?: number;
+          replaces_id?: string | null;
           size_bytes?: number;
           storage_path?: string;
           updated_at?: string;
@@ -519,6 +522,13 @@ export type Database = {
             referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
+          {
+            foreignKeyName: "materials_replaces_id_fkey";
+            columns: ["replaces_id", "course_id"];
+            isOneToOne: false;
+            referencedRelation: "materials";
+            referencedColumns: ["id", "course_id"];
+          },
         ];
       };
       preparations: {
@@ -528,6 +538,7 @@ export type Database = {
           created_at: string;
           failure: string | null;
           heartbeat_at: string;
+          material_ids: string[] | null;
           owner: string;
           progress: string | null;
           status: string;
@@ -539,6 +550,7 @@ export type Database = {
           created_at?: string;
           failure?: string | null;
           heartbeat_at?: string;
+          material_ids?: string[] | null;
           owner?: string;
           progress?: string | null;
           status?: string;
@@ -549,6 +561,7 @@ export type Database = {
           created_at?: string;
           failure?: string | null;
           heartbeat_at?: string;
+          material_ids?: string[] | null;
           owner?: string;
           progress?: string | null;
           status?: string;
@@ -604,6 +617,7 @@ export type Database = {
           heartbeat_at: string;
           id: string;
           kind: string;
+          materials_seen_at: string;
           messages: NonNullable<Json>;
           owner: string;
           progress: string | null;
@@ -621,6 +635,7 @@ export type Database = {
           heartbeat_at?: string;
           id?: string;
           kind: string;
+          materials_seen_at?: string;
           messages?: NonNullable<Json>;
           owner?: string;
           progress?: string | null;
@@ -637,6 +652,7 @@ export type Database = {
           heartbeat_at?: string;
           id?: string;
           kind?: string;
+          materials_seen_at?: string;
           messages?: NonNullable<Json>;
           owner?: string;
           progress?: string | null;

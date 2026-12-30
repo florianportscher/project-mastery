@@ -11,6 +11,7 @@ import { Briefing } from "@/features/tutoring/components/briefing";
 import { Failure } from "@/features/tutoring/components/failure";
 import { PlanCard } from "@/features/tutoring/components/plan-card";
 import { Line } from "@/features/tutoring/components/line";
+import { PreparationNotice } from "@/features/tutoring/components/preparation-notice";
 import { StartButtons } from "@/features/tutoring/components/start-buttons";
 import { TopicList } from "@/features/tutoring/components/topic-list";
 import {
@@ -45,12 +46,12 @@ export function Study({ course, materialsHref, materials, state }: StudyProps) {
       (preparation.status === "none" &&
         (preparation.startsAt !== null || preparation.isWaiting === true)) ||
       Boolean(briefing?.working) ||
-      (preparation.status !== "ready" && materials.running > 0),
+      materials.running > 0,
   );
   const { run, pending, error } = useAction();
   const input = { courseId: course.id };
 
-  if (preparation.status !== "ready") {
+  if (!preparation.hasTopics) {
     return (
       <PageFrame title={course.name}>
         <Preparation
@@ -81,11 +82,11 @@ export function Study({ course, materialsHref, materials, state }: StudyProps) {
         )
       }
     >
-      {state.notIncluded.length > 0 && (
-        <p className="rounded-xl border bg-card px-4 py-3 text-sm text-muted-foreground">
-          Not part of these topics yet: {state.notIncluded.join(", ")}.
-        </p>
-      )}
+      <PreparationNotice
+        courseId={course.id}
+        state={preparation}
+        changes={state.changes}
+      />
       {briefing === null && (
         <EmptyState
           icon={<BookOpenIcon />}
@@ -123,10 +124,11 @@ export function Study({ course, materialsHref, materials, state }: StudyProps) {
       )}
       <Failure message={error} />
       <TopicList
+        courseId={course.id}
+        canChange={preparation.status === "ready"}
         sections={sections}
         uncovered={state.uncovered}
         hasOldExam={state.hasOldExam}
-        hrefOf={(topicId) => topicPath(course.id, topicId)}
       />
     </PageFrame>
   );

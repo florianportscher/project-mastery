@@ -101,6 +101,8 @@ export async function registerMaterial(input: {
   name: string;
   mediaType: string;
   sizeBytes: number;
+  /** The Material of which it is a new version. */
+  replaces?: string;
 }): Promise<ActionResult<{ id: string }>> {
   const user = await getUser();
   if (!user) return signedOut;
@@ -142,6 +144,13 @@ export async function registerMaterial(input: {
     return uploadIncomplete;
   }
 
+  // One that was deleted meanwhile has nothing left to replace.
+  const [replaced] = await findMaterials(
+    supabase,
+    material.replaces ? [material.replaces] : [],
+  );
+  const replaces =
+    replaced?.courseId === material.courseId ? replaced.id : null;
   const inserted = await insertMaterial(supabase, {
     id: material.materialId,
     courseId: material.courseId,
@@ -149,6 +158,7 @@ export async function registerMaterial(input: {
     mediaType: material.mediaType,
     sizeBytes: material.sizeBytes,
     storagePath: path,
+    replaces,
   });
   // A second registration of the same upload keeps the first one's file.
   if (inserted === "duplicate")
@@ -166,6 +176,7 @@ export async function registerMaterial(input: {
       name: material.name,
       mediaType: material.mediaType,
       sizeBytes: material.sizeBytes,
+      ...(replaces && { replaces }),
     },
   });
   // A new Material starts `queued` (the column default); its parse runs in

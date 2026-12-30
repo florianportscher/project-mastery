@@ -1,5 +1,6 @@
 import "server-only";
 import { Output } from "ai";
+import type { FileTopic } from "@/features/tutoring/domain/file-parts";
 import {
   cutTopicsSchema,
   foundPartsSchema,
@@ -26,6 +27,8 @@ A part is what a lecturer would hand out or teach as one piece: one lecture, one
 - A script, a book or a set of slides for a whole term has one part for each of its chapters, weeks or lectures, also when they follow each other without a title page. Its title page and contents go with the first one.
 - A file that holds one lecture, one sheet or one exam is one part.
 
+A title says what this part is about, so that a student can tell it from the other parts of the course. When its title page prints only the name of the course, take the number and the subject from what follows, such as the agenda, the headings or the footer.
+
 Write titles in the language of the file. The first part starts at the first passage.`;
 
 /** Finds the lectures, sheets and exams in one Material. */
@@ -51,6 +54,25 @@ A topic is one question that a student learns to answer in one session of about 
 Every passage stands in exactly one topic, or in "aside" with the reason. Set aside only what holds nothing to learn about the subject.
 
 Write in the language of the material.`;
+
+/** What the call is sent after the passages when the Student wants a change. */
+export function changeText(
+  { topics, wish }: { topics: readonly FileTopic[]; wish: string },
+  portion: { from: number; to: number },
+): string {
+  const lines = topics.flatMap(({ title, question, terms, places }) => {
+    const own = places.filter(
+      ({ from }) => from >= portion.from && from <= portion.to,
+    );
+    const numbers = own.map(({ from, to }) =>
+      from === to ? `[${from}]` : `[${from}]-[${to}]`,
+    );
+    return own.length > 0
+      ? [`${title}: ${question} (${terms.join(", ")}) ${numbers.join(", ")}`]
+      : [];
+  });
+  return `TOPICS SO FAR\n${lines.map((line, index) => `${index + 1}. ${line}`).join("\n")}\n\nWHAT THE STUDENT WANTS CHANGED\n${wish}\n\nChange the topics so far in this way and leave everything else as it is: a topic that the student doesn't mean keeps its title, its question, its terms and its passages word for word. What the student wants counts more than the rules above.`;
+}
 
 /** Divides a lecture or a chapter into topics. */
 export const cutTopicsCallSettings = () => ({
@@ -81,6 +103,7 @@ const JOIN_INSTRUCTIONS = `You put the materials of one university course in the
 - What the materials print decides: numbers, dates, "builds on", "next time", the plan of the course. Copies of the same plan can hold reading errors, so go by what most of them say.
 - Where nothing is printed, a material comes after the ones whose topics it needs. Materials of the same file mostly follow each other as they stand in it.
 - A material that teaches the same as another stands right after it.
+- Of a material whose file was deleted only the topics are left. Often a newer file teaches them again: name every such pair of topics as the same.
 - The numbers of the files and the order in which you get them mean nothing.
 
 Write in the language of the materials.`;
@@ -94,7 +117,7 @@ export const joinPartsCallSettings = () => ({
   output: Output.object({ schema: joinPartsSchema }),
 });
 
-const PLACE_INSTRUCTIONS = `You say which topic of a course each question of an old exam or an exercise sheet tests. You get the topics with their terms, the parts of the course that are announced and have no material yet, then the exam or sheet, then its questions with numbers. For each question name the one topic that a student has to have learned to answer it: the most specific one, not an overview that only mentions the subject. A question about an announced part belongs there, also when an overview at the start of the course touches the subject. If neither a topic nor an announced part teaches it, answer null and never the nearest one. Every question appears once.`;
+const PLACE_INSTRUCTIONS = `You say which topic of a course each question of an old exam, an exercise sheet or the self-test of a lecture tests. You get the topics with their terms, the parts of the course that are announced and have no material yet, then the exam, sheet or self-test, then its questions with numbers. For each question name the one topic that a student has to have learned to answer it: the most specific one, not an overview that only mentions the subject. A question about an announced part belongs there, also when an overview at the start of the course touches the subject. If neither a topic nor an announced part teaches it, answer null and never the nearest one. Every question appears once.`;
 
 /** Finds the topic of each question of one exam or sheet. */
 export const placeQuestionsCallSettings = () => ({

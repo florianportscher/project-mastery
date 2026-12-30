@@ -1,12 +1,6 @@
 import "server-only";
 import {
-  checkedMap,
-  partsToCheck,
-} from "@/features/tutoring/domain/checked-map";
-import {
   isInPlace,
-  MAP_FILE,
-  uncovered,
   type CourseMap,
   type Part,
   type Place,
@@ -29,7 +23,6 @@ import {
 } from "@/features/tutoring/domain/file-parts";
 import {
   allQuestions,
-  inFixedOrder,
   joinedCourse,
   joinText,
   placedQuestions,
@@ -39,7 +32,11 @@ import {
   type Placed,
   type Solved,
 } from "@/features/tutoring/domain/joined-course";
-import { passagesOf, type Passage } from "@/features/tutoring/domain/passages";
+import {
+  lastNumbers,
+  missingParts,
+} from "@/features/tutoring/domain/known-course";
+import type { Passage } from "@/features/tutoring/domain/passages";
 import {
   cutTopicsSchema,
   foundPartsSchema,
@@ -49,116 +46,24 @@ import {
   partHead,
   placeQuestionsSchema,
 } from "@/features/tutoring/domain/preparation-calls";
-import {
-  deleteAnswers,
-  deleteCourseAnswers,
-  deletePlan,
-  writeCourseFile,
-} from "@/features/tutoring/server/course-files";
-import { loadChunks } from "@/features/tutoring/server/passages";
-import { recordEvent } from "@/features/tracking/server";
+import { changeText } from "@/features/tutoring/ai/preparation";
+import { readCourseFiles } from "@/features/tutoring/server/course-files";
 import { RATE_LIMITED_STEP_RETRIES } from "@/features/usage/server";
 import {
   ask,
   askAll,
-  eventOf,
   type Answer,
   type Course,
 } from "@/features/tutoring/workflows/ask-preparation";
+import {
+  loadDocument,
+  openCourse,
+  type Preparation,
+} from "@/features/tutoring/workflows/preparation-loading";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { failed } from "@/lib/supabase/failed";
 import type { AdminSupabase } from "@/lib/supabase/types";
 
-/**
- * The steps of `prepare-course.ts`. Each runs on the admin client, since no
- * Student is signed in, and starts with `openCourse`, which finds the owner
- * every query is scoped to and stops work that is no longer the Course's.
- */
-
-export type Preparation = {
-  courseId: string;
-  /** Null for the work on one Material before the preparation starts. */
-  attempt: number | null;
-};
-
-/** The Course, if this work still counts; notes what it does now. */
-async function openCourse(
-  admin: AdminSupabase,
-  { courseId, attempt }: Preparation,
-  progress?: string,
-): Promise<Course | null> {
-  if (attempt === null) {
-    const [course, preparation] = await Promise.all([
-      admin.from("courses").select("owner").eq("id", courseId).maybeSingle(),
-      admin
-        .from("preparations")
-        .select("status")
-        .eq("course_id", courseId)
-        .maybeSingle(),
-    ]);
-    if (course.error) failed("Loading the Course", course.error);
-    if (preparation.error) failed("Loading the preparation", preparation.error);
-    // One that runs looks at every Material itself, and after it nothing uses
-    // what this would find.
-    const isLate = ["running", "ready"].includes(
-      preparation.data?.status ?? "",
-    );
-    return course.data && !isLate
-      ? { id: courseId, owner: course.data.owner }
-      : null;
-  }
-  const { data, error } = await admin
-    .from("preparations")
-    .update({
-      heartbeat_at: new Date().toISOString(),
-      ...(progress && { progress }),
-    })
-    .eq("course_id", courseId)
-    .eq("attempt", attempt)
-    .eq("status", "running")
-    .select("owner")
-    .maybeSingle();
-  if (error) failed("Loading the preparation", error);
-  return data && { id: courseId, owner: data.owner };
-}
-
-/** The Materials to prepare from; null when it was superseded. */
-export async function startPreparation(
-  run: Preparation,
-): Promise<SourceDocument[] | null> {
-  "use step";
-  const admin = createAdminClient();
-  const course = await openCourse(admin, run, "Looking through your materials");
-  if (!course) return null;
-  const { data, error } = await admin
-    .from("materials")
-    .select("id, name")
-    .eq("course_id", course.id)
-    .eq("owner", course.owner)
-    .eq("parse_status", "parsed");
-  if (error) failed("Loading the Materials", error);
-  const documents = inFixedOrder(data).map(({ id, name }, index) => ({
-    id: `D${index + 1}`,
-    materialId: id,
-    name,
-  }));
-  await recordEvent(admin, {
-    ...eventOf(course),
-    type: "preparation_started",
-    data: { materials: documents.map(({ name }) => name) },
-  });
-  return documents;
-}
-
-const loadDocument = async (
-  admin: AdminSupabase,
-  { id, owner }: Course,
-  document: SourceDocument,
-): Promise<Passage[]> =>
-  passagesOf(
-    [document],
-    await loadChunks(admin, id, { owner, materialId: document.materialId }),
-  );
+/** The steps of a preparation that ask the model. */
 
 /** A part that was found, and what has to be asked about it. */
 export type PartToRead = FoundPart & {
@@ -210,12 +115,16 @@ export async function findParts(
 }
 findParts.maxRetries = RATE_LIMITED_STEP_RETRIES;
 
-/** The topics of a lecture or a portion of it (task `cut_topics`). */
+/**
+ * The topics of a lecture or a portion of it (task `cut_topics`). With a
+ * `change`, they are the topics so far with what the Student wants changed.
+ */
 export async function cutTopics(
   run: Preparation,
   document: SourceDocument,
   part: PartToRead,
   portion: { from: number; to: number },
+  change?: { topics: FilePart["topics"]; wish: string },
 ): Promise<
   Answer<
     Pick<FilePart, "topics" | "aside" | "printed" | "plan"> & { call: string }
@@ -233,7 +142,11 @@ export async function cutTopics(
     admin,
     course,
     "cut_topics",
-    `${partHead(document.name, part.title)}\n\n${numberedText(passages)}`,
+    [
+      partHead(document.name, part.title),
+      numberedText(passages),
+      ...(change ? [changeText(change, portion)] : []),
+    ].join("\n\n"),
     (output, call) => ({
       ...topicsOf(cutTopicsSchema.parse(output), passages),
       call,
@@ -295,8 +208,9 @@ export async function listTasks(
 listTasks.maxRetries = RATE_LIMITED_STEP_RETRIES;
 
 /**
- * One Course of the parts of all Materials (task `join_parts`). A single
- * lecture without a printed plan needs no call.
+ * One Course of the parts of all Materials (task `join_parts`), which keeps
+ * the ids that it had before. A single lecture without a printed plan needs
+ * no call.
  */
 export async function joinParts(
   run: Preparation,
@@ -307,13 +221,26 @@ export async function joinParts(
   const admin = createAdminClient();
   const course = await openCourse(admin, run, "Putting the lectures in order");
   if (!course) return { kind: "gone" };
-  const text = joinText(files);
+  const { map } = await readCourseFiles(admin, course.id);
+  const missing = map ? missingParts(map, files) : [];
+  const known = {
+    before: map && { parts: map.parts, last: lastNumbers(map) },
+    missing,
+    now: new Date().toISOString(),
+  };
+  const text = joinText(files, missing);
   if (text === null) {
     const alone = { order: [], same: [], announced: [] };
-    return { kind: "value", value: joinedCourse(documents, files, alone, []) };
+    return {
+      kind: "value",
+      value: joinedCourse(documents, files, alone, { ...known, calls: [] }),
+    };
   }
   return ask(admin, course, "join_parts", text, (output, call) =>
-    joinedCourse(documents, files, joinPartsSchema.parse(output), [call]),
+    joinedCourse(documents, files, joinPartsSchema.parse(output), {
+      ...known,
+      calls: [call],
+    }),
   );
 }
 joinParts.maxRetries = RATE_LIMITED_STEP_RETRIES;
@@ -331,14 +258,15 @@ async function loadPart(
 }
 
 /**
- * The topics that an exam or a sheet tests (task `place_questions`). With
- * `forgotten`, it asks about these questions alone, and needs all of them.
+ * The topics that these questions of an exam, a sheet or a lecture test (task
+ * `place_questions`). With `mustHaveAll`, an answer that forgot one is no use.
  */
 export async function placeQuestions(
   run: Preparation,
   map: CourseMap,
   part: Part,
-  forgotten?: string[],
+  questions: string[],
+  mustHaveAll: boolean,
 ): Promise<Answer<{ calls: string[]; questions: Placed }>> {
   "use step";
   const admin = createAdminClient();
@@ -349,11 +277,13 @@ export async function placeQuestions(
   );
   if (!course) return { kind: "gone" };
   const { document, passages } = await loadPart(admin, course, map, part);
-  const sent = passages.filter(({ label }) => label !== "solution");
-  const wanted = map.questions.filter(
-    (question) =>
-      question.part === part.id &&
-      (!forgotten || forgotten.includes(question.id)),
+  const wanted = map.questions.filter(({ id }) => questions.includes(id));
+  // An exam tells one story, but of a lecture its other pages say nothing.
+  const isTaught = part.kind === "teaching" || part.kind === "other";
+  const sent = passages.filter(
+    (passage) =>
+      passage.label !== "solution" &&
+      (!isTaught || wanted.some(({ place }) => isInPlace(place, passage))),
   );
   // A task may go on in the next portion; its questions are asked once.
   const isFirstWith = (place: Place, index: number, all: Passage[][]) =>
@@ -368,20 +298,20 @@ export async function placeQuestions(
       portion,
       questions: wanted.filter(({ place }) => isFirstWith(place, index, all)),
     }))
-    .filter(({ questions }) => questions.length > 0);
-  const placed = await askAll(portions, ({ portion, questions }) =>
+    .filter((each) => each.questions.length > 0);
+  const placed = await askAll(portions, ({ portion, questions: own }) =>
     ask(
       admin,
       course,
       "place_questions",
-      `${topicsText(map)}\n\nEXAM OR SHEET\n${partHead(document.name, part.title)}\n\n${numberedText(portion)}\n\nQUESTIONS\n${questionLines(questions)}`,
+      `${topicsText(map)}\n\nEXAM, SHEET OR SELF-TEST\n${partHead(document.name, part.title)}\n\n${numberedText(portion)}\n\nQUESTIONS\n${questionLines(own)}`,
       (output, call) => {
         const found = placedQuestions(
           placeQuestionsSchema.parse(output),
           map,
-          questions,
+          own,
         );
-        if (forgotten && found.length < questions.length) {
+        if (mustHaveAll && found.length < own.length) {
           throw new UnusableAnswer("Questions are missing.");
         }
         return { found, call };
@@ -439,71 +369,3 @@ export async function matchSolutions(
   };
 }
 matchSolutions.maxRetries = RATE_LIMITED_STEP_RETRIES;
-
-export async function finishPreparation(
-  run: Preparation,
-  found: CourseMap,
-): Promise<void> {
-  "use step";
-  const admin = createAdminClient();
-  const course = await openCourse(admin, run);
-  if (!course) return;
-  const wanted = partsToCheck(found).map(({ place }) => place.document);
-  const passages = await Promise.all(
-    found.documents
-      .filter(({ id }) => wanted.includes(id))
-      .map((document) => loadDocument(admin, course, document)),
-  );
-  const map = checkedMap(found, passages.flat());
-  await writeCourseFile(admin, course, MAP_FILE, JSON.stringify(map, null, 1));
-  // Before the end: once the Course is ready, this step runs no second time.
-  // The answers about each Material stay, for a preparation with new ones.
-  await deleteCourseAnswers(admin, course);
-  await deletePlan(admin, course);
-  await endPreparation(admin, run, { status: "ready", failure: null });
-  await recordEvent(admin, {
-    ...eventOf(course),
-    type: "preparation_finished",
-    data: {
-      topics: map.topics.length,
-      announced: map.announced.map(({ title }) => title),
-      questions: map.questions.length,
-      uncovered: map.questions.filter(uncovered).map(({ label }) => label),
-    },
-  });
-}
-
-/**
- * Ends the preparation with a reason for the Student. With `startOver`, the
- * answers so far led to it, so the next attempt asks for all of them again.
- */
-export async function failPreparation(
-  run: Preparation,
-  reason: string,
-  startOver: boolean,
-): Promise<void> {
-  "use step";
-  const admin = createAdminClient();
-  const course = await openCourse(admin, run);
-  if (!course) return;
-  if (startOver) await deleteAnswers(admin, course);
-  await endPreparation(admin, run, { status: "failed", failure: reason });
-  await recordEvent(admin, {
-    ...eventOf(course),
-    type: "preparation_failed",
-    data: { reason },
-  });
-}
-
-async function endPreparation(
-  admin: AdminSupabase,
-  { courseId, attempt }: Preparation,
-  end: { status: "ready" | "failed"; failure: string | null },
-): Promise<void> {
-  const { error } = await admin
-    .from("preparations")
-    .update({ ...end, progress: null })
-    .eq("course_id", courseId)
-    .eq("attempt", attempt!);
-  if (error) failed("Ending the preparation", error);
-}

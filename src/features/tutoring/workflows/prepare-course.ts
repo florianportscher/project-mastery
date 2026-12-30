@@ -6,29 +6,38 @@ import type {
 import type { FilePart } from "@/features/tutoring/domain/file-parts";
 import {
   connected,
-  partsToPlace,
+  questionsToPlace,
 } from "@/features/tutoring/domain/joined-course";
+import { withChangedPart } from "@/features/tutoring/domain/known-course";
 import type { Answer } from "@/features/tutoring/workflows/ask-preparation";
 import {
-  cutTopics,
+  continueParts,
+  continueTopics,
   failPreparation,
-  findParts,
   finishPreparation,
+  openPart,
+  startPreparation,
+  type Change,
+} from "@/features/tutoring/workflows/map-steps";
+import type { Preparation } from "@/features/tutoring/workflows/preparation-loading";
+import {
+  cutTopics,
+  findParts,
   joinParts,
   listTasks,
   matchSolutions,
   placeQuestions,
-  startPreparation,
-  type Preparation,
 } from "@/features/tutoring/workflows/prepare-steps";
 
 /**
- * Prepares a Course once its Materials are read (docs/rebuild.md). First each
- * Material by itself: its lectures, sheets and exams, and their topics and
- * tasks. Then a small step over all of them: the order of the lectures, what
- * is taught twice or announced, the topic of every question and the question
- * of every printed solution. An answer that is no use is asked for once more.
- * A later attempt or a deleted Course stops it quietly.
+ * Prepares a Course once its Materials are read (docs/rebuild.md), or takes
+ * in what was added, replaced or deleted since then. First each new Material
+ * by itself: its lectures, sheets and exams, and their topics and tasks. The
+ * others stay as the map knows them. Then a small step over all of them: the
+ * order of the lectures, what is taught twice or announced, the topic of
+ * every question and the question of every printed solution. An answer that
+ * is no use is asked for once more. A later attempt or a deleted Course stops
+ * it quietly.
  */
 export async function prepareCourse(
   courseId: string,
@@ -36,11 +45,19 @@ export async function prepareCourse(
 ): Promise<void> {
   "use workflow";
   const run: Preparation = { courseId, attempt };
-  try {
-    const documents = await startPreparation(run);
-    if (!documents) return;
-    const files = await atOnce(documents, (each) => readParts(run, each));
-    const parts = files.flat();
+  await orFail(run, {}, async () => {
+    const { documents, fresh, known } = here(await startPreparation(run));
+    const found = await atOnce(fresh, async (each) => {
+      const parts = await readParts(run, each.document);
+      return each.replaces
+        ? here(await continueParts(run, each, parts))
+        : parts;
+    });
+    const all = [...known, ...found.flat()];
+    // In the order of the Materials, whichever of them are new.
+    const parts = documents.flatMap(({ id }) =>
+      all.filter(({ place }) => place.document === id),
+    );
     if (parts.every(({ topics }) => topics.length === 0)) {
       throw new Stopped(
         "Your materials hold no lecture or script that explains the subject. Upload the slides or the script, then try again.",
@@ -50,24 +67,82 @@ export async function prepareCourse(
     const course = await askTwice(() => joinParts(run, documents, parts));
     const hasQuestions = course.questions.length > 0;
     const [placed, solved] = await Promise.all([
-      atOnce(partsToPlace(course), (part) => placeAll(run, course, part)),
+      placeAll(run, course, questionsToPlace(course)),
       atOnce(
         course.parts.filter(({ kind }) => hasQuestions && kind === "solutions"),
         (part) => askTwice(() => matchSolutions(run, course, part)),
       ),
     ]);
     await finishPreparation(run, connected(course, placed, solved));
+  });
+}
+
+/**
+ * Changes the topics of one lecture as the Student wishes. All others stay,
+ * and only the questions about the topics that changed are looked at again.
+ */
+export async function changeTopics(
+  courseId: string,
+  attempt: number,
+  change: Change,
+): Promise<void> {
+  "use workflow";
+  const run: Preparation = { courseId, attempt };
+  await orFail(run, { isChange: true }, async () => {
+    const part = await openPart(run, change);
+    if (!part) throw new Stopped("This lecture is no longer in your course.");
+    const { document, known, toRead } = part;
+    const cuts = await atOnce(toRead.portions, (portion) =>
+      askTwice(() =>
+        cutTopics(run, document, toRead, portion, {
+          topics: known.topics,
+          wish: change.wish,
+        }),
+      ),
+    );
+    const topics = cuts.flatMap((cut) => cut.topics);
+    if (topics.length === 0) {
+      throw new Stopped("That would leave no topic in this lecture.");
+    }
+    const continued = here(await continueTopics(run, known, topics));
+    const { course, open } = withChangedPart(continued.before, {
+      ...known,
+      topics: continued.topics,
+      aside: cuts.flatMap(({ aside }) => aside),
+      calls: { ...known.calls, cut_topics: cuts.map(({ call }) => call) },
+    });
+    const placed = await placeAll(
+      run,
+      course,
+      questionsToPlace(course).map(({ part, questions }) => ({
+        part,
+        questions: questions.filter((id) => open.includes(id)),
+      })),
+    );
+    await finishPreparation(run, connected(course, placed, []));
+  });
+}
+
+/** Does the work, and tells the Student when it can't go on. */
+async function orFail(
+  run: Preparation,
+  { isChange = false },
+  work: () => Promise<void>,
+): Promise<void> {
+  try {
+    await work();
   } catch (error) {
     if (error instanceof Superseded) return;
-    if (!(error instanceof Stopped)) {
-      console.error("Preparing the Course failed:", error);
-    }
+    const isStopped = error instanceof Stopped;
+    if (!isStopped) console.error("Preparing the Course failed:", error);
     await failPreparation(
       run,
-      error instanceof Stopped
+      isStopped
         ? error.message
-        : "The course could not be prepared. Please try again.",
-      error instanceof Stopped && error.startOver,
+        : isChange
+          ? "The topics could not be changed. Please try again."
+          : "The course could not be prepared. Please try again.",
+      { startOver: isStopped && error.startOver, isChange },
     );
   }
 }
@@ -109,23 +184,32 @@ export async function readParts(
   });
 }
 
-/** The topic of every question of a part; what was forgotten is asked again. */
-async function placeAll(run: Preparation, course: CourseMap, part: Part) {
-  const first = await askTwice(() => placeQuestions(run, course, part));
-  const forgotten = course.questions
-    .filter((question) => question.part === part.id)
-    .map(({ id }) => id)
-    .filter((id) => !first.questions.some((placed) => placed.id === id));
-  if (forgotten.length === 0) return { part: part.id, ...first };
-  const second = await askTwice(() =>
-    placeQuestions(run, course, part, forgotten),
+/** The topic of each question; what an answer forgot is asked again. */
+const placeAll = (
+  run: Preparation,
+  course: CourseMap,
+  parts: Array<{ part: Part; questions: string[] }>,
+) =>
+  atOnce(
+    parts.filter(({ questions }) => questions.length > 0),
+    async ({ part, questions }) => {
+      const first = await askTwice(() =>
+        placeQuestions(run, course, part, questions, false),
+      );
+      const forgotten = questions.filter(
+        (id) => !first.questions.some((placed) => placed.id === id),
+      );
+      if (forgotten.length === 0) return { part: part.id, ...first };
+      const second = await askTwice(() =>
+        placeQuestions(run, course, part, forgotten, true),
+      );
+      return {
+        part: part.id,
+        calls: [...first.calls, ...second.calls],
+        questions: [...first.questions, ...second.questions],
+      };
+    },
   );
-  return {
-    part: part.id,
-    calls: [...first.calls, ...second.calls],
-    questions: [...first.questions, ...second.questions],
-  };
-}
 
 /**
  * Ends the preparation with a reason for the Student. With `startOver`, the
@@ -141,6 +225,12 @@ class Stopped extends Error {
 
 /** The Course is gone, or another attempt works on it. */
 export class Superseded extends Error {}
+
+/** What a step gave, unless its work no longer counts. */
+function here<T>(value: T | null): T {
+  if (value === null) throw new Superseded();
+  return value;
+}
 
 /** The value of an answer, asked for once more when it was no use. */
 async function askTwice<T>(

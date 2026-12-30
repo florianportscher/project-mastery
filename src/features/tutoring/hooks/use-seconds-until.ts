@@ -20,10 +20,16 @@ export function useSecondsUntil(at: string | null): number | null {
     : Math.max(0, Math.ceil((Date.parse(at) - now) / 1_000));
 }
 
-/** What the countdown to the preparation says. */
-export const startText = (seconds: number | null) =>
-  seconds === null
-    ? "Preparation is about to start"
-    : seconds === 0
-      ? "Preparation is starting"
-      : `Preparation starts in ${seconds} ${seconds === 1 ? "second" : "seconds"}`;
+/** What the countdown to the preparation, or to an update of topics, says. */
+export function startText(seconds: number | null, hasTopics = false): string {
+  if (seconds === null || seconds === 0) {
+    const when = seconds === null ? "about to start" : "starting";
+    return hasTopics
+      ? `The update of your topics is ${when}`
+      : `Preparation is ${when}`;
+  }
+  const time = `${seconds} ${seconds === 1 ? "second" : "seconds"}`;
+  return hasTopics
+    ? `Your topics are updated in ${time}`
+    : `Preparation starts in ${time}`;
+}

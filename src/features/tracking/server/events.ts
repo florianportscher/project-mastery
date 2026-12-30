@@ -26,6 +26,8 @@ type EventType =
   | "passage_marked"
   | "chapter_read"
   | "topic_retried"
+  | "topics_change_requested"
+  | "new_material_seen"
   | "parse_started"
   | "pages_read"
   | "parse_finished"

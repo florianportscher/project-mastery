@@ -10,6 +10,7 @@ import { coursePath, topicPath } from "@/features/courses";
 import { Chapter } from "@/features/tutoring/components/chapter";
 import { Failure } from "@/features/tutoring/components/failure";
 import { Line } from "@/features/tutoring/components/line";
+import { NewMaterial } from "@/features/tutoring/components/new-material";
 import { TaskCard } from "@/features/tutoring/components/task-card";
 import { useAction } from "@/features/tutoring/hooks/use-action";
 import {
@@ -42,6 +43,17 @@ export function Topic({ courseId, topicId, state }: TopicProps) {
       title={<Line>{state.title}</Line>}
     >
       <Line className="text-muted-foreground">{state.question}</Line>
+      {state.isGone && (
+        <p className="rounded-xl border bg-card px-4 py-3 text-sm text-muted-foreground">
+          The pages of this topic were deleted or belong to other topics now.
+          What you did here stays.
+        </p>
+      )}
+      <NewMaterial
+        courseId={courseId}
+        topicId={topicId}
+        pages={state.newPages}
+      />
       {step === null && (
         <Beginning
           courseId={courseId}

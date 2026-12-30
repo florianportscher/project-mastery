@@ -8,7 +8,10 @@ import {
 } from "@/features/tutoring/domain/chapter";
 import {
   isOpenPage,
+  isTaught,
+  newPlaces,
   openDocuments,
+  placePages,
 } from "@/features/tutoring/domain/course-map";
 import {
   figuresSchema,
@@ -31,20 +34,26 @@ import { failed } from "@/lib/supabase/failed";
 import { createClient } from "@/lib/supabase/server";
 import type { Supabase } from "@/lib/supabase/types";
 
-/** How far the Student is in each topic they have begun. */
-export async function getTopicSteps(
+/**
+ * How far the Student is in each topic they have begun, and since when they
+ * have seen all of its material.
+ */
+export async function getTopicsBegun(
   supabase: Supabase,
   courseId: string,
-): Promise<Map<string, TopicStep>> {
+): Promise<{ steps: Map<string, TopicStep>; seen: Map<string, string> }> {
   const { data, error } = await supabase
     .from("sessions")
-    .select("topic, step")
+    .select("topic, step, materials_seen_at")
     .eq("course_id", courseId)
     .eq("kind", "topic");
   if (error) failed("Loading the topics begun", error);
-  return new Map(
-    data.map(({ topic, step }) => [topic ?? "", step as TopicStep]),
-  );
+  return {
+    steps: new Map(
+      data.map(({ topic, step }) => [topic ?? "", step as TopicStep]),
+    ),
+    seen: new Map(data.map((row) => [row.topic ?? "", row.materials_seen_at])),
+  };
 }
 
 /**
@@ -113,7 +122,7 @@ export async function getTopicState(
   if (!map || !topic) return null;
   const chapterName = chapterFile(topicId);
   const notesName = chapterNotesFile(topicId);
-  const [session, steps, task, files] = await Promise.all([
+  const [session, { steps, seen }, task, files] = await Promise.all([
     supabase
       .from("sessions")
       .select("step, working, heartbeat_at, progress, failure")
@@ -121,7 +130,7 @@ export async function getTopicState(
       .eq("kind", "topic")
       .eq("topic", topicId)
       .maybeSingle(),
-    getTopicSteps(supabase, courseId),
+    getTopicsBegun(supabase, courseId),
     getTask(supabase, courseId, topicId, { map, plan }),
     readFiles(supabase, courseId, [chapterName, notesName]),
   ]);
@@ -154,6 +163,20 @@ export async function getTopicState(
       closedPages,
     })),
     next: next && { id: next.id, title: next.title },
+    newPages: newPlaces(topic, seen.get(topicId)).flatMap((place) => {
+      const document = documents.find(({ id }) => id === place.document);
+      return document && isOpenPage(document, place.pageFrom)
+        ? [
+            {
+              materialId: document.materialId,
+              name: document.name,
+              page: place.pageFrom,
+              pages: placePages(place),
+            },
+          ]
+        : [];
+    }),
+    isGone: !isTaught(topic),
   };
 }
 

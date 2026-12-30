@@ -30,6 +30,15 @@ export const topicActionSchema = z.object({
   topicId: z.string().regex(/^t\d{1,4}$/),
 });
 
+export const changeTopicsSchema = courseActionSchema.extend({
+  partId: z.string().regex(/^P\d{1,4}$/),
+  wish: z
+    .string()
+    .trim()
+    .min(1, "Say what should change.")
+    .max(MAX_NOTE_LENGTH, "This is too long."),
+});
+
 export const startTopicSchema = topicActionSchema.extend({
   with: z.enum(["try", "chapter"]),
 });

@@ -6,6 +6,7 @@ import { start } from "workflow/api";
 import { getCourse, getMaterialList } from "@/features/courses/server";
 import { isParseRunning } from "@/features/ingestion";
 import {
+  briefingCourse,
   briefingOpening,
   briefingReopened,
 } from "@/features/tutoring/ai/briefing";
@@ -14,18 +15,14 @@ import {
   chapterPassages,
   type Mark,
 } from "@/features/tutoring/domain/chapter";
-import type { Plan } from "@/features/tutoring/domain/plan";
 import {
   openPassages,
   organisation,
 } from "@/features/tutoring/domain/passages";
-import {
-  isBefore,
-  replyCutoff,
-  replyStopped,
-} from "@/features/tutoring/domain/session";
+import { isBefore, replyCutoff } from "@/features/tutoring/domain/session";
 import {
   answerTaskSchema,
+  changeTopicsSchema,
   courseActionSchema,
   waitForFilesSchema,
   followReadingSchema,
@@ -35,29 +32,29 @@ import {
   topicActionSchema,
 } from "@/features/tutoring/schemas";
 import {
-  PLAN_FILE,
   readCourseFiles,
   readFiles,
 } from "@/features/tutoring/server/course-files";
-import {
-  continueBriefing,
-  type StartedTurn,
-} from "@/features/tutoring/server/briefing-store";
+import { continueBriefing } from "@/features/tutoring/server/briefing-store";
+import { markPlan, startTurn } from "@/features/tutoring/server/briefing-turn";
 import { loadChunks } from "@/features/tutoring/server/passages";
 import {
   claimPreparation,
   holdPreparation,
+  noteDeleted,
   noteUploading,
 } from "@/features/tutoring/server/preparation-store";
+import { startPreparing } from "@/features/tutoring/server/start-preparing";
 import { getTask } from "@/features/tutoring/server/topic";
 import {
   changedMeanwhile,
   goOnWithTopic,
   startTopicWork,
 } from "@/features/tutoring/server/topic-turn";
-import { followMaterial } from "@/features/tutoring/workflows/follow-material";
-import { prepareCourse as prepareWorkflow } from "@/features/tutoring/workflows/prepare-course";
-import { tutorTurn } from "@/features/tutoring/workflows/tutor-turn";
+import {
+  followCourse,
+  followMaterial,
+} from "@/features/tutoring/workflows/follow-material";
 import { recordEvent } from "@/features/tracking/server";
 import { getUser } from "@/lib/auth/user";
 import { UNIQUE_VIOLATION } from "@/lib/supabase/error-codes";
@@ -99,29 +96,51 @@ export async function prepareCourse(input: {
 
   const supabase = await createClient();
   const attempt = await claimPreparation(supabase, courseId);
+  if (attempt !== null) {
+    await recordEvent(supabase, {
+      type: "preparation_requested",
+      courseId,
+      run: { kind: "prepare", id: courseId },
+    });
+    await startPreparing(supabase, courseId, attempt);
+  }
+  revalidatePath("/", "layout");
+  return done;
+}
+
+/**
+ * Changes the topics of one lecture as the Student wishes, in the background.
+ * Only while they are up to date: an update makes them anew anyway.
+ */
+export async function changeTopics(input: {
+  courseId: string;
+  partId: string;
+  wish: string;
+}): Promise<ActionResult> {
+  const parsed = parseActionInput(changeTopicsSchema, input);
+  if (!parsed.ok) {
+    return refused(parsed.fieldErrors?.wish?.[0] ?? parsed.message);
+  }
+  if (!(await getUser())) return signedOut;
+  const { courseId, partId, wish } = parsed.data;
+  const supabase = await createClient();
+  const { map } = await readCourseFiles(supabase, courseId);
+  if (!map?.parts.some(({ id, gone }) => id === partId && !gone)) {
+    return refused("This lecture is no longer in your course.");
+  }
+  const attempt = await claimPreparation(supabase, courseId, {
+    isChange: true,
+  });
   if (attempt === null) {
-    revalidatePath("/", "layout");
-    return done;
+    return refused("Your topics are being updated. Try again after that.");
   }
   await recordEvent(supabase, {
-    type: "preparation_requested",
+    type: "topics_change_requested",
     courseId,
     run: { kind: "prepare", id: courseId },
+    data: { part: partId, wish },
   });
-  try {
-    await start(prepareWorkflow, [courseId, attempt]);
-  } catch (error) {
-    console.error("Starting the preparation failed:", error);
-    const undone = await supabase
-      .from("preparations")
-      .update({
-        status: "failed",
-        failure: "The preparation could not start. Try again.",
-      })
-      .eq("course_id", courseId)
-      .eq("attempt", attempt);
-    if (undone.error) failed("Recording the failed start", undone.error);
-  }
+  await startPreparing(supabase, courseId, attempt, { part: partId, wish });
   revalidatePath("/", "layout");
   return done;
 }
@@ -175,6 +194,25 @@ export async function followReading(
   return done;
 }
 
+/** Updates the topics after a file was deleted, once the countdown is over. */
+export async function followDeletion(input: {
+  courseId: string;
+}): Promise<ActionResult> {
+  const parsed = parseActionInput(courseActionSchema, input);
+  if (!parsed.ok) return parsed;
+  if (!(await getUser())) return signedOut;
+  const { courseId } = parsed.data;
+  if (!(await getCourse(courseId))) return courseNotFound;
+  await noteDeleted(await createClient(), courseId);
+  try {
+    await start(followCourse, [courseId, null]);
+  } catch (error) {
+    console.error("Following a deletion failed:", error);
+  }
+  revalidatePath("/", "layout");
+  return done;
+}
+
 const today = () => new Date().toISOString().slice(0, 10);
 
 /** Opens the briefing, or goes on with it to change the plan. */
@@ -192,18 +230,17 @@ export async function openBriefing(input: {
   if (!map) return refused("Prepare this course first.");
 
   const chunks = await loadChunks(supabase, courseId);
-  const opening = briefingOpening({
+  const text = briefingCourse({
     courseName: course.name,
     map,
     organisation: organisation(map, openPassages(map, chunks, [])),
-    today: today(),
   });
   const opened = await supabase
     .from("sessions")
     .insert({
       course_id: courseId,
       kind: "briefing",
-      messages: [{ role: "user", content: opening }],
+      messages: [{ role: "user", content: briefingOpening(text, today()) }],
     })
     .select("id, turn")
     .single();
@@ -213,7 +250,8 @@ export async function openBriefing(input: {
   const turn = opened.data
     ? { sessionId: opened.data.id, turn: opened.data.turn }
     : await continueBriefing(supabase, courseId, {
-        message: briefingReopened(today()),
+        message: (wasSaid) =>
+          briefingReopened(today(), wasSaid(text) ? null : text),
       });
   // A second press while the first one's reply is on its way.
   if (turn === "busy") return done;
@@ -276,39 +314,6 @@ export async function retryReply(input: {
   });
   await startTurn(supabase, turn);
   return done;
-}
-
-/** Starts the reply; one that cannot start shows as failed at once. */
-async function startTurn(
-  supabase: Supabase,
-  { sessionId, turn, chat = [] }: StartedTurn,
-): Promise<void> {
-  try {
-    await start(tutorTurn, [sessionId, turn]);
-  } catch (error) {
-    console.error("Starting the tutor's reply failed:", error);
-    const undone = await supabase
-      .from("sessions")
-      .update({ working: false, chat: [...chat, replyStopped] })
-      .eq("id", sessionId)
-      .eq("turn", turn);
-    if (undone.error) failed("Recording the failed start", undone.error);
-  }
-  revalidatePath("/", "layout");
-}
-
-async function markPlan(
-  supabase: Supabase,
-  courseId: string,
-  plan: Plan,
-  confirmed: boolean,
-): Promise<void> {
-  const { error } = await supabase
-    .from("course_files")
-    .update({ content: JSON.stringify({ ...plan, confirmed }, null, 1) })
-    .eq("course_id", courseId)
-    .eq("name", PLAN_FILE);
-  if (error) failed("Marking the plan", error);
 }
 
 /** The Student agrees to the plan as it is shown. */
@@ -508,6 +513,35 @@ export async function finishReading(input: TopicInput): Promise<ActionResult> {
       data: { topic: topicId },
     });
   }
+  revalidatePath("/", "layout");
+  return done;
+}
+
+/** The Student has seen what a later file brought to a topic. */
+export async function markMaterialSeen(
+  input: TopicInput,
+): Promise<ActionResult> {
+  const parsed = parseActionInput(topicActionSchema, input);
+  if (!parsed.ok) return parsed;
+  if (!(await getUser())) return signedOut;
+  const { courseId, topicId } = parsed.data;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("sessions")
+    .update({ materials_seen_at: new Date().toISOString() })
+    .eq("course_id", courseId)
+    .eq("kind", "topic")
+    .eq("topic", topicId)
+    .select("id");
+  if (error) failed("Noting the new material as seen", error);
+  const [session] = data;
+  if (!session) return topicNotFound;
+  await recordEvent(supabase, {
+    type: "new_material_seen",
+    courseId,
+    run: { kind: "topic", id: session.id },
+    data: { topic: topicId },
+  });
   revalidatePath("/", "layout");
   return done;
 }

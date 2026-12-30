@@ -26,6 +26,7 @@ vi.mock("workflow/api", () => ({ start: startWorkflow }));
 const {
   answerTask,
   finishReading,
+  markMaterialSeen,
   markPassage,
   requestChapter,
   retryTopic,
@@ -384,4 +385,56 @@ test("the next topic is the one begun, then the first that is open", async () =>
   expect(await next()).toBeNull();
   savePlan({ confirmed: false });
   expect(await next()).toBeNull();
+});
+
+test("new pages are shown until the Student has seen them", async () => {
+  await startTopic({ ...input, with: "chapter" });
+  rest({ step: "read", materials_seen_at: "2027-01-02T00:00:00Z" });
+  const store = db.tables.course_files.find(({ name }) => name === "map.json")!;
+  const map = structuredClone(courseMap);
+  map.topics[0]!.places.push(
+    // One it was there with, one from before the Student looked, and a new one.
+    ...["2027-01-01T00:00:00Z", "2027-01-03T00:00:00Z"].map((added, index) => ({
+      document: "D1",
+      from: 5 + index,
+      to: 5 + index,
+      pageFrom: 40 + index,
+      pageTo: 40 + index,
+      added,
+    })),
+  );
+  store.content = JSON.stringify(map);
+  const isNew = async () =>
+    (await getStudyState(COURSE)).sections[0]!.topics.map(
+      ({ hasNewMaterial }) => hasNewMaterial,
+    );
+  expect(await isNew()).toEqual([true, false]);
+  expect((await getTopicState(COURSE, "t1"))!.newPages).toEqual([
+    { materialId: SCRIPT, name: "Script", page: 41, pages: "p. 41" },
+  ]);
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2027-01-04") });
+  expect(await markMaterialSeen(input)).toMatchObject({ ok: true });
+  vi.useRealTimers();
+  expect(await isNew()).toEqual([false, false]);
+  expect(events()).toContain("new_material_seen");
+});
+
+test("a topic whose pages are gone keeps what was done, and teaches nothing new", async () => {
+  await startTopic({ ...input, with: "try" });
+  rest({ failure: "It stopped." });
+  startWorkflow.mockClear();
+  const store = db.tables.course_files.find(({ name }) => name === "map.json")!;
+  store.content = JSON.stringify({
+    ...courseMap,
+    topics: courseMap.topics.map((topic) => ({ ...topic, places: [] })),
+  });
+  expect(await getTopicState(COURSE, "t1")).toMatchObject({ isGone: true });
+  for (const action of [requestChapter, retryTopic]) {
+    expect(await action(input)).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("nothing to teach it from"),
+    });
+  }
+  expect(startWorkflow).not.toHaveBeenCalled();
+  expect((await getStudyState(COURSE)).nextTopicId).toBeNull();
 });

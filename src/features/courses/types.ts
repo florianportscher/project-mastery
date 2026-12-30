@@ -12,6 +12,8 @@ export type MaterialListItem = {
   sizeBytes: number;
   /** When it was uploaded, as an ISO timestamp. */
   createdAt: string;
+  /** Earlier versions of it that are still there, the latest one first. */
+  versionsBefore: string[];
   parse: ParseState;
 };
 

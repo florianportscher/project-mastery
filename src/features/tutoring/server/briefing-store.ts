@@ -27,7 +27,14 @@ export type StartedTurn = {
 export async function continueBriefing(
   supabase: Supabase,
   courseId: string,
-  { message, visible = false }: { message?: string; visible?: boolean },
+  {
+    message: next,
+    visible = false,
+  }: {
+    /** With what was said before, for one that depends on it. */
+    message?: string | ((wasSaid: (text: string) => boolean) => string);
+    visible?: boolean;
+  },
 ): Promise<StartedTurn | "busy" | null> {
   const { data, error } = await supabase
     .from("sessions")
@@ -40,6 +47,12 @@ export async function continueBriefing(
   if (data.working && !isBefore(data.heartbeat_at, replyCutoff())) {
     return "busy";
   }
+  const messages = data.messages as Json[];
+  const said = JSON.stringify(messages);
+  const message =
+    typeof next === "function"
+      ? next((text) => said.includes(JSON.stringify(text).slice(1, -1)))
+      : next;
   const turn = data.turn + 1;
   const chat: ChatEntry[] = [
     ...withoutFailure(chatSchema.parse(data.chat)),
@@ -55,10 +68,7 @@ export async function continueBriefing(
       heartbeat_at: new Date().toISOString(),
       chat,
       ...(message && {
-        messages: [
-          ...(data.messages as Json[]),
-          { role: "user", content: message },
-        ],
+        messages: [...messages, { role: "user", content: message }],
       }),
     })
     .eq("id", data.id)

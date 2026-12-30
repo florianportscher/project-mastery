@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(29);
+select plan(32);
 
 insert into auth.users (id, email)
 values
@@ -103,7 +103,20 @@ select throws_ok(
     values ('aaaaaaaa-0000-4000-8000-000000000001', '11111111-1111-1111-1111-111111111111', 't1', 'try', 'x', 'x')$$,
   '42501', null, 'a Student cannot add tasks');
 
+-- Late Materials: the Student says what they have seen, the code what is in.
+select lives_ok(
+  $$update public.sessions set materials_seen_at = now()$$,
+  'a Student says that they have seen the new material');
+select throws_ok(
+  $$update public.preparations set material_ids = '{}'$$,
+  '42501', null, 'a Student cannot say what the topics are made from');
+
 -- Events: what a Student causes, not what the code did.
+select lives_ok(
+  $$insert into public.events (type, course_id) values
+    ('topics_change_requested', 'aaaaaaaa-0000-4000-8000-000000000001'),
+    ('new_material_seen', 'aaaaaaaa-0000-4000-8000-000000000001')$$,
+  'a Student records a wish for the topics and what they have seen');
 select lives_ok(
   $$insert into public.events (type, course_id) values ('plan_confirmed', 'aaaaaaaa-0000-4000-8000-000000000001')$$,
   'a Student records that they confirmed');
