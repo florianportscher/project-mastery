@@ -14,9 +14,11 @@ The words the product, the code and the agents use. The rebuild adds its own wor
 
 **Old exam**: a past exam among the Materials. The best evidence for what the next one asks.
 
-**Preparation**: going through the parsed Materials of a Course once to find its topics. The Student starts it.
+**Part**: a piece of a Material that a lecturer would hand out or teach as one, such as a lecture, a chapter, an exercise sheet, an old exam or its solutions. One Material can hold many. The app says "lecture" for the ones that teach.
 
-**Topic**: one question a Course answers, small enough to learn in one sitting, with the sections and tasks that belong to it, its weight for the exam and the topics it builds on. _Avoid_: concept, node, knowledge point.
+**Preparation**: finding the topics of a Course and the questions that test them. It looks at each Material by itself as soon as that is read, and then at all of them together. It starts by itself a minute after the last Material is read, and the Student can start it earlier or stop it.
+
+**Topic**: one question a Course answers, small enough to learn in one sitting. It points to its passages in the Materials, and the questions of exercises and old exams that test it point to it. _Avoid_: concept, node, knowledge point.
 
 **Tutor**: the AI in conversation with the Student.
 
