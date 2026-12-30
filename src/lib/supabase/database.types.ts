@@ -669,6 +669,7 @@ export type Database = {
           course_id: string;
           created_at: string;
           feedback: string | null;
+          figures: NonNullable<Json>;
           id: string;
           kind: string;
           material_ids: string[];
@@ -687,6 +688,7 @@ export type Database = {
           course_id: string;
           created_at?: string;
           feedback?: string | null;
+          figures?: NonNullable<Json>;
           id?: string;
           kind: string;
           material_ids?: string[];
@@ -704,6 +706,7 @@ export type Database = {
           course_id?: string;
           created_at?: string;
           feedback?: string | null;
+          figures?: NonNullable<Json>;
           id?: string;
           kind?: string;
           material_ids?: string[];

@@ -11,4 +11,4 @@ Code: `src/features/ingestion/workflows/page-images.ts`, `parse-steps.ts`, `read
 - **One canvas copy.** pdfjs-dist depends on its own `@napi-rs/canvas`; two copies reject each other's `Path2D` ("Value is none of these types `String`, `Path`"). `pnpm-workspace.yaml` pins one version through a catalog and an override.
 - **Nothing is stored per page.** `readPages` opens the Material's PDF once per step of up to 8 pages and renders each page for its call, then drops it. `preparePages` opens it once for the page count and the text layers.
 - **Workflows locally.** Runs started from a Server Action execute in the dev server and in `next start`, with the local world. The proxy matcher must skip `/.well-known/workflow/`.
-- **Figures.** A page call describes a figure in its unit's Markdown; no box or picture is kept. `sharp` is used by tests only.
+- **Figures.** A page call describes a figure in its unit's Markdown and names the box it stands in (`material_pages.pictures`); no picture is kept. The browser cuts a box out of the PDF for the Student, and a tutor call that depends on a figure renders its page again (`page-pictures.ts`). `sharp` is used by tests only.

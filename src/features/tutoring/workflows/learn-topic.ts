@@ -26,6 +26,10 @@ import {
   withoutBrokenDrawings,
   wordCount,
 } from "@/features/tutoring/domain/chapter";
+import {
+  namedFigures,
+  type FigurePage,
+} from "@/features/tutoring/domain/figures";
 import { block, fields, isNone } from "@/features/tutoring/domain/marked-text";
 import {
   callStep,
@@ -42,6 +46,7 @@ import {
   type TopicTask,
   type Verdict,
 } from "@/features/tutoring/workflows/topic-steps";
+import type { PagePicture } from "@/features/tutoring/workflows/page-pictures";
 import type { Turn } from "@/features/tutoring/workflows/turn-steps";
 
 /** What the Student waits for on a topic's page. */
@@ -117,13 +122,21 @@ async function talk(
   messages: ModelMessage[],
   {
     progress,
+    pictures,
     usable = Boolean,
-  }: { progress?: string; usable?: (text: string) => unknown } = {},
+  }: {
+    progress?: string;
+    pictures?: PagePicture[];
+    usable?: (text: string) => unknown;
+  } = {},
 ): Promise<Talk> {
   for (let attempt = 1; attempt <= 2; attempt++) {
     let sofar = messages;
     for (let step = 1; step <= MAX_STEPS; step++) {
-      const result = await callStep(run, task, sofar, progress);
+      const result = await callStep(run, task, sofar, {
+        progress,
+        pictures,
+      });
       if (result.kind === "gone") throw new Superseded();
       if (result.kind === "limit") throw new Stopped(result.reason);
       if (result.kind === "useless") break;
@@ -144,17 +157,32 @@ const ask = async (
   options?: Parameters<typeof talk>[3],
 ) => (await talk(run, task, [{ role: "user", content }], options)).text;
 
+const as = (
+  use: PagePicture["use"],
+  pages: readonly FigurePage[],
+): PagePicture[] => pages.map((page) => ({ ...page, use }));
+
 /** A task that a separate call could solve, before the Student sees it. */
 async function findTask(run: Turn): Promise<void> {
   const texts = present(await openTopic(run, "Finding a task for you"));
   let flaw = "";
   for (let attempt = 1; attempt <= 2; attempt++) {
     const found = await ask(run, "try_task", tryMessage(texts, flaw), {
+      pictures: as("exercise", texts.figures.shown),
       usable: (text) => block(text, "TASK"),
     });
     const text = block(found, "TASK");
+    const figures = namedFigures(block(found, "FIGURE"), texts.figures.shown);
+    if (!figures) {
+      flaw = `${text}\n\nWhat is wrong with it: a page under FIGURE can't be shown to the student. Name only pages of exercises whose picture you got, or describe the figure in words.`;
+      continue;
+    }
     const solved = await ask(run, "solve", solveMessage(texts, text), {
       progress: "Solving it first, to be sure that it works",
+      pictures: [
+        ...as("task", figures),
+        ...as("solution", texts.figures.hidden),
+      ],
       usable: (answer) => block(answer, "RESULT"),
     });
     flaw = block(solved, "FLAW");
@@ -164,6 +192,7 @@ async function findTask(run: Turn): Promise<void> {
         text,
         source: isNone(source) ? "" : source.slice(0, 300),
         materialIds: texts.materialIds,
+        figures,
         solution: ["RESULT", "SOLUTION", "NEEDED", "DEFENSIBLE"]
           .map((name) => `=== ${name} ===\n${block(solved, name)}`)
           .join("\n"),
@@ -195,6 +224,10 @@ async function checkAnswer(run: Turn): Promise<boolean> {
   const task = present(await loadAnswer(run));
   const texts = present(await openTopic(run, "Checking your answer"));
   const checked = await ask(run, "check_answer", checkMessage(texts, task), {
+    pictures: [
+      ...as("task", task.figures),
+      ...as("solution", texts.figures.hidden),
+    ],
     usable: verdictOf,
   });
   const verdict = verdictOf(checked)!;

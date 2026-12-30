@@ -1,4 +1,6 @@
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
+import type { AiTask } from "@/lib/ai/models";
+import { useMockModels } from "@/lib/ai/testing";
 import { fakeSupabase, type FakeRow } from "@/lib/supabase/testing";
 
 /** Test helpers of the tutoring feature: its tables and canned answers. */
@@ -52,7 +54,8 @@ export function createTutoringDb({ owner }: { owner?: string } = {}) {
     ...over,
   });
   return fakeSupabase<Table>({
-    userId: owner,
+    // The fake's Storage lets this user read their folder, the admin's too.
+    userId: owner ?? STUDENT,
     canAccess: owner ? (_table, row) => row.owner === owner : undefined,
     tables: {
       courses: [{ id: COURSE, owner: STUDENT, name: "Statistics" }],
@@ -125,6 +128,7 @@ export function createTutoringDb({ owner }: { owner?: string } = {}) {
         ...own,
         created_at: now(),
         source: null,
+        figures: [],
         answer: null,
         answered_at: null,
         verdict: null,
@@ -285,3 +289,68 @@ export function answersModel(answers: Array<CannedAnswer | object>) {
   });
   return { model, prompts };
 }
+
+/** The answers of each task in turn, and what each call was sent. */
+export function useAnswers(
+  byTask: Partial<Record<AiTask, Parameters<typeof answersModel>[0]>>,
+) {
+  const models = Object.entries(byTask).map(
+    ([task, answers]) => [task, answersModel(answers)] as const,
+  );
+  useMockModels(
+    Object.fromEntries(models.map(([task, { model }]) => [task, model])),
+  );
+  return Object.fromEntries(
+    models.map(([task, { prompts }]) => [task, prompts]),
+  ) as Record<AiTask, string[]>;
+}
+
+/** A session on the topic t1 that waits for the tutor. */
+export const beginTopic = (db: TutoringDb, step: string) =>
+  db.tables.sessions.push({
+    id: SESSION,
+    owner: STUDENT,
+    course_id: COURSE,
+    kind: "topic",
+    topic: "t1",
+    step,
+    turn: 1,
+    working: true,
+    heartbeat_at: new Date().toISOString(),
+  });
+
+/** A task of the topic t1 with an answer that waits for its verdict. */
+export const handIn = (db: TutoringDb, answer: string) =>
+  db.tables.tasks.push({
+    id: "task-1",
+    owner: STUDENT,
+    course_id: COURSE,
+    topic: "t1",
+    kind: "try",
+    text: "Compute the mean of 1 and 3.",
+    solution: "THE SOLUTION is 2",
+    material_ids: [] as string[],
+    figures: [],
+    answer,
+    created_at: new Date().toISOString(),
+  });
+
+/** A confirmed plan that keeps these Materials for the end. */
+export const seedPlan = (db: TutoringDb, lockedMaterialIds: string[]) =>
+  db.tables.course_files.push({
+    course_id: COURSE,
+    owner: STUDENT,
+    name: "plan.json",
+    content: JSON.stringify({
+      examDate: null,
+      hoursPerWeek: null,
+      goal: "Pass",
+      background: "Little",
+      wishes: "",
+      briefly: [],
+      leftOut: [],
+      known: [],
+      lockedMaterialIds,
+      confirmed: true,
+    }),
+  });

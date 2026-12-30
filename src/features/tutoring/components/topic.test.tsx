@@ -66,6 +66,7 @@ const task = {
   source: null,
   answer: null,
   verdict: null,
+  figures: [],
   feedback: null,
 };
 const show = (state: Partial<TopicState>) =>
@@ -225,4 +226,19 @@ test("while a passage is changed the rest can be read, not marked", () => {
     expect(mark).toBeDisabled();
   }
   expect(button("I have read it")).toBeDisabled();
+});
+
+test("a task that needs a figure shows it under its text", () => {
+  show({
+    step: "try",
+    task: {
+      ...task,
+      figures: [
+        { document: "Script", page: 5, materialId: "m1", pictures: [] },
+      ],
+    },
+  });
+
+  const card = within(screen.getByRole("region", { name: "Task" }));
+  expect(card.getByRole("img", { name: "Script p. 5" })).toBeVisible();
 });

@@ -2,16 +2,19 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   answersModel,
+  beginTopic,
   COURSE,
   createTutoringDb,
   EXAM,
   fileOf,
+  handIn,
+  seedPlan,
   seedPrepared,
   SESSION,
   STUDENT,
+  useAnswers,
 } from "@/features/tutoring/workflows/tutoring-testing";
 import type { AiTask } from "@/lib/ai/models";
-import { useMockModels } from "@/lib/ai/testing";
 import { silenceLogs } from "@/lib/log-testing";
 import { markAdminClient, type Supabase } from "@/lib/supabase/types";
 
@@ -30,18 +33,6 @@ const { learnTopic } = await import("./learn-topic");
 const { storePassage } = await import("./topic-steps");
 
 type Answers = Parameters<typeof answersModel>[0];
-/** The answers of each task in turn, and what each call was sent. */
-const useAnswers = (byTask: Partial<Record<AiTask, Answers>>) => {
-  const models = Object.entries(byTask).map(
-    ([task, answers]) => [task, answersModel(answers)] as const,
-  );
-  useMockModels(
-    Object.fromEntries(models.map(([task, { model }]) => [task, model])),
-  );
-  return Object.fromEntries(
-    models.map(([task, { prompts }]) => [task, prompts]),
-  ) as Record<AiTask, string[]>;
-};
 const session = () => db.tables.sessions[0]!;
 const events = () => db.tables.events.map(({ type }) => type);
 
@@ -72,52 +63,13 @@ const chapterAnswers = (over: Partial<Record<AiTask, Answers>> = {}) => ({
 const found = (quote: string, weight = "serious") =>
   `=== PROBLEMS ===\nquote: ${quote}\nproblem: It is 2.\ncorrect: Each gets 2.\nweight: ${weight}`;
 
-const begin = (step: string) =>
-  db.tables.sessions.push({
-    id: SESSION,
-    owner: STUDENT,
-    course_id: COURSE,
-    kind: "topic",
-    topic: "t1",
-    step,
-    turn: 1,
-    working: true,
-    heartbeat_at: new Date().toISOString(),
-  });
-const hand = (answer: string) =>
-  db.tables.tasks.push({
-    id: "task-1",
-    owner: STUDENT,
-    course_id: COURSE,
-    topic: "t1",
-    kind: "try",
-    text: "Compute the mean of 1 and 3.",
-    solution: "THE SOLUTION is 2",
-    material_ids: [] as string[],
-    answer,
-    created_at: new Date().toISOString(),
-  });
+const begin = (step: string) => beginTopic(db, step);
+const hand = (answer: string) => handIn(db, answer);
 
 beforeEach(() => {
   db = createTutoringDb();
   seedPrepared(db);
-  db.tables.course_files.push({
-    course_id: COURSE,
-    owner: STUDENT,
-    name: "plan.json",
-    content: JSON.stringify({
-      examDate: null,
-      hoursPerWeek: null,
-      goal: "Pass",
-      background: "Little",
-      wishes: "",
-      briefly: [],
-      leftOut: [],
-      known: [],
-      lockedMaterialIds: [EXAM],
-      confirmed: true,
-    }),
-  });
+  seedPlan(db, [EXAM]);
   runPython.mockReset().mockResolvedValue({ ok: true, text: "PYTHON SAYS 2" });
   silenceLogs("error", "warn");
 });
