@@ -116,7 +116,7 @@ export function batchCallSettings() {
   return {
     ...aiTask("ingest"),
     // Muse Ember 1.1 reasons at its highest when no effort is set. On low it
-    // read formulas without an error (docs/agents/notes/muse-ember.md).
+    // read formulas without an error (docs/agents/models/muse-ember-1.1.md).
     reasoning: "low" as const,
     maxOutputTokens: 24_000,
     instructions: BATCH_INSTRUCTIONS,

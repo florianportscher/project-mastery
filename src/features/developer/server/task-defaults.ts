@@ -1,4 +1,5 @@
 import "server-only";
+import type { Output, streamText, ToolSet } from "ai";
 import {
   batchCallSettings,
   INGEST_TASK_TEXT,
@@ -28,11 +29,20 @@ import type { TaskDefaults } from "@/features/developer/types";
 import { AI_TASKS, type AiTask } from "@/lib/ai/models";
 import type { StepText } from "@/lib/run-story";
 
-/** The settings each task's calls are made with. A new task adds its own. */
-const CALL_SETTINGS: Record<
-  AiTask,
-  () => { model: string; reasoning: string; instructions: string }
-> = {
+type CallSettings = {
+  model: string;
+  reasoning: NonNullable<Parameters<typeof streamText>[0]["reasoning"]>;
+  maxOutputTokens: number;
+  instructions: string;
+  output?: Output.Output<unknown, unknown, unknown>;
+  tools?: ToolSet;
+};
+
+/**
+ * The settings each task's calls are made with. A new task adds its own. The
+ * agent CLI sends single calls with them (`tools/agent/try.ts`).
+ */
+export const CALL_SETTINGS: Record<AiTask, () => CallSettings> = {
   ingest: batchCallSettings,
   find_parts: findPartsCallSettings,
   cut_topics: cutTopicsCallSettings,

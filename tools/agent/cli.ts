@@ -80,6 +80,17 @@ Runs: what the AI and the code did, step by step (--staging reads staging)
   trace <run> topic <t5> where a topic came from, back to the calls
   trace call <id>        one AI call: what it is for, what went in, what came out
 
+One real AI call, paid by the maintainer (docs/agents/environment.md)
+  try <call>             a recorded call again, with the prompt, form and effort that
+                         this checkout has now; --staging for one recorded there
+  try <task> --input <file>
+                         a task, such as cut_topics, on a text you wrote
+                         --dry          only show what would be sent, free
+                         --effort <e>   another effort
+                         --times <n>    ask until there are n answers, at most 5
+                         A call can take 3 minutes: give the command that long. An
+                         answered call is not paid again, and a branch stops at $0.10.
+
 Staging (from .env.local, ADR 0025; never production)
   staging-write "<POST|PATCH|DELETE> <table>?<params>" '<json body>'
                          insert (on_conflict=<col> upserts), update or delete rows;
@@ -312,6 +323,11 @@ async function run(
       return queryStagingSql(args[0]);
     case "trace":
       return trace(args);
+    case "try": {
+      // Loads the app's prompts, which no other command needs.
+      const { tryCall } = await import("./try");
+      return tryCall(args);
+    }
     case "users":
       return Object.entries(PERSONAS)
         .map(([name, { email }]) => `${name.padEnd(10)}${email}`)

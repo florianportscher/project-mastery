@@ -129,6 +129,18 @@ const cases = {
       expected: [],
     },
     {
+      name: "the agent CLI sends calls with the app's own settings",
+      file: "tools/agent/example.ts",
+      code: 'export { CALL_SETTINGS } from "@/features/developer/server/task-defaults";\nexport { costUsd } from "@/lib/ai/cost";',
+      expected: [],
+    },
+    {
+      name: "only its tests use the mock models",
+      file: "tools/agent/example.ts",
+      code: 'export { useMockModels } from "@/lib/ai/testing";',
+      expected: ["boundaries/dependencies"],
+    },
+    {
       name: "the agent CLI cannot use a feature's server code",
       file: "tools/agent/example.ts",
       code: 'export { getStudyState } from "@/features/tutoring/server";',

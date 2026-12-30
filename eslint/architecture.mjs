@@ -132,7 +132,8 @@ export const architecture = [
         { type: "hooks", pattern: "src/hooks", partialMatch: false },
         { type: "lib", pattern: "src/lib", partialMatch: false },
         // Development tooling: drives the app from outside. Of its code it
-        // may use only what explains a run, which has no I/O.
+        // may use only what explains a run, which has no I/O, and the table
+        // with the settings of the AI calls.
         { type: "tools", pattern: "tools/*", partialMatch: false },
         // Root files such as proxy.ts and instrumentation.ts.
         { type: "root", pattern: "src", partialMatch: false },
@@ -205,15 +206,24 @@ export const architecture = [
               allow: {
                 to: [
                   featureEntries(
-                    "domain/{*-story,preparation-calls,topics-by-material,task-texts,course-map}.ts",
+                    "{domain/{*-story,preparation-calls,topics-by-material,task-texts,course-map},server/task-defaults}.ts",
                   ),
                   {
                     element: {
                       type: "lib",
-                      fileInternalPath: "{run-story,ai/recorded-call}.ts",
+                      fileInternalPath:
+                        "{run-story,ai/{recorded-call,cost,call-timeout}}.ts",
                     },
                   },
                 ],
+              },
+            },
+            {
+              from: { file: { path: "tools/**/*.test.ts" } },
+              allow: {
+                to: {
+                  element: { type: "lib", fileInternalPath: "ai/testing.ts" },
+                },
               },
             },
             // Messages for the most likely mistakes, instead of the generic one.

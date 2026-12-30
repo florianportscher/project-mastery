@@ -38,7 +38,7 @@ type Row = Record<string, unknown>;
 type Read = (query: string) => Promise<Row[]>;
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const id = (text: string | undefined) => {
+export const quotedId = (text: string | undefined) => {
   if (!text || !UUID.test(text)) {
     throw new AgentError(`"${text ?? ""}" is no id. \`trace\` lists the runs.`);
   }
@@ -48,7 +48,11 @@ const id = (text: string | undefined) => {
 const at = (value: unknown) =>
   value instanceof Date ? value.toISOString() : String(value);
 const minute = (value: unknown) => at(value).slice(0, 16).replace("T", " ");
-const usd = (cost: number) => `$${cost.toFixed(4)}`;
+export const usd = (cost: number) => `$${cost.toFixed(4)}`;
+
+/** Queries the local database, or staging. */
+export const readerOf = (staging = false): Read =>
+  staging ? readStaging : async (query) => (await runSql(query)) as Row[];
 
 export async function trace(args: string[]): Promise<string> {
   const { values, positionals } = parseArgs({
@@ -56,9 +60,7 @@ export async function trace(args: string[]): Promise<string> {
     allowPositionals: true,
     options: { staging: { type: "boolean" }, attempt: { type: "string" } },
   });
-  const read: Read = values.staging
-    ? readStaging
-    : async (query) => (await runSql(query)) as Row[];
+  const read = readerOf(values.staging);
   const [run, view, topic] = positionals;
   if (!run) return listRuns(read);
   if (run === "call") return showCall(read, view);
@@ -97,7 +99,7 @@ async function listRuns(read: Read): Promise<string> {
 type Loaded = Awaited<ReturnType<typeof loadRun>>;
 
 async function loadRun(read: Read, run: string, wanted?: string) {
-  const runId = id(run);
+  const runId = quotedId(run);
   const calls = await read(
     `select id, task, run_kind, failure, cost_usd, created_at, finished_at from public.ai_usage where run_id = ${runId} order by created_at, id`,
   );
@@ -134,7 +136,7 @@ async function loadRun(read: Read, run: string, wanted?: string) {
     ids.length === 0
       ? []
       : await read(
-          `select call_id, request, response from public.ai_call_contents where call_id in (${ids.map(id).join(", ")})`,
+          `select call_id, request, response from public.ai_call_contents where call_id in (${ids.map(quotedId).join(", ")})`,
         );
   const recorded = moments
     .filter((call) => ids.includes(call.id))
@@ -211,11 +213,11 @@ const steps = (
 
 async function showCall(read: Read, callId: string | undefined) {
   const [call] = await read(
-    `select id, task, model_id, effort, failure, finish_reason, cost_usd, input_tokens, output_tokens, reasoning_tokens, created_at, finished_at from public.ai_usage where id = ${id(callId)}`,
+    `select id, task, model_id, effort, failure, finish_reason, cost_usd, input_tokens, output_tokens, reasoning_tokens, created_at, finished_at from public.ai_usage where id = ${quotedId(callId)}`,
   );
   if (!call) throw new AgentError(`There is no call ${callId}.`);
   const [contents] = (await read(
-    `select request, response from public.ai_call_contents where call_id = ${id(callId)}`,
+    `select request, response from public.ai_call_contents where call_id = ${quotedId(callId)}`,
   )) as Array<NonNullable<Parameters<typeof recordedCall>[1]>>;
   const { sent, ...own } = recordedCall(
     { id: String(call.id), task: String(call.task), failure: null },
@@ -271,7 +273,7 @@ async function storedMap(
     throw new AgentError("Topics are stored only of the latest attempt.");
   }
   const [file] = await read(
-    `select content from public.course_files where course_id = ${id(run)} and name = '${MAP_FILE}'`,
+    `select content from public.course_files where course_id = ${quotedId(run)} and name = '${MAP_FILE}'`,
   );
   if (!file || attempt?.outcome !== "ready") {
     throw new AgentError(
