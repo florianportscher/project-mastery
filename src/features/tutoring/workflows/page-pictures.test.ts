@@ -182,6 +182,36 @@ Exam 2025 p. 1`;
     expect(sent.solve[0]).toContain("A page with a printed solution");
   });
 
+  test("is not shown from a page on which a document of solutions starts", async () => {
+    const [lecture, exam] = courseMap.parts;
+    const chunk = db.tables.chunks.find(
+      ({ material_id }) => material_id === EXAM,
+    )!;
+    // Neither labelled as a solution nor connected with a question.
+    db.tables.chunks.push({ ...chunk, id: "solved", position: 1 });
+    const at = (number: number) => ({
+      ...exam!.place,
+      from: number,
+      to: number,
+    });
+    db.tables.course_files.find(({ name }) => name === "map.json")!.content =
+      JSON.stringify({
+        ...courseMap,
+        parts: [
+          lecture,
+          { ...exam!, place: at(1) },
+          { ...exam!, id: "P3", kind: "solutions", place: at(2) },
+        ],
+      });
+    beginTopic(db, "try");
+    const sent = useAnswers({ try_task: [TASK], solve: [SOLVED] });
+
+    await learnTopic(SESSION, 1, { kind: "task" });
+
+    expect(sent.try_task[0]).toContain("Exam 2025 p. 1");
+    expect(pictures(sent.try_task[0]!)).toBe(0);
+  });
+
   test("goes on by the text when the page cannot be drawn", async () => {
     beginTopic(db, "try");
     Object.assign(
