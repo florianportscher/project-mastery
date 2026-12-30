@@ -69,18 +69,22 @@ const CHARS_PER_TOPIC = 1_000;
 export const MOST_TOPICS = 80;
 const TASK_GROUP_CHARS = 12_000;
 
-/** The pages of a document in portions, by the pages its chunks start on. */
+/**
+ * The pages of a document in portions and in reading order, by the pages its
+ * chunks start on, in whatever order those come.
+ */
 export function portionsOf(
   document: string,
   startPages: readonly number[],
 ): Portion[] {
-  const byPortion = Map.groupBy(startPages, (page) =>
+  const inOrder = startPages.toSorted((a, b) => a - b);
+  const byPortion = Map.groupBy(inOrder, (page) =>
     Math.floor((page - 1) / PAGES_PER_PORTION),
   );
   return [...byPortion.values()].map((pages) => ({
     document,
-    pageFrom: Math.min(...pages),
-    pageTo: Math.max(...pages),
+    pageFrom: pages[0]!,
+    pageTo: pages.at(-1)!,
   }));
 }
 

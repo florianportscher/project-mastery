@@ -27,6 +27,7 @@ vi.mock("@/lib/python/run-python", () => ({
 }));
 
 const { learnTopic } = await import("./learn-topic");
+const { storePassage } = await import("./topic-steps");
 
 type Answers = Parameters<typeof answersModel>[0];
 /** The answers of each task in turn, and what each call was sent. */
@@ -441,6 +442,31 @@ describe("a marked passage", () => {
     expect(fileOf(db, "chapters/t1.md")).toBe(CHAPTER);
     expect(fileOf(db, "chapters/t1-notes.json")).toContain("There are three.");
   });
+
+  test.each([
+    ["changed", "Each gets 2."],
+    ["kept", null],
+  ])(
+    "that was %s has one note, also when storing it stopped midway and runs again",
+    async (_, replacement) => {
+      const answer = { replacement, reply: "You are right." };
+      await storePassage({ sessionId: SESSION, turn: 1 }, job, answer);
+      const notes = fileOf(db, "chapters/t1-notes.json");
+      const chapter = db.tables.course_files.find(
+        ({ name }) => name === "chapters/t1.md",
+      )!;
+      const stored = chapter.content;
+      // The notes were written, the chapter and the end of the turn were not.
+      chapter.content = CHAPTER;
+      session().working = true;
+
+      await storePassage({ sessionId: SESSION, turn: 1 }, job, answer);
+
+      expect(fileOf(db, "chapters/t1-notes.json")).toBe(notes);
+      expect(JSON.parse(notes!)).toHaveLength(1);
+      expect(chapter.content).toBe(stored);
+    },
+  );
 
   test("that comes back as a drawing which can't be drawn stays, and the Student hears why", async () => {
     const broken =

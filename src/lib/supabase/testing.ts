@@ -126,14 +126,21 @@ const compare = (a: unknown, b: unknown) =>
     ? a - b
     : String(a).localeCompare(String(b));
 
+const isId = (column: string) => /(^|_)id$/.test(column);
+
+/**
+ * Postgres promises no order that a query doesn't ask for, and real ids are
+ * random. So rows that `orders` leaves open come last in, first out, and ids
+ * sort backwards: code that relies on either fails here as it would there.
+ */
 function sorted(
   rows: FakeRow[],
   orders: Array<{ column: string; ascending: boolean }>,
 ): FakeRow[] {
-  return rows.sort((a, b) => {
+  return rows.toReversed().sort((a, b) => {
     for (const { column, ascending } of orders) {
       const order = compare(a[column], b[column]);
-      if (order !== 0) return ascending ? order : -order;
+      if (order !== 0) return ascending !== isId(column) ? order : -order;
     }
     return 0;
   });

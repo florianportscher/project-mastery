@@ -501,27 +501,35 @@ export async function storePassage(
     const parts = replacement ? splitChapter(replacement) : [passage];
     const now = parts[0] ?? passage;
     const notes = notesSchema.parse(JSON.parse(files[notesName] ?? "[]"));
-    await writeCourseFile(
-      admin,
-      courseOf(session),
-      notesName,
-      JSON.stringify(
-        [
-          ...notes.map((each) =>
-            each.passage === passage ? { ...each, passage: now } : each,
-          ),
-          {
-            passage: now,
-            mark,
-            note,
-            reply,
-            changed: parts.join("\n\n") !== passage,
-          },
-        ],
-        null,
-        1,
-      ),
+    const added = {
+      passage: now,
+      mark,
+      note,
+      reply,
+      changed: parts.join("\n\n") !== passage,
+    };
+    // One that stopped before it changed the chapter finds its note stored.
+    const stored = notes.some(
+      (each) =>
+        each.passage === now && each.note === note && each.reply === reply,
     );
+    if (!stored) {
+      await writeCourseFile(
+        admin,
+        courseOf(session),
+        notesName,
+        JSON.stringify(
+          [
+            ...notes.map((each) =>
+              each.passage === passage ? { ...each, passage: now } : each,
+            ),
+            added,
+          ],
+          null,
+          1,
+        ),
+      );
+    }
     await writeCourseFile(
       admin,
       courseOf(session),
