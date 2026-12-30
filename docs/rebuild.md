@@ -16,7 +16,7 @@ On 29 December 2026 the maintainer decided to build the prototype into the app a
 | Events (`features/tracking`)          | What a Student did and the code decided. The new tutoring records everything here: task given, answer, verdict, hint, chapter read, step skipped.              |
 | AI calls (`lib/ai`, `features/usage`) | Every call has a task, a price, a full record, a daily limit and a limit per Course. The new tutoring adds its tasks here.                                     |
 
-A Student prepares a Course by hand once every Material is read, and plans it with the tutor (`features/tutoring`). Materials added after that are named on the page as not included; step 5 takes them in.
+A Student prepares a Course by hand once every Material is read, and plans it with the tutor (`features/tutoring`). Materials added after that are named on the page as not included, until the [new preparation](#what-the-preparation-has-to-do) takes them in.
 
 ## What the prototype is
 
@@ -49,9 +49,47 @@ From the maintainer's first session: show a cutout of a figure, not the whole pa
 - A developer flag per user opens a view of everything underneath, readable for a human: what went into a model, what came out, what happened before what, what is stored, what it cost. It shows only that user's own data, and covers solutions and the locked old exam until they are uncovered.
 - Prompts, models and efforts change often, so switching them must be quick.
 
+## What the preparation has to do
+
+Agreed with the maintainer on 30 December 2026, after the topics of their real course were still not good. The preparation built so far does not do this yet.
+
+It exists for the tutor and makes three things. Everything else is made when a topic is opened, or not at all:
+
+- **the topics** in the order to learn them, each pointing to its passages;
+- **the tasks:** one line for each question of the exercises and old exams, with its points and its place;
+- **the topic of each exam question,** because the plan has to know what the exam asks most. The exercises for a topic the tutor picks from the list itself.
+
+**The first rule: every step needs a good reason.** Each one adds errors and moves away from the original. It also takes time at the start, and costs money for topics that nobody may ever study.
+
+- **Point to the original, don't retell it.** Code can check a pointer (it exists, nothing is left out) but not a retelling, and a pointer is short, while output is about 80% of the cost. `outline.json` retells a course in about as many tokens as the course has, the topics are made from it instead of the pages, and nothing after the preparation reads its descriptions.
+- **A topic keeps its identity.** Its answers, chapter and reviews stay with it, whatever is uploaded later. Today preparing again deletes them.
+- **Nothing goes missing silently.** Every passage belongs to a topic or is visibly set aside. The tutor can search its way around a wrong pointer, but nobody notices a topic that isn't there.
+- **A topic fits one session:** one question with two or three ideas, in every kind of material. Code sets no number per lecture or page, only a safety limit by the amount of material. What a chapter leaves out of its topic, it says.
+- **What the lecturer prints about the structure comes first:** a plan of the course, an agenda, goals, a table of contents (which the parse is told to skip). Many materials print none, so it must work without.
+- **The order of the uploads never changes the result.** Code puts the Materials in a fixed order before a model sees them. The order of the course comes from what they say: printed plans and numbers, otherwise what builds on what. A Student may sort by hand but never has to, and then that counts.
+- **What is uploaded late is treated like what came first.** The work on one Material depends on no other. Only a small last step looks at all of them, and is done again each time. A finished topic that gets new passages stays finished and is marked "new material"; what is really new becomes a topic of its own.
+- **One error can be repaired by itself,** without preparing again.
+- **Any mix works:** only slides, one long script, scans, a corrected version of a file, no old exam (the weights are a guess then, and the app says so). No single call grows with the Course without a limit.
+- **It starts by itself.** Reading and preparing one Material begin with its upload. When all are read, a countdown of about a minute runs before the last step, with "Start now" and "Wait, more files are coming". A new upload starts it again.
+
+**Aims:** under $0.05 for a course of 650 pages, and the topics are there within a minute after the last Material is read. **The test:** the same Materials, all at once or week by week, give nearly the same topics.
+
+### Who decides what a call sees
+
+| Kind of call                    | Context                                                                                                                                                                                          |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The tutor in a conversation     | Code gives a starting package: the topic's passages and exercises, a short list of what the Course contains, and what is known about the Student. The tutor can search and open everything else. |
+| Making a task or a chapter      | The same package and the same freedom.                                                                                                                                                           |
+| Checking an answer or the facts | Fixed by code: the task, the answer and the very passages the task or chapter was made from. A check must not depend on a model deciding to look.                                                |
+
+Money doesn't decide this: a round of looking something up takes about 2 seconds and $0.001. The package is there because the model fills a gap more readily than it looks. A search result says which topic a passage belongs to and whether the Student had it.
+
 ## Order
 
-One session and one pull request each, or a few small ones.
+One session and one pull request each, or a few small ones. **Next,** before the rest of step 3 (decided on 30 December 2026):
+
+- the new preparation, as described above;
+- a field on every topic's page to ask the tutor anything. Until then a Student can only try a task, read the chapter and mark passages in it.
 
 1. **Developer view** (`features/developer`). **Built.** Runs, AI calls, events, both costs, and for the own account another prompt, model or effort per task from the next call on (`ai_task_settings`, applied in `meteredStream`). "Clear data" takes a course back to an earlier step (`clear_course_data`): a later step that stores something of its own adds it there. Every new task of the tutoring shows up by itself; its answers are covered as a whole until its own open labels are in `OPEN_LABELS`, a new kind of run needs its name (`RUN_TITLES`), and the task's defaults go into `task-defaults.ts`. The types demand its explanation (`task-texts.ts`); its place in a run's steps goes into that run's story (`preparation-story.ts`, `parse-story.ts`), and the story's test fails while a call has no step. Sessions and topics have no story yet, only the explanation of each call.
 2. **Daily backup of staging** (`tools/staging-backup`, [ADR 0035](adr/0035-daily-backup-of-staging.md)). **Built.** A timer copies it to the maintainer's VM every day, never to GitHub, and `restore` puts a backup back.
@@ -60,7 +98,7 @@ One session and one pull request each, or a few small ones.
    2. First try and chapter. **Built.** One session per topic (`sessions`, kind `topic`) with one workflow (`learn-topic.ts`) for everything the tutor does there; the page polls. The task is solved by another call before it is given, and the answer is judged by a third, which also writes the feedback without the solution. A right answer finishes the topic. Otherwise the chapter is written from what went wrong: choose passages, find a case, plan and calculate with Python ([ADR 0036](adr/0036-python-in-a-closed-process.md)), write, read as the Student, write again, check the facts, correct, check again; what stays in doubt is marked. The Student marks a passage as unclear, wrong or too long, and it is rewritten or defended. Tasks and answers are in `tasks`, chapters in `course_files` under `chapters/`. Not taken from the prototype: matplotlib drawings, looking at the finished drawings as pictures, a second look at an answer.
    3. Explaining from memory, and new tasks with feedback. A topic is finished after one task solved without help. Until then a chapter that was read counts as done when the next topic is chosen (`nextTopic`).
 4. **Reviews, practice, the old exam and the calculated plan.** They never ran with real replies in the prototype.
-5. New slides added to a course that is in use, a course that doesn't calculate, and one with slides only.
+5. A course that doesn't calculate, and one with slides only.
 
 ## On the shelf
 

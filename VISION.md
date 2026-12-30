@@ -29,6 +29,7 @@ Goal 1 is a condition: no other goal may be reached by breaking it. Goals 2 and 
 7. **Every exercise has one purpose.** It finds out what the student can do, or strengthens something they will need. Feedback follows their own way of solving and finds the actual mistake, without handing over the solution.
 8. **It lasts until the exam.** What would be forgotten comes back at growing distances, as a new task, fitted to the exam date.
 9. **It is easy to use and to come back to.** Nothing to organise, no app vocabulary, no long formula to type: a photo of the paper is enough. The wording is that of a good textbook.
+10. **It follows the student.** They can ask anything, skip, jump ahead, bring their own exercise or add material at any moment, and nothing they did is lost. The app's path is a suggestion. What is checked and recorded stays equally reliable on every path.
 
 **Cost decides last:** between options that are equally good for the student, the cheaper one wins. A course should cost a few dollars in model calls.
 
