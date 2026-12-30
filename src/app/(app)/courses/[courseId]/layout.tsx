@@ -10,6 +10,7 @@ import {
   coursePath,
   CourseSwitcher,
   materialsPath,
+  topicsPath,
 } from "@/features/courses";
 import { getCourse, getCourseList } from "@/features/courses/server";
 import { getUser } from "@/lib/auth/user";
@@ -60,6 +61,11 @@ export default async function CourseLayout({
                 label: "Materials",
                 parents: [{ href: coursePath(course.id), label: course.name }],
                 href: materialsPath(course.id),
+              },
+              {
+                path: topicsPath(course.id),
+                label: "Topic",
+                parents: [{ href: coursePath(course.id), label: course.name }],
               },
             ]}
           />

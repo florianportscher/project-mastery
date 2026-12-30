@@ -1,0 +1,290 @@
+// @vitest-environment node
+import { beforeEach, expect, test, vi } from "vitest";
+import {
+  COURSE,
+  createTutoringDb,
+  EXAM,
+  seedPrepared,
+  STUDENT,
+} from "@/features/tutoring/workflows/tutoring-testing";
+import { silenceLogs } from "@/lib/log-testing";
+
+let signedIn: string | null = STUDENT;
+let db = createTutoringDb({ owner: STUDENT });
+const startWorkflow = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/lib/auth/user", () => ({
+  getUser: async () => (signedIn ? { id: signedIn, email: undefined } : null),
+}));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db }));
+vi.mock("workflow/api", () => ({ start: startWorkflow }));
+
+const {
+  answerTask,
+  finishReading,
+  markPassage,
+  requestChapter,
+  retryTopic,
+  startTopic,
+} = await import("./actions");
+const { getStudyState } = await import("./study");
+const { getTopicState } = await import("./topic");
+
+const input = { courseId: COURSE, topicId: "t1" };
+const TASK = "aaaaaaaa-7000-4000-8000-000000000001";
+const jobs = () =>
+  startWorkflow.mock.calls.map(
+    ([, args]) => (args as [string, number, { kind: string }])[2].kind,
+  );
+const session = () => db.tables.sessions[0]!;
+const events = () => db.tables.events.map(({ type }) => type);
+/** The tutor is done with the turn. */
+const rest = (over: object = {}) =>
+  Object.assign(session(), { working: false }, over);
+const file = (name: string, content: string) =>
+  db.tables.course_files.push({
+    course_id: COURSE,
+    owner: STUDENT,
+    name,
+    content,
+  });
+const plan = {
+  examDate: null,
+  hoursPerWeek: null,
+  goal: "",
+  background: "",
+  wishes: "",
+  briefly: [],
+  leftOut: [] as string[],
+  known: [],
+  lockedMaterialIds: [EXAM],
+  confirmed: true,
+};
+const savePlan = (over: object = {}) => {
+  db.tables.course_files = db.tables.course_files.filter(
+    ({ name }) => name !== "plan.json",
+  );
+  file("plan.json", JSON.stringify({ ...plan, ...over }));
+};
+const giveTask = () =>
+  db.tables.tasks.push({
+    id: TASK,
+    owner: STUDENT,
+    course_id: COURSE,
+    topic: "t1",
+    kind: "try",
+    text: "Compute it.",
+    source: null,
+    solution: "SECRET",
+    answer: null,
+    answered_at: null,
+    verdict: null,
+    feedback: null,
+    created_at: new Date().toISOString(),
+  });
+
+beforeEach(() => {
+  signedIn = STUDENT;
+  db = createTutoringDb({ owner: STUDENT });
+  seedPrepared(db);
+  savePlan();
+  startWorkflow.mockReset().mockResolvedValue({});
+  silenceLogs("error");
+});
+
+test("nothing works signed out or for another Student's Course", async () => {
+  const calls = () =>
+    Promise.all([
+      startTopic({ ...input, with: "try" }),
+      answerTask({ ...input, taskId: TASK, answer: "2" }),
+      requestChapter(input),
+      markPassage({ ...input, passage: "x", mark: "wrong", note: "" }),
+      retryTopic(input),
+    ]);
+  signedIn = null;
+  for (const result of await calls()) expect(result.ok).toBe(false);
+  expect((await finishReading(input)).ok).toBe(false);
+  signedIn = STUDENT;
+  for (const rows of Object.values(db.tables)) {
+    for (const row of rows) row.owner = "someone else";
+  }
+  for (const result of await calls()) expect(result.ok).toBe(false);
+  expect(await getTopicState(COURSE, "t1")).toBeNull();
+  expect(startWorkflow).not.toHaveBeenCalled();
+});
+
+test("a topic begins once, whatever is pressed twice", async () => {
+  await Promise.all([
+    startTopic({ ...input, with: "try" }),
+    startTopic({ ...input, with: "chapter" }),
+  ]);
+
+  expect(jobs()).toEqual(["task"]);
+  expect(await getTopicState(COURSE, "t1")).toMatchObject({
+    step: "try",
+    working: true,
+    task: null,
+    chapter: null,
+  });
+  expect(events()).toEqual(["topic_opened"]);
+});
+
+test("a topic waits for a confirmed plan and for its material", async () => {
+  expect(
+    await startTopic({ ...input, topicId: "t2", with: "try" }),
+  ).toMatchObject({ message: "Upload the material for this topic first." });
+  savePlan({ confirmed: false });
+  expect(await startTopic({ ...input, with: "try" })).toMatchObject({
+    message: "Confirm your plan first.",
+  });
+  expect(startWorkflow).not.toHaveBeenCalled();
+});
+
+test("an answer is checked once and cannot be changed", async () => {
+  await startTopic({ ...input, with: "try" });
+  rest();
+  giveTask();
+  const answer = (text: string) =>
+    answerTask({ ...input, taskId: TASK, answer: text });
+
+  await Promise.all([answer("2"), answer("3")]);
+
+  expect(jobs()).toEqual(["task", "answer"]);
+  expect(db.tables.tasks[0]).toMatchObject({ answer: "2" });
+  rest();
+  expect((await answer("4")).ok).toBe(false);
+  expect(db.tables.tasks[0]).toMatchObject({ answer: "2" });
+});
+
+test("the page never holds the solution", async () => {
+  await startTopic({ ...input, with: "try" });
+  rest();
+  giveTask();
+
+  expect(JSON.stringify(await getTopicState(COURSE, "t1"))).not.toContain(
+    "SECRET",
+  );
+});
+
+test("a task can be skipped for the chapter, a solved topic stays solved", async () => {
+  await startTopic({ ...input, with: "try" });
+  rest();
+  await requestChapter(input);
+  expect(session()).toMatchObject({ step: "chapter", turn: 2, working: true });
+
+  rest({ step: "solved" });
+  await requestChapter(input);
+  expect(session()).toMatchObject({ step: "solved", turn: 3 });
+  expect(events()).toEqual([
+    "topic_opened",
+    "try_skipped",
+    "chapter_requested",
+  ]);
+
+  rest();
+  file("chapters/t1.md", "# Mean");
+  expect((await requestChapter(input)).ok).toBe(false);
+});
+
+test("while the tutor works nothing else starts, until it counts as dead", async () => {
+  await startTopic({ ...input, with: "chapter" });
+  expect(await retryTopic(input)).toMatchObject({
+    message: "Your tutor is still working on this topic.",
+  });
+
+  session().heartbeat_at = "2026-01-01T00:00:00.000Z";
+  expect(await getTopicState(COURSE, "t1")).toMatchObject({
+    working: false,
+    failure: "Your tutor stopped working. Try again.",
+  });
+  await retryTopic(input);
+  expect(jobs()).toEqual(["chapter", "chapter"]);
+});
+
+test("trying again does what failed", async () => {
+  await startTopic({ ...input, with: "try" });
+  rest({ failure: "No." });
+  await retryTopic(input);
+  rest();
+  giveTask();
+  Object.assign(db.tables.tasks[0]!, { answer: "2" });
+  await retryTopic(input);
+  expect(jobs()).toEqual(["task", "task", "answer"]);
+});
+
+test("work that cannot start says so", async () => {
+  startWorkflow.mockRejectedValue(new Error("down"));
+  await startTopic({ ...input, with: "try" });
+  expect(await getTopicState(COURSE, "t1")).toMatchObject({
+    working: false,
+    failure: "Your tutor stopped working. Try again.",
+  });
+});
+
+test("only a passage that is still there can be marked", async () => {
+  await startTopic({ ...input, with: "chapter" });
+  rest();
+  file("chapters/t1.md", "# Mean\n\nIt is 3.");
+  const mark = (passage: string) =>
+    markPassage({ ...input, passage, mark: "wrong", note: " Why? " });
+
+  expect((await mark("It was 3.")).ok).toBe(false);
+  expect((await mark("It is 3.")).ok).toBe(true);
+  expect(startWorkflow.mock.lastCall![1]).toEqual([
+    session().id,
+    2,
+    { kind: "passage", passage: "It is 3.", mark: "wrong", note: "Why?" },
+  ]);
+});
+
+test("a chapter shows its figures and links only to Materials that are open", async () => {
+  await startTopic({ ...input, with: "chapter" });
+  rest();
+  file("chapters/t1.md", "[[show: Script p. 1]]\n\n[[show: Exam 2025 p. 1]]");
+  const pictures = [
+    {
+      description: "A plot",
+      box: { left: 0, top: 0, right: 500, bottom: 500 },
+    },
+  ];
+  db.tables.material_pages.push({
+    owner: STUDENT,
+    material_id: db.tables.materials[0]!.id,
+    page_number: 1,
+    pictures,
+  });
+
+  const state = await getTopicState(COURSE, "t1");
+
+  expect(state?.chapter?.figures).toEqual([
+    expect.objectContaining({ document: "Script", page: 1, pictures }),
+  ]);
+  expect(state?.documents.map(({ name }) => name)).toEqual(["Script"]);
+});
+
+test("the next topic is the one begun, then the first that is open", async () => {
+  // Both topics have material now.
+  const outline = db.tables.course_files.find(
+    ({ name }) => name === "outline.json",
+  )!;
+  const parsed = JSON.parse(outline.content as string) as {
+    entries: object[];
+  };
+  parsed.entries.push({ ...parsed.entries[0], id: "S2" });
+  outline.content = JSON.stringify(parsed);
+  const next = async () => (await getStudyState(COURSE)).nextTopicId;
+
+  expect(await next()).toBe("t1");
+  await startTopic({ ...input, topicId: "t2", with: "chapter" });
+  expect(await next()).toBe("t2");
+  rest();
+  await finishReading({ ...input, topicId: "t2" });
+  expect(await next()).toBe("t1");
+  expect((await getTopicState(COURSE, "t1"))?.next).toBeNull();
+  savePlan({ leftOut: ["t1"] });
+  expect(await next()).toBeNull();
+  savePlan({ confirmed: false });
+  expect(await next()).toBeNull();
+});

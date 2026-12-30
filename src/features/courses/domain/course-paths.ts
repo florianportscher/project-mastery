@@ -16,3 +16,12 @@ export function materialChunksPath(
 ): string {
   return `${materialsPath(courseId)}/${materialId}`;
 }
+
+/** Where the pages of a Course's topics are. */
+export function topicsPath(courseId: string): string {
+  return `${coursePath(courseId)}/topics`;
+}
+
+export function topicPath(courseId: string, topicId: string): string {
+  return `${topicsPath(courseId)}/${topicId}`;
+}

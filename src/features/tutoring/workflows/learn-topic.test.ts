@@ -1,0 +1,422 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  answersModel,
+  COURSE,
+  createTutoringDb,
+  EXAM,
+  fileOf,
+  seedPrepared,
+  SESSION,
+  STUDENT,
+} from "@/features/tutoring/workflows/tutoring-testing";
+import type { AiTask } from "@/lib/ai/models";
+import { useMockModels } from "@/lib/ai/testing";
+import { silenceLogs } from "@/lib/log-testing";
+import { markAdminClient, type Supabase } from "@/lib/supabase/types";
+
+vi.mock("server-only", () => ({}));
+let db = createTutoringDb();
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => markAdminClient(db as unknown as Supabase),
+}));
+const runPython = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/python/run-python", () => ({ runPython }));
+
+const { learnTopic } = await import("./learn-topic");
+
+type Answers = Parameters<typeof answersModel>[0];
+/** The answers of each task in turn, and what each call was sent. */
+const useAnswers = (byTask: Partial<Record<AiTask, Answers>>) => {
+  const models = Object.entries(byTask).map(
+    ([task, answers]) => [task, answersModel(answers)] as const,
+  );
+  useMockModels(
+    Object.fromEntries(models.map(([task, { model }]) => [task, model])),
+  );
+  return Object.fromEntries(
+    models.map(([task, { prompts }]) => [task, prompts]),
+  ) as Record<AiTask, string[]>;
+};
+const session = () => db.tables.sessions[0]!;
+const events = () => db.tables.events.map(({ type }) => type);
+
+const TASK = "=== TASK ===\nCompute the mean of 1 and 3.\n=== SOURCE ===\nnone";
+const SOLVED =
+  "=== FLAW ===\nnone\n=== RESULT ===\n2\n=== SOLUTION ===\nAdd and halve.";
+const NO_PROBLEMS = "=== PROBLEMS ===\nnone\n=== CUT ===\nnone";
+const CHAPTER = `# The mean
+
+Ana and Ben share 4 apples. [[Script p. 1]]
+
+Each gets 3.
+
+>> Share evenly.`;
+const chapterAnswers = (over: Partial<Record<AiTask, Answers>> = {}) => ({
+  chapter_sources: [
+    "=== USE ===\nD1.1 | core | the definition\n=== MISSING ===\n- why halve?",
+  ],
+  chapter_case: [
+    "=== WRONG THOUGHT ===\nAdd only.\n=== CASE ===\ntold: apples",
+  ],
+  chapter_plan: ["=== GAIN ===\nShare.\n=== PARTS ===\npart: How many each?"],
+  chapter_write: [`=== CHAPTER ===\n${CHAPTER}`],
+  chapter_reader: [NO_PROBLEMS],
+  chapter_facts: [NO_PROBLEMS],
+  ...over,
+});
+const found = (quote: string, weight = "serious") =>
+  `=== PROBLEMS ===\nquote: ${quote}\nproblem: It is 2.\ncorrect: Each gets 2.\nweight: ${weight}`;
+
+const begin = (step: string) =>
+  db.tables.sessions.push({
+    id: SESSION,
+    owner: STUDENT,
+    course_id: COURSE,
+    kind: "topic",
+    topic: "t1",
+    step,
+    turn: 1,
+    working: true,
+    heartbeat_at: new Date().toISOString(),
+  });
+const hand = (answer: string) =>
+  db.tables.tasks.push({
+    id: "task-1",
+    owner: STUDENT,
+    course_id: COURSE,
+    topic: "t1",
+    kind: "try",
+    text: "Compute the mean of 1 and 3.",
+    solution: "THE SOLUTION is 2",
+    answer,
+    created_at: new Date().toISOString(),
+  });
+
+beforeEach(() => {
+  db = createTutoringDb();
+  seedPrepared(db);
+  db.tables.course_files.push({
+    course_id: COURSE,
+    owner: STUDENT,
+    name: "plan.json",
+    content: JSON.stringify({
+      examDate: null,
+      hoursPerWeek: null,
+      goal: "Pass",
+      background: "Little",
+      wishes: "",
+      briefly: [],
+      leftOut: [],
+      known: [],
+      lockedMaterialIds: [EXAM],
+      confirmed: true,
+    }),
+  });
+  runPython.mockReset().mockResolvedValue({ ok: true, text: "PYTHON SAYS 2" });
+  silenceLogs("error", "warn");
+});
+
+describe("a task", () => {
+  test("is solved by another call before the Student gets it", async () => {
+    begin("try");
+    const sent = useAnswers({ try_task: [TASK], solve: [SOLVED] });
+
+    await learnTopic(SESSION, 1, { kind: "task" });
+
+    expect(db.tables.tasks).toEqual([
+      expect.objectContaining({
+        topic: "t1",
+        text: "Compute the mean of 1 and 3.",
+        source: null,
+        solution: expect.stringContaining("Add and halve."),
+      }),
+    ]);
+    expect(session()).toMatchObject({
+      step: "try",
+      working: false,
+      failure: null,
+    });
+    expect(sent.solve[0]).toContain("Compute the mean of 1 and 3.");
+    // The old exam is kept for the end: no call may see its tasks.
+    expect(sent.try_task[0]).toContain("The mean is");
+    expect(sent.try_task[0] + sent.solve[0]!).not.toMatch(
+      /Problem 1|Exam 2025/,
+    );
+  });
+
+  test("with a flaw is never given: the next one is told why", async () => {
+    begin("try");
+    const flawed = SOLVED.replace("none", "A value is missing.");
+    const sent = useAnswers({
+      try_task: [TASK, TASK.replace("1 and 3", "2 and 4")],
+      solve: [flawed, SOLVED],
+    });
+
+    await learnTopic(SESSION, 1, { kind: "task" });
+
+    expect(sent.try_task[1]).toContain("A value is missing.");
+    expect(db.tables.tasks.map(({ text }) => text)).toEqual([
+      "Compute the mean of 2 and 4.",
+    ]);
+  });
+
+  test("that is flawed twice ends with a reason", async () => {
+    begin("try");
+    const flawed = SOLVED.replace("none", "A value is missing.");
+    useAnswers({ try_task: [TASK, TASK], solve: [flawed, flawed] });
+
+    await learnTopic(SESSION, 1, { kind: "task" });
+
+    expect(db.tables.tasks).toEqual([]);
+    expect(session()).toMatchObject({
+      working: false,
+      failure: "No good task was found for this topic.",
+    });
+  });
+});
+
+describe("an answer", () => {
+  const verdict = (word: string) =>
+    `=== VERDICT ===\nverdict: ${word}\nplace: 4\nmistake: They added only.\n=== TO THE STUDENT ===\nYou wrote "4".`;
+
+  test("that is right finishes the topic without a chapter", async () => {
+    begin("try");
+    hand("2, since (1+3)/2 = 2");
+    const sent = useAnswers({ check_answer: [verdict("correct")] });
+
+    await learnTopic(SESSION, 1, { kind: "answer" });
+
+    expect(sent.check_answer[0]).toContain("THE SOLUTION is 2");
+    expect(session()).toMatchObject({ step: "solved", working: false });
+    expect(db.tables.tasks[0]).toMatchObject({
+      verdict: "correct",
+      feedback: 'You wrote "4".',
+    });
+    expect(events()).toEqual(["answer_checked"]);
+  });
+
+  test.each(["wrong", "unclear"])(
+    "that is %s leads to a chapter about what went wrong",
+    async (word) => {
+      begin("try");
+      hand("4");
+      const sent = useAnswers({
+        check_answer: [verdict(word)],
+        ...chapterAnswers(),
+      });
+
+      await learnTopic(SESSION, 1, { kind: "answer" });
+
+      expect(db.tables.tasks[0]).toMatchObject({ verdict: word });
+      expect(session()).toMatchObject({ step: "chapter", working: false });
+      expect(sent.chapter_case[0]).toContain("They added only.");
+      expect(sent.chapter_write[0]).not.toContain("THE SOLUTION");
+      expect(fileOf(db, "chapters/t1.md")).toBe(CHAPTER);
+      expect(events()).toEqual(["answer_checked", "chapter_written"]);
+    },
+  );
+});
+
+describe("a chapter", () => {
+  test("rests on the passages that were looked up, with what Python calculated", async () => {
+    begin("chapter");
+    const sent = useAnswers(
+      chapterAnswers({
+        chapter_sources: [
+          { tool: "search", input: { words: "variance" } },
+          "=== USE ===\nD1.1-D1.2 | core | both",
+        ],
+        chapter_plan: [
+          { tool: "python", input: { code: "print(2)" } },
+          "=== PARTS ===\npart: How many each?",
+        ],
+      }),
+    );
+
+    await learnTopic(SESSION, 1, { kind: "chapter" });
+
+    expect(sent.chapter_sources[1]).toContain("(D1.2) Script p. 30");
+    expect(sent.chapter_plan[1]).toContain("PYTHON SAYS 2");
+    expect(runPython).toHaveBeenCalledExactlyOnceWith("print(2)");
+    expect(fileOf(db, "chapters/t1-sources.md")).toContain("The variance.");
+    expect(db.tables.ai_usage[0]).toMatchObject({
+      run_kind: "topic",
+      run_id: SESSION,
+    });
+  });
+
+  test("without a usable choice rests on the topic's own pages", async () => {
+    begin("chapter");
+    useAnswers(
+      chapterAnswers({ chapter_sources: ["=== USE ===\nD9.9 | core"] }),
+    );
+
+    await learnTopic(SESSION, 1, { kind: "chapter" });
+
+    expect(fileOf(db, "chapters/t1-sources.md")).toContain("The mean is");
+  });
+
+  test("is written again only when the reader got stuck", async () => {
+    begin("chapter");
+    const better = CHAPTER.replace("Each gets 3.", "Four shared by two is 2.");
+    const sent = useAnswers(
+      chapterAnswers({
+        chapter_write: [
+          `=== CHAPTER ===\n${CHAPTER}`,
+          `=== CHAPTER ===\n${better}`,
+        ],
+        chapter_reader: [found("Each gets 3.")],
+      }),
+    );
+
+    await learnTopic(SESSION, 1, { kind: "chapter" });
+
+    expect(sent.chapter_write[1]).toContain("(serious)");
+    expect(fileOf(db, "chapters/t1.md")).toBe(better);
+  });
+
+  test("small findings change nothing", async () => {
+    begin("chapter");
+    const sent = useAnswers(
+      chapterAnswers({ chapter_reader: [found("Each gets 3.", "small")] }),
+    );
+
+    await learnTopic(SESSION, 1, { kind: "chapter" });
+
+    expect(sent.chapter_write).toHaveLength(1);
+  });
+
+  test("a false statement is corrected and checked again", async () => {
+    begin("chapter");
+    useAnswers(
+      chapterAnswers({
+        chapter_facts: [found("Each gets 3."), NO_PROBLEMS],
+        chapter_correct: [
+          "=== PROBLEM 1 ===\ndecision: repair\n=== REPLACE ===\nEach gets 3.\n=== WITH ===\nEach gets 2.",
+        ],
+      }),
+    );
+
+    await learnTopic(SESSION, 1, { kind: "chapter" });
+
+    expect(fileOf(db, "chapters/t1.md")).toBe(CHAPTER.replace("3.", "2."));
+  });
+
+  test("what stays in doubt is marked", async () => {
+    begin("chapter");
+    useAnswers(
+      chapterAnswers({
+        chapter_facts: [found("Each gets 3."), found("Each gets 3.")],
+        chapter_correct: ["=== PROBLEM 1 ===\ndecision: keep"],
+      }),
+    );
+
+    await learnTopic(SESSION, 1, { kind: "chapter" });
+
+    expect(fileOf(db, "chapters/t1.md")).toContain(
+      "Each gets 3. [[uncertain]]",
+    );
+  });
+
+  test("a call that fails is made once more, then the Student can try again", async () => {
+    begin("chapter");
+    useAnswers(
+      chapterAnswers({ chapter_case: [new Error("down"), "no form"] }),
+    );
+
+    await learnTopic(SESSION, 1, { kind: "chapter" });
+
+    expect(session()).toMatchObject({
+      step: "chapter",
+      working: false,
+      failure: "The AI gave no usable answer. Please try again.",
+    });
+    expect(fileOf(db, "chapters/t1.md")).toBeUndefined();
+    expect(events()).toEqual(["topic_failed"]);
+  });
+
+  test("of a turn that is over changes nothing", async () => {
+    begin("chapter");
+    session().turn = 2;
+    useAnswers({});
+
+    await learnTopic(SESSION, 1, { kind: "chapter" });
+
+    expect(session()).toMatchObject({ turn: 2, working: true });
+    expect(db.tables.ai_usage).toEqual([]);
+  });
+});
+
+describe("a marked passage", () => {
+  const job = {
+    kind: "passage",
+    passage: "Each gets 3.",
+    mark: "wrong",
+    note: "Isn't it 2?",
+  } as const;
+  const changed =
+    "=== DECISION ===\nreplace\n=== PASSAGE ===\nEach gets 2.\n\nCount them.\n=== REPLY ===\nYou are right.";
+  beforeEach(() => {
+    begin("chapter");
+    const file = (name: string, content: string) =>
+      db.tables.course_files.push({
+        course_id: COURSE,
+        owner: STUDENT,
+        name,
+        content,
+      });
+    file("chapters/t1.md", CHAPTER);
+    file("chapters/t1-sources.md", "THE PAGES");
+  });
+
+  test("is replaced after a check, with the reply beside it", async () => {
+    const sent = useAnswers({
+      chapter_passage: [changed],
+      chapter_facts: [NO_PROBLEMS],
+    });
+
+    await learnTopic(SESSION, 1, job);
+
+    expect(sent.chapter_passage[0]).toContain("Isn't it 2?");
+    expect(sent.chapter_passage[0]).toContain("THE PAGES");
+    expect(fileOf(db, "chapters/t1.md")).toBe(
+      CHAPTER.replace("Each gets 3.", "Each gets 2.\n\nCount them."),
+    );
+    expect(JSON.parse(fileOf(db, "chapters/t1-notes.json")!)).toEqual([
+      {
+        passage: "Each gets 2.",
+        mark: "wrong",
+        note: "Isn't it 2?",
+        reply: "You are right.",
+        changed: true,
+      },
+    ]);
+    expect(session()).toMatchObject({ step: "chapter", working: false });
+  });
+
+  test("that is right stays, and the reply says why", async () => {
+    useAnswers({
+      chapter_passage: [
+        "=== DECISION ===\nkeep\n=== PASSAGE ===\n=== REPLY ===\nThere are three.",
+      ],
+    });
+
+    await learnTopic(SESSION, 1, job);
+
+    expect(fileOf(db, "chapters/t1.md")).toBe(CHAPTER);
+    expect(fileOf(db, "chapters/t1-notes.json")).toContain("There are three.");
+  });
+
+  test("whose new text is false is written once more, then marked as open", async () => {
+    const sent = useAnswers({
+      chapter_passage: [changed, changed],
+      chapter_facts: [found("Count them."), found("Count them.")],
+    });
+
+    await learnTopic(SESSION, 1, job);
+
+    expect(sent.chapter_passage[1]).toContain("It is 2.");
+    expect(fileOf(db, "chapters/t1.md")).toContain("Count them. [[uncertain]]");
+  });
+});

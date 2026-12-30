@@ -27,3 +27,10 @@ export const replyStopped: ChatEntry = {
 /** The chat without the app's note at its end that a reply failed. */
 export const withoutFailure = (chat: ChatEntry[]): ChatEntry[] =>
   chat.at(-1)?.from === "app" ? chat.slice(0, -1) : chat;
+
+/**
+ * Where the Student is in a topic: trying a task before the chapter, reading
+ * it, having read it, or having solved a task without help.
+ */
+export type TopicStep = "try" | "chapter" | "read" | "solved";
+export const topicStopped = "Your tutor stopped working. Try again.";

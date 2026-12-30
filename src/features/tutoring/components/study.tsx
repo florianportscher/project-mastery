@@ -2,22 +2,24 @@
 
 import { BookOpenIcon, UploadIcon } from "lucide-react";
 import Link from "next/link";
-import { useState, useTransition } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { PageFrame } from "@/components/page-frame";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { topicPath } from "@/features/courses";
 import { Briefing } from "@/features/tutoring/components/briefing";
+import { Failure } from "@/features/tutoring/components/failure";
 import { PlanCard } from "@/features/tutoring/components/plan-card";
+import { Line } from "@/features/tutoring/components/line";
 import { TopicList } from "@/features/tutoring/components/topic-list";
 import {
   confirmPlan,
   openBriefing,
   prepareCourse,
 } from "@/features/tutoring/server/actions";
+import { useAction } from "@/features/tutoring/hooks/use-action";
 import type { StudyState } from "@/features/tutoring/types";
 import { useRefreshWhile } from "@/hooks/use-refresh-while";
-import type { ActionResult } from "@/lib/validation/action";
 
 type StudyProps = {
   course: { id: string; name: string };
@@ -95,6 +97,7 @@ export function Study({ course, materialsHref, materials, state }: StudyProps) {
       {briefing && !plan?.confirmed && (
         <Briefing courseId={course.id} briefing={briefing} />
       )}
+      <NextTopic courseId={course.id} state={state} />
       {plan && (
         <PlanCard
           plan={plan}
@@ -111,36 +114,50 @@ export function Study({ course, materialsHref, materials, state }: StudyProps) {
         />
       )}
       <Failure message={error} />
-      <TopicList topics={topics} />
+      <TopicList
+        topics={topics}
+        hrefOf={(topicId) => topicPath(course.id, topicId)}
+      />
     </PageFrame>
   );
 }
 
-function Failure({ message }: { message: string | null }) {
-  return (
-    message && (
-      <p role="alert" className="text-sm text-destructive">
-        {message}
+/** What to do now: the topic to begin or go on with. */
+function NextTopic({
+  courseId,
+  state: { topics, nextTopicId, plan },
+}: {
+  courseId: string;
+  state: StudyState;
+}) {
+  if (!plan?.confirmed) return null;
+  const next = topics.find(({ id }) => id === nextTopicId);
+  if (!next) {
+    return (
+      <p className="rounded-xl border bg-card px-4 py-3 text-sm text-muted-foreground">
+        You have gone through all topics of your plan that have material.
       </p>
-    )
+    );
+  }
+  return (
+    <section
+      aria-label="Next topic"
+      className="flex flex-col items-start gap-3 rounded-xl border bg-card p-4"
+    >
+      <h2 className="text-sm text-muted-foreground">
+        {next.step ? "Go on with" : "Next"}: topic {topics.indexOf(next) + 1}
+      </h2>
+      <div className="flex flex-col gap-1">
+        <Line className="text-lg font-medium">{next.title}</Line>
+        <Line className="text-muted-foreground">{next.question}</Line>
+      </div>
+      <Button asChild>
+        <Link href={topicPath(courseId, next.id)}>
+          {next.step ? "Go on" : "Start"}
+        </Link>
+      </Button>
+    </section>
   );
-}
-
-/** Runs one Server Action at a time and keeps its failure to show. */
-function useAction() {
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const run = (action: () => Promise<ActionResult>) =>
-    startTransition(async () => {
-      setError(null);
-      try {
-        const result = await action();
-        if (!result.ok) setError(result.message);
-      } catch {
-        setError("Something went wrong. Please try again.");
-      }
-    });
-  return { run, pending, error };
 }
 
 function Preparation({

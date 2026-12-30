@@ -8,6 +8,7 @@ import {
   courseNotFoundMessage,
   createCourseSchema,
   materialIdSchema,
+  openMaterialSchema,
   moveMaterialSchema,
   registerMaterialSchema,
   renameCourseSchema,
@@ -269,12 +270,14 @@ const MATERIAL_LINK_SECONDS = 5 * 60;
 
 /**
  * A short-lived link to one of the Student's Materials, to show it in the
- * viewer, with its name and type.
+ * viewer, with its name and type. With `asPicture` a part of it is shown in
+ * a text, which is not recorded as opening it.
  */
 export async function openMaterial(input: {
   materialId: string;
+  asPicture?: boolean;
 }): Promise<ActionResult<{ name: string; mediaType: string; url: string }>> {
-  const parsed = parseActionInput(materialIdSchema, input);
+  const parsed = parseActionInput(openMaterialSchema, input);
   if (!parsed.ok) return parsed;
   if (!(await getUser())) return signedOut;
   const supabase = await createClient();
@@ -292,11 +295,13 @@ export async function openMaterial(input: {
       message: "The material could not be opened. Please try again.",
     };
   }
-  await recordEvent(supabase, {
-    type: "material_opened",
-    courseId: material.courseId,
-    materialId: material.id,
-  });
+  if (!parsed.data.asPicture) {
+    await recordEvent(supabase, {
+      type: "material_opened",
+      courseId: material.courseId,
+      materialId: material.id,
+    });
+  }
   return {
     ok: true,
     data: { name: material.name, mediaType: material.mediaType, url },

@@ -1,0 +1,361 @@
+import type { ModelMessage } from "ai";
+import {
+  caseMessage,
+  checkMessage,
+  correctMessage,
+  factsMessage,
+  findingsText,
+  lengthProblem,
+  passageAgain,
+  passageMessage,
+  planMessage,
+  readerMessage,
+  solveMessage,
+  sourcesMessage,
+  tryMessage,
+  writeAgain,
+  writeMessage,
+  type TopicTexts,
+} from "@/features/tutoring/ai/topic-messages";
+import {
+  applyRepairs,
+  formProblems,
+  markUncertain,
+  problemsOf,
+  tidyChapter,
+  withoutBrokenDrawings,
+  wordCount,
+} from "@/features/tutoring/domain/chapter";
+import { block, fields, isNone } from "@/features/tutoring/domain/marked-text";
+import {
+  callStep,
+  failTopic,
+  giveTask,
+  loadAnswer,
+  openChapter,
+  openTopic,
+  storeChapter,
+  storePassage,
+  storeVerdict,
+  takeSources,
+  type MarkedPassage,
+  type TopicTask,
+  type Verdict,
+} from "@/features/tutoring/workflows/topic-steps";
+import type { Turn } from "@/features/tutoring/workflows/turn-steps";
+
+/** What the Student waits for on a topic's page. */
+export type TopicJob =
+  | { kind: "task" }
+  /** Check the answer, then write the chapter unless it was right. */
+  | { kind: "answer" }
+  | { kind: "chapter" }
+  | ({ kind: "passage" } & MarkedPassage);
+
+/**
+ * The tutor's work on one topic: finds a task, checks the answer to it,
+ * writes the chapter for this Student or changes a passage they marked
+ * (docs/rebuild.md). It works on the turn it was started for and changes
+ * nothing when a later one has begun.
+ */
+export async function learnTopic(
+  sessionId: string,
+  turn: number,
+  job: TopicJob,
+): Promise<void> {
+  "use workflow";
+  const run: Turn = { sessionId, turn };
+  try {
+    switch (job.kind) {
+      case "task":
+        return await findTask(run);
+      case "answer": {
+        const isSolved = await checkAnswer(run);
+        return isSolved ? undefined : await writeChapter(run);
+      }
+      case "chapter":
+        return await writeChapter(run);
+      case "passage":
+        return await changePassage(run, job);
+    }
+  } catch (error) {
+    if (error instanceof Superseded) return;
+    if (!(error instanceof Stopped)) {
+      console.error("The tutor's work on the topic failed:", error);
+    }
+    await failTopic(
+      run,
+      error instanceof Stopped
+        ? error.message
+        : "Something went wrong. Please try again.",
+    );
+  }
+}
+
+/** Ends the work with a reason for the Student. */
+class Stopped extends Error {}
+/** The Course is gone, or a later turn has begun. */
+class Superseded extends Error {}
+
+function present<T>(value: T | null): T {
+  if (value === null) throw new Superseded();
+  return value;
+}
+
+/** How often a call may use its tools before it has to answer. */
+const MAX_STEPS = 8;
+
+type Talk = { text: string; messages: ModelMessage[] };
+
+/**
+ * Asks until there is an answer without a tool. One that failed, was cut off
+ * or lacks what `usable` looks for is asked for once more.
+ */
+async function talk(
+  run: Turn,
+  task: TopicTask,
+  messages: ModelMessage[],
+  {
+    progress,
+    usable = Boolean,
+  }: { progress?: string; usable?: (text: string) => unknown } = {},
+): Promise<Talk> {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    let sofar = messages;
+    for (let step = 1; step <= MAX_STEPS; step++) {
+      const result = await callStep(run, task, sofar, progress);
+      if (result.kind === "gone") throw new Superseded();
+      if (result.kind === "limit") throw new Stopped(result.reason);
+      if (result.kind === "useless") break;
+      if (result.kind === "text") {
+        if (usable(result.text)) return result;
+        break;
+      }
+      sofar = result.messages;
+    }
+  }
+  throw new Stopped("The AI gave no usable answer. Please try again.");
+}
+
+const ask = async (
+  run: Turn,
+  task: TopicTask,
+  content: string,
+  options?: Parameters<typeof talk>[3],
+) => (await talk(run, task, [{ role: "user", content }], options)).text;
+
+/** A task that a separate call could solve, before the Student sees it. */
+async function findTask(run: Turn): Promise<void> {
+  const texts = present(await openTopic(run, "Finding a task for you"));
+  let flaw = "";
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const found = await ask(run, "try_task", tryMessage(texts, flaw), {
+      usable: (text) => block(text, "TASK"),
+    });
+    const text = block(found, "TASK");
+    const solved = await ask(run, "solve", solveMessage(texts, text), {
+      progress: "Solving it first, to be sure that it works",
+      usable: (answer) => block(answer, "RESULT"),
+    });
+    flaw = block(solved, "FLAW");
+    if (isNone(flaw)) {
+      const source = block(found, "SOURCE");
+      return giveTask(run, {
+        text,
+        source: isNone(source) ? "" : source.slice(0, 300),
+        solution: ["RESULT", "SOLUTION", "NEEDED", "DEFENSIBLE"]
+          .map((name) => `=== ${name} ===\n${block(solved, name)}`)
+          .join("\n"),
+      });
+    }
+    flaw = `${text}\n\nWhat is wrong with it: ${flaw}`;
+  }
+  throw new Stopped("No good task was found for this topic.");
+}
+
+function verdictOf(answer: string): Verdict | null {
+  const { verdict = "", mistake = "" } = fields(block(answer, "VERDICT"), [
+    "verdict",
+    "place",
+    "mistake",
+    "right",
+  ]);
+  const feedback = block(answer, "TO THE STUDENT");
+  const found = (["correct", "wrong", "unclear"] as const).find((each) =>
+    new RegExp(`^\\W*${each}\\b`, "i").test(verdict),
+  );
+  return found && feedback
+    ? { verdict: found, mistake: isNone(mistake) ? "" : mistake, feedback }
+    : null;
+}
+
+/** Judges the answer; whether it was right. */
+async function checkAnswer(run: Turn): Promise<boolean> {
+  const task = present(await loadAnswer(run));
+  const texts = present(await openTopic(run, "Checking your answer"));
+  const checked = await ask(run, "check_answer", checkMessage(texts, task), {
+    usable: verdictOf,
+  });
+  const verdict = verdictOf(checked)!;
+  await storeVerdict(run, task.id, verdict);
+  return verdict.verdict === "correct";
+}
+
+async function writeChapter(run: Turn): Promise<void> {
+  const texts = present(await openTopic(run, "Finding the right passages"));
+  const choice = await ask(run, "chapter_sources", sourcesMessage(texts));
+  const sources = present(await takeSources(run, choice));
+  const idea = await ask(run, "chapter_case", caseMessage(texts, sources), {
+    progress: "Looking for an example",
+    usable: (text) => block(text, "CASE"),
+  });
+  const plan = await ask(
+    run,
+    "chapter_plan",
+    planMessage(texts, sources, idea),
+    {
+      progress: "Planning and calculating",
+      usable: (text) => block(text, "PARTS"),
+    },
+  );
+  const written = await talk(
+    run,
+    "chapter_write",
+    [{ role: "user", content: writeMessage(texts, sources, idea, plan) }],
+    { progress: "Writing the chapter", usable: chapterOf },
+  );
+  let chapter = chapterOf(written.text);
+  const read = await ask(
+    run,
+    "chapter_reader",
+    readerMessage(texts, sources, idea, plan, chapter),
+    { progress: "Reading it through your eyes" },
+  );
+  const findings = [
+    ...problemsOf(read),
+    ...formProblems(chapter),
+    ...lengthProblem(chapter, texts.brief),
+  ];
+  // Small findings alone are not worth a second version.
+  if (findings.some(({ serious }) => serious)) {
+    const again = await talk(
+      run,
+      "chapter_write",
+      [
+        ...written.messages,
+        {
+          role: "user",
+          content: writeAgain(
+            findingsText(findings),
+            block(read, "CUT") || "none",
+          ),
+        },
+      ],
+      { progress: "Writing it again, clearer", usable: chapterOf },
+    );
+    const second = chapterOf(again.text);
+    // Much shorter, it is a fragment or a list of changes.
+    if (wordCount(second) > 0.5 * wordCount(chapter)) chapter = second;
+  }
+  chapter = await withFactsChecked(run, texts, sources.pages, chapter);
+  await storeChapter(run, withoutBrokenDrawings(chapter));
+}
+
+/** The chapter of an answer, also when its mark at the top is missing. */
+const chapterOf = (text: string): string => {
+  const marked = block(text, "CHAPTER");
+  return tidyChapter(marked || (/^# /.test(text) ? text : ""));
+};
+
+const factsOf = async (run: Turn, message: string, progress?: string) =>
+  problemsOf(
+    await ask(run, "chapter_facts", message, {
+      progress,
+      usable: (text) => /^={3,}\s*PROBLEMS/im.test(text),
+    }),
+  );
+
+/**
+ * Corrects what is false or cannot be shown. The corrected chapter is checked
+ * once more, and what is still in doubt is marked for the Student.
+ */
+async function withFactsChecked(
+  run: Turn,
+  { student }: TopicTexts,
+  pages: string,
+  chapter: string,
+): Promise<string> {
+  const problems = [
+    ...(await factsOf(run, factsMessage(pages, chapter), "Checking the facts")),
+    ...formProblems(chapter),
+  ];
+  if (problems.length === 0) return chapter;
+  const corrected = applyRepairs(
+    chapter,
+    await ask(
+      run,
+      "chapter_correct",
+      correctMessage(pages, student, chapter, problems),
+      { progress: "Correcting it" },
+    ),
+  );
+  const open = await factsOf(
+    run,
+    factsMessage(pages, corrected),
+    "Checking it once more",
+  );
+  return markUncertain(
+    corrected,
+    open.filter(({ serious }) => serious),
+  );
+}
+
+const isReply = (text: string) =>
+  block(text, "REPLY") &&
+  (/^\W*keep/i.test(block(text, "DECISION")) || block(text, "PASSAGE"));
+
+/**
+ * Changes the passage the Student marked, or says why it stays. A new
+ * passage is checked like the chapter it stands in.
+ */
+async function changePassage(run: Turn, marked: MarkedPassage): Promise<void> {
+  const texts = present(await openTopic(run, "Looking at your note"));
+  const { chapter, pages } = present(await openChapter(run));
+  let messages: ModelMessage[] = [
+    {
+      role: "user",
+      content: passageMessage(pages, texts.student, chapter, marked),
+    },
+  ];
+  for (let attempt = 1; ; attempt++) {
+    const answer = await talk(run, "chapter_passage", messages, {
+      usable: isReply,
+    });
+    const reply = block(answer.text, "REPLY");
+    if (/^\W*keep/i.test(block(answer.text, "DECISION"))) {
+      return storePassage(run, marked, { replacement: null, reply });
+    }
+    const passage = tidyChapter(block(answer.text, "PASSAGE"));
+    const problems = [
+      ...formProblems(passage),
+      ...(await factsOf(
+        run,
+        factsMessage(
+          pages,
+          chapter.replace(marked.passage, () => passage),
+          passage,
+        ),
+      )),
+    ].filter(({ serious }) => serious);
+    if (problems.length === 0 || attempt === 2) {
+      return storePassage(run, marked, {
+        replacement: withoutBrokenDrawings(markUncertain(passage, problems)),
+        reply,
+      });
+    }
+    messages = [
+      ...answer.messages,
+      { role: "user", content: passageAgain(problems) },
+    ];
+  }
+}

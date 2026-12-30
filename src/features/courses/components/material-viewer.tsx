@@ -15,9 +15,12 @@ import type { MaterialListItem } from "@/features/courses/types";
  */
 export function MaterialViewer({
   material,
+  page,
   onClose,
 }: {
-  material: MaterialListItem | null;
+  material: Pick<MaterialListItem, "id" | "name"> | null;
+  /** The 1-based page to open a PDF at. */
+  page?: number;
   onClose: () => void;
 }) {
   return (
@@ -42,6 +45,7 @@ export function MaterialViewer({
                 key={material.id}
                 materialId={material.id}
                 name={material.name}
+                page={page}
               />
             </div>
           </>

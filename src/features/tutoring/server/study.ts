@@ -2,7 +2,7 @@ import "server-only";
 import { getMaterialList } from "@/features/courses/server";
 import { examShare, hasMaterial } from "@/features/tutoring/domain/course-map";
 import { oldExams } from "@/features/tutoring/domain/outline";
-import { modeOf } from "@/features/tutoring/domain/plan";
+import { modeOf, nextTopic } from "@/features/tutoring/domain/plan";
 import {
   isBefore,
   preparationCutoff,
@@ -13,6 +13,7 @@ import {
 } from "@/features/tutoring/domain/session";
 import { chatSchema } from "@/features/tutoring/schemas";
 import { readCourseFiles } from "@/features/tutoring/server/course-files";
+import { getTopicSteps } from "@/features/tutoring/server/topic";
 import type { PreparationState, StudyState } from "@/features/tutoring/types";
 import { failed } from "@/lib/supabase/failed";
 import { createClient } from "@/lib/supabase/server";
@@ -23,7 +24,7 @@ import { createClient } from "@/lib/supabase/server";
  */
 export async function getStudyState(courseId: string): Promise<StudyState> {
   const supabase = await createClient();
-  const [files, materials, preparation, session] = await Promise.all([
+  const [files, materials, preparation, session, steps] = await Promise.all([
     readCourseFiles(supabase, courseId),
     getMaterialList(courseId),
     supabase
@@ -37,6 +38,7 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
       .eq("course_id", courseId)
       .eq("kind", "briefing")
       .maybeSingle(),
+    getTopicSteps(supabase, courseId),
   ]);
   if (preparation.error) failed("Loading the preparation", preparation.error);
   if (session.error) failed("Loading the briefing", session.error);
@@ -53,6 +55,7 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
       notIncluded: [],
       hasOldExam: false,
       topics: [],
+      nextTopicId: null,
       plan: null,
       briefing: null,
     };
@@ -74,7 +77,11 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
       examShare: examShare(topic, outline),
       hasMaterial: hasMaterial(topic, outline),
       mode: plan && modeOf(plan, topic),
+      step: steps.get(topic.id) ?? null,
     })),
+    nextTopicId: plan?.confirmed
+      ? (nextTopic(map.topics, plan, outline, steps)?.id ?? null)
+      : null,
     plan: plan && {
       examDate: plan.examDate,
       hoursPerWeek: plan.hoursPerWeek,

@@ -600,11 +600,15 @@ export type Database = {
           chat: NonNullable<Json>;
           course_id: string;
           created_at: string;
+          failure: string | null;
           heartbeat_at: string;
           id: string;
           kind: string;
           messages: NonNullable<Json>;
           owner: string;
+          progress: string | null;
+          step: string | null;
+          topic: string | null;
           turn: number;
           working: boolean;
         };
@@ -613,11 +617,15 @@ export type Database = {
           chat?: NonNullable<Json>;
           course_id: string;
           created_at?: string;
+          failure?: string | null;
           heartbeat_at?: string;
           id?: string;
           kind: string;
-          messages: NonNullable<Json>;
+          messages?: NonNullable<Json>;
           owner?: string;
+          progress?: string | null;
+          step?: string | null;
+          topic?: string | null;
           turn?: number;
           working?: boolean;
         };
@@ -625,11 +633,15 @@ export type Database = {
           chat?: NonNullable<Json>;
           course_id?: string;
           created_at?: string;
+          failure?: string | null;
           heartbeat_at?: string;
           id?: string;
           kind?: string;
           messages?: NonNullable<Json>;
           owner?: string;
+          progress?: string | null;
+          step?: string | null;
+          topic?: string | null;
           turn?: number;
           working?: boolean;
         };
@@ -643,6 +655,73 @@ export type Database = {
           },
           {
             foreignKeyName: "sessions_owner_fkey";
+            columns: ["owner"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      tasks: {
+        Row: {
+          answer: string | null;
+          answered_at: string | null;
+          course_id: string;
+          created_at: string;
+          feedback: string | null;
+          id: string;
+          kind: string;
+          mistake: string | null;
+          owner: string;
+          solution: string;
+          source: string | null;
+          text: string;
+          topic: string;
+          verdict: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          answer?: string | null;
+          answered_at?: string | null;
+          course_id: string;
+          created_at?: string;
+          feedback?: string | null;
+          id?: string;
+          kind: string;
+          mistake?: string | null;
+          owner: string;
+          solution: string;
+          source?: string | null;
+          text: string;
+          topic: string;
+          verdict?: string | null;
+        };
+        Update: {
+          answer?: string | null;
+          answered_at?: string | null;
+          course_id?: string;
+          created_at?: string;
+          feedback?: string | null;
+          id?: string;
+          kind?: string;
+          mistake?: string | null;
+          owner?: string;
+          solution?: string;
+          source?: string | null;
+          text?: string;
+          topic?: string;
+          verdict?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tasks_course_id_fkey";
+            columns: ["course_id"];
+            isOneToOne: false;
+            referencedRelation: "courses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "tasks_owner_fkey";
             columns: ["owner"];
             isOneToOne: false;
             referencedRelation: "profiles";

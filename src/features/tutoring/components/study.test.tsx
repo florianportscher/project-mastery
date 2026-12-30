@@ -21,6 +21,12 @@ const actions = vi.hoisted(() => ({
 }));
 vi.mock("@/features/tutoring/server/actions", () => actions);
 
+// The page takes only its paths, not the viewer that opens a Material.
+vi.mock("@/features/courses", () => ({
+  topicPath: (courseId: string, topicId: string) =>
+    `/courses/${courseId}/topics/${topicId}`,
+}));
+
 // jsdom doesn't scroll.
 Element.prototype.scrollIntoView = vi.fn();
 
@@ -35,6 +41,7 @@ const none: StudyState = {
   notIncluded: [],
   hasOldExam: false,
   topics: [],
+  nextTopicId: null,
   plan: null,
   briefing: null,
 };
@@ -46,6 +53,7 @@ const topic = {
   examShare: 0,
   hasMaterial: true,
   mode: null,
+  step: null,
 };
 const ready: StudyState = {
   ...none,
@@ -174,4 +182,33 @@ test("the plan shows its facts, is confirmed, and can be changed later", async (
   expect(screen.getByText("Nothing")).toBeVisible();
   fireEvent.click(button("Change the plan"));
   expect(actions.openBriefing).toHaveBeenCalledOnce();
+});
+
+test("with a confirmed plan the next topic is offered, and each links to its page", () => {
+  const topics = [
+    { ...topic, step: "solved" as const },
+    { ...topic, id: "t2", title: "Mode", step: "chapter" as const },
+  ];
+  const confirmed = { ...plan, confirmed: true };
+  const { unmount } = show({
+    ...ready,
+    topics,
+    plan: confirmed,
+    nextTopicId: "t2",
+  });
+  const next = screen.getByRole("region", { name: "Next topic" });
+  expect(next).toHaveTextContent("Go on with: topic 2Mode");
+  expect(within(next).getByRole("link", { name: "Go on" })).toHaveAttribute(
+    "href",
+    "/courses/c1/topics/t2",
+  );
+  expect(screen.getByRole("link", { name: "Mean" })).toHaveAttribute(
+    "href",
+    "/courses/c1/topics/t1",
+  );
+  expect(screen.getByText("solved")).toBeVisible();
+  unmount();
+
+  show({ ...ready, topics, plan: confirmed });
+  expect(screen.getByText(/gone through all topics/)).toBeVisible();
 });

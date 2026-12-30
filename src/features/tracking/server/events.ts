@@ -19,6 +19,13 @@ type EventType =
   | "message_sent"
   | "reply_requested"
   | "plan_confirmed"
+  | "topic_opened"
+  | "task_answered"
+  | "try_skipped"
+  | "chapter_requested"
+  | "passage_marked"
+  | "chapter_read"
+  | "topic_retried"
   | "parse_started"
   | "pages_read"
   | "parse_finished"
@@ -28,7 +35,12 @@ type EventType =
   | "preparation_failed"
   | "tutor_replied"
   | "reply_failed"
-  | "plan_saved";
+  | "plan_saved"
+  | "task_given"
+  | "answer_checked"
+  | "chapter_written"
+  | "passage_answered"
+  | "topic_failed";
 
 type TrackedEvent = {
   type: EventType;

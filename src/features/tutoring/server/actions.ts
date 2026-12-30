@@ -9,6 +9,12 @@ import {
   briefingOpening,
   briefingReopened,
 } from "@/features/tutoring/ai/briefing";
+import {
+  chapterFile,
+  chapterPassages,
+  type Mark,
+} from "@/features/tutoring/domain/chapter";
+import { hasMaterial } from "@/features/tutoring/domain/course-map";
 import type { Plan } from "@/features/tutoring/domain/plan";
 import {
   isBefore,
@@ -17,17 +23,27 @@ import {
   replyStopped,
 } from "@/features/tutoring/domain/session";
 import {
+  answerTaskSchema,
   courseActionSchema,
+  markPassageSchema,
   sendMessageSchema,
+  startTopicSchema,
+  topicActionSchema,
 } from "@/features/tutoring/schemas";
 import {
   PLAN_FILE,
   readCourseFiles,
+  readFiles,
 } from "@/features/tutoring/server/course-files";
 import {
   continueBriefing,
   type StartedTurn,
 } from "@/features/tutoring/server/briefing-store";
+import { getTask } from "@/features/tutoring/server/topic";
+import {
+  goOnWithTopic,
+  startTopicWork,
+} from "@/features/tutoring/server/topic-turn";
 import { prepareCourse as prepareWorkflow } from "@/features/tutoring/workflows/prepare-course";
 import { tutorTurn } from "@/features/tutoring/workflows/tutor-turn";
 import { recordEvent } from "@/features/tracking/server";
@@ -45,6 +61,10 @@ import {
 const done = { ok: true, data: undefined } as const;
 const refused = (message: string) => ({ ok: false, message }) as const;
 const courseNotFound = refused("This course does not exist.");
+const topicNotFound = refused("This topic does not exist.");
+const changedMeanwhile = refused(
+  "This page has changed meanwhile. Look at it again.",
+);
 const tutorBusy = refused("The tutor is still replying.");
 
 /**
@@ -306,6 +326,169 @@ export async function confirmPlan(input: {
     courseId,
     run: { kind: "session", id: session.data.id },
   });
+  revalidatePath("/", "layout");
+  return done;
+}
+
+type TopicInput = { courseId: string; topicId: string };
+
+/** Begins a topic: with a task to try, or with its chapter at once. */
+export async function startTopic(
+  input: TopicInput & { with: "try" | "chapter" },
+): Promise<ActionResult> {
+  const parsed = parseActionInput(startTopicSchema, input);
+  if (!parsed.ok) return parsed;
+  if (!(await getUser())) return signedOut;
+  const { courseId, topicId, with: first } = parsed.data;
+  const supabase = await createClient();
+  const { outline, map, plan } = await readCourseFiles(supabase, courseId);
+  const topic = map?.topics.find(({ id }) => id === topicId);
+  if (!outline || !topic) return topicNotFound;
+  if (!plan?.confirmed) return refused("Confirm your plan first.");
+  if (!hasMaterial(topic, outline)) {
+    return refused("Upload the material for this topic first.");
+  }
+  const opened = await supabase
+    .from("sessions")
+    .insert({ course_id: courseId, kind: "topic", topic: topicId, step: first })
+    .select("id, turn")
+    .single();
+  // A second press, or another tab: the topic is already begun.
+  if (opened.error?.code === UNIQUE_VIOLATION) {
+    revalidatePath("/", "layout");
+    return done;
+  }
+  if (opened.error) failed("Beginning the topic", opened.error);
+  await startTopicWork(
+    supabase,
+    { courseId, topicId, sessionId: opened.data.id, turn: opened.data.turn },
+    { kind: first === "try" ? "task" : "chapter" },
+    { type: "topic_opened", data: { with: first } },
+  );
+  return done;
+}
+
+/** Hands in the answer to the task; the tutor checks it in the background. */
+export async function answerTask(
+  input: TopicInput & { taskId: string; answer: string },
+): Promise<ActionResult> {
+  const parsed = parseActionInput(answerTaskSchema, input);
+  if (!parsed.ok) {
+    return refused(parsed.fieldErrors?.answer?.[0] ?? parsed.message);
+  }
+  if (!(await getUser())) return signedOut;
+  const { taskId, answer, ...topic } = parsed.data;
+  const supabase = await createClient();
+  return goOnWithTopic(supabase, topic, async ({ step }) => {
+    if (step !== "try") return changedMeanwhile;
+    const { data, error } = await supabase
+      .from("tasks")
+      .update({ answer, answered_at: new Date().toISOString() })
+      .eq("id", taskId)
+      .eq("course_id", topic.courseId)
+      .eq("topic", topic.topicId)
+      .is("answer", null)
+      .select("id");
+    if (error) failed("Storing the answer", error);
+    if (data.length === 0) return changedMeanwhile;
+    return {
+      job: { kind: "answer" },
+      event: { type: "task_answered", data: { answer } },
+    };
+  });
+}
+
+/** Goes to the chapter without solving a task, or after having solved one. */
+export async function requestChapter(input: TopicInput): Promise<ActionResult> {
+  const parsed = parseActionInput(topicActionSchema, input);
+  if (!parsed.ok) return parsed;
+  if (!(await getUser())) return signedOut;
+  const { courseId, topicId } = parsed.data;
+  const supabase = await createClient();
+  return goOnWithTopic(supabase, parsed.data, async ({ step }) => {
+    const name = chapterFile(topicId);
+    const { [name]: chapter } = await readFiles(supabase, courseId, [name]);
+    if (chapter !== undefined) return changedMeanwhile;
+    return {
+      job: { kind: "chapter" },
+      // A topic that is solved stays so.
+      step: step === "try" ? "chapter" : undefined,
+      event: { type: step === "try" ? "try_skipped" : "chapter_requested" },
+    };
+  });
+}
+
+/** Says that a passage of the chapter is unclear, wrong or too long. */
+export async function markPassage(
+  input: TopicInput & { passage: string; mark: Mark; note: string },
+): Promise<ActionResult> {
+  const parsed = parseActionInput(markPassageSchema, input);
+  if (!parsed.ok) {
+    return refused(parsed.fieldErrors?.note?.[0] ?? parsed.message);
+  }
+  if (!(await getUser())) return signedOut;
+  const { courseId, topicId, passage, mark, note } = parsed.data;
+  const supabase = await createClient();
+  return goOnWithTopic(supabase, { courseId, topicId }, async () => {
+    const name = chapterFile(topicId);
+    const { [name]: chapter } = await readFiles(supabase, courseId, [name]);
+    const isThere = chapterPassages(chapter ?? "").some(
+      ({ source }) => source === passage,
+    );
+    if (!isThere) return changedMeanwhile;
+    return {
+      job: { kind: "passage", passage, mark, note },
+      event: { type: "passage_marked", data: { passage, mark, note } },
+    };
+  });
+}
+
+/** Does the work again that failed or died. */
+export async function retryTopic(input: TopicInput): Promise<ActionResult> {
+  const parsed = parseActionInput(topicActionSchema, input);
+  if (!parsed.ok) return parsed;
+  if (!(await getUser())) return signedOut;
+  const { courseId, topicId } = parsed.data;
+  const supabase = await createClient();
+  return goOnWithTopic(supabase, parsed.data, async ({ step }) => {
+    const event = { type: "topic_retried" } as const;
+    if (step === "try") {
+      const task = await getTask(supabase, courseId, topicId);
+      if (!task) return { job: { kind: "task" }, event };
+      if (!task.answer) return done;
+      return { job: { kind: "answer" }, event };
+    }
+    const name = chapterFile(topicId);
+    const { [name]: chapter } = await readFiles(supabase, courseId, [name]);
+    return chapter === undefined ? { job: { kind: "chapter" }, event } : done;
+  });
+}
+
+/** The Student has read the chapter to its end. */
+export async function finishReading(input: TopicInput): Promise<ActionResult> {
+  const parsed = parseActionInput(topicActionSchema, input);
+  if (!parsed.ok) return parsed;
+  if (!(await getUser())) return signedOut;
+  const { courseId, topicId } = parsed.data;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("sessions")
+    .update({ step: "read" })
+    .eq("course_id", courseId)
+    .eq("kind", "topic")
+    .eq("topic", topicId)
+    .eq("step", "chapter")
+    .select("id");
+  if (error) failed("Finishing the chapter", error);
+  const [session] = data;
+  if (session) {
+    await recordEvent(supabase, {
+      type: "chapter_read",
+      courseId,
+      run: { kind: "topic", id: session.id },
+      data: { topic: topicId },
+    });
+  }
   revalidatePath("/", "layout");
   return done;
 }

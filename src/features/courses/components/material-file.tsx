@@ -1,15 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
 import { PdfViewer } from "@/components/pdf-viewer";
 import { Skeleton } from "@/components/ui/skeleton";
-import { openMaterial } from "@/features/courses/server/actions";
-
-type Opened =
-  | { status: "loading" }
-  | { status: "open"; url: string; mediaType: string }
-  | { status: "failed"; message: string };
+import { useOpenedMaterial } from "@/features/courses/hooks/use-opened-material";
 
 /**
  * A Material's file: a PDF in the PDF viewer, at `page` when given, or an
@@ -36,30 +30,7 @@ export function MaterialFile({
   defaultZoom?: number;
   onZoomChange?: (zoom: number) => void;
 }) {
-  const [opened, setOpened] = useState<Opened>({ status: "loading" });
-
-  useEffect(() => {
-    let current = true;
-    void openMaterial({ materialId }).then(
-      (result) => {
-        if (!current) return;
-        setOpened(
-          result.ok
-            ? { status: "open", ...result.data }
-            : { status: "failed", message: result.message },
-        );
-      },
-      () =>
-        current &&
-        setOpened({
-          status: "failed",
-          message: "The material could not be opened. Please try again.",
-        }),
-    );
-    return () => {
-      current = false;
-    };
-  }, [materialId]);
+  const opened = useOpenedMaterial(materialId);
 
   if (opened.status === "loading") {
     return <Skeleton className="aspect-[1/1.414] w-full" />;

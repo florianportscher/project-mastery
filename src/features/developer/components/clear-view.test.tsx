@@ -9,7 +9,14 @@ vi.mock("@/features/developer/server/actions", () => ({ clearCourseData }));
 const course = (stored: Partial<CourseData["stored"]>): CourseData => ({
   id: "c1",
   name: "Statistics",
-  stored: { files: [], prepared: false, briefed: false, read: true, ...stored },
+  stored: {
+    files: [],
+    prepared: false,
+    briefed: false,
+    learned: false,
+    read: true,
+    ...stored,
+  },
 });
 const button = (name: string) => screen.getByRole("button", { name });
 

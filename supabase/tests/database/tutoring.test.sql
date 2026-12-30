@@ -1,9 +1,9 @@
--- Row Level Security tests for public.course_files, public.preparations and
--- public.sessions. Run with `pnpm db:test`.
+-- Row Level Security tests for public.course_files, public.preparations,
+-- public.sessions and public.tasks. Run with `pnpm db:test`.
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(20);
+select plan(28);
 
 insert into auth.users (id, email)
 values
@@ -21,6 +21,10 @@ insert into public.preparations (course_id, owner)
 values ('bbbbbbbb-0000-4000-8000-000000000001', '22222222-2222-2222-2222-222222222222');
 insert into public.sessions (course_id, owner, kind, messages)
 values ('bbbbbbbb-0000-4000-8000-000000000001', '22222222-2222-2222-2222-222222222222', 'briefing', '[]');
+insert into public.tasks (id, course_id, owner, topic, kind, text, solution)
+values
+  ('aaaaaaaa-1111-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', '11111111-1111-1111-1111-111111111111', 't1', 'try', 'Hers', 'secret'),
+  ('bbbbbbbb-1111-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000001', '22222222-2222-2222-2222-222222222222', 't1', 'try', 'His', 'secret');
 
 set local role anon;
 set local request.jwt.claims = '{"role": "anon"}';
@@ -71,7 +75,32 @@ select results_eq(
   $$update public.sessions set turn = 2 returning course_id$$,
   $$values ('aaaaaaaa-0000-4000-8000-000000000001'::uuid)$$,
   'a Student writes only in their own session');
+select lives_ok(
+  $$insert into public.sessions (course_id, kind, topic, step) values
+    ('aaaaaaaa-0000-4000-8000-000000000001', 'topic', 't1', 'try'),
+    ('aaaaaaaa-0000-4000-8000-000000000001', 'topic', 't2', 'chapter')$$,
+  'a Student opens a session for each topic');
+select throws_ok(
+  $$insert into public.sessions (course_id, kind, topic, step) values ('aaaaaaaa-0000-4000-8000-000000000001', 'topic', 't1', 'try')$$,
+  '23505', null, 'a topic has one session');
 select throws_ok('delete from public.sessions', '42501', null, 'a Student cannot delete sessions');
+
+-- Tasks: read their own without the solution, answer each once.
+select results_eq('select text from public.tasks', $$values ('Hers')$$, 'a Student reads only their own tasks');
+select throws_ok('select solution from public.tasks', '42501', null, 'a Student cannot read a solution');
+select throws_ok(
+  $$update public.tasks set answer = 'x', answered_at = now(), verdict = 'correct'$$,
+  '42501', null, 'a Student cannot judge their own answer');
+select results_eq(
+  $$update public.tasks set answer = 'My answer', answered_at = now() returning text$$,
+  $$values ('Hers')$$, 'a Student answers only their own task');
+select is_empty(
+  $$update public.tasks set answer = 'Another', answered_at = now() returning text$$,
+  'an answer is final');
+select throws_ok(
+  $$insert into public.tasks (course_id, owner, topic, kind, text, solution)
+    values ('aaaaaaaa-0000-4000-8000-000000000001', '11111111-1111-1111-1111-111111111111', 't1', 'try', 'x', 'x')$$,
+  '42501', null, 'a Student cannot add tasks');
 
 -- Events: what a Student causes, not what the code did.
 select lives_ok(
@@ -94,8 +123,9 @@ select is(
     select owner from public.course_files
     union all select owner from public.preparations
     union all select owner from public.sessions
+    union all select owner from public.tasks
   ) as rows where owner in ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222')),
-  3, 'all of it goes with the Course, another''s stays');
+  4, 'all of it goes with the Course, another''s stays');
 
 select * from finish();
 rollback;

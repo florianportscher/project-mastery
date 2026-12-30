@@ -19,6 +19,7 @@ const RUN_TITLES: Record<string, { of: string; gone: string }> = {
   parse: { of: "Parse of", gone: "a deleted material" },
   prepare: { of: "Preparation of", gone: "a deleted course" },
   session: { of: "Planning of", gone: "a deleted course" },
+  topic: { of: "Learning a topic of", gone: "a deleted course" },
 };
 
 /** What a run is called: the kind of work and what it worked on. */

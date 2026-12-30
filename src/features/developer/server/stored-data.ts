@@ -23,7 +23,7 @@ export async function getStoredData(): Promise<CourseData[]> {
         .from("preparations")
         .select("course_id")
         .neq("status", "cleared"),
-      supabase.from("sessions").select("course_id"),
+      supabase.from("sessions").select("course_id, kind"),
       supabase
         .from("materials")
         .select("course_id")
@@ -41,7 +41,12 @@ export async function getStoredData(): Promise<CourseData[]> {
       stored: {
         files: files.filter(isIts).map((file) => file.name),
         prepared: (preparations.data ?? []).some(isIts),
-        briefed: (sessions.data ?? []).some(isIts),
+        briefed: (sessions.data ?? []).some(
+          (row) => isIts(row) && row.kind === "briefing",
+        ),
+        learned: (sessions.data ?? []).some(
+          (row) => isIts(row) && row.kind === "topic",
+        ),
         read: (materials.data ?? []).some(isIts),
       },
     };
