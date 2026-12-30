@@ -155,13 +155,28 @@ export function stagingDatabaseUrl(env: Env = process.env): string {
 }
 
 /**
- * Runs one read-only query against the staging database. Prints at most
+ * One read-only query against the staging database, to print: at most
  * SQL_ROW_LIMIT rows, as one JSON line each, and says how many were left out.
  */
 export async function queryStagingSql(
   query: string,
   env: Env = process.env,
 ): Promise<string> {
+  const rows = await readStaging(query, env);
+  const shown = rows.slice(0, SQL_ROW_LIMIT).map((row) => JSON.stringify(row));
+  if (rows.length > SQL_ROW_LIMIT) {
+    shown.push(
+      `(${rows.length} rows, showing ${SQL_ROW_LIMIT}; add a LIMIT to the query)`,
+    );
+  }
+  return shown.join("\n") || "(no rows)";
+}
+
+/** All rows of one read-only query against the staging database. */
+export async function readStaging(
+  query: string,
+  env: Env = process.env,
+): Promise<Record<string, unknown>[]> {
   const statement = checkReadQuery(query);
   const sql = postgres(stagingDatabaseUrl(env), {
     max: 1,
@@ -169,20 +184,11 @@ export async function queryStagingSql(
     onnotice: () => {},
   });
   try {
-    const rows = await sql.begin(async (tx) => {
+    return await sql.begin(async (tx) => {
       await tx`SET TRANSACTION READ ONLY`;
       await tx`SET LOCAL statement_timeout = '15s'`;
       return tx.unsafe(statement);
     });
-    const shown = rows
-      .slice(0, SQL_ROW_LIMIT)
-      .map((row) => JSON.stringify(row));
-    if (rows.length > SQL_ROW_LIMIT) {
-      shown.push(
-        `(${rows.length} rows, showing ${SQL_ROW_LIMIT}; add a LIMIT to the query)`,
-      );
-    }
-    return shown.join("\n") || "(no rows)";
   } catch (error) {
     if (error instanceof postgres.PostgresError) {
       throw new AgentError(`Staging database: ${error.message}`);

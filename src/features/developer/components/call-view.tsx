@@ -1,31 +1,36 @@
 import type { ReactNode } from "react";
 import { Covered } from "@/components/covered";
 import { LocalTime } from "@/components/local-time";
+import { Markdown } from "@/components/markdown";
 import { PageFrame } from "@/components/page-frame";
+import { UncoverSwitch } from "@/components/uncover-switch";
 import { BackLink } from "@/features/developer/components/back-link";
 import { Section } from "@/features/developer/components/section";
+import { SentText } from "@/features/developer/components/sent-text";
+import { StepFacts } from "@/features/developer/components/step-facts";
 import { Value } from "@/features/developer/components/value";
-import {
-  answerParts,
-  requestSettings,
-  sentMessages,
-  splitAnswer,
-  type ContentPart,
-} from "@/features/developer/domain/contents";
 import {
   costLine,
   exactCostText,
   gatewayCostText,
 } from "@/features/developer/domain/costs";
 import { durationText, title } from "@/features/developer/domain/event-text";
+import { readable } from "@/features/developer/domain/prompt-text";
+import { splitAnswer } from "@/features/developer/domain/split-answer";
 import type { CallDetail, CallRecord } from "@/features/developer/types";
 import { OPEN_LABELS } from "@/features/ingestion";
+import {
+  answerParts,
+  requestSettings,
+  sentMessages,
+  type ContentPart,
+} from "@/lib/ai/recorded-call";
 import type { Json } from "@/lib/supabase/database.types";
 import { DEVELOPER_PATH, runPath } from "@/lib/developer-paths";
 
 /** One AI call: its settings and cost, what went in and what came out. */
 export function CallView({
-  detail: { call, contents },
+  detail: { call, contents, text, names },
 }: {
   detail: CallDetail;
 }) {
@@ -39,10 +44,12 @@ export function CallView({
           <BackLink href={DEVELOPER_PATH} label="Developer view" />
         )
       }
-      title={`AI call: ${call.task}`}
+      title={text?.title ?? `AI call: ${call.task}`}
+      actions={<UncoverSwitch />}
       description={
         <>
-          {call.modelId} · <LocalTime at={call.startedAt} />
+          AI call {call.task} · {call.modelId} ·{" "}
+          <LocalTime at={call.startedAt} />
         </>
       }
     >
@@ -51,10 +58,18 @@ export function CallView({
           {call.failure}
         </p>
       )}
+      {text && (
+        <Section title="What this call is for" description={text.does}>
+          <div className="rounded-xl border bg-card p-4">
+            <StepFacts {...text} />
+          </div>
+        </Section>
+      )}
       <Facts call={call} />
       {contents ? (
         <Contents
           {...contents}
+          names={names}
           finished={call.finishedAt !== null}
           valid={call.failure === null}
         />
@@ -107,9 +122,11 @@ function Facts({ call }: { call: CallRecord }) {
 function Contents({
   request,
   response,
+  names,
   finished,
   valid,
 }: {
+  names: Record<string, string>;
   request: Json;
   response: Json | null;
   finished: boolean;
@@ -117,13 +134,17 @@ function Contents({
   valid: boolean;
 }) {
   const { instructions, structured } = requestSettings(request);
-  const answer = answerParts(response, { structured });
+  const parts = answerParts(response, { structured });
+  const reasoning = parts.flatMap((part) =>
+    part.kind === "reasoning" ? part.text : [],
+  );
+  const answer = parts.filter(({ kind }) => kind !== "reasoning");
   return (
     <>
       <Section title="What went in">
         {instructions && (
           <Folded title="Instructions">
-            <Exact>{instructions}</Exact>
+            <Markdown className="text-sm">{readable(instructions)}</Markdown>
           </Folded>
         )}
         {/* Course content that nothing has labelled yet. */}
@@ -135,7 +156,7 @@ function Contents({
                   {message.role}
                 </span>
                 {message.parts.map((part, at) => (
-                  <Sent key={at} part={part} />
+                  <Sent key={at} part={part} names={names} />
                 ))}
               </li>
             ))}
@@ -143,25 +164,42 @@ function Contents({
         </Covered>
       </Section>
       <Section title="What came out">
-        {answer.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            {finished ? "Nothing." : "Nothing yet: the call has not ended."}
-          </p>
-        )}
-        {answer.map((part, index) => (
-          <Answered key={index} part={part} valid={valid} />
-        ))}
+        <div className="flex min-w-0 flex-col gap-3 text-sm">
+          {reasoning.length > 0 && (
+            <Folded title="Reasoning">
+              <Covered what="Its reasoning">
+                <Exact>{reasoning.join("\n\n")}</Exact>
+              </Covered>
+            </Folded>
+          )}
+          {parts.length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              {finished ? "Nothing." : "Nothing yet: the call has not ended."}
+            </p>
+          )}
+          {answer.map((part, index) => (
+            <Answered key={index} part={part} valid={valid} names={names} />
+          ))}
+        </div>
       </Section>
       <Section title="As it was stored">
-        <Covered what="The raw record, which can hold solutions,">
-          <Exact>{JSON.stringify({ request, response }, null, 2)}</Exact>
-        </Covered>
+        <Folded title="The raw record">
+          <Covered what="The raw record, which can hold solutions,">
+            <Exact>{JSON.stringify({ request, response }, null, 2)}</Exact>
+          </Covered>
+        </Folded>
       </Section>
     </>
   );
 }
 
-function Sent({ part }: { part: ContentPart }) {
+function Sent({
+  part,
+  names,
+}: {
+  part: ContentPart;
+  names: Record<string, string>;
+}) {
   if (part.kind === "file") {
     const size =
       part.bytes === null ? "" : `, ${Math.ceil(part.bytes / 1024)} KB`;
@@ -173,21 +211,24 @@ function Sent({ part }: { part: ContentPart }) {
     );
   }
   return part.kind === "value" ? (
-    <Value value={part.value} />
+    <Value value={part.value} names={names} />
+  ) : part.kind === "text" ? (
+    <SentText>{part.text}</SentText>
   ) : (
     <Exact>{part.text}</Exact>
   );
 }
 
 /** A part of an answer, covered as far as it can tell a solution. */
-function Answered({ part, valid }: { part: ContentPart; valid: boolean }) {
-  if (part.kind === "reasoning") {
-    return (
-      <Covered what="Its reasoning">
-        <Exact>{part.text}</Exact>
-      </Covered>
-    );
-  }
+function Answered({
+  part,
+  valid,
+  names,
+}: {
+  part: ContentPart;
+  valid: boolean;
+  names: Record<string, string>;
+}) {
   if (part.kind !== "value" || !valid) {
     return (
       <Covered
@@ -197,7 +238,7 @@ function Answered({ part, valid }: { part: ContentPart; valid: boolean }) {
             : "An unfinished or invalid answer"
         }
       >
-        <Sent part={part} />
+        <Sent part={part} names={names} />
       </Covered>
     );
   }
@@ -213,10 +254,10 @@ function Answered({ part, valid }: { part: ContentPart; valid: boolean }) {
             <li key={index} className="min-w-0">
               {covered ? (
                 <Covered what={title(label)}>
-                  <Value value={value} />
+                  <Value value={value} names={names} />
                 </Covered>
               ) : (
-                <Value value={value} />
+                <Value value={value} names={names} />
               )}
             </li>
           ))}
@@ -226,7 +267,7 @@ function Answered({ part, valid }: { part: ContentPart; valid: boolean }) {
         <Covered
           what={items.length > 0 ? "The rest of the answer" : "Its answer"}
         >
-          <Value value={rest} />
+          <Value value={rest} names={names} />
         </Covered>
       )}
     </>

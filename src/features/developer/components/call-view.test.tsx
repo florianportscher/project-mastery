@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import type { CallDetail } from "@/features/developer/types";
 
@@ -53,7 +53,13 @@ const answered = (text: string) => ({
 const show = (
   contents: CallDetail["contents"],
   failure: string | null = null,
-) => render(<CallView detail={{ call: { ...call, failure }, contents }} />);
+  names: Record<string, string> = {},
+) =>
+  render(
+    <CallView
+      detail={{ call: { ...call, failure }, contents, text: null, names }}
+    />,
+  );
 
 /** The closed covers an element is under: none when a reader sees it. */
 const cover = (text: RegExp) =>
@@ -147,4 +153,38 @@ test("a call whose contents are gone says so and keeps its cost", () => {
   show(null);
   expect(screen.getByText(/is gone/)).toBeInTheDocument();
   expect(screen.getByLabelText("Facts")).toHaveTextContent("$0.0100");
+});
+
+test("a structured answer shows titles, tables and what ids stand for", () => {
+  const topics = [{ title: "Averages", sections: ["S1", "S2"] }];
+  const questions = [
+    { id: "T1", main: "t1" },
+    { id: "T2", main: "none" },
+  ];
+  show(
+    { request, response: answered(JSON.stringify({ topics, questions })) },
+    null,
+    {
+      S1: "Mean",
+      t1: "Averages of data",
+    },
+  );
+  expect(screen.getByText("Averages")).toBeInTheDocument();
+  expect(screen.getByTitle("Mean")).toHaveTextContent("S1 Mean");
+  const table = screen.getByRole("table", { hidden: true });
+  expect(table).toHaveTextContent("t1 Averages of data");
+});
+
+test("one press uncovers everything, and another covers it again", () => {
+  show({ request, response: answered("{}") });
+  expect(cover(/Sent page text/)[0]).toContain("is covered");
+
+  fireEvent.click(screen.getByRole("button", { name: "Uncover everything" }));
+  expect(cover(/Sent page text/)[0]).toBeNull();
+  expect(screen.queryByText(/is covered/)).not.toBeInTheDocument();
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Cover solutions again" }),
+  );
+  expect(cover(/Sent page text/)[0]).toContain("is covered");
 });

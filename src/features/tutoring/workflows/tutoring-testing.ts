@@ -100,7 +100,7 @@ export function createTutoringDb({ owner }: { owner?: string } = {}) {
     },
     defaults: {
       ai_usage: () => ({ created_at: now() }),
-      events: () => own,
+      events: () => ({ ...own, created_at: now() }),
       preparations: () => ({
         ...own,
         status: "running",

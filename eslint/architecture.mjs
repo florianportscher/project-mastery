@@ -131,7 +131,8 @@ export const architecture = [
         { type: "components", pattern: "src/components", partialMatch: false },
         { type: "hooks", pattern: "src/hooks", partialMatch: false },
         { type: "lib", pattern: "src/lib", partialMatch: false },
-        // Development tooling: drives the app from outside, imports none of it.
+        // Development tooling: drives the app from outside. Of its code it
+        // may use only what explains a run, which has no I/O.
         { type: "tools", pattern: "tools/*", partialMatch: false },
         // Root files such as proxy.ts and instrumentation.ts.
         { type: "root", pattern: "src", partialMatch: false },
@@ -197,6 +198,20 @@ export const architecture = [
               from: { element: { type: "root" } },
               allow: {
                 to: [{ element: { type: "lib" } }, featureEntries("server.ts")],
+              },
+            },
+            {
+              from: { element: { type: "tools" } },
+              allow: {
+                to: [
+                  featureEntries("domain/**"),
+                  {
+                    element: {
+                      type: "lib",
+                      fileInternalPath: "{run-story,ai/recorded-call}.ts",
+                    },
+                  },
+                ],
               },
             },
             // Messages for the most likely mistakes, instead of the generic one.

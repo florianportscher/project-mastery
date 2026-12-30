@@ -12,10 +12,12 @@ export const metadata: Metadata = {
 
 export default async function RunPage({
   params,
+  searchParams,
 }: PageProps<"/developer/runs/[runId]">) {
   const { runId } = await params;
   await requireDeveloper(runPath(runId));
-  const run = await getRun(runId);
+  const { preparation } = await searchParams;
+  const run = await getRun(runId, Number(preparation) || undefined);
   if (!run) notFound();
 
   const { courseId, materialId } = run;

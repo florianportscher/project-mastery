@@ -1,17 +1,48 @@
+import type { ReactNode } from "react";
 import { Markdown } from "@/components/markdown";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { title } from "@/features/developer/domain/event-text";
 import type { Json } from "@/lib/supabase/database.types";
 
+type Fields = { [key: string]: Json | undefined };
+type Names = Record<string, string>;
+
+const isFields = (value: Json | undefined): value is Fields =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Fields that say what an item is, the first one that is there. */
+const HEADINGS = ["title", "name", "heading"];
+/** Fields that number an item, shown before its heading. */
+const NUMBERS = ["id", "key", "label"];
+
+const MOST_COLUMNS = 7;
+
 /**
- * JSON as a person reads it: fields with their names, lists as lists, text as
- * Markdown. It covers nothing itself.
+ * JSON as a person reads it, whatever call it comes from: items with a title
+ * as cards, items of short fields as a table, text as Markdown, and ids with
+ * the name they stand for. It covers nothing itself.
  */
-export function Value({ value }: { value: Json | undefined }) {
+export function Value({
+  value,
+  names = {},
+}: {
+  value: Json | undefined;
+  /** What ids stand for, such as S12 for the title of a section. */
+  names?: Names;
+}): ReactNode {
   if (value === null || value === undefined || value === "") {
     return <span className="text-muted-foreground">none</span>;
   }
   if (typeof value === "string") {
-    return /[\n$*#]/.test(value) ? (
+    if (names[value]) return <Id id={value} name={names[value]} />;
+    return /[\n$*#]|^- /.test(value) ? (
       <Markdown className="min-w-0 [&_h1]:text-lg [&_h2]:text-base [&_h3]:text-base">
         {value}
       </Markdown>
@@ -19,54 +50,165 @@ export function Value({ value }: { value: Json | undefined }) {
       <span className="break-words">{value}</span>
     );
   }
-  if (typeof value !== "object") return <span>{String(value)}</span>;
-  if (Array.isArray(value)) {
-    if (value.length === 0) {
-      return <span className="text-muted-foreground">none</span>;
-    }
-    return (
-      <ol className="flex min-w-0 flex-col gap-3">
-        {value.map((item, index) => (
-          <li key={index} className="min-w-0 border-l-2 pl-3">
-            <Value value={item} />
-          </li>
-        ))}
-      </ol>
-    );
+  if (typeof value === "boolean") return <span>{value ? "yes" : "no"}</span>;
+  if (typeof value === "number") return <span>{value}</span>;
+  if (Array.isArray(value)) return <List items={value} names={names} />;
+  return <Card fields={value} names={names} />;
+}
+
+function Id({ id, name }: { id: string; name: string }) {
+  return (
+    <span className="break-words" title={name}>
+      <span className="font-mono text-xs text-muted-foreground">{id}</span>{" "}
+      {name.length > 120 ? `${name.slice(0, 120)}…` : name}
+    </span>
+  );
+}
+
+function List({ items, names }: { items: Json[]; names: Names }) {
+  if (items.length === 0) {
+    return <span className="text-muted-foreground">none</span>;
   }
-  const fields = Object.entries(value);
-  const facts = fields.filter(isShort);
+  if (isTable(items)) return <Rows rows={items} names={names} />;
+  return (
+    <ul className="flex min-w-0 flex-col gap-2">
+      {items.map((item, index) => (
+        <li
+          key={index}
+          className={
+            isFields(item)
+              ? "min-w-0 rounded-lg border bg-background p-3"
+              : "min-w-0 border-l-2 pl-3"
+          }
+        >
+          <Value value={item} names={names} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Card({ fields, names }: { fields: Fields; names: Names }) {
+  const heading = HEADINGS.find((key) => typeof fields[key] === "string");
+  const number = NUMBERS.find((key) => typeof fields[key] === "string");
+  const shown = [heading, number];
+  const others = Object.entries(fields).filter(([key]) => !shown.includes(key));
+  const empty = others.filter(([, item]) => isEmpty(item));
+  const facts = others.filter(
+    ([key, item]) => isShort(key, item) && !isEmpty(item),
+  );
+  const isTitled = Boolean(
+    (heading && fields[heading]) ?? (number && fields[number]),
+  );
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      {facts.length > 0 && (
-        <p className="text-xs break-words text-muted-foreground">
-          {facts
-            .map(([key, item]) => `${title(key)}: ${shortText(item)}`)
-            .join(" · ")}
+      {isTitled && (
+        <p className="font-medium break-words">
+          {number && (
+            <span className="font-mono text-xs text-muted-foreground">
+              {String(fields[number])}{" "}
+            </span>
+          )}
+          {heading && String(fields[heading])}
         </p>
       )}
-      {fields
-        .filter((field) => !isShort(field))
+      {facts.length > 0 && (
+        <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+          {facts.map(([key, item]) => (
+            <div key={key} className="flex gap-1">
+              <dt className="text-muted-foreground">{title(key)}</dt>
+              <dd className="font-medium">
+                <Value value={item} names={names} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {others
+        .filter(([key, item]) => !isShort(key, item))
         .map(([key, item]) => (
           <div key={key} className="flex min-w-0 flex-col gap-1">
-            <span className="text-xs text-muted-foreground">{title(key)}</span>
-            <Value value={item} />
+            <span className="text-xs text-muted-foreground">
+              {title(key)}
+              {Array.isArray(item) && ` (${item.length})`}
+            </span>
+            <Value value={item} names={names} />
           </div>
         ))}
+      {empty.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          Left empty: {empty.map(([key]) => title(key)).join(", ")}
+        </p>
+      )}
     </div>
   );
 }
 
-/** Whether a field fits on one line with others: a number, a word, nothing. */
-function isShort([key, value]: [string, Json | undefined]): boolean {
-  if (key === "markdown") return false;
-  if (typeof value === "string") return /^[^\n$*#]{0,30}$/.test(value);
-  if (Array.isArray(value)) return value.length === 0;
-  return typeof value !== "object" || value === null;
+const isEmpty = (value: Json | undefined) =>
+  value === null ||
+  value === undefined ||
+  value === "" ||
+  (Array.isArray(value) && value.length === 0);
+
+function Rows({ rows, names }: { rows: Fields[]; names: Names }) {
+  const columns = Object.keys(rows[0]!);
+  return (
+    <div className="min-w-0 rounded-lg border bg-background">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            {columns.map((column) => (
+              <TableHead key={column}>{title(column)}</TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((row, index) => (
+            <TableRow key={index}>
+              {columns.map((column) => (
+                <TableCell
+                  key={column}
+                  className="max-w-80 align-top whitespace-normal"
+                >
+                  <Value value={row[column]} names={names} />
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
 }
 
-function shortText(value: Json | undefined): string {
-  if (typeof value === "boolean") return value ? "yes" : "no";
-  if (typeof value === "number") return String(value);
-  return typeof value === "string" && value ? value : "none";
+/** Whether items have the same few fields and each fits into a cell. */
+function isTable(items: Json[]): items is Fields[] {
+  const first = items[0];
+  if (items.length < 2 || !isFields(first)) return false;
+  const columns = Object.keys(first);
+  return (
+    columns.length >= 2 &&
+    columns.length <= MOST_COLUMNS &&
+    items.every(
+      (item) =>
+        isFields(item) &&
+        Object.keys(item).join() === columns.join() &&
+        Object.entries(item).every(([key, cell]) => fitsCell(key, cell)),
+    )
+  );
+}
+
+const fitsCell = (key: string, cell: Json | undefined): boolean =>
+  Array.isArray(cell)
+    ? cell.length <= 5 && cell.every((item) => isShort(key, item))
+    : isShort(key, cell, 80);
+
+/** Whether a field fits on one line with others: a number, a word, nothing. */
+function isShort(key: string, value: Json | undefined, most = 30): boolean {
+  if (key === "markdown") return false;
+  if (typeof value === "string") {
+    return value.length <= most && !/[\n$*#]/.test(value);
+  }
+  if (Array.isArray(value)) return value.length === 0;
+  return typeof value !== "object" || value === null;
 }

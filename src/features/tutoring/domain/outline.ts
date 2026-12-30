@@ -57,7 +57,7 @@ export type ListedPortion = {
   facts: string[];
 };
 
-const PAGES_PER_PORTION = 20;
+export const PAGES_PER_PORTION = 20;
 
 /** A new document starts a new part of the map once the last holds this much. */
 const PART_FROM_CHARS = 12_000;
@@ -66,7 +66,7 @@ const PART_MOST_CHARS = 45_000;
 /** Of the listed text, so a small Course gets few topics. */
 const CHARS_PER_TOPIC = 1_000;
 /** What fits into a semester at 30 to 45 minutes each, however long the Materials. */
-const MOST_TOPICS = 80;
+export const MOST_TOPICS = 80;
 const TASK_GROUP_CHARS = 12_000;
 
 /** The pages of a document in portions, by the pages its chunks start on. */

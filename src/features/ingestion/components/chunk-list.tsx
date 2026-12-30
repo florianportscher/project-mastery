@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Covered } from "@/components/covered";
 import { Markdown } from "@/components/markdown";
 import { PageFrame } from "@/components/page-frame";
+import { UncoverSwitch } from "@/components/uncover-switch";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -47,6 +48,7 @@ export function ChunkList({ material, backHref }: ChunkListProps) {
         </Button>
       }
       title={material.name}
+      actions={<UncoverSwitch />}
     >
       {material.chunks.length === 0 ? (
         <p className="text-sm text-muted-foreground">

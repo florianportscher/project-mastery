@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { TASK_TEXTS } from "@/features/developer/server/task-defaults";
 import type {
   CallDetail,
   CallRecord,
@@ -7,12 +8,26 @@ import type {
   Overview,
   Run,
   RunSummary,
+  RunTopics,
   TimelineEntry,
+  TopicStory,
 } from "@/features/developer/types";
+import { parseStory } from "@/features/ingestion/server";
+import {
+  attemptsOf,
+  namesSent,
+  preparationStory,
+  readCourseFiles,
+  topicOrigin,
+  topicsByMaterial,
+} from "@/features/tutoring/server";
+import { recordedCall, type RecordedCall } from "@/lib/ai/recorded-call";
+import type { StepText } from "@/lib/run-story";
 import { allRows } from "@/lib/supabase/all-rows";
 import type { Tables } from "@/lib/supabase/database.types";
 import { failed } from "@/lib/supabase/failed";
 import { createClient } from "@/lib/supabase/server";
+import type { Supabase } from "@/lib/supabase/types";
 
 /**
  * Reads the record of what the app did (ADR 0012) as the signed-in account.
@@ -83,13 +98,15 @@ export async function getOverview(): Promise<Overview> {
       supabase
         .from("events")
         .select(EVENT_COLUMNS)
+        // One for each stored answer, up to a hundred in a preparation.
+        .neq("type", "answer_reused")
         .order("created_at", { ascending: false })
         .limit(LATEST_EVENTS),
       // All of them: a run that made no call is known only by its events.
       allRows("Loading the runs' events", (from, to) =>
         supabase
           .from("events")
-          .select("id, run_kind, run_id, course_id, created_at")
+          .select("id, type, run_kind, run_id, course_id, created_at")
           .not("run_id", "is", null)
           .order("created_at")
           .order("id")
@@ -138,6 +155,9 @@ export async function getOverview(): Promise<Overview> {
         name: kind === "parse" ? (material?.name ?? null) : courseName,
         courseName,
         calls: runCalls,
+        preparations: (eventsByRun.get(id) ?? []).filter(
+          ({ type }) => type === "preparation_started",
+        ).length,
         // Both come oldest first.
         lastAt: [
           runCalls.at(-1)?.startedAt,
@@ -152,8 +172,18 @@ export async function getOverview(): Promise<Overview> {
   return { calls, runs, events, courseNames };
 }
 
-/** One run in the order things happened, or null when nothing is recorded. */
-export async function getRun(runId: string): Promise<Run | null> {
+/**
+ * One run with its explanation, or null when nothing is recorded. Of a Course
+ * that was prepared several times it is one preparation, the last by default.
+ */
+export async function getRun(
+  runId: string,
+  wanted?: number,
+): Promise<Run | null> {
+  return (await loadRun(runId, wanted))?.run ?? null;
+}
+
+async function loadRun(runId: string, wanted?: number) {
   if (!isUuid(runId)) return null;
   const supabase = await createClient();
   const [callRows, eventRows, material] = await Promise.all([
@@ -183,35 +213,134 @@ export async function getRun(runId: string): Promise<Run | null> {
   ]);
   if (material.error) failed("Loading the run's Material", material.error);
 
+  const calls = callRows.map(toCall);
+  const events = eventRows.map(toEvent);
+  const rows = [...callRows, ...eventRows];
+  const kind = rows[0]?.run_kind ?? "parse";
+  const attempts =
+    kind === "prepare"
+      ? attemptsOf(
+          calls.map((call) => ({ ...call, at: call.startedAt })),
+          events,
+        )
+      : [];
+  const attempt =
+    attempts.find(({ number }) => number === wanted) ?? attempts.at(-1) ?? null;
+  const isShown = ({ at }: { at: string }) =>
+    !attempt ||
+    (time(at) >= time(attempt.startedAt) &&
+      (attempt.until === null || time(at) < time(attempt.until)));
   const timeline: TimelineEntry[] = [
-    ...callRows.map(toCall).map((call) => ({
+    ...calls.map((call) => ({
       kind: "call" as const,
       at: call.startedAt,
       call,
     })),
-    ...eventRows.map(toEvent).map((event) => ({
-      kind: "event" as const,
-      at: event.at,
-      event,
-    })),
-  ].toSorted((a, b) => time(a.at) - time(b.at));
+    ...events
+      .filter(({ type }) => type !== "answer_reused")
+      .map((event) => ({ kind: "event" as const, at: event.at, event })),
+  ]
+    .filter(isShown)
+    .toSorted((a, b) => time(a.at) - time(b.at));
   if (timeline.length === 0 && !material.data) return null;
-  const rows = [...callRows, ...eventRows];
-  const kind = rows[0]?.run_kind ?? "parse";
   const courseId =
     material.data?.course_id ??
     rows.find((row) => row.course_id !== null)?.course_id ??
     null;
-  return {
+  const told = calls.filter(
+    ({ id }) =>
+      !attempt || attempt.calls.includes(id) || attempt.reused.includes(id),
+  );
+  const isExplained = kind === "parse" || attempt !== null;
+  const [name, recorded] = await Promise.all([
+    kind === "parse" ? (material.data?.name ?? null) : courseName(courseId),
+    isExplained ? withContents(supabase, told) : [],
+  ]);
+  const run: Run = {
     id: runId,
     kind,
-    name:
-      kind === "parse"
-        ? (material.data?.name ?? null)
-        : await courseName(courseId),
+    name,
     courseId,
     materialId: material.data ? runId : null,
     timeline,
+    story: attempt
+      ? preparationStory(attempt, recorded)
+      : kind === "parse" && timeline.length > 0
+        ? parseStory(events, recorded)
+        : null,
+    calls: Object.fromEntries(told.map((call) => [call.id, call])),
+    attempts,
+    attempt,
+  };
+  return { run, recorded };
+}
+
+/** Few enough ids for one request's URL. */
+const CALLS_PER_REQUEST = 100;
+
+/** The calls with what they were sent and answered. */
+async function withContents(
+  supabase: Supabase,
+  calls: CallRecord[],
+): Promise<RecordedCall[]> {
+  const parts = Array.from(
+    { length: Math.ceil(calls.length / CALLS_PER_REQUEST) },
+    (_, at) =>
+      calls.slice(at * CALLS_PER_REQUEST, (at + 1) * CALLS_PER_REQUEST),
+  );
+  const loaded = await Promise.all(
+    parts.map((part) =>
+      supabase
+        .from("ai_call_contents")
+        .select("call_id, request, response")
+        .in(
+          "call_id",
+          part.map(({ id }) => id),
+        ),
+    ),
+  );
+  const byCall = new Map(
+    loaded.flatMap(({ data, error }) => {
+      if (error) failed("Loading what the AI calls held", error);
+      return data.map((row) => [row.call_id, row] as const);
+    }),
+  );
+  return calls.map((call) => recordedCall(call, byCall.get(call.id)));
+}
+
+/**
+ * The topics of a Course beside its Materials, or null when its last
+ * preparation didn't end with topics: only the last ones are stored.
+ */
+async function loadTopics(runId: string) {
+  const loaded = await loadRun(runId);
+  if (!loaded || loaded.run.attempt?.outcome !== "ready") return null;
+  const { outline, map } = await readCourseFiles(await createClient(), runId);
+  if (!outline || !map) return null;
+  const topics: RunTopics = {
+    runId,
+    courseName: loaded.run.name,
+    topics: map.topics,
+    materials: topicsByMaterial(outline, map),
+  };
+  return { topics, outline, recorded: loaded.recorded };
+}
+
+export const getRunTopics = async (runId: string): Promise<RunTopics | null> =>
+  (await loadTopics(runId))?.topics ?? null;
+
+export async function getTopicStory(
+  runId: string,
+  topicId: string,
+): Promise<TopicStory | null> {
+  const loaded = await loadTopics(runId);
+  const topic = loaded?.topics.topics.find(({ id }) => id === topicId);
+  if (!loaded || !topic) return null;
+  const { topics, outline, recorded } = loaded;
+  return {
+    ...topics,
+    topic,
+    origin: topicOrigin(topic, topics.topics, outline, recorded),
   };
 }
 
@@ -246,5 +375,12 @@ export async function getCall(callId: string): Promise<CallDetail | null> {
   if (call.error) failed("Loading the AI call", call.error);
   if (contents.error) failed("Loading what the AI call held", contents.error);
   if (!call.data) return null;
-  return { call: toCall(call.data), contents: contents.data };
+  const record = toCall(call.data);
+  const texts: Partial<Record<string, StepText>> = TASK_TEXTS;
+  return {
+    call: record,
+    contents: contents.data,
+    text: texts[record.task] ?? null,
+    names: contents.data ? namesSent(recordedCall(record, contents.data)) : {},
+  };
 }

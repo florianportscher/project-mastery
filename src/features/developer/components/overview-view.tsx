@@ -137,6 +137,7 @@ function RunLine({ run }: { run: RunSummary }) {
         )}
       </span>
       <span className="shrink-0 tabular-nums">
+        {run.preparations > 1 && `prepared ${run.preparations} times · `}
         {calls} {calls === 1 ? "call" : "calls"}
         {failed > 0 && (
           <span className="text-destructive"> ({failed} failed)</span>

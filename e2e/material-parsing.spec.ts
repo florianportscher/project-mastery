@@ -55,6 +55,10 @@ test("a developer uploads a PDF and follows its parse to the chunks and the AI c
     .getByRole("link", { name: /Parse of two-page-lecture/ })
     .click();
 
+  await expect(
+    page.getByRole("list", { name: "Steps" }).getByRole("link").first(),
+  ).toBeVisible();
+  await page.getByText(/^Show all \d+$/).click();
   const timeline = page.getByRole("list", { name: "Timeline" });
   await expect(timeline.getByRole("listitem").first()).toContainText(
     "Parse started",
@@ -76,4 +80,11 @@ test("a developer uploads a PDF and follows its parse to the chunks and the AI c
   await expect(material).toBeHidden();
   await sent.getByText("The course content it was sent is covered.").click();
   await expect(material).toBeVisible();
+
+  // One switch uncovers everything, on the next page too.
+  await page.getByRole("button", { name: "Uncover everything" }).click();
+  await page.reload();
+  await expect(material).toBeVisible();
+  await page.getByRole("button", { name: "Cover solutions again" }).click();
+  await expect(material).toBeHidden();
 });

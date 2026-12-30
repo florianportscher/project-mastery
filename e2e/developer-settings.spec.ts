@@ -44,6 +44,7 @@ test("a developer's own model, effort and prompt count from the next AI call on"
     timeout: 30_000,
   });
   await page.getByRole("link", { name: "What happened" }).click();
+  await page.getByText(/^Show all \d+$/).click();
   await page
     .getByRole("list", { name: "Timeline" })
     .getByRole("link", { name: /meta\/muse-ember-1\.1/ })

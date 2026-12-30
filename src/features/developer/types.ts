@@ -1,4 +1,11 @@
 import type { StoredData } from "@/features/developer/domain/clearing";
+import type {
+  Attempt,
+  MaterialTopics,
+  Topic,
+  TopicOrigin,
+} from "@/features/tutoring/server";
+import type { RunStory, StepText } from "@/lib/run-story";
 import type { Json } from "@/lib/supabase/database.types";
 
 /** An AI call's record, without what it was sent and answered. */
@@ -46,6 +53,8 @@ export type RunSummary = {
   name: string | null;
   courseName: string | null;
   calls: CallRecord[];
+  /** How often a Course was prepared; all of it is one run. */
+  preparations: number;
   lastAt: string;
 };
 
@@ -71,12 +80,34 @@ export type Run = {
   materialId: string | null;
   /** What happened, the oldest first. */
   timeline: TimelineEntry[];
+  /** Its steps explained, or null for a kind of run nobody explained yet. */
+  story: RunStory | null;
+  /** The calls the story names, by id, also those of earlier attempts. */
+  calls: Record<string, CallRecord>;
+  /** The preparations of a Course, and which of them this is. */
+  attempts: Attempt[];
+  attempt: Attempt | null;
 };
+
+/** The topics of a Course's last preparation beside its Materials. */
+export type RunTopics = {
+  runId: string;
+  courseName: string | null;
+  topics: Topic[];
+  materials: MaterialTopics[];
+};
+
+/** One topic with everything it came from. */
+export type TopicStory = RunTopics & { topic: Topic; origin: TopicOrigin };
 
 export type CallDetail = {
   call: CallRecord;
   /** Null when its Material or Course was deleted, or storing it failed. */
   contents: { request: Json; response: Json | null } | null;
+  /** What a call of its task is for. */
+  text: StepText | null;
+  /** What the ids in it stand for, such as S12 for a section's title. */
+  names: Record<string, string>;
 };
 
 /** A Course with what the app stored for it. */

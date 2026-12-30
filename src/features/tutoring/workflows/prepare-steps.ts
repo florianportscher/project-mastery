@@ -46,6 +46,7 @@ import {
   OUTLINE_FILE,
   readAnswer,
   readCourseFiles,
+  writeAnswer,
   writeCourseFile,
 } from "@/features/tutoring/server/course-files";
 import { recordEvent } from "@/features/tracking/server";
@@ -447,7 +448,13 @@ async function ask<T>(
   const earlier = await readAnswer(admin, course, file);
   if (earlier !== undefined) {
     try {
-      return { kind: "value", value: read(earlier) };
+      const value = read(earlier.output);
+      await recordEvent(admin, {
+        ...eventOf(course),
+        type: "answer_reused",
+        data: { task, call: earlier.call },
+      });
+      return { kind: "value", value };
     } catch (error) {
       // Stored by a version of the app that asked for another form.
       if (!isInvalid(error)) throw error;
@@ -472,7 +479,7 @@ async function ask<T>(
       throw new CallFailed(String(error), { cause: error });
     });
     const value = read(output);
-    await writeCourseFile(admin, course, file, JSON.stringify(output));
+    await writeAnswer(admin, course, file, { call: result.callId, output });
     return { kind: "value", value };
   } catch (error) {
     if (!(error instanceof CallFailed) && !isInvalid(error)) throw error;

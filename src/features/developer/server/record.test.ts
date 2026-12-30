@@ -40,13 +40,15 @@ const db = fakeSupabase({
       event("e3", MATERIAL, "parse_finished", "2026-12-29T10:00:03+00:00"),
     ],
     ai_call_contents: [],
+    course_files: [],
   },
 });
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db }));
 
-const { getCall, getOverview, getRun } = await import("./record");
+const { getCall, getOverview, getRun, getRunTopics, getTopicStory } =
+  await import("./record");
 
 test("the overview lists runs by their latest activity, deleted ones too", async () => {
   const { runs, events, courseNames } = await getOverview();
@@ -125,4 +127,61 @@ test("a call whose contents were deleted is still there", async () => {
     call: { costUsd: 0.5 },
     contents: null,
   });
+});
+
+test("a run shows one preparation, the last unless another is asked for", async () => {
+  const PREPARED = "aaaaaaaa-c000-4000-8000-000000000009";
+  const own = (row: Record<string, unknown>, data: object = {}) => ({
+    ...row,
+    run_kind: "prepare",
+    course_id: PREPARED,
+    ...("type" in row && { data }),
+  });
+  const started = { materials: ["Lecture 1"] };
+  db.tables.courses.push({ id: PREPARED, name: "Algebra" });
+  db.tables.ai_usage.push(
+    own({ ...call("p1", PREPARED, "2026-12-20T10:01:00Z"), task: "outline" }),
+    own({ ...call("p2", PREPARED, "2026-12-20T11:01:00Z"), task: "map_part" }),
+  );
+  db.tables.events.push(
+    own(
+      event("s1", PREPARED, "preparation_started", "2026-12-20T10:00:00Z"),
+      started,
+    ),
+    own(event("f1", PREPARED, "preparation_failed", "2026-12-20T10:02:00Z"), {
+      reason: "budget",
+    }),
+    own(
+      event("s2", PREPARED, "preparation_started", "2026-12-20T11:00:00Z"),
+      started,
+    ),
+    own(event("r2", PREPARED, "answer_reused", "2026-12-20T11:00:30Z"), {
+      task: "outline",
+      call: "p1",
+    }),
+    own(event("f2", PREPARED, "preparation_finished", "2026-12-20T11:02:00Z"), {
+      topics: 3,
+    }),
+  );
+  const ids = (run: Awaited<ReturnType<typeof getRun>>) =>
+    run?.timeline.map((e) => (e.kind === "call" ? e.call.id : e.event.id));
+
+  const last = await getRun(PREPARED);
+  expect(last).toMatchObject({
+    name: "Algebra",
+    attempt: { number: 2, outcome: "ready", topics: 3 },
+    calls: { p1: { task: "outline" }, p2: { task: "map_part" } },
+  });
+  expect(ids(last)).toEqual(["s2", "p2", "f2"]);
+  const first = await getRun(PREPARED, 1);
+  expect(first?.attempt).toMatchObject({ outcome: "failed", reason: "budget" });
+  expect(ids(first)).toEqual(["s1", "p1", "f1"]);
+  expect(first?.attempts).toHaveLength(2);
+
+  const { runs } = await getOverview();
+  expect(runs.find(({ id }) => id === PREPARED)?.preparations).toBe(2);
+
+  // Finished, but its map was cleared since.
+  expect(await getRunTopics(PREPARED)).toBeNull();
+  expect(await getTopicStory(PREPARED, "t1")).toBeNull();
 });
