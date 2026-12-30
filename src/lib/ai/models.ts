@@ -50,6 +50,9 @@ export function aiTask(task: AiTask) {
       gateway: {
         // Groups the Gateway's spend reports by task.
         tags: [`task:${task}`],
+        // Only providers that keep nothing of what they are sent. A call is
+        // refused when there is none, or when the credit is only the free one.
+        zeroDataRetention: true,
       },
     },
   };

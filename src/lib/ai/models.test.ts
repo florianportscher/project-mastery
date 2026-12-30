@@ -90,14 +90,14 @@ describe("AI_PROVIDER=mock", () => {
 });
 
 describe("aiTask", () => {
-  test("configures retries and Gateway tags", () => {
+  test("configures retries, Gateway tags and zero data retention", () => {
     vi.stubEnv("AI_GATEWAY_API_KEY", "test-key");
 
     expect(aiTask("ingest")).toEqual({
       model: MODEL,
       maxRetries: 3,
       providerOptions: {
-        gateway: { tags: ["task:ingest"] },
+        gateway: { tags: ["task:ingest"], zeroDataRetention: true },
       },
     });
   });
