@@ -45,15 +45,22 @@ function phrasesOf(passages: readonly Passage[]): Set<string> {
   );
 }
 
-function printSame(one: Set<string>, other: Set<string>): boolean {
-  const least = Math.min(one.size, other.size);
-  return least >= LEAST_PHRASES && one.intersection(other).size / least >= SAME;
+/** How much of the shorter and of the longer text the other one prints too. */
+function shared(one: Set<string>, other: Set<string>) {
+  const [least, most] = [one.size, other.size].toSorted((a, b) => a - b) as [
+    number,
+    number,
+  ];
+  if (least < LEAST_PHRASES) return { isIn: false, isSame: false };
+  const both = one.intersection(other).size;
+  return { isIn: both / least >= SAME, isSame: both / most >= SAME };
 }
 
 /**
- * The map with the parts that print the same tasks, and with every passage of
- * an exam, a sheet or a document of solutions that nothing points to, so that
- * a forgotten task can be seen.
+ * The map with the parts that print the same tasks: an exam in a collection
+ * of exams is closed with it, but only one that is the same as a whole counts
+ * no second time. And with every passage of an exam, a sheet or a document of
+ * solutions that nothing points to, so that a forgotten task can be seen.
  */
 export function checkedMap(
   map: CourseMap,
@@ -71,6 +78,16 @@ export function checkedMap(
   const phrases = new Map(
     [...own].map(([id, printed]) => [id, phrasesOf(printed)]),
   );
+  const compared = (id: string, other: string) =>
+    shared(phrases.get(id)!, phrases.get(other)!);
+  const exams: string[] = [];
+  const repeats = new Map<string, string>();
+  for (const { id, kind } of partsToCheck(map)) {
+    if (kind !== "exam") continue;
+    const same = exams.find((exam) => compared(id, exam).isSame);
+    if (same) repeats.set(id, same);
+    else exams.push(id);
+  }
   const pointedTo = map.questions.flatMap(({ place, solutions }) => [
     place,
     ...solutions,
@@ -91,12 +108,10 @@ export function checkedMap(
             : "no question was found here";
       return {
         ...part,
-        copies: [...phrases]
-          .filter(
-            ([id, others]) =>
-              id !== part.id && printSame(phrases.get(part.id)!, others),
-          )
-          .map(([id]) => id),
+        copies: [...own.keys()].filter(
+          (id) => id !== part.id && compared(part.id, id).isIn,
+        ),
+        repeats: repeats.get(part.id) ?? null,
         aside: [...Map.groupBy(left, why)]
           .flatMap(([reason, some]) =>
             placesOf(some).map((place) => ({ place, why: reason })),

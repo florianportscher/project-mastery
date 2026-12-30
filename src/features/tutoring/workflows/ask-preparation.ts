@@ -73,7 +73,7 @@ export async function ask<T>(
   course: Course,
   task: PreparationTask,
   prompt: string,
-  read: (output: unknown, call: string) => T,
+  read: (output: unknown, call: string, isStored: boolean) => T,
 ): Promise<Answer<T>> {
   const { settings, about } = CALLS[task];
   const call = await withOwnSettings(admin, course.owner, task, {
@@ -91,7 +91,7 @@ export async function ask<T>(
   const earlier = await readAnswer(admin, course, file);
   if (earlier !== undefined) {
     try {
-      const value = read(earlier.output, earlier.call);
+      const value = read(earlier.output, earlier.call, true);
       await recordEvent(admin, {
         ...eventOf(course),
         type: "answer_reused",
@@ -99,8 +99,7 @@ export async function ask<T>(
       });
       return { kind: "value", value };
     } catch (error) {
-      // Stored by a version of the app that asked for another form, or only
-      // good enough as the last answer.
+      // Stored by a version of the app that asked for another form.
       if (!isUnusable(error)) throw error;
     }
   }
@@ -122,7 +121,7 @@ export async function ask<T>(
     const output = await result.output.catch((error: unknown) => {
       throw new CallFailed(String(error), { cause: error });
     });
-    const value = read(output, result.callId);
+    const value = read(output, result.callId, false);
     await writeAnswer(admin, course, file, { call: result.callId, output });
     return { kind: "value", value };
   } catch (error) {

@@ -27,7 +27,7 @@ export class UnusableAnswer extends Error {}
 export type FoundPart = Pick<Part, "title" | "kind" | "place">;
 
 /** A part with all that the calls about its Material say. */
-export type FilePart = Omit<Part, "id" | "copies"> & {
+export type FilePart = Omit<Part, "id" | "copies" | "repeats"> & {
   /** What it prints about its own place, and of the plan of the Course. */
   printed: string;
   plan: string;
@@ -264,6 +264,26 @@ export function listedTasks(
     throw new UnusableAnswer("Tasks are missing.");
   return known;
 }
+
+/** The tasks of several portions; one that was cut in two is one again. */
+export const joinedTasks = (portions: readonly ListedTasks[]): ListedTasks =>
+  portions.flat().reduce<ListedTasks>((all, task) => {
+    const before = all.at(-1);
+    const isCut =
+      before &&
+      plain(before.label) === plain(task.label) &&
+      portions.some((portion) => portion[0] === task);
+    if (!isCut) return [...all, task];
+    return [
+      ...all.slice(0, -1),
+      {
+        ...before,
+        to: Math.max(before.to, task.to),
+        points: before.points ?? task.points,
+        questions: [...before.questions, ...task.questions],
+      },
+    ];
+  }, []);
 
 /**
  * The questions of a part's tasks. Points that only the whole task prints are

@@ -163,6 +163,7 @@ export function joinedCourse(
       place: part.place,
       aside: part.aside,
       copies: [],
+      repeats: null,
       calls: part.calls,
     })),
     topics,

@@ -167,6 +167,7 @@ export const courseMap: CourseMap = {
       place: { document: "D1", from: 1, to: 2, pageFrom: 1, pageTo: 30 },
       aside: [],
       copies: [],
+      repeats: null,
       calls: { find_parts: ["c1"], cut_topics: ["c2"] },
     },
     {
@@ -176,6 +177,7 @@ export const courseMap: CourseMap = {
       place: place("D2", 1, 1),
       aside: [],
       copies: [],
+      repeats: null,
       calls: { list_tasks: ["c3"], place_questions: ["c4"] },
     },
   ],

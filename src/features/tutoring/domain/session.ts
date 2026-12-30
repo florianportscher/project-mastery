@@ -26,7 +26,7 @@ const UPLOADING_LEASE_MS = 45_000;
  * When the preparation starts by itself: a while after the last Material was
  * read. Not while one is still being uploaded or read, and not again after it
  * has run or the Student said that more files are coming, until a later one is
- * read. An upload that fails or breaks off only starts the countdown again.
+ * read. An upload or a reading that fails only starts the countdown again.
  */
 export function automaticStart(
   materials: ReadonlyArray<{
@@ -48,18 +48,25 @@ export function automaticStart(
       .map(({ heartbeatAt }) => Date.parse(heartbeatAt)),
   );
   if (last === -Infinity) return "never";
+  // Also of one that couldn't be read.
+  const ended = Math.max(
+    ...materials.map(({ heartbeatAt }) => Date.parse(heartbeatAt)),
+  );
+  const startAfter = (moment: number) => ({
+    at: new Date(moment + COUNTDOWN_MS).toISOString(),
+  });
   if (preparation?.status === "cleared" && preparation.progress === UPLOADING) {
     const signal = Date.parse(preparation.heartbeat_at);
-    if (signal > last && now - signal < UPLOADING_LEASE_MS) return "reading";
-    return {
-      at: new Date(Math.max(last, signal) + COUNTDOWN_MS).toISOString(),
-    };
+    if (signal <= ended) return startAfter(ended);
+    // Nobody says when an upload breaks off, only when it still goes on.
+    const over = signal + UPLOADING_LEASE_MS;
+    return now < over ? "reading" : startAfter(over);
   }
   const isOpen =
     preparation === null ||
     (["cleared", "failed"].includes(preparation.status) &&
       Date.parse(preparation.heartbeat_at) < last);
-  return isOpen ? { at: new Date(last + COUNTDOWN_MS).toISOString() } : "never";
+  return isOpen ? startAfter(ended) : "never";
 }
 
 export const isBefore = (at: string, cutoff: string) =>

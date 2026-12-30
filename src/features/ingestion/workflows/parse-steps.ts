@@ -213,7 +213,6 @@ export async function markParsed(materialId: string): Promise<void> {
   await endParse(materialId, "Finishing the parse", "parse_finished", {
     parse_status: "parsed",
     parse_failure: null,
-    heartbeat_at: new Date().toISOString(),
   });
 }
 
@@ -236,13 +235,12 @@ async function endParse(
   end: {
     parse_status: string;
     parse_failure: string | null;
-    heartbeat_at?: string;
   },
 ): Promise<void> {
   const supabase = createAdminClient();
   const { data, error } = await supabase
     .from("materials")
-    .update(end)
+    .update({ ...end, heartbeat_at: new Date().toISOString() })
     .eq("id", materialId)
     .select("id, owner, course_id")
     .maybeSingle();

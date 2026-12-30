@@ -58,6 +58,7 @@ const map = {
       place: { ...place, to: 2, pageTo: 2 },
       aside: [],
       copies: [],
+      repeats: null,
       calls: { cut_topics: [CALL] },
     },
   ],

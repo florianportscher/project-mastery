@@ -13,6 +13,7 @@ import {
   type SourceDocument,
 } from "@/features/tutoring/domain/course-map";
 import {
+  joinedTasks,
   listedTasks,
   MOST_TASK_CHARS,
   numberedText,
@@ -271,17 +272,18 @@ export async function listTasks(
       course,
       "list_tasks",
       `${partHead(document.name, part.title)}\n\n${numberedText(portion)}`,
-      (output, call) => ({
+      (output, call, isStored) => ({
         tasks: listedTasks(listTasksSchema.parse(output), portion, {
           hasTasks: !isTaught,
-          mayMiss: isLast,
+          // One that is stored was good enough before.
+          mayMiss: isLast || isStored,
         }),
         call,
       }),
     ),
   );
   if (listed.kind !== "value") return listed;
-  const tasks = listed.value.flatMap((each) => each.tasks);
+  const tasks = joinedTasks(listed.value.map((each) => each.tasks));
   return {
     kind: "value",
     value: {

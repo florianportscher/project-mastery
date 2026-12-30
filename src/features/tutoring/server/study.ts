@@ -155,7 +155,11 @@ function toPreparationState({
     return { status: "none", startsAt: start.at };
   }
   if (!row || row.status === "cleared") {
-    return { status: "none", startsAt: null };
+    return {
+      status: "none",
+      startsAt: null,
+      ...(start === "reading" && { isWaiting: true }),
+    };
   }
   if (row.status === "ready") return { status: "ready" };
   if (row.status === "failed") {

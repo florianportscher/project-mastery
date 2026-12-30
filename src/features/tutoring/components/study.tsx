@@ -42,7 +42,8 @@ export function Study({ course, materialsHref, materials, state }: StudyProps) {
   const { preparation, briefing, plan, sections } = state;
   useRefreshWhile(
     preparation.status === "running" ||
-      (preparation.status === "none" && preparation.startsAt !== null) ||
+      (preparation.status === "none" &&
+        (preparation.startsAt !== null || preparation.isWaiting === true)) ||
       Boolean(briefing?.working) ||
       (preparation.status !== "ready" && materials.running > 0),
   );

@@ -137,7 +137,11 @@ describe("the start by itself", () => {
   test("comes a minute after the last Material was read", async () => {
     const [script, exam] = db.tables.materials;
     exam!.parse_status = "queued";
-    expect(await preparationOf()).toEqual({ status: "none", startsAt: null });
+    expect(await preparationOf()).toEqual({
+      status: "none",
+      startsAt: null,
+      isWaiting: true,
+    });
     const read = new Date().toISOString();
     Object.assign(script!, { heartbeat_at: LONG_AGO });
     Object.assign(exam!, { parse_status: "parsed", heartbeat_at: read });
@@ -172,14 +176,18 @@ describe("the start by itself", () => {
       Object.assign(row, { parse_status: "parsed", heartbeat_at: read });
     }
     await waitForFiles({ ...input, isUploading: true });
-    expect(await preparationOf()).toEqual({ status: "none", startsAt: null });
+    expect(await preparationOf()).toEqual({
+      status: "none",
+      startsAt: null,
+      isWaiting: true,
+    });
     // The page said nothing any more: the upload has failed or broken off.
     const last = new Date(Date.now() - 50_000).toISOString();
     db.tables.preparations[0]!.heartbeat_at = last;
     for (const row of db.tables.materials) row.heartbeat_at = LONG_AGO;
     expect(await preparationOf()).toEqual({
       status: "none",
-      startsAt: new Date(Date.parse(last) + 60_000).toISOString(),
+      startsAt: new Date(Date.parse(last) + 105_000).toISOString(),
     });
   });
 

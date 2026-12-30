@@ -13,8 +13,11 @@ export type ChatEntry = {
 };
 
 export type PreparationState =
-  /** `startsAt` is when it starts by itself, or null when it doesn't. */
-  | { status: "none"; startsAt: string | null }
+  /**
+   * `startsAt` is when it starts by itself, or null when it doesn't, or not
+   * yet, because files are still coming (`isWaiting`).
+   */
+  | { status: "none"; startsAt: string | null; isWaiting?: boolean }
   | { status: "running"; progress: string | null }
   | { status: "failed"; failure: string }
   | { status: "ready" };

@@ -23,7 +23,8 @@ export function PreparationNotice({
   const startsAt = state.status === "none" ? state.startsAt : null;
   const seconds = useSecondsUntil(startsAt);
   const isRunning = state.status === "running";
-  useRefreshWhile(isRunning || startsAt !== null);
+  const isWaiting = state.status === "none" && state.isWaiting === true;
+  useRefreshWhile(isRunning || isWaiting || startsAt !== null);
   if (!isRunning && startsAt === null) return null;
   return (
     <section

@@ -23,7 +23,16 @@ const part = (
   id: string,
   kind: CourseMap["parts"][number]["kind"],
   place: ReturnType<typeof at>,
-) => ({ id, title: id, kind, place, aside: [], copies: [], calls: {} });
+) => ({
+  id,
+  title: id,
+  kind,
+  place,
+  aside: [],
+  copies: [],
+  repeats: null,
+  calls: {},
+});
 const question = (
   id: string,
   inPart: string,
@@ -131,7 +140,9 @@ test("an exam that is there twice counts once and is kept whole", () => {
     ...map,
     parts: map.parts.map((each) => {
       if (each.id === "P3") return { ...each, copies: ["P4"] };
-      return each.id === "P4" ? { ...each, copies: ["P3"] } : each;
+      return each.id === "P4"
+        ? { ...each, copies: ["P3"], repeats: "P3" }
+        : each;
     }),
   };
   expect(oldExams(twice).map(({ part }) => part.id)).toEqual(["P3"]);

@@ -165,8 +165,8 @@ test("an upload that takes long holds it up, and one that breaks off doesn't", a
   }
   await followMaterial(COURSE, SCRIPT);
   expect(prepareCourse).toHaveBeenCalledOnce();
-  expect(passed).toBeGreaterThanOrEqual(191 + 60);
-  expect(passed).toBeLessThan(191 + 70);
+  expect(passed).toBeGreaterThanOrEqual(191 + 45 + 60);
+  expect(passed).toBeLessThan(191 + 45 + 70);
 });
 
 test("what the Student does at the last moment counts more than the start", async () => {

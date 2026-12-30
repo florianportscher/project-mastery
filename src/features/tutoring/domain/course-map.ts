@@ -42,8 +42,10 @@ const partSchema = z.object({
   place: placeSchema,
   /** Passages that no topic, question or solution has, and why. */
   aside: z.array(z.object({ place: placeSchema, why: z.string() })),
-  /** Other parts that print the same tasks, such as the exam with solutions. */
+  /** Other parts that print most of its tasks, or whose tasks it prints. */
   copies: z.array(z.string()),
+  /** The old exam that this one is, once more, such as with solutions. */
+  repeats: z.string().nullable(),
   /** The AI calls that looked at it, by their task. */
   calls: z.record(z.string(), z.array(z.string())),
 });
@@ -136,12 +138,8 @@ export function oldExams({
   parts,
   questions,
 }: Pick<CourseMap, "parts" | "questions">) {
-  const exams = parts.filter(({ kind }) => kind === "exam");
-  return exams
-    .filter(
-      ({ copies }, index) =>
-        !exams.slice(0, index).some(({ id }) => copies.includes(id)),
-    )
+  return parts
+    .filter(({ kind, repeats }) => kind === "exam" && repeats === null)
     .map((part) => {
       const own = questions.filter((question) => question.part === part.id);
       const points = own.reduce((sum, { points }) => sum + (points ?? 0), 0);

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+  joinedTasks,
   listedTasks,
   partsOf,
   placesOf,
@@ -226,4 +227,27 @@ test("an exam without tasks, or with one that stands nowhere, is asked about aga
       mayMiss: true,
     }),
   ).toEqual([]);
+});
+
+test("a task that was cut between two portions is one again", () => {
+  const task = (label: string, at: number, points: number | null) => ({
+    label,
+    from: at,
+    to: at,
+    points,
+    questions: [{ label: `${at})`, points: null, asks: "" }],
+  });
+  const joined = joinedTasks([
+    [task("Problem 1", 1, 5), task("Problem 2", 2, 20)],
+    [task("problem 2", 3, null), task("Problem 3", 4, 5)],
+    // Another sheet of the same part that starts its numbers again.
+    [task("Problem 1", 5, 5)],
+  ]);
+  expect(joined.map(({ from, to, points }) => [from, to, points])).toEqual([
+    [1, 1, 5],
+    [2, 3, 20],
+    [4, 4, 5],
+    [5, 5, 5],
+  ]);
+  expect(joined[1]!.questions.map(({ label }) => label)).toEqual(["2)", "3)"]);
 });
