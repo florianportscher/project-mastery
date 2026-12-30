@@ -21,9 +21,10 @@ describe("devServerEnv", () => {
     );
   });
 
-  test("keeps the provider of the environment with live", () => {
-    expect(devServerEnv({ AI_PROVIDER: "gateway" }, true).AI_PROVIDER).toBe(
-      "gateway",
-    );
+  test("keeps the provider of the environment with live, and limits what it costs", () => {
+    expect(devServerEnv({ AI_PROVIDER: "gateway" }, true)).toEqual({
+      AI_PROVIDER: "gateway",
+      AI_DAILY_LIMIT_USD: "0.10",
+    });
   });
 });

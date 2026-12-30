@@ -67,17 +67,24 @@ function isRunning(pid: number) {
   }
 }
 
+const LIVE_LIMIT_USD = "0.10";
+
 /**
  * The dev server's environment: always the mock provider, even when
  * `.env.local` names a live one (Next never overrides a set variable), unless
- * `live` keeps the provider of the environment and `.env.local`.
+ * `live` keeps the provider of the environment and `.env.local`. Then a test
+ * user can spend LIVE_LIMIT_USD a day, so that a mistake stays cheap.
  */
 export function devServerEnv<T extends Record<string, string | undefined>>(
   env: T,
   live = false,
   mockFault?: string,
-): T & { AI_PROVIDER?: string; MOCK_AI_FAULT?: string } {
-  if (live) return env;
+): T & {
+  AI_PROVIDER?: string;
+  MOCK_AI_FAULT?: string;
+  AI_DAILY_LIMIT_USD?: string;
+} {
+  if (live) return { ...env, AI_DAILY_LIMIT_USD: LIVE_LIMIT_USD };
   return { ...env, AI_PROVIDER: "mock", MOCK_AI_FAULT: mockFault };
 }
 

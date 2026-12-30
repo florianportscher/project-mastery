@@ -65,7 +65,7 @@ src/
 ├── hooks/                 Shared client hooks (use-*.ts)
 ├── lib/                   Platform: Supabase clients, sign-in, AI, env
 └── proxy.ts               Session refresh on every request
-tools/                     Agent CLI, leak guard, checks; of src/ only pure code that explains a run
+tools/                     Agent CLI, leak guard, checks; of src/ only pure code that explains a run, and the prompts
 ```
 
 ```
