@@ -266,7 +266,8 @@ export function examShare(
 
 /** Old exams whose file was deleted and that the Student kept for the end. */
 export const goneExams = ({ parts }: Pick<CourseMap, "parts">): Part[] =>
-  parts.filter(({ kind, gone }) => kind === "exam" && gone);
+  // Only a kept one has `asked`: one that prints its tasks may be gone too.
+  parts.filter(({ kind, gone, asked }) => kind === "exam" && gone && asked);
 
 /** Questions of old exams that neither a topic nor an announced part has. */
 export const uncovered = (question: Question) =>

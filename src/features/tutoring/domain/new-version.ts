@@ -116,10 +116,14 @@ export function newVersion(
   };
   for (const kind of new Set(parts.map((part) => part.kind))) {
     match(kind);
-    // Too little text to compare, such as an exam that is only pictures. With
-    // enough of it, an exam that has nothing in common is another one.
+    // Too little text to compare, such as an exam that is only pictures, or
+    // a bad scan of the only one in the file. Of several, one that has nothing
+    // in common with the others is another one.
+    const isOnly = [was, is].every(
+      (all) => all.filter(({ item }) => item.kind === kind).length === 1,
+    );
     const isShort = ({ holds }: { holds: Set<string> }) =>
-      kind === "teaching" || holds.size < LEAST_PHRASES;
+      kind === "teaching" || isOnly || holds.size < LEAST_PHRASES;
     for (const one of left(kind)[1]) {
       const { item } = one;
       const [all, later] = left(kind);

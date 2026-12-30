@@ -149,7 +149,9 @@ test("a kept exam whose file was deleted stays kept until the Student lets it go
   };
   file.content = JSON.stringify({
     ...map,
-    parts: map.parts.map((part) => ({ ...part, gone: part.id === "P2" })),
+    parts: map.parts.map((part) =>
+      part.id === "P2" ? { ...part, gone: true, asked: [] } : part,
+    ),
   });
   const keptParts = () =>
     (JSON.parse(fileOf(db, "plan.json")!) as { keptParts: string[] }).keptParts;

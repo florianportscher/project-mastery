@@ -269,6 +269,20 @@ test("another exam in the new version of its file is another one", async () => {
   expect(closed()).toEqual(["Exam winter"]);
 });
 
+test("a better scan of it is still the same exam", async () => {
+  await keepProblem();
+  upload(
+    NEW,
+    { name: "Exam 2025", replaces: EXAM },
+    // Nothing that the bad scan had in common with it.
+    [THIRD_PROBLEM],
+    "exercise",
+  );
+  await again();
+  expect(closed()).toEqual(["Exam 2025"]);
+  expect(open()).toEqual(["Script"]);
+});
+
 test("in a new version only its new pages are closed", async () => {
   remove(EXAM);
   upload(EXAM, { name: "Exam 2025" }, ["Notes", PROBLEM], "exercise");
