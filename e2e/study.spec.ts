@@ -1,10 +1,18 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, makeDeveloper, test } from "./fixtures";
 
-const PDF = path.join(
-  __dirname,
-  "../src/features/ingestion/workflows/test-files/exercise-sheet.pdf",
-);
+/** The mock AI takes a file for a lecture or an exam by its name. */
+const pdf = (name: string) => ({
+  name: `${name}.pdf`,
+  mimeType: "application/pdf",
+  buffer: readFileSync(
+    path.join(
+      __dirname,
+      "../src/features/ingestion/workflows/test-files/exercise-sheet.pdf",
+    ),
+  ),
+});
 
 test("a Student prepares a Course, plans it with the tutor and confirms the plan", async ({
   page,
@@ -15,25 +23,39 @@ test("a Student prepares a Course, plans it with the tutor and confirms the plan
   // From the Course list, as after signing in.
   await page.goto("/courses");
   await page.getByRole("link", { name: course.name }).first().click();
-  await page.locator("input[type=file]").setInputFiles(PDF);
-  // The upload belongs to this page: leave once the Material is there.
-  await expect(page.getByRole("list", { name: "Materials" })).toContainText(
-    "exercise-sheet",
-  );
+  await page
+    .locator("input[type=file]")
+    .setInputFiles([pdf("Lecture 1"), pdf("Exam 2025")]);
+  // The uploads belong to this page: leave once the Materials are there.
+  const materials = page.getByRole("list", { name: "Materials" });
+  await expect(materials).toContainText("Lecture 1");
+  await expect(materials).toContainText("Exam 2025");
+  // Once both are read it says when it starts by itself, and can be stopped.
+  const notice = page.getByRole("region", { name: "Preparation" });
+  await expect(notice).toContainText(/is prepared in \d+ seconds/, {
+    timeout: 30_000,
+  });
+  await notice
+    .getByRole("button", { name: "Wait, more files are coming" })
+    .click();
+  await expect(notice).toBeHidden();
   await page
     .getByRole("navigation", { name: "Course" })
     .getByRole("link", { name: "Study" })
     .click();
   await expect(page).toHaveURL(new RegExp(`/courses/${course.id}$`));
 
-  // Appears by itself once the Material is read, and so do the topics.
+  // The topics appear by themselves, by lecture, and the exam is no lecture.
   const prepare = page.getByRole("button", { name: "Prepare", exact: true });
-  await expect(prepare).toBeVisible({ timeout: 30_000 });
   await prepare.dblclick();
   const topics = page.getByRole("list", { name: "Topics" });
-  await expect(topics.getByRole("listitem")).toHaveCount(1, {
+  await expect(topics.getByRole("heading")).toHaveText(["Lecture 1"], {
     timeout: 30_000,
   });
+  await expect(topics).toContainText("60% of the points in your old exams");
+  await expect(
+    page.getByText("1 question of your old exams is not covered"),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Start planning" }).click();
   const chat = page.getByRole("list", { name: "Conversation" });
@@ -48,7 +70,7 @@ test("a Student prepares a Course, plans it with the tutor and confirms the plan
     briefly: ["t1"],
     leave_out: [],
     known: [],
-    keep_for_end: ["D1"],
+    keep_for_end: ["P2"],
   };
   const answer = page.getByRole("textbox", { name: "Your answer" });
   await answer.fill(`/mock plan ${JSON.stringify(plan)}`);
@@ -56,7 +78,7 @@ test("a Student prepares a Course, plans it with the tutor and confirms the plan
 
   const card = page.getByRole("region", { name: "Your plan" });
   await expect(card).toContainText("March 1, 2027", { timeout: 30_000 });
-  await expect(card).toContainText("exercise-sheet");
+  await expect(card).toContainText("Exam 2025");
   await expect(topics).toContainText("briefly");
   // The reply is on its way until the button works.
   await card.getByRole("button", { name: "Confirm this plan" }).click();
@@ -87,14 +109,16 @@ test("a Student prepares a Course, plans it with the tutor and confirms the plan
   await expect(
     page.getByRole("heading", { name: `Topics of ${course.name}` }),
   ).toBeVisible();
-  const material = page.locator("details").first();
+  const material = page
+    .locator("details")
+    .filter({ has: page.getByRole("region", { name: "Lecture 1" }) });
   await material.locator("summary").first().click();
   await material.getByRole("link", { name: /^t1 / }).first().click();
   await expect(
-    page.getByRole("region", { name: "The finished topic" }),
+    page.getByRole("region", { name: "Its passages" }),
   ).toBeVisible();
   await page
-    .getByRole("link", { name: "The call that made it" })
+    .getByRole("link", { name: "The call that divided this part" })
     .first()
     .click();
   await expect(
@@ -119,7 +143,7 @@ test("a Student prepares a Course, plans it with the tutor and confirms the plan
   ).toBeEnabled();
   await page.goto(`/courses/${course.id}`);
   await prepare.click();
-  await expect(topics.getByRole("listitem")).toHaveCount(1, {
+  await expect(topics.getByRole("heading")).toHaveText(["Lecture 1"], {
     timeout: 30_000,
   });
   await expect(card).toBeHidden();
@@ -132,14 +156,14 @@ test("a Student tries a task, reads the chapter written after it and has a passa
 }) => {
   test.slow();
   await page.goto(`/courses/${course.id}/materials`);
-  await page.locator("input[type=file]").setInputFiles(PDF);
+  await page.locator("input[type=file]").setInputFiles(pdf("Lecture 1"));
   await expect(page.getByRole("list", { name: "Materials" })).toContainText(
-    "exercise-sheet",
+    "Lecture 1",
   );
   await page.goto(`/courses/${course.id}`);
-  const prepare = page.getByRole("button", { name: "Prepare", exact: true });
-  await expect(prepare).toBeVisible({ timeout: 30_000 });
-  await prepare.click();
+  const now = page.getByRole("button", { name: "Start now" });
+  await expect(now).toBeVisible({ timeout: 30_000 });
+  await now.click();
   const start = page.getByRole("button", { name: "Start planning" });
   await expect(start).toBeVisible({ timeout: 30_000 });
   await start.click();
@@ -181,10 +205,7 @@ test("a Student tries a task, reads the chapter written after it and has a passa
   const chapter = page.getByRole("article", { name: "Chapter" });
   await expect(chapter).toContainText("Mock chapter", { timeout: 60_000 });
 
-  await chapter
-    .getByRole("button", { name: "exercise-sheet p. 1" })
-    .first()
-    .click();
+  await chapter.getByRole("button", { name: "Lecture 1 p. 1" }).first().click();
   await expect(page.getByRole("dialog")).toContainText("Page 1 of", {
     timeout: 15_000,
   });

@@ -4,6 +4,8 @@ import type { ChatEntry } from "@/features/tutoring/types";
 const PREPARATION_LEASE_MS = 15 * 60_000;
 /** The same for one reply, whose model call ends after 170 seconds. */
 const REPLY_LEASE_MS = 5 * 60_000;
+/** The same for a start by itself after its countdown. */
+const START_LEASE_MS = 2 * 60_000;
 
 const ago = (ms: number, now: number) => new Date(now - ms).toISOString();
 
@@ -11,6 +13,37 @@ const ago = (ms: number, now: number) => new Date(now - ms).toISOString();
 export const preparationCutoff = (now = Date.now()) =>
   ago(PREPARATION_LEASE_MS, now);
 export const replyCutoff = (now = Date.now()) => ago(REPLY_LEASE_MS, now);
+export const startCutoff = (now = Date.now()) => ago(START_LEASE_MS, now);
+
+/** How long the Student has to add files before the preparation starts. */
+const COUNTDOWN_MS = 60_000;
+
+/**
+ * When the preparation starts by itself: a while after the last Material was
+ * read. Not while one is still being read, and not again after it has run or
+ * the Student said that more files are coming, until a later one is read.
+ */
+export function automaticStart(
+  materials: ReadonlyArray<{
+    isRead: boolean;
+    isBeingRead: boolean;
+    heartbeatAt: string;
+  }>,
+  preparation: { status: string; heartbeat_at: string } | null,
+): "reading" | "never" | { at: string } {
+  if (materials.some(({ isBeingRead }) => isBeingRead)) return "reading";
+  const last = Math.max(
+    ...materials
+      .filter(({ isRead }) => isRead)
+      .map(({ heartbeatAt }) => Date.parse(heartbeatAt)),
+  );
+  if (last === -Infinity) return "never";
+  const isOpen =
+    preparation === null ||
+    (["cleared", "failed"].includes(preparation.status) &&
+      Date.parse(preparation.heartbeat_at) < last);
+  return isOpen ? { at: new Date(last + COUNTDOWN_MS).toISOString() } : "never";
+}
 
 export const isBefore = (at: string, cutoff: string) =>
   Date.parse(at) < Date.parse(cutoff);

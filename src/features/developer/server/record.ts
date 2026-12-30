@@ -10,15 +10,16 @@ import type {
   RunSummary,
   RunTopics,
   TimelineEntry,
-  TopicStory,
 } from "@/features/developer/types";
 import { parseStory } from "@/features/ingestion/server";
 import {
   attemptsOf,
+  isWithin,
+  loadChunks,
   namesSent,
+  openPassages,
   preparationStory,
   readCourseFiles,
-  topicOrigin,
   topicsByMaterial,
 } from "@/features/tutoring/server";
 import { recordedCall, type RecordedCall } from "@/lib/ai/recorded-call";
@@ -180,10 +181,6 @@ export async function getRun(
   runId: string,
   wanted?: number,
 ): Promise<Run | null> {
-  return (await loadRun(runId, wanted))?.run ?? null;
-}
-
-async function loadRun(runId: string, wanted?: number) {
   if (!isUuid(runId)) return null;
   const supabase = await createClient();
   const [callRows, eventRows, material] = await Promise.all([
@@ -226,10 +223,8 @@ async function loadRun(runId: string, wanted?: number) {
       : [];
   const attempt =
     attempts.find(({ number }) => number === wanted) ?? attempts.at(-1) ?? null;
-  const isShown = ({ at }: { at: string }) =>
-    !attempt ||
-    (time(at) >= time(attempt.startedAt) &&
-      (attempt.until === null || time(at) < time(attempt.until)));
+  const isShown = (entry: { at: string }) =>
+    !attempt || isWithin(attempt, entry);
   const timeline: TimelineEntry[] = [
     ...calls.map((call) => ({
       kind: "call" as const,
@@ -260,11 +255,7 @@ async function loadRun(runId: string, wanted?: number) {
       ? readCourseFiles(supabase, runId)
       : null,
   ]);
-  const stored =
-    files?.outline && files.map
-      ? { outline: files.outline, map: files.map }
-      : null;
-  const run: Run = {
+  return {
     id: runId,
     kind,
     name,
@@ -279,9 +270,8 @@ async function loadRun(runId: string, wanted?: number) {
     calls: Object.fromEntries(told.map((call) => [call.id, call])),
     attempts,
     attempt,
-    hasTopics: stored !== null,
+    hasTopics: Boolean(files?.map),
   };
-  return { run, recorded, stored };
 }
 
 /** Few enough ids for one request's URL. */
@@ -317,36 +307,23 @@ async function withContents(
   return calls.map((call) => recordedCall(call, byCall.get(call.id)));
 }
 
-/** The topics of a Course beside its Materials, or null without topics. */
-async function loadTopics(runId: string) {
-  const loaded = await loadRun(runId);
-  if (!loaded?.stored) return null;
-  const { outline, map } = loaded.stored;
-  const topics: RunTopics = {
-    runId,
-    courseName: loaded.run.name,
-    topics: map.topics,
-    materials: topicsByMaterial(outline, map),
-  };
-  return { topics, outline, recorded: loaded.recorded };
-}
-
-export const getRunTopics = async (runId: string): Promise<RunTopics | null> =>
-  (await loadTopics(runId))?.topics ?? null;
-
-export async function getTopicStory(
-  runId: string,
-  topicId: string,
-): Promise<TopicStory | null> {
-  const loaded = await loadTopics(runId);
-  const topic = loaded?.topics.topics.find(({ id }) => id === topicId);
-  if (!loaded || !topic) return null;
-  const { topics, outline, recorded } = loaded;
-  return {
-    ...topics,
-    topic,
-    origin: topicOrigin(topic, topics.topics, outline, recorded),
-  };
+/** A Course's stored topics beside its Materials, or null without topics. */
+export async function getRunTopics(runId: string): Promise<RunTopics | null> {
+  if (!isUuid(runId)) return null;
+  const supabase = await createClient();
+  const [name, { map }, chunks] = await Promise.all([
+    courseName(runId),
+    readCourseFiles(supabase, runId),
+    loadChunks(supabase, runId),
+  ]);
+  return (
+    map && {
+      runId,
+      courseName: name,
+      map,
+      materials: topicsByMaterial(map, openPassages(map, chunks, [])),
+    }
+  );
 }
 
 async function courseName(courseId: string | null): Promise<string | null> {

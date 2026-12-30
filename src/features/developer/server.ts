@@ -4,10 +4,4 @@ import "server-only";
 
 export { getTaskDefaults } from "./server/task-defaults";
 export { getStoredData } from "./server/stored-data";
-export {
-  getCall,
-  getOverview,
-  getRun,
-  getRunTopics,
-  getTopicStory,
-} from "./server/record";
+export { getCall, getOverview, getRun, getRunTopics } from "./server/record";

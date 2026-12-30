@@ -164,6 +164,7 @@ async function findTask(run: Turn): Promise<void> {
         text,
         source: isNone(source) ? "" : source.slice(0, 300),
         materialIds: texts.materialIds,
+        readAt: texts.readAt,
         solution: ["RESULT", "SOLUTION", "NEEDED", "DEFENSIBLE"]
           .map((name) => `=== ${name} ===\n${block(solved, name)}`)
           .join("\n"),

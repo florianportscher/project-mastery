@@ -1,9 +1,13 @@
 import {
-  isTaught,
-  type Outline,
+  closedParts,
+  isInPlace,
+  openDocuments,
+  placePages,
+  type CourseMap,
+  type Place,
   type SourceDocument,
-} from "@/features/tutoring/domain/outline";
-import type { Topic } from "@/features/tutoring/domain/course-map";
+  type Topic,
+} from "@/features/tutoring/domain/course-map";
 
 /**
  * The Materials as numbered passages, so that a model can choose what a
@@ -14,6 +18,8 @@ export type Passage = {
   /** D2.14: the 14th passage of the document D2. */
   id: string;
   document: string;
+  /** Its number in the document, from 1. */
+  number: number;
   documentName: string;
   pageFrom: number;
   pageTo: number;
@@ -32,7 +38,7 @@ export type SourceChunk = {
   markdown: string;
 };
 
-/** The chunks, in their order, as passages of the documents that are open. */
+/** The chunks, in their order, as numbered passages of the documents. */
 export function passagesOf(
   documents: readonly SourceDocument[],
   chunks: readonly SourceChunk[],
@@ -43,6 +49,7 @@ export function passagesOf(
       .map((chunk, index) => ({
         id: `${id}.${index + 1}`,
         document: id,
+        number: index + 1,
         documentName: name,
         pageFrom: chunk.page_from,
         pageTo: chunk.page_to,
@@ -53,43 +60,54 @@ export function passagesOf(
   );
 }
 
-/** The documents of a Course without the Materials kept for the end. */
-export const openDocuments = (outline: Outline, locked: readonly string[]) =>
-  outline.documents.filter(({ materialId }) => !locked.includes(materialId));
+/**
+ * The passages that are open while the Student keeps `kept` parts for the
+ * end. In a document of solutions everything counts as one.
+ */
+export function openPassages(
+  map: CourseMap,
+  chunks: readonly SourceChunk[],
+  kept: readonly string[],
+): Passage[] {
+  const closed = closedParts(map, kept);
+  const isOf = (parts: CourseMap["parts"]) => (passage: Passage) =>
+    parts.some(({ place }) => isInPlace(place, passage));
+  const isClosed = isOf(closed);
+  const isSolved = isOf(map.parts.filter(({ kind }) => kind === "solutions"));
+  return passagesOf(map.documents, chunks)
+    .filter((passage) => !isClosed(passage))
+    .map((passage) =>
+      isSolved(passage) ? { ...passage, label: "solution" } : passage,
+    );
+}
 
 const isSolution = ({ label }: Passage) => label === "solution";
 const isExercise = ({ label }: Passage) => label === "exercise";
 
-/** What the map names for a topic: its sections, and the tasks that test it. */
+/** What the map names for a topic: its passages, and the tasks that test it. */
 export function passagesFor(
-  topic: Pick<Topic, "sections" | "tasks">,
-  { entries }: Pick<Outline, "entries">,
+  { id, places }: Pick<Topic, "id" | "places">,
+  { questions }: Pick<CourseMap, "questions">,
   passages: readonly Passage[],
 ) {
-  const on = (ids: readonly string[]) => {
-    const places = entries.filter(({ id }) => ids.includes(id));
-    return passages.filter((passage) =>
-      places.some(
-        (place) =>
-          place.document === passage.document &&
-          passage.pageFrom <= place.pageTo &&
-          passage.pageTo >= place.pageFrom,
-      ),
-    );
-  };
-  // T4.2 is the second question of the task T4.
-  const taskIds = topic.tasks.map((id) => id.split(".")[0]!);
-  const sections = on(topic.sections);
-  const tasks = on(taskIds);
+  const tasks = questions.filter(({ topic }) => topic === id);
+  const within = (where: Place[]) => (passage: Passage) =>
+    where.some((place) => isInPlace(place, passage));
+  const isTaught = within(places);
+  const isAsked = within(tasks.map(({ place }) => place));
+  const isAnswer = within(tasks.flatMap(({ solutions }) => solutions));
+  const isOwnTask = (passage: Passage) =>
+    isAsked(passage) || (isTaught(passage) && isExercise(passage));
   return {
-    lecture: sections.filter((each) => !isSolution(each) && !isExercise(each)),
-    exercises: tasks.filter((each) => !isSolution(each)),
-    solutions: [...new Set([...sections, ...tasks])].filter(isSolution),
+    lecture: passages.filter(
+      (each) => isTaught(each) && !isSolution(each) && !isOwnTask(each),
+    ),
+    exercises: passages.filter((each) => isOwnTask(each) && !isSolution(each)),
+    solutions: passages.filter(
+      (each) => isSolution(each) && (isTaught(each) || isAnswer(each)),
+    ),
   };
 }
-
-const pagesText = ({ pageFrom, pageTo }: Passage) =>
-  pageFrom === pageTo ? `p. ${pageFrom}` : `p. ${pageFrom}-${pageTo}`;
 
 const MOST_CHARS = 60_000;
 
@@ -105,7 +123,7 @@ export function sheet(
   let place = "";
   let length = 0;
   for (const passage of passages) {
-    const here = `[${passage.documentName} ${pagesText(passage)}]`;
+    const here = `[${passage.documentName} ${placePages(passage)}]`;
     const text = `${ids ? `(${passage.id}) ` : ""}${passage.markdown.trim()}`;
     if (length + text.length > most) {
       lines.push("[The rest is left out here because of its length.]");
@@ -119,47 +137,82 @@ export function sheet(
   return lines.join("\n\n");
 }
 
-const PLACE = /^\[(.+) p\. \d+(?:-\d+)?\]$/;
+const PLACE = /^\[(.+) p\. (\d+)(?:-(\d+))?\]$/;
 
-/** A `sheet` without what it holds of the documents with these names. */
-export function withoutDocuments(
+/** A `sheet` without what it holds of closed parts. */
+export function withoutParts(
   text: string,
-  names: readonly string[],
+  { documents }: Pick<CourseMap, "documents">,
+  closed: CourseMap["parts"],
 ): string {
+  const isClosed = (name: string, from: number, to: number) =>
+    closed.some(
+      ({ place }) =>
+        documents.find(({ id }) => id === place.document)?.name === name &&
+        from <= place.pageTo &&
+        to >= place.pageFrom,
+    );
   let isOut = false;
   return text
     .split("\n\n")
     .filter((part) => {
-      const [, name] = PLACE.exec(part.split("\n").at(-1)!) ?? [];
-      if (name) isOut = names.includes(name);
+      const [, name, from, to] = PLACE.exec(part.split("\n").at(-1)!) ?? [];
+      if (name) isOut = isClosed(name, Number(from), Number(to ?? from));
       return !isOut;
     })
     .join("\n\n");
 }
 
-/** Every section and exercise of the open documents, one line each. */
-export function contents(
-  { entries }: Pick<Outline, "entries">,
-  open: readonly SourceDocument[],
+const MOST_ORGANISATION_CHARS = 10_000;
+
+/** What the lectures print about the Course and its exam, each text once. */
+export function organisation(
+  { parts }: Pick<CourseMap, "parts">,
+  passages: readonly Passage[],
 ): string {
-  return open
-    .map(({ id, name }) =>
-      [
-        `${id} = ${name}`,
-        ...entries
-          .filter(
-            (entry) =>
-              entry.document === id &&
-              (isTaught(entry) || entry.type === "task"),
-          )
-          .map(
-            ({ title, pageFrom, pageTo, type }) =>
-              `${id} p. ${pageFrom}${pageTo > pageFrom ? `-${pageTo}` : ""} | ${title}${type === "task" ? " | task" : ""}`,
+  const places = parts.flatMap(({ aside }) =>
+    aside.filter(({ why }) => why === "organisation").map(({ place }) => place),
+  );
+  const own = passages.filter((passage) =>
+    places.some((place) => isInPlace(place, passage)),
+  );
+  const seen = new Set<string>();
+  const once = own.filter(({ markdown }) => {
+    const text = markdown.replace(/\s+/g, " ").trim();
+    return !seen.has(text) && seen.add(text);
+  });
+  return sheet(once, { most: MOST_ORGANISATION_CHARS });
+}
+
+/** Every topic and every question of the open documents, one line each. */
+export function contents(map: CourseMap, kept: readonly string[]): string {
+  const closed = closedParts(map, kept);
+  return openDocuments(map, kept)
+    .map(({ id, name }) => {
+      const lines = map.parts
+        .filter((part) => part.place.document === id && !closed.includes(part))
+        .toSorted((a, b) => a.place.from - b.place.from)
+        .flatMap((part) => [
+          `${id} ${placePages(part.place)} | ${part.title}`,
+          ...map.topics.flatMap(({ title, places }) =>
+            places
+              .filter((place) => isWithinPart(place, part))
+              .map((place) => `${id} ${placePages(place)} | ${title}`),
           ),
-      ].join("\n"),
-    )
+          ...map.questions
+            .filter((question) => question.part === part.id)
+            .map(
+              ({ label, asks, place }) =>
+                `${id} ${placePages(place)} | ${label}: ${asks} | task`,
+            ),
+        ]);
+      return [`${id} = ${name}`, ...lines].join("\n");
+    })
     .join("\n\n");
 }
+
+const isWithinPart = (place: Place, part: CourseMap["parts"][number]) =>
+  isInPlace(part.place, { document: place.document, number: place.from });
 
 const MOST_PAGES = 8;
 
@@ -241,7 +294,7 @@ export function searchPassages(
   return hits
     .map(({ passage }) => {
       const text = passage.markdown.replace(/\s+/g, " ").trim();
-      return `(${passage.id}) ${passage.documentName} ${pagesText(passage)}: ${text.slice(0, 200)}${text.length > 200 ? " …" : ""}`;
+      return `(${passage.id}) ${passage.documentName} ${placePages(passage)}: ${text.slice(0, 200)}${text.length > 200 ? " …" : ""}`;
     })
     .join("\n");
 }

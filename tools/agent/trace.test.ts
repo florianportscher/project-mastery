@@ -13,7 +13,7 @@ vi.mock("./staging", () => ({ readStaging: staging }));
 
 const usage = {
   id: CALL,
-  task: "map_part",
+  task: "cut_topics",
   run_kind: "prepare",
   failure: null,
   cost_usd: "0.005",
@@ -31,7 +31,7 @@ const contents = {
   request: {
     instructions: "Make topics.",
     outputSchema: { type: "object" },
-    prompt: "THE SECTIONS OF THIS PART\n\nS1 Mean (Script p. 1, lecture)",
+    prompt: "MATERIAL: Script\n\n[1] p. 1, content\nThe mean.",
   },
   response: {
     steps: [
@@ -39,7 +39,7 @@ const contents = {
         content: [
           {
             type: "text",
-            text: '{"topics":[{"title":"Mean","question":"What?","sections":["S1"]}]}',
+            text: '{"place":"","plan":[],"topics":[{"title":"Mean","question":"What?","passages":[{"from":1,"to":1}],"terms":[]}],"aside":[]}',
           },
         ],
       },
@@ -47,9 +47,52 @@ const contents = {
   },
 };
 
+const place = { document: "D1", from: 1, to: 1, pageFrom: 1, pageTo: 1 };
+const map = {
+  documents: [{ id: "D1", materialId: "m1", name: "Script" }],
+  parts: [
+    {
+      id: "P1",
+      title: "Lecture 1",
+      kind: "teaching",
+      place: { ...place, to: 2, pageTo: 2 },
+      aside: [],
+      calls: { cut_topics: [CALL] },
+    },
+  ],
+  topics: [
+    {
+      id: "t1",
+      part: "P1",
+      title: "Mean",
+      question: "What?",
+      terms: [],
+      places: [place],
+    },
+  ],
+  questions: [
+    {
+      id: "q1",
+      part: "P1",
+      label: "Exercise 1",
+      asks: "Find a path",
+      points: null,
+      place: { ...place, from: 2, to: 2, pageFrom: 2, pageTo: 2 },
+      topic: null,
+      announced: null,
+      solutions: [],
+    },
+  ],
+  announced: [{ id: "a1", title: "Testing", after: "P1" }],
+  calls: {},
+};
+let stored: Array<{ content: string }> = [];
+
 beforeEach(() => {
+  stored = [];
   const answer = (query: string) => {
     if (query.includes("public.ai_call_contents")) return [contents];
+    if (query.includes("public.course_files")) return stored;
     if (query.includes("public.events")) {
       return [
         event("preparation_started", 0, { materials: ["Script"] }),
@@ -66,16 +109,38 @@ it("explains a run with the calls of each step", async () => {
   const text = await trace([RUN]);
   expect(text).toContain("→ attempt 1, 2026-12-20 10:00: ready, 1 topics");
   expect(text).toContain("flowchart");
-  expect(text).toMatch(
-    new RegExp(`- ${CALL} {2}.*→ 1 draft topic · \\$0.0050`),
-  );
+  expect(text).toMatch(new RegExp(`- ${CALL} {2}.*→ 1 topic · \\$0.0050`));
   expect(staging).not.toHaveBeenCalled();
 });
 
-it("prints one call with what its ids stand for", async () => {
+it("prints one call with what its numbers stand for", async () => {
+  const usual = local.getMockImplementation()!;
+  const prompt = "TOPICS\n1. Mean: What?\n\nQUESTIONS\n1. (a): Compute it";
+  local.mockImplementation(async (query) =>
+    query.includes("public.ai_call_contents")
+      ? [{ ...contents, request: { ...contents.request, prompt } }]
+      : (await usual(query)).map((row) => ({
+          ...row,
+          task: "place_questions",
+        })),
+  );
   const text = await trace(["call", CALL]);
   expect(text).toContain("Make topics.");
-  expect(text).toContain("S1: Mean");
+  expect(text).toContain("topic 1: Mean: What?");
+  expect(text).toContain("question 1: (a): Compute it");
+});
+
+it("lists where every piece of a Material went, and one topic", async () => {
+  stored = [{ content: JSON.stringify(map) }];
+  const text = await trace([RUN, "materials"]);
+  expect(text).toContain("## P1 Lecture 1 (teaching, p. 1-2)");
+  expect(text).toMatch(/p\. 1 +→ t1 Mean/);
+  expect(text).toMatch(/p\. 2 +q1 Exercise 1: Find a path → NO TOPIC/);
+  expect(text).toContain("# Announced, but not uploaded\nTesting");
+  const topic = await trace([RUN, "topic", "t1"]);
+  expect(topic).toContain(`made by: cut_topics ${CALL}`);
+  expect(topic).toContain("Script, p. 1 (D1.1-1)");
+  await expect(trace([RUN, "topic", "t2"])).rejects.toThrow("t1 to t1");
 });
 
 it("reads staging only when asked to", async () => {

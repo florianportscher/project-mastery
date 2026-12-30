@@ -8,7 +8,7 @@ You get the topic, what is known about the student, the passages of the material
 
 - Take an exercise of the material if one fits: one that is typical for the topic and can be answered in about ten minutes. Of a task with many parts take the parts that belong to this topic, with everything of the task that they need. Copy it exactly and name its source.
 - If none fits, make one yourself: the kind of task the exam asks, with small numbers or a short case. Its source is "none".
-- Common sense alone must not solve it: it needs the ability of this topic. It asks for one thing, or two that belong together.
+- Common sense alone must not solve it: it needs what is learned in this topic. It asks for one thing, or two that belong together.
 - The student types the answer into a text field. So never ask for a drawing, a proof of a page or a file. If the exercise asks for a drawing, ask for what the drawing shows.
 - The wording is short and complete, and says exactly what is asked for. A figure the task needs is described in words, with all its values. No hint at the method, no warning, no solution.
 - Write in the language of the material. Formulas in $...$ and $$...$$, tables in Markdown.

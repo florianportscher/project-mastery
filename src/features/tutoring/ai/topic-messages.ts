@@ -4,7 +4,13 @@ import {
   type Mark,
   type Problem,
 } from "@/features/tutoring/domain/chapter";
-import type { CourseMap, Topic } from "@/features/tutoring/domain/course-map";
+import {
+  examShare,
+  oldExams,
+  sectionsOf,
+  type CourseMap,
+  type Topic,
+} from "@/features/tutoring/domain/course-map";
 import { block } from "@/features/tutoring/domain/marked-text";
 import { modeOf, type Plan } from "@/features/tutoring/domain/plan";
 
@@ -13,10 +19,10 @@ import { modeOf, type Plan } from "@/features/tutoring/domain/plan";
 /** The texts about a topic that its calls share. */
 export type TopicTexts = {
   topic: string;
-  /** The Course, what the topic builds on and what needs it later. */
+  /** All topics of the Course in their order, with this one marked. */
   around: string;
   student: string;
-  /** Passages of the topic's own sections, with and without their ids. */
+  /** The topic's own passages, with and without their ids. */
   numbered: string;
   lecture: string;
   exercises: string;
@@ -35,34 +41,36 @@ export type TriedTask = {
 
 const orNone = (text: string) => text.trim() || "none";
 
-export function topicText(topic: Topic): string {
+export function topicText(map: CourseMap, { id, ...topic }: Topic): string {
+  const share = Math.round(examShare(map, (question) => question.topic === id));
   return [
     topic.title,
     `Question: ${topic.question}`,
-    `Ability: ${topic.ability}`,
-    ...(topic.confusedWith ? [`Confused with: ${topic.confusedWith}`] : []),
-    `Weight in the exam: ${topic.weight}`,
+    `What is learned in it: ${orNone(topic.terms.join(", "))}`,
+    ...(oldExams(map).length > 0
+      ? [`In the old exams: ${share}% of the points`]
+      : []),
   ].join("\n");
 }
 
-export function aroundText({ about, topics }: CourseMap, topic: Topic): string {
-  const lines = (list: Topic[], of: (topic: Topic) => string) =>
-    orNone(list.map((each) => `${each.title}: ${of(each)}`).join("\n"));
-  return `THE COURSE
-${about}
-
-WHAT IT BUILDS ON
-${lines(
-  topics.filter(({ id }) => topic.buildsOn.includes(id)),
-  ({ ability }) => ability,
-)}
-
-WHAT NEEDS IT LATER
-${lines(
-  topics.filter(({ buildsOn }) => buildsOn.includes(topic.id)),
-  ({ question }) => question,
-)}`;
-}
+/** What the Student has before the topic, and what comes after it. */
+export const aroundText = (map: CourseMap, topic: Topic): string =>
+  [
+    "THE COURSE, IN THE ORDER IT IS TAUGHT",
+    ...sectionsOf(map).flatMap((section) =>
+      "announced" in section
+        ? [`${section.announced.title} (no material yet)`]
+        : [
+            section.part.title,
+            ...map.topics
+              .filter(({ part }) => part === section.part.id)
+              .map(
+                ({ id, title }) =>
+                  `- ${title}${id === topic.id ? " <- THIS TOPIC" : ""}`,
+              ),
+          ],
+    ),
+  ].join("\n");
 
 export function studentText(
   plan: Plan,

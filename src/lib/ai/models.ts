@@ -13,16 +13,18 @@ export const MODEL = "meta/muse-ember-1.1";
 export const AI_TASKS = [
   /** Vision: page images of a Material to labeled markdown units. */
   "ingest",
-  /** The text of some pages to a list of their sections, tasks and facts. */
-  "outline",
-  /** The sections of a part of the Course to topics. */
-  "map_part",
-  /** The topics of all parts to one order. */
-  "map_join",
-  /** The topic that each question of the tasks tests. */
-  "map_tasks",
-  /** Places for sections, and new topics for questions, that no topic took. */
-  "map_gaps",
+  /** The lectures, sheets and exams in one Material. */
+  "find_parts",
+  /** A lecture or a chapter, divided into topics. */
+  "cut_topics",
+  /** The questions of an exam, a sheet or the exercises of a lecture. */
+  "list_tasks",
+  /** The order of all lectures, what is taught twice and what is announced. */
+  "join_parts",
+  /** The topic that each question of one exam or sheet tests. */
+  "place_questions",
+  /** The questions that a document of printed solutions answers. */
+  "match_solutions",
   /** One reply of the tutor while the Student plans their Course. */
   "briefing",
   /** The task a Student tries before the chapter on a topic. */

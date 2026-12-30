@@ -50,7 +50,6 @@ const fresh: TopicState = {
   number: 3,
   count: 9,
   canStart: true,
-  hasMaterial: true,
   step: null,
   working: false,
   progress: null,
@@ -116,9 +115,6 @@ test("a topic begins with a task or with the chapter", () => {
 });
 
 test("says what is missing before a topic can begin", () => {
-  const { unmount } = show({ hasMaterial: false });
-  expect(screen.getByRole("link", { name: "Go to materials" })).toBeVisible();
-  unmount();
   show({ canStart: false });
   expect(screen.getByRole("link", { name: "Go to your plan" })).toBeVisible();
 });

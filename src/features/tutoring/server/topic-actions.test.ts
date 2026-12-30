@@ -59,7 +59,8 @@ const plan = {
   briefly: [],
   leftOut: [] as string[],
   known: [],
-  lockedMaterialIds: [EXAM],
+  keptParts: ["P2"],
+  keptSince: "2026-01-01T00:00:00Z" as string | null,
   confirmed: true,
 };
 const savePlan = (over: object = {}) => {
@@ -132,10 +133,7 @@ test("a topic begins once, whatever is pressed twice", async () => {
   expect(events()).toEqual(["topic_opened"]);
 });
 
-test("a topic waits for a confirmed plan and for its material", async () => {
-  expect(
-    await startTopic({ ...input, topicId: "t2", with: "try" }),
-  ).toMatchObject({ message: "Upload the material for this topic first." });
+test("a topic waits for a confirmed plan", async () => {
   savePlan({ confirmed: false });
   expect(await startTopic({ ...input, with: "try" })).toMatchObject({
     message: "Confirm your plan first.",
@@ -192,14 +190,14 @@ test("an answer that was stored but never checked can be sent on", async () => {
 });
 
 test("a task from an exam that is kept for the end by now is withheld", async () => {
-  savePlan({ lockedMaterialIds: [] });
+  savePlan({ keptParts: [], keptSince: null });
   await startTopic({ ...input, with: "try" });
   rest();
   giveTask();
   Object.assign(db.tables.tasks[0]!, { material_ids: [EXAM] });
   expect((await getTopicState(COURSE, "t1"))?.task).not.toBeNull();
 
-  savePlan({ lockedMaterialIds: [EXAM] });
+  savePlan({ keptSince: new Date(Date.now() + 1_000).toISOString() });
 
   expect(await getTopicState(COURSE, "t1")).toMatchObject({
     task: null,
@@ -318,15 +316,6 @@ test("a chapter shows its figures and links only to Materials that are open", as
 });
 
 test("the next topic is the one begun, then the first that is open", async () => {
-  // Both topics have material now.
-  const outline = db.tables.course_files.find(
-    ({ name }) => name === "outline.json",
-  )!;
-  const parsed = JSON.parse(outline.content as string) as {
-    entries: object[];
-  };
-  parsed.entries.push({ ...parsed.entries[0], id: "S2" });
-  outline.content = JSON.stringify(parsed);
   const next = async () => (await getStudyState(COURSE)).nextTopicId;
 
   expect(await next()).toBe("t1");

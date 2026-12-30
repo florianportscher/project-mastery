@@ -11,6 +11,7 @@ import { Briefing } from "@/features/tutoring/components/briefing";
 import { Failure } from "@/features/tutoring/components/failure";
 import { PlanCard } from "@/features/tutoring/components/plan-card";
 import { Line } from "@/features/tutoring/components/line";
+import { StartButtons } from "@/features/tutoring/components/start-buttons";
 import { TopicList } from "@/features/tutoring/components/topic-list";
 import {
   confirmPlan,
@@ -18,6 +19,10 @@ import {
   prepareCourse,
 } from "@/features/tutoring/server/actions";
 import { useAction } from "@/features/tutoring/hooks/use-action";
+import {
+  startText,
+  useSecondsUntil,
+} from "@/features/tutoring/hooks/use-seconds-until";
 import type { StudyState } from "@/features/tutoring/types";
 import { useRefreshWhile } from "@/hooks/use-refresh-while";
 
@@ -34,9 +39,10 @@ type StudyProps = {
  * Course over planning it to its topics.
  */
 export function Study({ course, materialsHref, materials, state }: StudyProps) {
-  const { preparation, briefing, plan, topics } = state;
+  const { preparation, briefing, plan, sections } = state;
   useRefreshWhile(
     preparation.status === "running" ||
+      (preparation.status === "none" && preparation.startsAt !== null) ||
       Boolean(briefing?.working) ||
       (preparation.status !== "ready" && materials.running > 0),
   );
@@ -47,6 +53,7 @@ export function Study({ course, materialsHref, materials, state }: StudyProps) {
     return (
       <PageFrame title={course.name}>
         <Preparation
+          courseId={course.id}
           materialsHref={materialsHref}
           materials={materials}
           preparation={preparation}
@@ -115,7 +122,9 @@ export function Study({ course, materialsHref, materials, state }: StudyProps) {
       )}
       <Failure message={error} />
       <TopicList
-        topics={topics}
+        sections={sections}
+        uncovered={state.uncovered}
+        hasOldExam={state.hasOldExam}
         hrefOf={(topicId) => topicPath(course.id, topicId)}
       />
     </PageFrame>
@@ -125,17 +134,18 @@ export function Study({ course, materialsHref, materials, state }: StudyProps) {
 /** What to do now: the topic to begin or go on with. */
 function NextTopic({
   courseId,
-  state: { topics, nextTopicId, plan },
+  state: { sections, nextTopicId, plan },
 }: {
   courseId: string;
   state: StudyState;
 }) {
   if (!plan?.confirmed) return null;
+  const topics = sections.flatMap((section) => section.topics);
   const next = topics.find(({ id }) => id === nextTopicId);
   if (!next) {
     return (
       <p className="rounded-xl border bg-card px-4 py-3 text-sm text-muted-foreground">
-        You have gone through all topics of your plan that have material.
+        You have gone through all topics of your plan.
       </p>
     );
   }
@@ -161,24 +171,28 @@ function NextTopic({
 }
 
 function Preparation({
+  courseId,
   materialsHref,
   materials: { parsed, running, failed },
   preparation,
   pending,
   onPrepare,
 }: {
+  courseId: string;
   materialsHref: string;
   materials: StudyProps["materials"];
   preparation: StudyState["preparation"];
   pending: boolean;
   onPrepare: () => void;
 }) {
+  const startsAt = preparation.status === "none" ? preparation.startsAt : null;
+  const seconds = useSecondsUntil(startsAt);
   if (preparation.status === "running") {
     return (
       <EmptyState
         icon={<Spinner />}
         title="Preparing your course"
-        description={`${preparation.progress ?? "Starting"}. This takes a few minutes. You can leave this page.`}
+        description={`${preparation.progress ?? "Starting"}. This takes about a minute. You can leave this page.`}
       />
     );
   }
@@ -187,7 +201,7 @@ function Preparation({
       <EmptyState
         icon={<Spinner />}
         title="Reading your materials"
-        description={`${parsed} of ${parsed + running} read. After that you can prepare the course.`}
+        description={`${parsed} of ${parsed + running} read. After that your course is prepared by itself. You can leave this page.`}
         action={
           <Button variant="outline" asChild>
             <Link href={materialsHref}>See materials</Link>
@@ -210,6 +224,24 @@ function Preparation({
       />
     );
   }
+  const missing =
+    failed > 0 &&
+    ` ${failed === 1 ? "One material" : `${failed} materials`} could not be read and will be missing.`;
+  if (startsAt !== null) {
+    return (
+      <EmptyState
+        icon={<Spinner />}
+        title={startText(seconds)}
+        description={
+          <>
+            {`Your tutor goes through ${parsed === 1 ? "your material" : `your ${parsed} materials`} and makes a list of topics. If you have more, such as old exams, upload them first.`}
+            {missing}
+          </>
+        }
+        action={<StartButtons courseId={courseId} href={materialsHref} />}
+      />
+    );
+  }
   return (
     <EmptyState
       icon={<BookOpenIcon />}
@@ -223,8 +255,7 @@ function Preparation({
           {preparation.status === "failed"
             ? preparation.failure
             : `Your tutor goes through ${parsed === 1 ? "your material" : `your ${parsed} materials`} and makes a list of topics. Upload everything you have first, old exams too.`}
-          {failed > 0 &&
-            ` ${failed === 1 ? "One material" : `${failed} materials`} could not be read and will be missing.`}
+          {missing}
         </>
       }
       action={

@@ -36,6 +36,7 @@ export function useMaterialUploads({
   ownerId,
   courseId,
   listedIds,
+  onReading,
 }: {
   /**
    * The ids of the Materials the page lists. A registered upload stays in the
@@ -45,6 +46,8 @@ export function useMaterialUploads({
   listedIds: ReadonlySet<string>;
   ownerId: string;
   courseId: string;
+  /** Called with a Material that was registered and is read from now on. */
+  onReading?: (materialId: string) => Promise<unknown>;
 }) {
   const router = useRouter();
   const [uploads, setUploads] = useState<MaterialUpload[]>([]);
@@ -164,6 +167,7 @@ export function useMaterialUploads({
       if (result.ok) {
         router.refresh();
         update(key, { materialId });
+        void onReading?.(materialId).catch(console.error);
         return;
       }
       // A refusal the server answered removed the file from Storage, so the
@@ -172,7 +176,7 @@ export function useMaterialUploads({
       const fieldError = Object.values(result.fieldErrors ?? {})[0]?.[0];
       update(key, { status: "failed", message: fieldError ?? result.message });
     },
-    [courseId, ownerId, router, update],
+    [courseId, onReading, ownerId, router, update],
   );
 
   const add = useCallback(

@@ -1,35 +1,28 @@
 import { z } from "zod";
 import {
-  listSchema,
-  partSchema,
-  joinSchema,
-  tasksSchema,
-  gapsSchema,
-  answered,
-  pagesSent,
-  entriesSent,
-  topicLines,
+  cutTopicsSchema,
+  foundPartsSchema,
+  joinPartsSchema,
+  listTasksSchema,
+  matchSolutionsSchema,
+  placeQuestionsSchema,
+  PREPARATION_TASKS,
+  sentAbout,
+  type PreparationTask,
 } from "@/features/tutoring/domain/preparation-calls";
 import {
   PREPARATION_CODE_TEXTS,
   TUTORING_TASK_TEXTS,
 } from "@/features/tutoring/domain/task-texts";
 import type { RecordedCall } from "@/lib/ai/recorded-call";
-import {
-  counted,
-  pagesText,
-  type RunStory,
-  type StoryCall,
-} from "@/lib/run-story";
+import { counted, type RunStory } from "@/lib/run-story";
 
 /**
  * What a preparation did, read from its record alone: its events, and what
- * its AI calls were sent and answered. So it also explains preparations of
- * earlier versions of the app. It reads the prompts of `prepare-steps.ts`
- * line by line; the test runs a real preparation through it.
+ * its AI calls were sent and answered.
  */
 
-type Moment = { id: string; task: string; at: string; failure: string | null };
+type Moment = { id: string; at: string };
 type Happened = { type: string; data: unknown; at: string };
 
 /** One preparation of a Course; all of them share the Course's run id. */
@@ -37,7 +30,12 @@ export type Attempt = {
   /** 1 for the first. */
   number: number;
   startedAt: string;
-  /** When the next one started, or null for the last. */
+  /**
+   * What belongs to it: from the end of the one before, since the work on a
+   * Material begins before the preparation does, to its own end. Null for no
+   * limit.
+   */
+  from: string | null;
   until: string | null;
   outcome: "ready" | "failed" | "unfinished";
   /** Why it failed. */
@@ -54,13 +52,17 @@ export type Attempt = {
 const startedSchema = z.object({ materials: z.array(z.string()) });
 const finishedSchema = z.object({ topics: z.number() });
 const failedSchema = z.object({ reason: z.string() });
-const reusedSchema = z.object({
-  task: z.string(),
-  /** Null when the answer was stored without its call. */
-  call: z.string().nullable(),
-});
+const reusedSchema = z.object({ call: z.string() });
 
 const time = (at: string) => new Date(at).getTime();
+
+/** Whether something happened in the time of an attempt. */
+export const isWithin = (
+  { from, until }: Pick<Attempt, "from" | "until">,
+  { at }: { at: string },
+) =>
+  (from === null || time(at) >= time(from)) &&
+  (until === null || time(at) < time(until));
 
 /** The preparations of a Course, the first one first. */
 export function attemptsOf(
@@ -68,37 +70,37 @@ export function attemptsOf(
   events: readonly Happened[],
 ): Attempt[] {
   const starts = events.filter(({ type }) => type === "preparation_started");
-  const attempts: Attempt[] = [];
-  starts.forEach((start, index) => {
-    const from = time(start.at);
-    const to = starts[index + 1] ? time(starts[index + 1]!.at) : Infinity;
-    const within = ({ at }: { at: string }) =>
-      time(at) >= from && time(at) < to;
-    const own = calls.filter(within);
-    const happened = events.filter(within);
+  /** Where the attempt after this one begins. */
+  const borders = starts.slice(0, -1).map((start, index) => {
+    const next = starts[index + 1]!.at;
+    const end = events.findLast(
+      ({ type, at }) =>
+        ["preparation_finished", "preparation_failed"].includes(type) &&
+        time(at) >= time(start.at) &&
+        time(at) < time(next),
+    );
+    // A moment later, so that the end itself still belongs to its attempt.
+    return end ? new Date(time(end.at) + 1).toISOString() : next;
+  });
+  return starts.map((start, index) => {
+    const span = {
+      from: borders[index - 1] ?? null,
+      until: borders[index] ?? null,
+    };
+    const own = calls.filter((call) => isWithin(span, call));
+    const happened = events.filter((event) => isWithin(span, event));
     const end = (type: string) =>
       happened.find((event) => event.type === type)?.data;
     const finished = finishedSchema.safeParse(end("preparation_finished"));
     const failed = failedSchema.safeParse(end("preparation_failed"));
+    const ownIds = own.map(({ id }) => id);
     const used = happened
       .filter(({ type }) => type === "answer_reused")
-      .flatMap(({ data }) => reusedSchema.safeParse(data).data ?? []);
-    // Before calls were noted with their answers, only the lists were kept
-    // from one finished preparation to the next.
-    const isUnknown =
-      used.some(({ call }) => call === null) ||
-      (own.length > 0 &&
-        ![...own, ...used].some(({ task }) => task === "outline"));
-    const before = attempts.at(-1);
-    const lists = new Set(
-      calls
-        .filter(({ task, failure }) => task === "outline" && failure === null)
-        .map(({ id }) => id),
-    );
-    attempts.push({
+      .flatMap(({ data }) => reusedSchema.safeParse(data).data?.call ?? []);
+    return {
       number: index + 1,
       startedAt: start.at,
-      until: starts[index + 1]?.at ?? null,
+      ...span,
       outcome: finished.success
         ? "ready"
         : failed.success
@@ -107,176 +109,154 @@ export function attemptsOf(
       reason: failed.data?.reason ?? null,
       materials: startedSchema.safeParse(start.data).data?.materials ?? [],
       topics: finished.data?.topics ?? null,
-      calls: own.map(({ id }) => id),
-      reused: [
-        ...new Set([
-          ...used.flatMap(({ call }) => call ?? []),
-          ...(isUnknown && before
-            ? [...before.reused, ...before.calls].filter((id) => lists.has(id))
-            : []),
-        ]),
-      ],
-    });
+      calls: ownIds,
+      reused: [...new Set(used)].filter((id) => !ownIds.includes(id)),
+    };
   });
-  return attempts;
 }
-
-const sum = (numbers: number[]) => numbers.reduce((all, one) => all + one, 0);
 
 /** Where each step stands in the diagram: no two arrows cross. */
 const SPOTS = {
-  outline: [1, 0],
-  number: [2, 0],
-  map_part: [1, 1],
-  map_join: [2, 1],
-  check: [2, 2],
-  map_tasks: [3, 2],
-  map_gaps: [3, 3],
-  save: [2, 3],
+  find_parts: [1, 0],
+  cut_topics: [1, 1],
+  check: [1, 2],
+  list_tasks: [2, 0],
+  join_parts: [2, 2],
+  place_questions: [2, 1],
+  match_solutions: [3, 0],
+  save: [3, 1],
 } satisfies Record<string, [number, number]>;
 
 const NOT_RECORDED = "done, but the record doesn't hold what came out";
 
-type AiStep = "outline" | "map_part" | "map_join" | "map_tasks" | "map_gaps";
+const KINDS = [
+  ["teaching", "lecture", "lectures"],
+  ["exercises", "exercise sheet", "exercise sheets"],
+  ["exam", "old exam", "old exams"],
+  ["solutions", "document of solutions", "documents of solutions"],
+  ["other", "other part", "other parts"],
+] as const;
 
-/** One attempt, explained step by step. `calls` are its own and the reused. */
+type Of<Schema extends z.ZodType> = z.infer<Schema>;
+
+/** What an answer holds, in a few words. */
+const partsText = (found: Array<Of<typeof foundPartsSchema>>) => {
+  const all = found.flatMap(({ parts }) => parts);
+  return (
+    KINDS.flatMap(([kind, one, many]) => {
+      const count = all.filter((part) => part.kind === kind).length;
+      return count > 0 ? [counted(count, one, many)] : [];
+    }).join(", ") || "no parts"
+  );
+};
+const topicCount = (cuts: Array<Of<typeof cutTopicsSchema>>) =>
+  counted(cuts.flatMap(({ topics }) => topics).length, "topic");
+const questionCount = (lists: Array<Of<typeof listTasksSchema>>) =>
+  counted(
+    lists
+      .flatMap(({ tasks }) => tasks)
+      .reduce((sum, { questions }) => sum + Math.max(1, questions.length), 0),
+    "question",
+  );
+const joinText = ([join]: Array<Of<typeof joinPartsSchema>>) =>
+  [
+    `${counted(join!.order.length, "lecture")} in order`,
+    `${counted(join!.same.length, "topic")} taught twice`,
+    `${counted(join!.announced.length, "lecture")} announced`,
+  ].join(", ");
+const placedText = (answers: Array<Of<typeof placeQuestionsSchema>>) => {
+  const placed = answers.flatMap((answer) => answer.placed);
+  const without = placed.filter(({ topic }) => topic === null).length;
+  return `${counted(placed.length, "question")}, ${without} without a topic`;
+};
+const solvedText = (answers: Array<Of<typeof matchSolutionsSchema>>) => {
+  const solves = answers.flatMap((answer) => answer.solves);
+  const without = solves.filter(({ question }) => question === null).length;
+  return `${counted(solves.length, "solution")}, ${without} without a question`;
+};
+
+/** The answers of some calls with the form they should have. */
+const read = <Schema extends z.ZodType>(
+  schema: Schema,
+  text: (answers: Array<Of<Schema>>) => string,
+) => ({
+  text(calls: readonly RecordedCall[]): string | null {
+    const answers = calls.flatMap(({ answer }) => {
+      const parsed = schema.safeParse(answer);
+      return parsed.success ? [parsed.data] : [];
+    });
+    return answers.length > 0 ? text(answers) : null;
+  },
+});
+
+const ANSWERS: Record<
+  PreparationTask,
+  { text: (calls: readonly RecordedCall[]) => string | null }
+> = {
+  find_parts: read(foundPartsSchema, partsText),
+  cut_topics: read(cutTopicsSchema, topicCount),
+  list_tasks: read(listTasksSchema, questionCount),
+  join_parts: read(joinPartsSchema, joinText),
+  place_questions: read(placeQuestionsSchema, placedText),
+  match_solutions: read(matchSolutionsSchema, solvedText),
+};
+
+/** Why a finished preparation made no call of a task. */
+const NO_CALL: Partial<Record<PreparationTask, string>> = {
+  list_tasks: "no exam and no exercises, so no call",
+  join_parts: "one lecture without a printed plan, so no call",
+  place_questions: "no exam and no sheet, so no call",
+  match_solutions: "no document of solutions, so no call",
+};
+
+/**
+ * One attempt, explained step by step. `calls` are its own and the reused.
+ * Null for one of an earlier version of the app, which took other steps.
+ */
 export function preparationStory(
   attempt: Attempt,
   calls: readonly RecordedCall[],
-): RunStory {
+): RunStory | null {
+  const isKnown = ({ task }: RecordedCall) =>
+    PREPARATION_TASKS.some((known) => known === task);
+  if (!calls.every(isKnown)) return null;
   const { materials } = attempt;
-  const isReused = new Set(attempt.reused);
   const isReady = attempt.outcome === "ready";
-  // Of an answer stored without its call we only know the attempt before, so
-  // it may be of a Material that was removed since.
-  const allLists = answered(calls, "outline", listSchema).filter(
-    ({ call }) =>
-      !isReused.has(call.id) ||
-      materials.length === 0 ||
-      materials.includes(pagesSent(call).document),
-  );
-  /** Whether what some lists held was cleared from the record since. */
-  const isCleared = calls.some(
-    ({ id, task, sent }) =>
-      task === "outline" && sent === "" && isReused.has(id),
-  );
-  // A block of pages that was listed again counts once, with its last answer.
-  const lists = [
-    ...new Map(
-      allLists
-        .toSorted(
-          (a, b) =>
-            Number(isReused.has(b.call.id)) - Number(isReused.has(a.call.id)),
-        )
-        .map((list) => {
-          const { document, from } = pagesSent(list.call);
-          return [`${document} ${from}`, list] as const;
-        }),
-    ).values(),
-  ];
-  const parts = answered(calls, "map_part", partSchema);
-  const join = answered(calls, "map_join", joinSchema).at(-1);
-  const placed = answered(calls, "map_tasks", tasksSchema);
-  const gaps = answered(calls, "map_gaps", gapsSchema);
+  const isReused = new Set(attempt.reused);
 
-  const sections = lists.flatMap(({ answer }) => answer.sections);
-  const ofKind = (kind: string) =>
-    sections.filter((section) => section.kind === kind).length;
-  const taskCount = sum(lists.map(({ answer }) => answer.tasks.length));
-  const facts = sum(lists.map(({ answer }) => answer.facts.length));
-  const drafts = sum(parts.map(({ answer }) => answer.topics.length));
-  const checked = placed[0] ? topicLines(placed[0].call).length : null;
-  const homeless = placed
-    .flatMap(({ answer }) => answer.questions)
-    .filter(({ main }) => main === "none").length;
-
-  const about = (call: RecordedCall): string => {
-    if (call.sent === "") return "no longer in the record";
-    if (call.task === "outline") {
-      const { document, from, to } = pagesSent(call);
-      return `${document}, ${from === to ? `p. ${from}` : `p. ${from}–${to}`}`;
-    }
-    const entries = entriesSent(call, materials);
-    if (call.task === "map_part") {
-      const pages = [...Map.groupBy(entries, ({ material }) => material)].map(
-        ([material, own]) =>
-          `${material}, ${pagesText(
-            own.flatMap(({ from, to }) =>
-              Array.from({ length: to - from + 1 }, (_, at) => from + at),
-            ),
-          )}`,
-      );
-      return pages.join("; ") || "tasks and solutions, as there is no lecture";
-    }
-    if (call.task === "map_join") {
-      return counted(topicLines(call).length, "draft topic");
-    }
-    if (call.task === "map_tasks") {
-      const from = [...new Set(entries.map(({ material }) => material))];
-      return `${counted(entries.length, "task or solution", "tasks and solutions")} from ${from.join(", ")}`;
-    }
-    return "what has no place yet";
-  };
-  const gave = (call: RecordedCall): string => {
-    if (call.sent === "") return "no longer in the record";
-    const list = listSchema.safeParse(call.answer);
-    if (call.task === "outline" && list.success) {
-      return `${counted(list.data.sections.length, "section")}, ${counted(list.data.tasks.length, "task")}, ${counted(list.data.facts.length, "fact")}`;
-    }
-    const part = partSchema.safeParse(call.answer);
-    if (call.task === "map_part" && part.success) {
-      return counted(part.data.topics.length, "draft topic");
-    }
-    const joined = joinSchema.safeParse(call.answer);
-    if (call.task === "map_join" && joined.success) {
-      return counted(joined.data.order.length, "topic");
-    }
-    const found = tasksSchema.safeParse(call.answer);
-    if (call.task === "map_tasks" && found.success) {
-      const none = found.data.questions.filter(({ main }) => main === "none");
-      return `${counted(found.data.questions.length, "question or solution", "questions and solutions")}, ${none.length} without a topic`;
-    }
-    const filled = gapsSchema.safeParse(call.answer);
-    if (call.task === "map_gaps" && filled.success) {
-      return `${counted(filled.data.places.length, "place")}, ${counted(filled.data.topics.length, "new topic")}`;
-    }
-    return "nothing usable";
-  };
-
-  const position = (call: RecordedCall) => {
-    if (call.task === "outline") {
-      const { document, from } = pagesSent(call);
-      return materials.indexOf(document) * 10_000 + from;
-    }
-    const first = entriesSent(call, materials)[0];
-    return first && call.task === "map_part" ? Number(first.id.slice(1)) : 0;
-  };
-  const usedLists = new Set(lists.map(({ call }) => call.id));
-  const callsOf = (task: AiStep): StoryCall[] =>
+  const position = (call: RecordedCall) =>
+    materials.findIndex((name) => sentAbout(call).startsWith(name));
+  const callsOf = (task: PreparationTask) =>
     calls
       .filter((call) => call.task === task)
-      .filter(
-        ({ id, sent }) =>
-          !isReused.has(id) ||
-          task !== "outline" ||
-          usedLists.has(id) ||
-          sent === "",
-      )
-      .toSorted((a, b) => position(a) - position(b))
-      .map((call) => ({
+      .toSorted((a, b) => position(a) - position(b));
+  /** What a task gave; of a question asked twice only the last answer. */
+  const answered = (task: PreparationTask) =>
+    ANSWERS[task].text([
+      ...new Map(callsOf(task).map((call) => [call.sent, call])).values(),
+    ]);
+  const gave = (task: PreparationTask, own: readonly RecordedCall[]) =>
+    answered(task) ??
+    (isReady ? (own.length === 0 && NO_CALL[task]) || NOT_RECORDED : null);
+  const ai = (task: PreparationTask) => {
+    const own = callsOf(task);
+    return {
+      ...TUTORING_TASK_TEXTS[task],
+      id: task,
+      at: SPOTS[task] as [number, number],
+      by: "ai" as const,
+      gave: gave(task, own),
+      calls: own.map((call) => ({
         id: call.id,
-        about: about(call),
-        gave: gave(call),
+        about: call.sent === "" ? "no longer in the record" : sentAbout(call),
+        gave:
+          call.sent === ""
+            ? "no longer in the record"
+            : (ANSWERS[task].text([call]) ?? "nothing usable"),
         reused: isReused.has(call.id),
-      }));
-  const ai = (task: AiStep, result: string | null) => ({
-    ...TUTORING_TASK_TEXTS[task],
-    id: task,
-    at: SPOTS[task] as [number, number],
-    by: "ai" as const,
-    gave: result,
-    calls: callsOf(task),
-  });
+      })),
+    };
+  };
   const code = (
     id: keyof typeof PREPARATION_CODE_TEXTS,
     result: string | null,
@@ -288,70 +268,23 @@ export function preparationStory(
     gave: result,
     calls: [],
   });
-  /** What a step gave; a finished attempt did it even if no call tells. */
-  const known = (isKnown: boolean, result: () => string) =>
-    isKnown ? result() : isReady ? NOT_RECORDED : null;
-  const some = <T>(list: readonly T[], result: string) =>
-    known(list.length > 0, () => result);
-  const topics = attempt.topics;
-  const hasLists = lists.length > 0 && !isCleared;
-  const lecture = hasLists
-    ? counted(ofKind("lecture"), "lecture section")
-    : "lecture sections";
-  const tasks = hasLists
-    ? `${counted(taskCount, "task")} and ${counted(ofKind("solution"), "solution")}`
-    : "tasks and solutions";
-  const information = hasLists
-    ? counted(ofKind("information"), "information section")
-    : "information sections";
+  const came = (task: PreparationTask, before: string) =>
+    answered(task) ?? before;
+  const topics =
+    attempt.topics === null ? null : counted(attempt.topics, "topic");
 
   return {
     about:
-      "A preparation turns the materials of a course into a list of topics to learn. It never changes the materials. It first writes a list of what they hold and then works only with that list.",
+      "A preparation turns the materials of a course into a list of topics to learn. It never changes the materials and doesn't retell them: a topic points to its passages. It first looks at each file by itself, as soon as that is read, and then takes a small step over all of them.",
     steps: [
-      ai(
-        "outline",
-        known(
-          hasLists,
-          () =>
-            `${lecture}, ${tasks}, ${information}, ${counted(facts, "fact")}`,
-        ),
-      ),
-      code(
-        "number",
-        known(
-          hasLists && parts.length > 0,
-          () =>
-            `${counted(sections.length, "section")} and ${counted(taskCount, "task")} in one list`,
-        ),
-      ),
-      ai("map_part", some(parts, counted(drafts, "draft topic"))),
-      ai(
-        "map_join",
-        known(join !== undefined, () =>
-          counted(join!.answer.order.length, "topic"),
-        ),
-      ),
-      code(
-        "check",
-        known(checked !== null, () => counted(checked!, "topic")),
-      ),
-      ai(
-        "map_tasks",
-        hasLists && taskCount + ofKind("solution") === 0 && isReady
-          ? "no tasks, so no call"
-          : some(placed, `${counted(homeless, "question")} without a topic`),
-      ),
-      ai(
-        "map_gaps",
-        gaps.length > 0
-          ? counted(
-              sum(gaps.map(({ answer }) => answer.topics.length)),
-              "new topic",
-            )
-          : null,
-      ),
-      code("save", topics === null ? null : counted(topics, "topic")),
+      ai("find_parts"),
+      ai("cut_topics"),
+      ai("list_tasks"),
+      code("check", answered("cut_topics")),
+      ai("join_parts"),
+      ai("place_questions"),
+      ai("match_solutions"),
+      code("save", topics),
     ],
     places: [
       {
@@ -361,55 +294,35 @@ export function preparationStory(
         title: `Text of ${counted(materials.length, "material")}`,
       },
       {
-        id: "nowhere",
-        at: [3, 0],
+        id: "aside",
+        at: [0, 2],
         kind: "dropped",
-        title: "Not used for the topics",
+        title: "In no topic, with the reason",
       },
       {
         id: "map",
-        at: [1, 3],
+        at: [3, 2],
         kind: "stored",
-        title: "Stored map of topics (toc.md)",
+        title: "Stored map of the course (map.json)",
       },
     ],
     flows: [
-      { from: "pages", to: "outline", what: `blocks of pages` },
-      { from: "outline", to: "number", what: "sections, tasks and facts" },
-      { from: "number", to: "map_part", what: lecture },
-      { from: "number", to: "map_join", what: "facts about the exam" },
-      { from: "number", to: "map_tasks", what: tasks },
-      { from: "number", to: "nowhere", what: information },
+      { from: "pages", to: "find_parts", what: "each file" },
+      { from: "find_parts", to: "cut_topics", what: "each lecture" },
+      { from: "find_parts", to: "list_tasks", what: "exams and sheets" },
+      { from: "cut_topics", to: "check", what: came("cut_topics", "topics") },
+      { from: "check", to: "aside", what: "dates, title pages" },
+      { from: "check", to: "join_parts", what: "topics, one line each" },
+      { from: "join_parts", to: "place_questions", what: "topics in order" },
       {
-        from: "map_part",
-        to: "map_join",
-        what:
-          parts.length > 0 ? counted(drafts, "draft topic") : "draft topics",
+        from: "list_tasks",
+        to: "place_questions",
+        what: came("list_tasks", "questions"),
       },
-      {
-        from: "map_join",
-        to: "check",
-        what: join ? counted(join.answer.order.length, "topic") : "topics",
-      },
-      {
-        from: "check",
-        to: "map_tasks",
-        what: checked === null ? "topics" : counted(checked, "topic"),
-      },
-      {
-        from: "map_tasks",
-        to: "map_gaps",
-        what:
-          placed.length > 0
-            ? `${counted(homeless, "question")} without a topic`
-            : "questions without a topic",
-      },
-      { from: "map_gaps", to: "save", what: "all topics with their tasks" },
-      {
-        from: "save",
-        to: "map",
-        what: topics === null ? "topics" : counted(topics, "topic"),
-      },
+      { from: "list_tasks", to: "match_solutions", what: "questions" },
+      { from: "place_questions", to: "save", what: "the topic of each" },
+      { from: "match_solutions", to: "save", what: "its solution" },
+      { from: "save", to: "map", what: topics ?? "topics" },
     ],
   };
 }

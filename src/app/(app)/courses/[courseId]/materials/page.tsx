@@ -3,6 +3,12 @@ import { notFound } from "next/navigation";
 import { Materials, materialsPath } from "@/features/courses";
 import { getCourse, getMaterialList } from "@/features/courses/server";
 import { getProfile } from "@/features/auth/server";
+import {
+  followReading,
+  PreparationNotice,
+  waitForFiles,
+} from "@/features/tutoring";
+import { getPreparationState } from "@/features/tutoring/server";
 import { requireUser } from "@/lib/auth/user";
 
 export const metadata: Metadata = {
@@ -14,10 +20,11 @@ export default async function MaterialsPage({
 }: PageProps<"/courses/[courseId]/materials">) {
   const { courseId } = await params;
   const user = await requireUser(materialsPath(courseId));
-  const [course, materials, { developer }] = await Promise.all([
+  const [course, materials, { developer }, preparation] = await Promise.all([
     getCourse(courseId),
     getMaterialList(courseId),
     getProfile(),
+    getPreparationState(courseId),
   ]);
   if (!course) notFound();
 
@@ -27,6 +34,9 @@ export default async function MaterialsPage({
       courseId={course.id}
       developer={developer}
       materials={materials}
+      notice={<PreparationNotice courseId={course.id} state={preparation} />}
+      onUploading={waitForFiles.bind(null, { courseId: course.id })}
+      onReading={followReading.bind(null, course.id)}
     />
   );
 }

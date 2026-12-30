@@ -71,7 +71,7 @@ export const batchResultSchema = z.object({
       }),
     )
     .describe(
-      "Every page of the batch that has no unit, with the reason nothing_to_learn: a page with nothing to learn or practise, such as decoration, a picture without information, a repeated course header, a title page, a table of contents, an index or a reference list. A page with units is not listed. Empty when every page has units.",
+      "Every page of the batch that has no unit, with the reason nothing_to_learn: a page with nothing to learn or practise, such as decoration, a picture without information, a repeated course header, an index or a reference list. Not a title page or a table of contents: they are transcribed. A page with units is not listed. Empty when every page has units.",
     ),
   pictures: z
     .array(pictureSchema)
@@ -93,13 +93,13 @@ const BATCH_INSTRUCTIONS = `You transcribe consecutive pages of a Student's cour
   - heading: a title or section heading.
   - exercise: a task for the Student. A result printed for checking, such as "Result for checking: 8 solutions", stays in its exercise's unit.
   - solution: only the answer to an exercise or exam problem, never a proof in teaching text.
-  - admin: everything about the course or the exam rather than the subject: organisation, schedule and dates, lecturers and contacts, grading, requirements for admission or credit, the exam's format, duration, allowed aids and what it covers, literature recommendations, motivation for the course, and an overview of what the course will cover.
+  - admin: everything about the course or the exam rather than the subject: organisation, schedule and dates, lecturers and contacts, grading, requirements for admission or credit, the exam's format, duration, allowed aids and what it covers, literature recommendations, motivation for the course, an overview of what the course will cover, a title page, and a table of contents, agenda or lecture plan. Of these copy every line that names the course, the lecture with its number and date, or a chapter with its number and page: they tell where the material stands in the course.
   - content: what the Student has to learn to understand the subject and solve its exercises: definitions, theorems, proofs, examples, explanations, methods and remarks.
 - Decide admin or content by asking: could an exam question be asked about this text's subject matter? If yes, it is content. If it only describes the course, its organisation or the exam, it is admin, even when it sits on a slide next to subject matter or uses subject terms, such as an agenda listing the chapters. When a slide or section mixes both, make a separate unit for each.
 - Write each unit as Markdown in the page's own language. Do not translate, summarize or solve anything.
 - Write every formula in LaTeX: $...$ inline, $$...$$ for display.
 - Describe a plot, chart or technical drawing inside its unit as a blockquote that starts with **Figure:**, saying what it shows. Leave out decorative images such as logos.
-- Do not transcribe running headers, footers, page numbers or logos. A page with nothing to learn or practise (decoration, a picture without information, a repeated course header, a title page, a table of contents, an index, a reference list) is not transcribed: it has no units, list it in skippedPages. Every page of the batch either has units or is listed there.
+- Do not transcribe running headers, footers, page numbers or logos. A page with nothing to learn or practise (decoration, a picture without information, a repeated course header, an index, a reference list) is not transcribed: it has no units, list it in skippedPages. Every page of the batch either has units or is listed there.
 - Give each unit the page it starts on and the page it ends on. A unit may run over several of these pages.
 - When the context unit from before these pages is given, do not transcribe it again. Mark the first unit when it starts mid-way and goes on from before these pages, and the last unit when it is cut off at the end of the last page.
 - pictures: every plot, chart, diagram, drawing or photo that carries content gets an entry with its page, a short description and its box; logos, decoration, tables and text boxes get none. The box holds the whole picture: its labels, axis titles, axis numbers, legend and the dimensions or annotations that belong to it, but not the surrounding text.

@@ -3,15 +3,18 @@ import {
   INGEST_TASK_TEXT,
   parseStory,
 } from "@/features/ingestion/domain/parse-story";
-import { parseMapText } from "@/features/tutoring/domain/course-map";
-import { outlineSchema } from "@/features/tutoring/domain/outline";
+import {
+  courseMapSchema,
+  MAP_FILE,
+  placePages,
+  uncovered,
+} from "@/features/tutoring/domain/course-map";
 import {
   attemptsOf,
   preparationStory,
   type Attempt,
 } from "@/features/tutoring/domain/preparation-story";
 import { namesSent } from "@/features/tutoring/domain/preparation-calls";
-import { topicOrigin } from "@/features/tutoring/domain/topic-origin";
 import { TUTORING_TASK_TEXTS } from "@/features/tutoring/domain/task-texts";
 import { topicsByMaterial } from "@/features/tutoring/domain/topics-by-material";
 import {
@@ -173,7 +176,7 @@ function showRun({
       ? parseStory(events, recorded)
       : null;
   if (!story) {
-    // Nothing explains the steps of these runs yet, only their calls.
+    // Nothing explains the steps of these runs, only their calls.
     return recorded
       .map((call) => `${call.id}  ${call.task}${failure(call.id)}`)
       .join("\n");
@@ -214,7 +217,7 @@ async function showCall(read: Read, callId: string | undefined) {
   const [contents] = (await read(
     `select request, response from public.ai_call_contents where call_id = ${id(callId)}`,
   )) as Array<NonNullable<Parameters<typeof recordedCall>[1]>>;
-  const { sent, answer, ...own } = recordedCall(
+  const { sent, ...own } = recordedCall(
     { id: String(call.id), task: String(call.task), failure: null },
     contents,
   );
@@ -223,7 +226,7 @@ async function showCall(read: Read, callId: string | undefined) {
     ingest: INGEST_TASK_TEXT,
   };
   const text = texts[own.task];
-  const names = Object.entries(namesSent({ ...own, sent, answer }));
+  const names = Object.entries(namesSent({ ...own, sent }));
   return [
     `# ${text?.title ?? own.task} (${own.task})`,
     ...(text ? explained(text) : []),
@@ -240,7 +243,10 @@ async function showCall(read: Read, callId: string | undefined) {
         )
       : ["(gone)"]),
     ...(names.length > 0
-      ? ["\n## Ids\n", ...names.map(([key, name]) => `${key}: ${name}`)]
+      ? [
+          "\n## What its numbers stand for\n",
+          ...names.map(([key, name]) => `${key}: ${name}`),
+        ]
       : []),
   ].join("\n");
 }
@@ -264,47 +270,58 @@ async function storedMap(
   if (attempt !== attempts.at(-1)) {
     throw new AgentError("Topics are stored only of the latest attempt.");
   }
-  const files = await read(
-    `select name, content from public.course_files where course_id = ${id(run)} and name in ('outline.json', 'toc.md')`,
+  const [file] = await read(
+    `select content from public.course_files where course_id = ${id(run)} and name = '${MAP_FILE}'`,
   );
-  const content = (name: string) =>
-    files.find((file) => file.name === name)?.content;
-  const outline = content("outline.json");
-  const map = content("toc.md");
-  if (!outline || !map || attempts.at(-1)?.outcome !== "ready") {
+  if (!file || attempt?.outcome !== "ready") {
     throw new AgentError(
       "This needs a course whose latest preparation is finished.",
     );
   }
-  const { data } = outlineSchema.safeParse(JSON.parse(String(outline)));
+  const { data } = courseMapSchema.safeParse(JSON.parse(String(file.content)));
   if (!data) {
     throw new AgentError(
-      "The stored list is of an earlier version of the app. Prepare the course again.",
+      "The stored map is of an earlier version of the app. Prepare the course again.",
     );
   }
-  return { outline: data, map: parseMapText(String(map)) };
+  return data;
 }
 
-const pages = ({ pageFrom, pageTo }: { pageFrom: number; pageTo: number }) =>
-  pageFrom === pageTo ? `p. ${pageFrom}` : `p. ${pageFrom}-${pageTo}`;
-
 async function showMaterials(read: Read, run: string, loaded: Loaded) {
-  const { outline, map } = await storedMap(read, run, loaded);
-  return topicsByMaterial(outline, map)
-    .map(({ name, entries, topics }) =>
-      [
-        `## ${name}: ${topics.length} topics`,
-        ...entries.map(({ entry, topics: own }) => {
-          const place =
-            own.map((each) => `${each.id} ${each.title}`).join("; ") ||
-            (entry.kind === "information"
-              ? "not used for the topics"
-              : "NO TOPIC");
-          return `${pages(entry).padEnd(10)}${entry.id.padEnd(5)} ${entry.kind.padEnd(12)}${entry.title} → ${place}`;
+  const map = await storedMap(read, run, loaded);
+  const gone = ({ topic }: { topic: { id: string; title: string } | null }) =>
+    topic ? `${topic.id} ${topic.title}` : "NO TOPIC";
+  const files = topicsByMaterial(map, []).map(({ name, parts }) =>
+    [
+      `# ${name}`,
+      ...parts.flatMap(({ part, rows }) => [
+        `## ${part.id} ${part.title} (${part.kind}, ${placePages(part.place)})`,
+        ...rows.map((row) => {
+          const at = placePages(row.place).padEnd(10);
+          if (row.kind === "topic") return `${at}→ ${gone(row)}`;
+          if (row.kind === "aside") return `${at}in no topic: ${row.why}`;
+          return row.kind === "question"
+            ? `${at}${row.question.id} ${row.question.label}: ${row.question.asks} → ${gone(row)}`
+            : `${at}solution of ${row.of.map(({ id }) => id).join(", ")}`;
         }),
-      ].join("\n"),
-    )
-    .join("\n\n");
+      ]),
+    ].join("\n"),
+  );
+  const list = (title: string, items: string[]) =>
+    items.length > 0 ? [`# ${title}\n${items.join("\n")}`] : [];
+  return [
+    ...files,
+    ...list(
+      "Announced, but not uploaded",
+      map.announced.map(({ title }) => title),
+    ),
+    ...list(
+      "Questions that nothing here teaches",
+      map.questions
+        .filter(uncovered)
+        .map(({ id, label, asks }) => `${id} ${label}: ${asks}`),
+    ),
+  ].join("\n\n");
 }
 
 async function showTopic(
@@ -313,41 +330,38 @@ async function showTopic(
   loaded: Loaded,
   topicId: string | undefined,
 ) {
-  const { outline, map } = await storedMap(read, run, loaded);
+  const map = await storedMap(read, run, loaded);
   const topic = map.topics.find((each) => each.id === topicId);
   if (!topic) {
     throw new AgentError(`Give a topic from t1 to t${map.topics.length}.`);
   }
-  const origin = topicOrigin(topic, map.topics, outline, loaded.recorded);
   const nameOf = (document: string) =>
-    outline.documents.find((each) => each.id === document)?.name ?? document;
+    map.documents.find((each) => each.id === document)?.name ?? document;
+  const callsOf = (partId: string, ...tasks: string[]) => {
+    const part = map.parts.find((each) => each.id === partId);
+    return tasks
+      .flatMap((task) =>
+        (part?.calls[task] ?? []).map((call) => `${task} ${call}`),
+      )
+      .join(", ");
+  };
   return [
     `# ${topic.id} ${topic.title}`,
     `question: ${topic.question}`,
-    `ability: ${topic.ability}`,
-    `builds on: ${topic.buildsOn.join(", ") || "-"}`,
-    `weight: ${topic.weight}`,
-    "\n## Its sections, with the call that listed them",
-    ...topic.sections.map((sectionId) => {
-      const entry = outline.entries.find((each) => each.id === sectionId);
-      return entry
-        ? `${sectionId} ${entry.title} (${nameOf(entry.document)}, ${pages(entry)}) · ${origin.listedBy[sectionId] ?? "?"}${origin.placedBy[sectionId] ? ` · placed here by ${origin.placedBy[sectionId]}` : ""}`
-        : sectionId;
-    }),
-    "\n## The drafts it came from, with the call that made them",
-    ...origin.drafts.map(
-      ({ key, title, sections, call }) =>
-        `${key ?? "?"} ${title} (${sections.join(", ") || "no sections"}) · ${call}`,
+    `terms: ${topic.terms.join(", ") || "-"}`,
+    `made by: ${callsOf(topic.part, "find_parts", "cut_topics")}`,
+    `put in order by: ${map.calls.join_parts?.join(", ") || "no call"}`,
+    "\n## Its passages",
+    ...topic.places.map(
+      ({ document, from, to, ...pages }) =>
+        `${nameOf(document)}, ${placePages(pages)} (${document}.${from}-${to})`,
     ),
-    ...(origin.madeBy ? [`made to fill a gap · ${origin.madeBy}`] : []),
-    "\n## What the join did",
-    ...origin.joins.map(
-      ({ merged, weight, undone, call }) =>
-        `${merged.map(({ key, title }) => `${key ?? "?"} ${title}`).join(" + ")} · weight ${weight}${undone ? " · our code took this merge apart" : ""} · ${call}`,
-    ),
-    "\n## Its tasks, with the call that placed them",
-    ...topic.tasks.map(
-      (taskId) => `${taskId} · ${origin.placedBy[taskId] ?? "?"}`,
-    ),
+    "\n## Its questions, with the calls that listed and placed them",
+    ...map.questions
+      .filter((question) => question.topic === topic.id)
+      .map(
+        ({ id: questionId, label, asks, points, part, solutions }) =>
+          `${questionId} ${label}: ${asks} (${points ?? "no"} points, ${solutions.length > 0 ? "with" : "without"} a printed solution) · ${callsOf(part, "list_tasks", "place_questions")}`,
+      ),
   ].join("\n");
 }

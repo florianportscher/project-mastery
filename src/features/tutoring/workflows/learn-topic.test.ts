@@ -114,7 +114,8 @@ beforeEach(() => {
       briefly: [],
       leftOut: [],
       known: [],
-      lockedMaterialIds: [EXAM],
+      keptParts: ["P2"],
+      keptSince: "2027-01-01T00:00:00Z",
       confirmed: true,
     }),
   });
@@ -152,7 +153,11 @@ describe("a task", () => {
     );
   });
 
-  test("remembers the Materials it was made from, and is stored once", async () => {
+  test("remembers the exam it may come from, and is stored once", async () => {
+    const plan = db.tables.course_files.find(
+      ({ name }) => name === "plan.json",
+    )!;
+    plan.content = String(plan.content).replace('["P2"]', "[]");
     begin("try");
     useAnswers({ try_task: [TASK, TASK], solve: [SOLVED, SOLVED] });
     await learnTopic(SESSION, 1, { kind: "task" });
@@ -161,9 +166,8 @@ describe("a task", () => {
     await learnTopic(SESSION, 1, { kind: "task" });
 
     expect(db.tables.tasks).toHaveLength(1);
-    const { material_ids: ids } = db.tables.tasks[0]!;
-    expect(ids).not.toHaveLength(0);
-    expect(ids).not.toContain(EXAM);
+    // Not the script: nothing of it can be kept for the end.
+    expect(db.tables.tasks[0]!.material_ids).toEqual([EXAM]);
   });
 
   test("with a flaw is never given: the next one is told why", async () => {

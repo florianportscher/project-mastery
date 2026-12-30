@@ -1,33 +1,31 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { parseMapText } from "@/features/tutoring/domain/course-map";
 import { CHAPTERS } from "@/features/tutoring/domain/chapter";
-import { outlineSchema } from "@/features/tutoring/domain/outline";
+import {
+  courseMapSchema,
+  MAP_FILE,
+} from "@/features/tutoring/domain/course-map";
 import { planSchema } from "@/features/tutoring/domain/plan";
 import { failed } from "@/lib/supabase/failed";
 import type { AdminSupabase, Supabase } from "@/lib/supabase/types";
 
-/** The files of a Course's memory (`course_files`). */
-export const OUTLINE_FILE = "outline.json";
-export const MAP_FILE = "toc.md";
 export const PLAN_FILE = "plan.json";
 
-/** What is known about a Course; null for a file that isn't there yet. */
+/**
+ * What is known about a Course (`course_files`); null for a file that isn't
+ * there yet. One that an earlier version of the app wrote in another form
+ * counts as missing, so the Student can prepare the Course again.
+ */
 export async function readCourseFiles(supabase: Supabase, courseId: string) {
-  const {
-    [OUTLINE_FILE]: outline,
-    [MAP_FILE]: map,
-    [PLAN_FILE]: plan,
-  } = await readFiles(supabase, courseId, [OUTLINE_FILE, MAP_FILE, PLAN_FILE]);
+  const { [MAP_FILE]: map, [PLAN_FILE]: plan } = await readFiles(
+    supabase,
+    courseId,
+    [MAP_FILE, PLAN_FILE],
+  );
   return {
-    // One that an earlier version of the app wrote in another form counts as
-    // missing, so the Student can prepare the Course again.
-    outline: outline
-      ? (outlineSchema.safeParse(JSON.parse(outline)).data ?? null)
-      : null,
-    map: map ? parseMapText(map) : null,
-    plan: plan ? planSchema.parse(JSON.parse(plan)) : null,
+    map: map ? (courseMapSchema.safeParse(JSON.parse(map)).data ?? null) : null,
+    plan: plan ? (planSchema.safeParse(JSON.parse(plan)).data ?? null) : null,
   };
 }
 
@@ -59,22 +57,29 @@ export const writeCourseFile = (
   content: string,
 ) => writeCourseFiles(admin, course, { [name]: content });
 
-/** Answers of preparations, so that a later one asks only for what is new. */
+/** Answers of a preparation, so that a later one asks only for what is new. */
 const ANSWERS = "answers/";
-/** The ones that make the map, which is stored itself once it is ready. */
-const MAP_ANSWERS = `${ANSWERS}map-`;
+const ANSWERS_ABOUT = {
+  /**
+   * About one Material: they hold as long as it doesn't change. The database
+   * function `clear_course_data` knows this name too.
+   */
+  material: `${ANSWERS}outline/`,
+  /** About the whole Course: they make the map, which is stored itself. */
+  course: `${ANSWERS}map/`,
+};
 
-/**
- * The file for a task's answer to a call that sends exactly these texts. The
- * database function `clear_course_data` knows these names too.
- */
-export const answerFile = (task: string, ...sent: string[]) =>
-  `${ANSWERS}${task.replaceAll("_", "-")}/${createHash("sha256").update(JSON.stringify(sent)).digest("hex")}.json`;
-
-const storedAnswerSchema = z.object({ call: z.string(), output: z.unknown() });
+/** The file for a task's answer to a call that sends exactly these texts. */
+export const answerFile = (
+  about: keyof typeof ANSWERS_ABOUT,
+  task: string,
+  ...sent: string[]
+) =>
+  `${ANSWERS_ABOUT[about]}${task.replaceAll("_", "-")}/${createHash("sha256").update(JSON.stringify(sent)).digest("hex")}.json`;
 
 /** An answer and the AI call that gave it. */
-type StoredAnswer = { call: string | null; output: unknown };
+const storedAnswerSchema = z.object({ call: z.string(), output: z.unknown() });
+type StoredAnswer = z.infer<typeof storedAnswerSchema>;
 
 /** The answer an earlier attempt stored under this name, or undefined. */
 export async function readAnswer(
@@ -83,19 +88,16 @@ export async function readAnswer(
   name: string,
 ): Promise<StoredAnswer | undefined> {
   const { [name]: content } = await readFiles(admin, course.id, [name]);
-  if (content === undefined) return undefined;
-  const stored: unknown = JSON.parse(content);
-  // Until 30 December 2026 the output was stored alone.
-  return (
-    storedAnswerSchema.safeParse(stored).data ?? { call: null, output: stored }
-  );
+  return content === undefined
+    ? undefined
+    : storedAnswerSchema.parse(JSON.parse(content));
 }
 
 export const writeAnswer = (
   admin: AdminSupabase,
   course: { id: string; owner: string },
   name: string,
-  answer: { call: string; output: unknown },
+  answer: StoredAnswer,
 ) => writeCourseFile(admin, course, name, JSON.stringify(answer));
 
 /** The files with these names, as far as they are there. */
@@ -118,10 +120,10 @@ export const deleteAnswers = (
   course: { id: string; owner: string },
 ) => deleteStartingWith(admin, course, ANSWERS);
 
-export const deleteMapAnswers = (
+export const deleteCourseAnswers = (
   admin: AdminSupabase,
   course: { id: string; owner: string },
-) => deleteStartingWith(admin, course, MAP_ANSWERS);
+) => deleteStartingWith(admin, course, ANSWERS_ABOUT.course);
 
 async function deleteStartingWith(
   admin: AdminSupabase,

@@ -5,6 +5,10 @@ export const MAX_MESSAGE_LENGTH = 4_000;
 
 export const courseActionSchema = z.object({ courseId: z.uuid() });
 
+export const followReadingSchema = courseActionSchema.extend({
+  materialId: z.uuid(),
+});
+
 export const sendMessageSchema = z.object({
   courseId: z.uuid(),
   text: z

@@ -155,24 +155,25 @@ test("a call whose contents are gone says so and keeps its cost", () => {
   expect(screen.getByLabelText("Facts")).toHaveTextContent("$0.0100");
 });
 
-test("a structured answer shows titles, tables and what ids stand for", () => {
-  const topics = [{ title: "Averages", sections: ["S1", "S2"] }];
-  const questions = [
-    { id: "T1", main: "t1" },
-    { id: "T2", main: "none" },
+test("a structured answer shows titles, tables and what numbers stand for", () => {
+  const topics = [{ title: "Averages", terms: ["mean", "mode"] }];
+  const placed = [
+    { question: 1, topic: 2 },
+    { question: 2, topic: null },
   ];
   show(
-    { request, response: answered(JSON.stringify({ topics, questions })) },
+    { request, response: answered(JSON.stringify({ topics, placed })) },
     null,
     {
-      S1: "Mean",
-      t1: "Averages of data",
+      "topic 2": "Averages of data",
+      "question 2": "Find the mode",
     },
   );
   expect(screen.getByText("Averages")).toBeInTheDocument();
-  expect(screen.getByTitle("Mean")).toHaveTextContent("S1 Mean");
   const table = screen.getByRole("table", { hidden: true });
-  expect(table).toHaveTextContent("t1 Averages of data");
+  // The same number is another thing in another column.
+  expect(table).toHaveTextContent("12 Averages of data");
+  expect(table).toHaveTextContent("2 Find the modenone");
 });
 
 test("one press uncovers everything, and another covers it again", () => {

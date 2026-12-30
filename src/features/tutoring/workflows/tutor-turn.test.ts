@@ -4,7 +4,6 @@ import {
   answersModel,
   COURSE,
   createTutoringDb,
-  EXAM,
   fileOf,
   seedPrepared,
   SESSION,
@@ -39,7 +38,7 @@ const plan = (over: object = {}) => ({
     briefly: ["t2"],
     leave_out: [],
     known: [],
-    keep_for_end: ["D2"],
+    keep_for_end: ["P2"],
     ...over,
   },
 });
@@ -94,7 +93,8 @@ test("a plan is saved unconfirmed with what the Student keeps, and summed up", a
     briefly: ["t2"],
     leftOut: [],
     known: [],
-    lockedMaterialIds: [EXAM],
+    keptParts: ["P2"],
+    keptSince: expect.any(String),
     confirmed: false,
   });
   expect(prompts[1]).toContain("Kept for the end: Exam 2025");
@@ -113,6 +113,19 @@ test("a plan is saved unconfirmed with what the Student keeps, and summed up", a
   ]);
 });
 
+test("a changed plan that keeps the same exam keeps it since then", async () => {
+  useAnswers([plan(), "Done.", plan({ goal: "More" }), "Done."]);
+  await tutorTurn(SESSION, 1);
+  const since = () =>
+    (JSON.parse(fileOf(db, "plan.json")!) as { keptSince: string }).keptSince;
+  const first = since();
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 60_000 });
+  Object.assign(session(), { working: true });
+  await tutorTurn(SESSION, 1);
+  vi.useRealTimers();
+  expect(since()).toBe(first);
+});
+
 test("keeping no exam and not knowing the date are both possible", async () => {
   useAnswers([
     plan({ keep_for_end: [], exam_date: "unknown", hours_per_week: 0 }),
@@ -122,18 +135,19 @@ test("keeping no exam and not knowing the date are both possible", async () => {
   expect(JSON.parse(fileOf(db, "plan.json")!)).toMatchObject({
     examDate: null,
     hoursPerWeek: null,
-    lockedMaterialIds: [],
+    keptParts: [],
+    keptSince: null,
   });
 });
 
-test("a plan with a made-up topic or document is refused and can be corrected", async () => {
+test("a plan with a made-up topic or exam is refused and can be corrected", async () => {
   const prompts = useAnswers([
-    plan({ briefly: ["t9"], keep_for_end: ["D7"] }),
+    plan({ briefly: ["t9"], keep_for_end: ["P1"] }),
     plan(),
     "Done.",
   ]);
   await tutorTurn(SESSION, 1);
-  expect(prompts[1]).toContain("Not saved: t9, D7 is no id of this course");
+  expect(prompts[1]).toContain("Not saved: t9, P1 is no id of this course");
   expect(fileOf(db, "plan.json")).toBeDefined();
 });
 

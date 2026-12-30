@@ -23,11 +23,11 @@ export type ParseState = {
  * heartbeat for PARSE_LEASE_MINUTES has stopped, so it shows failed, as
  * `public.queue_material_parse` treats it.
  */
-export function withLease(
-  state: ParseState,
+export function withLease<State extends Pick<ParseState, "status" | "failure">>(
+  state: State,
   heartbeatAt: string,
   now: number = Date.now(),
-): ParseState {
+): State {
   const stale = now - Date.parse(heartbeatAt) > PARSE_LEASE_MINUTES * 60_000;
   return stale && (state.status === "queued" || state.status === "parsing")
     ? { ...state, status: "failed", failure: parseStoppedReason }
