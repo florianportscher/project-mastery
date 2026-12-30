@@ -391,6 +391,11 @@ async function send(
     if (streamError || !step) {
       throw streamError ?? new Error("No answer came.");
     }
+    // A connection that closes early is no error to the AI SDK.
+    const { inputTokens, outputTokens } = step.usage;
+    if (inputTokens === undefined || outputTokens === undefined) {
+      throw new Error("The answer ended early, without its usage.");
+    }
     const usage = tokenUsage(step.usage);
     const cost = costUsd(settings.model, usage) + FEE_USD;
     return {
@@ -407,12 +412,14 @@ async function send(
     };
   } catch (caught) {
     const error = streamError ?? caught;
-    const { statusCode, responseBody } = isObject(error) ? error : {};
+    const { name, statusCode, responseBody } = isObject(error) ? error : {};
     const isRefused =
       !hasBegun &&
-      typeof statusCode === "number" &&
-      statusCode >= 400 &&
-      statusCode < 500;
+      // The AI SDK takes the status off the error for a wrong key.
+      (name === "GatewayAuthenticationError" ||
+        (typeof statusCode === "number" &&
+          statusCode >= 400 &&
+          statusCode < 500));
     return {
       ...(isRefused && { costUsd: 0 }),
       failure: [String(error), responseBody]

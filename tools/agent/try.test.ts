@@ -164,6 +164,14 @@ const breaksOff = () =>
       { type: "error", error: new Error("Gone.") },
     ],
   }) as ReadableStream<never>;
+/** A stream that closes in the middle of the answer, without an error. */
+const endsEarly = () =>
+  simulateReadableStream({
+    chunks: [
+      { type: "text-start", id: "1" },
+      { type: "text-delta", id: "1", delta: '{"sections":[{"ti' },
+    ],
+  }) as ReadableStream<never>;
 const throws = (error: Error) => () => {
   throw error;
 };
@@ -172,6 +180,7 @@ const withStatus = (statusCode: number) =>
 
 it.each([
   ["breaks off", breaksOff, "Gone."],
+  ["ends early", endsEarly, "ended early"],
   [
     "takes too long",
     throws(new DOMException("Too long.", "TimeoutError")),
@@ -215,6 +224,15 @@ it("counts nothing for a call that the provider refused, and asks again", async 
   expect(await tryCall([CALL])).toMatch(/FAILED: Error: No\.\nTop up/);
   await tryCall([CALL]);
   expect(stored()).toMatchObject([{ costUsd: 0 }, { costUsd: 0 }]);
+});
+
+it("counts nothing when the key is wrong", async () => {
+  // As the AI SDK passes it on: without a status.
+  const error = new Error("Unauthenticated request to AI Gateway.");
+  error.name = "GatewayAuthenticationError";
+  useMockModels({ outline: failing(throws(error)) });
+  expect(await tryCall([CALL])).toContain("Unauthenticated");
+  expect(stored()).toMatchObject([{ costUsd: 0 }]);
 });
 
 it("offers the ids of the recorded call, in the form that the checkout asks for", async () => {

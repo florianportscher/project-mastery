@@ -69,7 +69,7 @@ One call proves little here, so ask three times (`--times 3`).
 - **Price** per million tokens: $0.07 in, $0.002 cached, $0.35 out. Most of the cost is output, and 45 to 70% of that is reasoning.
 - **What a call costs:** a tutor's reply $0.0005, a list of 20 pages $0.002, one draft of a chapter $0.004, the join of a large course $0.009. A chapter with everything before and after it is 16 calls and $0.03, a third of it for checking facts. A preparation of 658 pages: $0.15 to $0.18.
 - **Effort:** `minimal` to `max`, and it can't be switched off _(1.0)_. Without one it uses the highest, so set it in every call. Nobody has compared efforts for the tutor.
-- **Reasoning counts against `maxOutputTokens`** and grows with the input. It comes back encrypted; the count is in `usage.outputTokenDetails.reasoningTokens`.
+- **Reasoning counts against `maxOutputTokens`** and grows with the input. It comes back encrypted, with about 4% of it readable (38 calls), so its text says nothing about its cost; the count is in `usage.outputTokenDetails.reasoningTokens`.
 - **Speed:** a tutor's reply 2 s, a chapter 18 s, 14,300 tokens 27 s _(1.0)_.
 - **Caching** starts with the second call that has the same beginning _(1.0)_. In long conversations 80 to 90% of the input came from the cache, so never change the beginning.
 - **Output schemas are strict:** every property in `required`, so `.nullable()` instead of `.optional()` or `.default()`. The mock checks this (`src/lib/ai/strict-schema.ts`) _(1.0)_.
