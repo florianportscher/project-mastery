@@ -65,7 +65,7 @@ src/
 ├── hooks/                 Shared client hooks (use-*.ts)
 ├── lib/                   Platform: Supabase clients, sign-in, AI, env
 └── proxy.ts               Session refresh on every request
-tools/                     Agent CLI, leak guard, checks; imports nothing from src/
+tools/                     Agent CLI, leak guard, checks; of src/ only pure code that explains a run
 ```
 
 ```
@@ -90,7 +90,7 @@ features/<feature>/
 └── types.ts         Shared types
 ```
 
-Only the folders a feature needs exist. Unit tests sit next to the file they test. Today's features: `auth` (sign-in, account), `courses` (Courses and their Materials), `ingestion` (reading a Material), `usage` (AI calls: their record, cost and limits), `tracking` (the record of events), `tutoring` (preparing a Course, planning it, and teaching it topic by topic) and `developer` (the developer view over all of it). `courses` depends on `ingestion`, and `tutoring` on both, never the other way round.
+Only the folders a feature needs exist. Unit tests sit next to the file they test. Today's features: `auth` (sign-in, account), `courses` (Courses and their Materials), `ingestion` (reading a Material), `usage` (AI calls: their record, cost and limits), `tracking` (the record of events), `tutoring` (preparing a Course, planning it, and teaching it topic by topic) and `developer` (the developer view over all of it, which explains a run with `lib/run-story.ts` and the `domain/*-story.ts` of the feature it belongs to). `courses` depends on `ingestion`, and `tutoring` on both, never the other way round.
 
 To add one, create the folder, export what pages and other features need from the entry files by name, and add thin routes in `src/app/`. Changing the structure itself means changing `eslint/architecture.mjs`, its tests and this section in the same PR.
 

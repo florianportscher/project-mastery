@@ -1,9 +1,13 @@
+"use client";
+
 import { EyeOffIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { useUncovered } from "@/hooks/use-uncovered";
 
 /**
  * Hides what a developer who studies the same Course should not see by
- * accident, such as a solution, until they click it.
+ * accident, such as a solution, until they click it or uncover everything
+ * (`UncoverSwitch`).
  */
 export function Covered({
   what,
@@ -13,6 +17,8 @@ export function Covered({
   what: string;
   children: ReactNode;
 }) {
+  const [uncovered] = useUncovered();
+  if (uncovered) return <div className="min-w-0">{children}</div>;
   return (
     <details className="group min-w-0 rounded-lg border border-dashed">
       <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted/50 [&::-webkit-details-marker]:hidden">

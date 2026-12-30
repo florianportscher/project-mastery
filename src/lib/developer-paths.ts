@@ -12,6 +12,21 @@ export function runPath(runId: string): string {
   return `${DEVELOPER_PATH}/runs/${runId}`;
 }
 
+/** One of several preparations of a Course, which share their run id. */
+export function attemptPath(runId: string, attempt: number): string {
+  return `${runPath(runId)}?preparation=${attempt}`;
+}
+
+/** The topics a preparation made, beside the Materials. */
+export function runTopicsPath(runId: string): string {
+  return `${runPath(runId)}/topics`;
+}
+
+/** Where one of these topics came from. */
+export function topicStoryPath(runId: string, topicId: string): string {
+  return `${runTopicsPath(runId)}/${topicId}`;
+}
+
 export function callPath(callId: string): string {
   return `${DEVELOPER_PATH}/calls/${callId}`;
 }

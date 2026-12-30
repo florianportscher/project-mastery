@@ -5,7 +5,7 @@ description: Run, drive and verify Project Mastery in a real browser and databas
 
 # run-app
 
-`pnpm -s agent <command>` (source in `tools/agent/`) is the only interface you need. It works only against the local stack, never against staging or production. Every command prints only what you need for the next step: a clean result is one line, and each error is printed in full once.
+`pnpm -s agent <command>` (source in `tools/agent/`) is the only interface you need. It works against the local stack; only `trace --staging` and the `staging-*` commands reach staging, and nothing reaches production. Every command prints only what you need for the next step: a clean result is one line, and each error is printed in full once.
 
 ## Start
 
@@ -61,6 +61,7 @@ Check all four before calling a change done:
 - New sign-ups: fill the "Create account" tab, then `mail <email>` prints the subject and links, and `open <link>` follows one: the page shows Continue, which signs in (`act click` it).
 - `sql "<query>"` runs as the superuser, which bypasses RLS. Use it only to set up or inspect data.
 - `sql "<query>" --as student|classmate|anon|<email>` runs with that user's role and JWT claims, exactly like the app's requests. To verify a policy, expect `(0 rows)`, `UPDATE 0` or `permission denied`.
+- `trace` explains recorded runs (a parse, a preparation) step by step, down to one AI call, with `--staging` also those of the real Courses ([environment.md](../../../docs/agents/environment.md#local-database)).
 - `reset` rebuilds the database from migrations and recreates the test users. It also wipes what another running session put there. Then run `login` again.
 
 ## Seeing the page

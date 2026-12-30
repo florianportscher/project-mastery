@@ -5,7 +5,7 @@
  *
  * Every command prints only what an agent needs to decide the next step, so
  * a clean result costs a line, not a page. Every command works against the
- * local stack, except `staging-*`, which reach the staging project (ADR 0025).
+ * local stack, except `staging-*` and `trace --staging`, which reach the staging project (ADR 0025).
  */
 import { mkdirSync } from "node:fs";
 import path from "node:path";
@@ -31,6 +31,7 @@ import { formatMail, latestMail } from "./mail";
 import { callNextTool } from "./next-mcp";
 import { PERSONA_PASSWORD, PERSONAS, persona } from "./personas";
 import { queryStagingSql, writeStaging } from "./staging";
+import { trace } from "./trace";
 import { formatSqlResult } from "./sql-format";
 import {
   ensurePersonas,
@@ -40,7 +41,7 @@ import {
   startSupabase,
 } from "./supabase";
 
-const HELP = `pnpm -s agent <command>   (local stack, except \`staging-*\`)
+const HELP = `pnpm -s agent <command>   (local stack, except \`staging-*\` and \`--staging\`)
 
 Setup
   up [--live]            start Supabase and next dev if needed, create test users; the app runs on the mock unless --live keeps the provider of .env.local
@@ -70,6 +71,14 @@ Data
                          run SQL; --as applies Row Level Security for that user
   mail [email] [--body]  latest email (to <email>): subject and links
   users                  test users and their password
+
+Runs: what the AI and the code did, step by step (--staging reads staging)
+  trace                  the runs, the latest first, with their ids
+  trace <run>            every step explained, with its calls and what they gave;
+                         --attempt <n> for an earlier preparation of the course
+  trace <run> materials  each material page by page, and the topic of each section
+  trace <run> topic <t5> where a topic came from, back to the calls
+  trace call <id>        one AI call: what it is for, what went in, what came out
 
 Staging (from .env.local, ADR 0025; never production)
   staging-write "<POST|PATCH|DELETE> <table>?<params>" '<json body>'
@@ -301,6 +310,8 @@ async function run(
     case "staging-sql":
       if (!args[0]) throw new AgentError('Usage: agent staging-sql "<query>"');
       return queryStagingSql(args[0]);
+    case "trace":
+      return trace(args);
     case "users":
       return Object.entries(PERSONAS)
         .map(([name, { email }]) => `${name.padEnd(10)}${email}`)

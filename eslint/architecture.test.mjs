@@ -123,6 +123,24 @@ const cases = {
       expected: ["boundaries/dependencies"],
     },
     {
+      name: "the agent CLI explains runs with the app's own pure code",
+      file: "tools/agent/example.ts",
+      code: 'export { diagramText } from "@/lib/run-story";\nexport { parseMapText } from "@/features/tutoring/domain/course-map";',
+      expected: [],
+    },
+    {
+      name: "the agent CLI cannot use a feature's server code",
+      file: "tools/agent/example.ts",
+      code: 'export { getStudyState } from "@/features/tutoring/server";',
+      expected: ["boundaries/dependencies"],
+    },
+    {
+      name: "the agent CLI cannot use domain code that explains no run",
+      file: "tools/agent/example.ts",
+      code: 'export { planSchema } from "@/features/tutoring/domain/plan";',
+      expected: ["boundaries/dependencies"],
+    },
+    {
       name: "dynamic imports are checked too",
       file: "src/components/example.tsx",
       code: 'export const load = () => import("@/features/auth");',

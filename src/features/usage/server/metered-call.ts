@@ -62,6 +62,8 @@ type MeteredScope = {
 type MeteredResult =
   | {
       ok: true;
+      /** Its record in `ai_usage`. */
+      callId: string;
       output: Promise<unknown>;
       /** The last step: its text, tool calls and messages to go on from. */
       reply: StepResult<ToolSet>;
@@ -149,7 +151,12 @@ export async function meteredStream(
     finishReason: result.steps.at(-1)?.finishReason,
     response: responseContents(result.steps),
   });
-  return { ok: true, output: result.output, reply: result.steps.at(-1)! };
+  return {
+    ok: true,
+    callId,
+    output: result.output,
+    reply: result.steps.at(-1)!,
+  };
 }
 
 const NO_USAGE = {

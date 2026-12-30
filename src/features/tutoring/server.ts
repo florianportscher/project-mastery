@@ -24,5 +24,19 @@ export {
   solveCallSettings,
   tryTaskCallSettings,
 } from "./ai/topic-task";
+export {
+  attemptsOf,
+  preparationStory,
+  type Attempt,
+} from "./domain/preparation-story";
+export { namesSent } from "./domain/preparation-calls";
+export { topicOrigin, type TopicOrigin } from "./domain/topic-origin";
+export { TUTORING_TASK_TEXTS } from "./domain/task-texts";
+export {
+  topicsByMaterial,
+  type MaterialTopics,
+} from "./domain/topics-by-material";
+export type { Topic } from "./domain/course-map";
+export { readCourseFiles } from "./server/course-files";
 export { getStudyState } from "./server/study";
 export { getTopicState } from "./server/topic";

@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { z } from "zod";
 import { parseMapText } from "@/features/tutoring/domain/course-map";
 import { CHAPTERS } from "@/features/tutoring/domain/chapter";
 import { outlineSchema } from "@/features/tutoring/domain/outline";
@@ -58,15 +59,32 @@ const MAP_ANSWERS = `${ANSWERS}map-`;
 export const answerFile = (task: string, ...sent: string[]) =>
   `${ANSWERS}${task.replaceAll("_", "-")}/${createHash("sha256").update(JSON.stringify(sent)).digest("hex")}.json`;
 
+const storedAnswerSchema = z.object({ call: z.string(), output: z.unknown() });
+
+/** An answer and the AI call that gave it. */
+type StoredAnswer = { call: string | null; output: unknown };
+
 /** The answer an earlier attempt stored under this name, or undefined. */
 export async function readAnswer(
   admin: AdminSupabase,
   course: { id: string; owner: string },
   name: string,
-): Promise<unknown> {
+): Promise<StoredAnswer | undefined> {
   const { [name]: content } = await readFiles(admin, course.id, [name]);
-  return content === undefined ? undefined : JSON.parse(content);
+  if (content === undefined) return undefined;
+  const stored: unknown = JSON.parse(content);
+  // Until 30 December 2026 the output was stored alone.
+  return (
+    storedAnswerSchema.safeParse(stored).data ?? { call: null, output: stored }
+  );
 }
+
+export const writeAnswer = (
+  admin: AdminSupabase,
+  course: { id: string; owner: string },
+  name: string,
+  answer: { call: string; output: unknown },
+) => writeCourseFile(admin, course, name, JSON.stringify(answer));
 
 /** The files with these names, as far as they are there. */
 export async function readFiles(

@@ -1,6 +1,10 @@
 import "server-only";
-import { batchCallSettings } from "@/features/ingestion/server";
 import {
+  batchCallSettings,
+  INGEST_TASK_TEXT,
+} from "@/features/ingestion/server";
+import {
+  TUTORING_TASK_TEXTS,
   briefingCallSettings,
   chapterCaseCallSettings,
   chapterCorrectCallSettings,
@@ -21,6 +25,7 @@ import {
 } from "@/features/tutoring/server";
 import type { TaskDefaults } from "@/features/developer/types";
 import { AI_TASKS, type AiTask } from "@/lib/ai/models";
+import type { StepText } from "@/lib/run-story";
 
 /** The settings each task's calls are made with. A new task adds its own. */
 const CALL_SETTINGS: Record<
@@ -45,6 +50,12 @@ const CALL_SETTINGS: Record<
   chapter_facts: chapterFactsCallSettings,
   chapter_correct: chapterCorrectCallSettings,
   chapter_passage: chapterPassageCallSettings,
+};
+
+/** What the calls of each task are for. A new task adds its own. */
+export const TASK_TEXTS: Record<AiTask, StepText> = {
+  ingest: INGEST_TASK_TEXT,
+  ...TUTORING_TASK_TEXTS,
 };
 
 /** What the app uses for each task when a developer changed nothing. */

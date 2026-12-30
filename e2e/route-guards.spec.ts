@@ -16,6 +16,8 @@ const developerPages = [
   ["models and prompts", () => "/developer/settings"],
   ["clearing data", () => "/developer/clear"],
   ["a run", (id: string) => `/developer/runs/${id}`],
+  ["a run's topics", (id: string) => `/developer/runs/${id}/topics`],
+  ["a topic's origin", (id: string) => `/developer/runs/${id}/topics/t1`],
   ["an AI call", (id: string) => `/developer/calls/${id}`],
 ] as const;
 

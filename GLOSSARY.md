@@ -42,6 +42,6 @@ The words the product, the code and the agents use. The rebuild adds its own wor
 
 **Run**: one piece of work whose AI calls and events belong together, such as the parse of a Material, a preparation, a briefing or the work on one topic. Only developers see the word.
 
-**Developer**: a Student whose account has the developer flag, which opens the developer view of their own data: every run, AI call and event, with whatever could give away a solution covered.
+**Developer**: a Student whose account has the developer flag, which opens the developer view of their own data: every run, AI call and event, with whatever could give away a solution covered until they uncover it.
 
 **AI**: what the Student studies with, in texts of the app. "An AI tutor" is fine when describing the product. _Avoid_: assistant, bot.

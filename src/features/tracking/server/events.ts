@@ -31,6 +31,7 @@ type EventType =
   | "parse_finished"
   | "parse_failed"
   | "preparation_started"
+  | "answer_reused"
   | "preparation_finished"
   | "preparation_failed"
   | "tutor_replied"

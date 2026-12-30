@@ -74,8 +74,30 @@ test("a Student prepares a Course, plans it with the tutor and confirms the plan
   await expect(chat).toContainText("/mock plan");
   await expect(change).toBeHidden();
 
-  // A developer takes the Course back to before its topics and makes them again.
+  // A developer follows a topic from the run back to the call that made it.
   await makeDeveloper(student);
+  await page.goto(`/developer/runs/${course.id}`);
+  await expect(
+    page.getByRole("list", { name: "Steps" }).getByRole("listitem").first(),
+  ).toContainText("What goes in");
+  await page
+    .getByRole("link", { name: "Compare topics and materials" })
+    .click();
+  const material = page.locator("details").first();
+  await material.locator("summary").first().click();
+  await material.getByRole("link", { name: /^t1 / }).first().click();
+  await expect(
+    page.getByRole("region", { name: "The finished topic" }),
+  ).toBeVisible();
+  await page
+    .getByRole("link", { name: "The call that made it" })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("region", { name: "What this call is for" }),
+  ).toBeVisible();
+
+  // And takes the Course back to before its topics and makes them again.
   await page.goto("/developer");
   await page.getByRole("link", { name: "Clear data" }).click();
   const stored = page.getByRole("region", { name: course.name });

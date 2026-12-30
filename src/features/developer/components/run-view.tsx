@@ -8,6 +8,7 @@ import { BackLink } from "@/features/developer/components/back-link";
 import { CostTable } from "@/features/developer/components/cost-table";
 import { EventLine } from "@/features/developer/components/event-line";
 import { Section } from "@/features/developer/components/section";
+import { StoryView } from "@/features/developer/components/story-view";
 import { costLines, exactCostText } from "@/features/developer/domain/costs";
 import {
   durationText,
@@ -15,9 +16,15 @@ import {
   title,
 } from "@/features/developer/domain/event-text";
 import type { CallRecord, Run } from "@/features/developer/types";
-import { callPath, DEVELOPER_PATH } from "@/lib/developer-paths";
+import {
+  attemptPath,
+  callPath,
+  DEVELOPER_PATH,
+  runTopicsPath,
+} from "@/lib/developer-paths";
+import { counted } from "@/lib/run-story";
 
-/** One run: its events and AI calls in the order they happened, its cost. */
+/** One run: what it is for, step by step, its cost, and its timeline. */
 export function RunView({
   run,
   resultHref,
@@ -26,59 +33,128 @@ export function RunView({
   /** Where the page of what it stored is, such as a Material's chunks. */
   resultHref?: string;
 }) {
+  const { story, attempts, attempt } = run;
   const calls = run.timeline.flatMap((entry) =>
     entry.kind === "call" ? [entry.call] : [],
   );
+  const timeline = <Timeline run={run} />;
   return (
     <PageFrame
       variant="wide"
       eyebrow={<BackLink href={DEVELOPER_PATH} label="Developer view" />}
       title={runTitle(run)}
       actions={
-        resultHref && (
-          <Button variant="outline" asChild>
-            <Link href={resultHref}>View chunks</Link>
-          </Button>
-        )
+        <>
+          {resultHref && (
+            <Button variant="outline" asChild>
+              <Link href={resultHref}>View chunks</Link>
+            </Button>
+          )}
+          {run.hasTopics && (
+            <Button asChild>
+              <Link href={runTopicsPath(run.id)}>
+                Compare topics and materials
+              </Link>
+            </Button>
+          )}
+        </>
       }
     >
+      {attempt && attempts.length > 1 && (
+        <Attempts runId={run.id} attempts={attempts} shown={attempt.number} />
+      )}
+      {story && <StoryView story={story} calls={run.calls} />}
       {calls.length > 0 && (
         <Section title="Cost">
           <CostTable
-            label="Model"
-            lines={costLines(calls, (call) => call.modelId)}
+            label="Task"
+            lines={costLines(calls, (call) => title(call.task))}
           />
         </Section>
       )}
       <Section
         title="What happened"
-        description="The oldest first. Open an AI call to read what went in and what came out."
+        description="Every event and AI call by time, the oldest first."
       >
-        {run.timeline.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Nothing recorded: this material was parsed before the app kept a
-            record, or has not started yet.
-          </p>
+        {story && run.timeline.length > 0 ? (
+          <details>
+            <summary className="cursor-pointer text-sm">
+              Show all {run.timeline.length}
+            </summary>
+            <div className="mt-3">{timeline}</div>
+          </details>
         ) : (
-          <ol
-            aria-label="Timeline"
-            className="flex flex-col divide-y rounded-xl border bg-card"
-          >
-            {run.timeline.map((entry) =>
-              entry.kind === "event" ? (
-                <li key={entry.event.id}>
-                  <EventLine event={entry.event} />
-                </li>
-              ) : (
-                <li key={entry.call.id}>
-                  <CallLine call={entry.call} />
-                </li>
-              ),
-            )}
-          </ol>
+          timeline
         )}
       </Section>
     </PageFrame>
+  );
+}
+
+function Attempts({
+  runId,
+  attempts,
+  shown,
+}: {
+  runId: string;
+  attempts: Run["attempts"];
+  shown: number;
+}) {
+  return (
+    <nav aria-label="Preparations" className="flex flex-col gap-2 text-sm">
+      <p className="text-muted-foreground">
+        This course was prepared {attempts.length} times. Its topics are those
+        of the last one that worked.
+      </p>
+      <ul className="flex flex-wrap gap-2">
+        {attempts.map(({ number, startedAt, outcome, topics }) => (
+          <li key={number}>
+            <Button
+              variant={number === shown ? "secondary" : "outline"}
+              size="sm"
+              asChild
+            >
+              <Link
+                href={attemptPath(runId, number)}
+                aria-current={number === shown ? "page" : undefined}
+              >
+                {number}. <LocalTime at={startedAt} /> ·{" "}
+                {topics === null ? outcome : counted(topics, "topic")}
+              </Link>
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+function Timeline({ run }: { run: Run }) {
+  if (run.timeline.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Nothing recorded: this material was parsed before the app kept a record,
+        or has not started yet.
+      </p>
+    );
+  }
+  return (
+    <ol
+      aria-label="Timeline"
+      className="flex flex-col divide-y rounded-xl border bg-card"
+    >
+      {run.timeline.map((entry) =>
+        entry.kind === "event" ? (
+          <li key={entry.event.id}>
+            <EventLine event={entry.event} />
+          </li>
+        ) : (
+          <li key={entry.call.id}>
+            <CallLine call={entry.call} />
+          </li>
+        ),
+      )}
+    </ol>
   );
 }
 

@@ -5,3 +5,5 @@ export { ClearView } from "./components/clear-view";
 export { OverviewView } from "./components/overview-view";
 export { RunView } from "./components/run-view";
 export { SettingsView } from "./components/settings-view";
+export { TopicView } from "./components/topic-view";
+export { TopicsView } from "./components/topics-view";
