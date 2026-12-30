@@ -266,9 +266,9 @@ describe("registerMaterial", () => {
 
   test.each([
     [
-      "a file over 20 MB",
-      { sizeBytes: 20 * 1024 * 1024 + 1 },
-      { sizeBytes: ["Keep each file to 20 MB or smaller."] },
+      "a file over 50 MB",
+      { sizeBytes: 50 * 1024 * 1024 + 1 },
+      { sizeBytes: ["Keep each file to 50 MB or smaller."] },
     ],
     [
       "another file type",
@@ -290,10 +290,10 @@ describe("registerMaterial", () => {
     },
   );
 
-  test("accepts a file of exactly 20 MB", async () => {
+  test("accepts a file of exactly 50 MB", async () => {
     const courseId = seedCourse(STUDENT, "Analysis");
     const { input } = uploadFile(courseId, {
-      body: "x".repeat(20 * 1024 * 1024),
+      body: "x".repeat(50 * 1024 * 1024),
     });
 
     const result = await registerMaterial(input);
