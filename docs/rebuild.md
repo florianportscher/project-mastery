@@ -69,8 +69,16 @@ It exists for the tutor and makes three things. Everything else is made when a t
 - **The order of the uploads never changes the result.** Code puts the Materials in a fixed order before a model sees them. The order of the course comes from what they say: printed plans and numbers, otherwise what builds on what. A Student may sort by hand but never has to, and then that counts.
 - **What is uploaded late is treated like what came first.** The work on one Material depends on no other. Only a small last step looks at all of them, and is done again each time. A finished topic that gets new passages stays finished and is marked "new material"; what is really new becomes a topic of its own.
 - **One error can be repaired by itself,** without preparing again.
-- **Any mix works:** only slides, one long script, scans, a corrected version of a file, no old exam (the weights are a guess then, and the app says so). No single call grows with the Course without a limit.
+- **A printed solution belongs to its question,** wherever it stands: right below, at the end of the file or in another file, and whichever was uploaded first. An exam that is kept for the end keeps its solutions with it.
+- **Any mix works:** only slides, one long script, a whole course in one file of 1,000 pages, scans, a corrected version of a file, no old exam (the weights are a guess then, and the app says so). No single call grows with the Course without a limit.
 - **It starts by itself.** Reading and preparing one Material begin with its upload. When all are read, a countdown of about a minute runs before the last step, with "Start now" and "Wait, more files are coming". A new upload starts it again.
+
+**What the Student sees** (decided on the same day):
+
+- The topics are grouped by lecture.
+- A lecture that a printed plan announces and that isn't uploaded stands in the list as "no material yet", with its exam points. No topic is invented from exam questions. Those that fit nowhere get one line: "not covered by your materials".
+- When a file with a known name is uploaded, the app asks "New version of this file?", and progress moves over to it.
+- The maintainer's course on staging is prepared from scratch once, which deletes its plan, answers and chapters.
 
 **Aims:** under $0.05 for a course of 650 pages, and the topics are there within a minute after the last Material is read. **The test:** the same Materials, all at once or week by week, give nearly the same topics.
 
