@@ -59,9 +59,9 @@ select results_eq(
 
 select lives_ok(
   $$insert into public.materials (id, course_id, name, media_type, size_bytes, storage_path)
-    values ('aaaaaaaa-1111-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000001', 'Script', 'image/webp', 20971520,
+    values ('aaaaaaaa-1111-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000001', 'Script', 'image/webp', 52428800,
       '11111111-1111-1111-1111-111111111111/aaaaaaaa-0000-0000-0000-000000000001/aaaaaaaa-1111-0000-0000-000000000002')$$,
-  'a Student adds a material of exactly 20 MB to their own course, owned by them'
+  'a Student adds a material of exactly 50 MB to their own course, owned by them'
 );
 
 select throws_ok(
@@ -75,11 +75,11 @@ select throws_ok(
 
 select throws_ok(
   $$insert into public.materials (id, course_id, name, media_type, size_bytes, storage_path)
-    values ('aaaaaaaa-1111-0000-0000-000000000004', 'aaaaaaaa-0000-0000-0000-000000000001', 'Too big', 'image/png', 20971521,
+    values ('aaaaaaaa-1111-0000-0000-000000000004', 'aaaaaaaa-0000-0000-0000-000000000001', 'Too big', 'image/png', 52428801,
       '11111111-1111-1111-1111-111111111111/aaaaaaaa-0000-0000-0000-000000000001/aaaaaaaa-1111-0000-0000-000000000004')$$,
   '23514',
   null,
-  'a material over 20 MB is refused'
+  'a material over 50 MB is refused'
 );
 
 select throws_ok(

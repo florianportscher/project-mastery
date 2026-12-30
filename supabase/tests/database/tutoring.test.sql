@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(28);
+select plan(29);
 
 insert into auth.users (id, email)
 values
@@ -88,6 +88,7 @@ select throws_ok('delete from public.sessions', '42501', null, 'a Student cannot
 -- Tasks: read their own without the solution, answer each once.
 select results_eq('select text from public.tasks', $$values ('Hers')$$, 'a Student reads only their own tasks');
 select throws_ok('select solution from public.tasks', '42501', null, 'a Student cannot read a solution');
+select results_eq('select figures from public.tasks', $$values ('[]'::jsonb)$$, 'a Student reads the figures of their task');
 select throws_ok(
   $$update public.tasks set answer = 'x', answered_at = now(), verdict = 'correct'$$,
   '42501', null, 'a Student cannot judge their own answer');

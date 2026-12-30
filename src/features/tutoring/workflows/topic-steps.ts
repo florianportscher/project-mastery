@@ -32,28 +32,43 @@ import {
   wordCount,
   type Mark,
 } from "@/features/tutoring/domain/chapter";
+import {
+  figuresSchema,
+  type FigurePage,
+  type TopicFigures,
+} from "@/features/tutoring/domain/figures";
 import { block } from "@/features/tutoring/domain/marked-text";
 import {
   closedParts,
   taskMaterialIds,
-  type CourseMap,
 } from "@/features/tutoring/domain/course-map";
 import {
   chosenPassages,
   contents,
-  openPassages,
   passagesFor,
   sheet,
   withoutParts,
 } from "@/features/tutoring/domain/passages";
-import { isWithheld, modeOf, type Plan } from "@/features/tutoring/domain/plan";
+import { modeOf } from "@/features/tutoring/domain/plan";
 import {
   readCourseFiles,
   readFiles,
   writeCourseFile,
   writeCourseFiles,
 } from "@/features/tutoring/server/course-files";
-import { loadChunks } from "@/features/tutoring/server/passages";
+import {
+  topicFigures,
+  withPictures,
+  type PagePicture,
+} from "@/features/tutoring/workflows/page-pictures";
+import {
+  courseOf,
+  done,
+  eventOf,
+  lastTask,
+  loadCourse,
+  loadTopic,
+} from "@/features/tutoring/workflows/topic-loading";
 import { toolResults } from "@/features/tutoring/workflows/topic-tools";
 import type { Turn } from "@/features/tutoring/workflows/turn-steps";
 import { recordEvent } from "@/features/tracking/server";
@@ -63,7 +78,6 @@ import {
 } from "@/features/usage/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { failed } from "@/lib/supabase/failed";
-import type { AdminSupabase } from "@/lib/supabase/types";
 
 /**
  * The steps of `learn-topic.ts`. Each runs on the admin client, since no
@@ -71,104 +85,18 @@ import type { AdminSupabase } from "@/lib/supabase/types";
  * every query is scoped to and stops work on a turn that is over.
  */
 
-type TopicSession = {
-  id: string;
-  owner: string;
-  courseId: string;
-  topic: string;
-  step: string;
-};
-
-type Values = {
-  step?: "chapter" | "solved";
-  working?: boolean;
-  progress?: string | null;
-  failure?: string | null;
-};
-
-/** The session, if it still waits for this turn; notes what it does now. */
-async function loadTopic(
-  admin: AdminSupabase,
-  { sessionId, turn }: Turn,
-  values: Values = {},
-): Promise<TopicSession | null> {
-  const { data, error } = await admin
-    .from("sessions")
-    .update({ ...values, heartbeat_at: new Date().toISOString() })
-    .eq("id", sessionId)
-    .eq("turn", turn)
-    .eq("working", true)
-    .select("id, owner, course_id, topic, step")
-    .maybeSingle();
-  if (error) failed("Loading the topic's session", error);
-  if (!data?.topic || !data.step) return null;
-  return {
-    id: data.id,
-    owner: data.owner,
-    courseId: data.course_id,
-    topic: data.topic,
-    step: data.step,
-  };
-}
-
-/** The end of the turn's work. */
-const done: Values = { working: false, progress: null, failure: null };
-
-const eventOf = ({ id, owner, courseId }: TopicSession) => ({
-  studentId: owner,
-  courseId,
-  run: { kind: "topic" as const, id },
-});
-
-const courseOf = ({ courseId, owner }: TopicSession) => ({
-  id: courseId,
-  owner,
-});
-
-async function loadCourse(admin: AdminSupabase, session: TopicSession) {
-  const { courseId, owner } = session;
-  const [{ map, plan }, chunks] = await Promise.all([
-    readCourseFiles(admin, courseId),
-    loadChunks(admin, courseId, { owner }),
-  ]);
-  const topic = map?.topics.find(({ id }) => id === session.topic);
-  if (!map || !plan || !topic) return null;
-  // What the Student keeps for the end is in nothing that a call is sent.
-  const passages = openPassages(map, chunks, plan.keptParts);
-  return { map, plan, topic, passages };
-}
-
-/**
- * The task given last. One made from an exam that the Student keeps for the
- * end since then counts as none.
- */
-const lastTask = async (
-  admin: AdminSupabase,
-  session: TopicSession,
-  course?: { map: CourseMap; plan: Plan },
-) => {
-  const { data, error } = await admin
-    .from("tasks")
-    .select(
-      "id, text, solution, answer, verdict, mistake, material_ids, created_at",
-    )
-    .eq("course_id", session.courseId)
-    .eq("owner", session.owner)
-    .eq("topic", session.topic)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (error) failed("Loading the task", error);
-  return data && course && isWithheld(data, course.map, course.plan)
-    ? null
-    : data;
-};
-
 /** The texts about the topic; null when the work is over. */
 export async function openTopic(
   run: Turn,
   progress: string,
-): Promise<(TopicTexts & { materialIds: string[]; readAt: string }) | null> {
+): Promise<
+  | (TopicTexts & {
+      materialIds: string[];
+      figures: TopicFigures;
+      readAt: string;
+    })
+  | null
+> {
   "use step";
   const admin = createAdminClient();
   const session = await loadTopic(admin, run, { progress });
@@ -176,12 +104,16 @@ export async function openTopic(
   const readAt = new Date().toISOString();
   const course = await loadCourse(admin, session);
   if (!course) throw new Error("The course of this topic has no plan.");
-  const { map, plan, topic, passages } = course;
+  const { map, plan, topic, documents, passages } = course;
   const own = passagesFor(topic, map, passages);
   const tried = await lastTask(admin, session, course);
   return {
     readAt,
     materialIds: taskMaterialIds(map, [...own.exercises, ...own.solutions]),
+    figures: await topicFigures(admin, session, own, documents, {
+      passages,
+      questions: map.questions,
+    }),
     topic: topicText(map, topic),
     around: aroundText(map, topic),
     student: studentText(
@@ -231,7 +163,10 @@ export async function callStep(
   run: Turn,
   task: TopicTask,
   messages: ModelMessage[],
-  progress?: string,
+  {
+    progress,
+    pictures = [],
+  }: { progress?: string; pictures?: PagePicture[] } = {},
 ): Promise<CallResult> {
   "use step";
   const startedAt = Date.now();
@@ -251,7 +186,10 @@ export async function callStep(
           throw new CallFailed(String(error), { cause: error });
         },
       },
-      { ...CALLS[task](), messages },
+      {
+        ...CALLS[task](),
+        messages: await withPictures(admin, session, messages, pictures),
+      },
     );
   } catch (error) {
     if (!(error instanceof CallFailed)) throw error;
@@ -291,6 +229,7 @@ export async function giveTask(
     solution: string;
     materialIds: string[];
     readAt: string;
+    figures: FigurePage[];
   },
 ): Promise<void> {
   "use step";
@@ -308,6 +247,7 @@ export async function giveTask(
       text: task.text,
       source: task.source || null,
       material_ids: task.materialIds,
+      figures: task.figures,
       solution: task.solution,
       // An exam kept while this was made counts as kept after it.
       created_at: task.readAt,
@@ -328,6 +268,7 @@ export type AnsweredTask = {
   text: string;
   solution: string;
   answer: string;
+  figures: FigurePage[];
 };
 
 /** The answer that waits for its verdict. */
@@ -339,7 +280,13 @@ export async function loadAnswer(run: Turn): Promise<AnsweredTask | null> {
   });
   const course = session && (await loadCourse(admin, session));
   const task = course && (await lastTask(admin, session, course));
-  return task?.answer ? { ...task, answer: task.answer } : null;
+  return task?.answer
+    ? {
+        ...task,
+        answer: task.answer,
+        figures: figuresSchema.parse(task.figures),
+      }
+    : null;
 }
 
 export type Verdict = {

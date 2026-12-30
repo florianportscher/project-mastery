@@ -87,10 +87,18 @@ const ANSWERS: Partial<Record<AiTask, (sent: string) => string>> = {
       solves: [{ solution: "1 a)", from: first, to: first, question: 1 }],
     };
   }),
-  try_task: () => `=== TASK ===
+  try_task: (sent) => {
+    // A figure of the exercises, when the call got the picture of one.
+    const figure = /page of the exercises with a figure: (.+ p\. \d+)/.exec(
+      sent,
+    )?.[1];
+    return `=== TASK ===
 Mock task: what is $2 + 2$?
 === SOURCE ===
-none`,
+none
+=== FIGURE ===
+${figure ?? "none"}`;
+  },
   solve: () => `=== FLAW ===
 none
 === RESULT ===

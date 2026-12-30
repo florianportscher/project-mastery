@@ -180,7 +180,7 @@ export function Materials({
           <EmptyState
             icon={<UploadIcon />}
             title="No materials yet"
-            description="Drop slides, scripts, exercise sheets or old exams here, as PDFs or images up to 20 MB each."
+            description="Drop slides, scripts, exercise sheets or old exams here, as PDFs or images up to 50 MB each."
             action={
               <Button variant="outline" onClick={() => input.current?.click()}>
                 Choose files

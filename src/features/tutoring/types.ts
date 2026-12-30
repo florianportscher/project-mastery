@@ -77,9 +77,11 @@ export type TaskView = {
   answer: string | null;
   verdict: "correct" | "wrong" | "unclear" | null;
   feedback: string | null;
+  /** The figures the task needs, shown under it. */
+  figures: Figure[];
 };
 
-/** The pictures on a page of a Material that a chapter shows. */
+/** The pictures on a page of a Material that a task or a chapter shows. */
 export type Figure = {
   document: string;
   page: number;

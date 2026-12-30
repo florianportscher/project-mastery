@@ -10,6 +10,10 @@ import {
   isOpenPage,
   openDocuments,
 } from "@/features/tutoring/domain/course-map";
+import {
+  figuresSchema,
+  type FigurePage,
+} from "@/features/tutoring/domain/figures";
 import { isWithheld, nextTopic } from "@/features/tutoring/domain/plan";
 import {
   isBefore,
@@ -56,7 +60,7 @@ export async function getTask(
   const { data, error } = await supabase
     .from("tasks")
     .select(
-      "id, text, source, answer, verdict, feedback, material_ids, created_at",
+      "id, text, source, answer, verdict, feedback, material_ids, created_at, figures",
     )
     .eq("course_id", courseId)
     .eq("topic", topicId)
@@ -72,6 +76,7 @@ export async function getTask(
     answer: data.answer,
     verdict: data.verdict as TaskView["verdict"],
     feedback: data.feedback,
+    figures: await withPictures(supabase, figuresSchema.parse(data.figures)),
   };
 }
 
@@ -150,8 +155,8 @@ export async function getTopicState(
   };
 }
 
-/** The pictures of the pages that a chapter shows. */
-async function figuresOf(
+/** The pages that a chapter shows, with their pictures. */
+function figuresOf(
   supabase: Supabase,
   passages: readonly ChapterPassage[],
   documents: ReturnType<typeof openDocuments>,
@@ -160,17 +165,31 @@ async function figuresOf(
     if (part.kind !== "figure") return [];
     const document = documents.find(({ name }) => name === part.document);
     return document && isOpenPage(document, part.page)
-      ? [{ ...part, materialId: document.materialId }]
+      ? [
+          {
+            document: part.document,
+            page: part.page,
+            materialId: document.materialId,
+          },
+        ]
       : [];
   });
-  if (wanted.length === 0) return [];
+  return withPictures(supabase, wanted);
+}
+
+/** Each page with the pictures that stand on it. */
+async function withPictures(
+  supabase: Supabase,
+  pages: readonly FigurePage[],
+): Promise<Figure[]> {
+  if (pages.length === 0) return [];
   const { data, error } = await supabase
     .from("material_pages")
     .select("material_id, page_number, pictures")
-    .in("material_id", [...new Set(wanted.map((each) => each.materialId))])
-    .in("page_number", [...new Set(wanted.map((each) => each.page))]);
+    .in("material_id", [...new Set(pages.map((each) => each.materialId))])
+    .in("page_number", [...new Set(pages.map((each) => each.page))]);
   if (error) failed("Loading the figures", error);
-  return wanted.map(({ document, page, materialId }) => ({
+  return pages.map(({ document, page, materialId }) => ({
     document,
     page,
     materialId,

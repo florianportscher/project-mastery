@@ -10,7 +10,10 @@ You get the topic, what is known about the student, the passages of the material
 - If none fits, make one yourself: the kind of task the exam asks, with small numbers or a short case. Its source is "none".
 - Common sense alone must not solve it: it needs what is learned in this topic. It asks for one thing, or two that belong together.
 - The student types the answer into a text field. So never ask for a drawing, a proof of a page or a file. If the exercise asks for a drawing, ask for what the drawing shows.
-- The wording is short and complete, and says exactly what is asked for. A figure the task needs is described in words, with all its values. No hint at the method, no warning, no solution.
+- The wording is short and complete, and says exactly what is asked for. No hint at the method, no warning, no solution.
+- Some pages of the exercises come as pictures after the text. The text only describes their figures, and a description can leave out what a task needs: go by the picture.
+- If the task needs such a figure, name its page under FIGURE. The student then sees the figure, cut out of that page, under the task: refer to it and don't retell it. They see nothing else of the page, so the wording holds everything else they need.
+- A figure you have no picture of, or one you make up, is described in words, with all its values.
 - Write in the language of the material. Formulas in $...$ and $$...$$, tables in Markdown.
 
 Answer in this form and with nothing else:
@@ -18,7 +21,9 @@ Answer in this form and with nothing else:
 === TASK ===
 <the complete task, as the student reads it>
 === SOURCE ===
-<number and document of the exercise, or none>`;
+<number and document of the exercise, or none>
+=== FIGURE ===
+<the page of each figure that is shown with the task, such as Script p. 3, one per line, or none>`;
 
 /** Chooses or makes the task a Student tries before the chapter. */
 export const tryTaskCallSettings = () => ({
@@ -31,6 +36,7 @@ export const tryTaskCallSettings = () => ({
 const SOLVE_INSTRUCTIONS = `You solve a task before a student sees it. Your solution is what their answer is compared with later. You get the task and the pages of the course about it.
 
 - Calculate every number with the Python tool, not in your head.
+- Some pages may come as pictures. Read a figure from the picture, not from its description. Of the pages the student sees they get only the figures: a task that needs anything else from such a page, and doesn't say it in its own words, has a flaw.
 - If the pages print a solution for exactly this task, compare it with your own. If they differ, find out which one is right and say so.
 - A task that asks to calculate or derive: the full path, every step with its result, then other correct ways of solving it.
 - A task that asks to explain, compare or apply a concept: the points a good answer needs, each with its page.
@@ -60,6 +66,8 @@ export const solveCallSettings = () => ({
 });
 
 const CHECK_INSTRUCTIONS = `You judge a student's answer to one task. You get the task, the pages of the course about it, a prepared solution and the answer. The prepared solution can be wrong or ask for more than the task does. Another way of solving is not a mistake. Where several results can be defended, judge the reasoning, not the result.
+
+Some pages may come as pictures. Read a figure from the picture, not from its description.
 
 Follow the student's own steps in their order. For each step, say whether it is right, calculating again where there is something to calculate; use the Python tool for anything beyond mental arithmetic. An answer such as "I don't know" is wrong. Don't stop at a right result: a right result with a wrong step or a wrong reason is wrong. Look at what is actually written, not at what the student may have meant.
 

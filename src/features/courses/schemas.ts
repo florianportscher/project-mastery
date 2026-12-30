@@ -27,8 +27,8 @@ export const renameCourseSchema = courseIdSchema.extend({
   name: courseNameSchema,
 });
 
-/** The largest Material a Student can upload: 20 MB. */
-const MAX_MATERIAL_SIZE_BYTES = 20 * 1024 * 1024;
+/** The largest Material a Student can upload: 50 MB. */
+const MAX_MATERIAL_SIZE_BYTES = 50 * 1024 * 1024;
 
 export const MATERIAL_MEDIA_TYPES = [
   "application/pdf",
@@ -59,7 +59,7 @@ export const materialFileSchema = z.object({
     .number()
     .int()
     .min(1, "This file is empty.")
-    .max(MAX_MATERIAL_SIZE_BYTES, "Keep each file to 20 MB or smaller."),
+    .max(MAX_MATERIAL_SIZE_BYTES, "Keep each file to 50 MB or smaller."),
 });
 
 /** Where an upload for a new Material went: its id and Course. */
