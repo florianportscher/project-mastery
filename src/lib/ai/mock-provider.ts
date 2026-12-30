@@ -1,6 +1,7 @@
 import "server-only";
 import { simulateReadableStream, type JSONSchema7 } from "ai";
 import { getAiEnv } from "./env";
+import { mockAnswer, mockPython } from "./mock-answers";
 import { assertStrictOutputSchema } from "./strict-schema";
 
 /**
@@ -70,8 +71,21 @@ export function mockReply(prompt: Prompt): string {
  * `/mock <tool> <input as JSON>`, if the call offers that tool. Its result
  * is then the last message, which the mock answers with its usual reply.
  */
-function mockToolCall(prompt: Prompt, tools: OfferedTools) {
+function mockToolCall(
+  prompt: Prompt,
+  tools: OfferedTools,
+  providerOptions: unknown,
+) {
   if (prompt.at(-1)?.role !== "user") return null;
+  const code = mockPython(providerOptions);
+  if (code) {
+    return {
+      type: "tool-call" as const,
+      toolCallId: `mock-${prompt.length}`,
+      toolName: "python",
+      input: JSON.stringify({ code }),
+    };
+  }
   const text = lastUserParts(prompt)
     .map((part) => part.text ?? "")
     .join(" ");
@@ -170,7 +184,11 @@ async function failCall(signal?: AbortSignal) {
 }
 
 /** The text a mock call answers: JSON for structured output, else a reply. */
-function mockText(prompt: Prompt, responseFormat: ResponseFormat): string {
+function mockText(
+  prompt: Prompt,
+  responseFormat: ResponseFormat,
+  providerOptions: unknown,
+): string {
   const fault = mockFault();
   if (fault === "empty") return "";
   if (fault === "malformed") {
@@ -183,7 +201,10 @@ function mockText(prompt: Prompt, responseFormat: ResponseFormat): string {
     assertStrictOutputSchema(responseFormat);
     return JSON.stringify(mockObject(responseFormat.schema));
   }
-  return mockReply(prompt);
+  const sent = lastUserParts(prompt)
+    .map(({ text }) => text ?? "")
+    .join(" ");
+  return mockAnswer(providerOptions, sent) ?? mockReply(prompt);
 }
 
 function languageModel(modelId: string) {
@@ -196,15 +217,17 @@ function languageModel(modelId: string) {
       prompt,
       responseFormat,
       tools,
+      providerOptions,
       abortSignal,
     }: {
       prompt: Prompt;
       responseFormat?: ResponseFormat;
       tools?: OfferedTools;
+      providerOptions?: unknown;
       abortSignal?: AbortSignal;
     }) => {
       await failCall(abortSignal);
-      const toolCall = mockToolCall(prompt, tools);
+      const toolCall = mockToolCall(prompt, tools, providerOptions);
       if (toolCall) {
         return {
           content: [toolCall],
@@ -215,7 +238,10 @@ function languageModel(modelId: string) {
       }
       return {
         content: [
-          { type: "text" as const, text: mockText(prompt, responseFormat) },
+          {
+            type: "text" as const,
+            text: mockText(prompt, responseFormat, providerOptions),
+          },
         ],
         finishReason,
         usage,
@@ -226,15 +252,17 @@ function languageModel(modelId: string) {
       prompt,
       responseFormat,
       tools,
+      providerOptions,
       abortSignal,
     }: {
       prompt: Prompt;
       responseFormat?: ResponseFormat;
       tools?: OfferedTools;
+      providerOptions?: unknown;
       abortSignal?: AbortSignal;
     }) => {
       await failCall(abortSignal);
-      const toolCall = mockToolCall(prompt, tools);
+      const toolCall = mockToolCall(prompt, tools, providerOptions);
       if (toolCall) {
         return {
           stream: simulateReadableStream({
@@ -255,7 +283,7 @@ function languageModel(modelId: string) {
           chunks: [
             { type: "stream-start" as const, warnings: [] },
             { type: "text-start" as const, id: "text-1" },
-            ...mockText(prompt, responseFormat)
+            ...mockText(prompt, responseFormat, providerOptions)
               .split(/(?<= )/)
               .map((delta) => ({
                 type: "text-delta" as const,

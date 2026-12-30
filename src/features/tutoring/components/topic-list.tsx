@@ -1,5 +1,7 @@
-import { Markdown } from "@/components/markdown";
+import { CheckIcon } from "lucide-react";
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { Line } from "@/features/tutoring/components/line";
 import type { TopicItem } from "@/features/tutoring/types";
 import { cn } from "@/lib/utils";
 
@@ -9,8 +11,21 @@ const WEIGHT_TEXT: Record<string, string> = {
   low: "Counts little in the exam",
 };
 
+const STEP_TEXT = {
+  try: { text: "begun", isDone: false },
+  chapter: { text: "begun", isDone: false },
+  read: { text: "read", isDone: true },
+  solved: { text: "solved", isDone: true },
+};
+
 /** The topics in the order they are taught, with what the plan does to them. */
-export function TopicList({ topics }: { topics: TopicItem[] }) {
+export function TopicList({
+  topics,
+  hrefOf,
+}: {
+  topics: TopicItem[];
+  hrefOf: (topicId: string) => string;
+}) {
   return (
     <section className="flex flex-col gap-3">
       <h2 className="font-medium">
@@ -32,7 +47,12 @@ export function TopicList({ topics }: { topics: TopicItem[] }) {
               {index + 1}
             </span>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <Line className="font-medium">{topic.title}</Line>
+              <Link
+                href={hrefOf(topic.id)}
+                className="rounded-sm underline-offset-4 hover:underline"
+              >
+                <Line className="font-medium">{topic.title}</Line>
+              </Link>
               <Line className="text-sm text-muted-foreground">
                 {topic.question}
               </Line>
@@ -42,6 +62,14 @@ export function TopicList({ topics }: { topics: TopicItem[] }) {
                   : WEIGHT_TEXT[topic.weight]}
               </span>
             </div>
+            {topic.step && (
+              <Badge
+                variant={STEP_TEXT[topic.step].isDone ? "default" : "outline"}
+              >
+                {STEP_TEXT[topic.step].isDone && <CheckIcon />}
+                {STEP_TEXT[topic.step].text}
+              </Badge>
+            )}
             {!topic.hasMaterial && (
               <Badge variant="outline">no material yet</Badge>
             )}
@@ -52,20 +80,5 @@ export function TopicList({ topics }: { topics: TopicItem[] }) {
         ))}
       </ol>
     </section>
-  );
-}
-
-/** One line of the map with its formulas; "1. Mean" is no list. */
-function Line({
-  children,
-  className,
-}: {
-  children: string;
-  className: string;
-}) {
-  return (
-    <Markdown className={cn("h-auto break-words", className)}>
-      {children.replace(/^(\d+)([.)])(?=\s)/, "$1\\$2")}
-    </Markdown>
   );
 }

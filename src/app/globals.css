@@ -72,6 +72,14 @@
   --chart-4: oklch(0.43 0.18 var(--hue-brand));
   --chart-5: oklch(0.35 0.14 var(--hue-brand));
 
+  /*
+   * Curves of a drawing, in this order and no more than three. Checked for
+   * color blindness, also in dark mode; the second and third need a label.
+   */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+
   --sidebar: oklch(0.985 var(--chroma-neutral) var(--hue-neutral));
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
@@ -119,6 +127,10 @@
   --warning: oklch(0.8 0.15 var(--hue-warning));
   --warning-foreground: oklch(0.25 0.06 var(--hue-warning));
   --destructive: oklch(0.704 0.191 var(--hue-danger));
+
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
 
   --sidebar: oklch(0.205 var(--chroma-neutral) var(--hue-neutral));
 }
@@ -168,6 +180,9 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);

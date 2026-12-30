@@ -26,11 +26,21 @@ The words the product, the code and the agents use. The rebuild adds its own wor
 
 **Kept for the end**: of an old exam, that the Student wants it as a rehearsal, so the tutor uses none of its tasks before. _Avoid_: locked, in texts of the app.
 
+**First try**: the task a Student may try before the chapter on a topic. Who solves it without help has finished the topic.
+
+**Task**: something to solve that the tutor gives, from an exercise of the Materials or new. It is solved by the AI before the Student sees it, and that solution stays hidden. _Avoid_: question, exercise (an exercise is printed in a Material).
+
+**Verdict**: what the check says of an answer: correct, wrong or unclear. Unclear counts as not solved.
+
+**Chapter**: the explanation of one topic, written for this Student. _Avoid_: lesson, explanation, article.
+
+**Passage**: a paragraph, question, formula or drawing of a chapter that the Student can mark as unclear, wrong or too long. In the code also a chunk of a Material with an id, for a model to choose from.
+
 **Daily limit**: the most a Student's AI use may cost per day, in US dollars. _Avoid_: quota, budget, credits.
 
 **Course limit**: the most the AI may cost for one Course in all, in US dollars.
 
-**Run**: one piece of work whose AI calls and events belong together, such as the parse of a Material, a preparation or a briefing. Only developers see the word.
+**Run**: one piece of work whose AI calls and events belong together, such as the parse of a Material, a preparation, a briefing or the work on one topic. Only developers see the word.
 
 **Developer**: a Student whose account has the developer flag, which opens the developer view of their own data: every run, AI call and event, with whatever could give away a solution covered.
 

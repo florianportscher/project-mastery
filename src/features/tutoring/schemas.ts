@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MARKS } from "@/features/tutoring/domain/chapter";
 
 export const MAX_MESSAGE_LENGTH = 4_000;
 
@@ -11,6 +12,33 @@ export const sendMessageSchema = z.object({
     .trim()
     .min(1, "Write a message first.")
     .max(MAX_MESSAGE_LENGTH, "This message is too long."),
+});
+
+export const MAX_ANSWER_LENGTH = 10_000;
+export const MAX_NOTE_LENGTH = 1_000;
+
+export const topicActionSchema = z.object({
+  courseId: z.uuid(),
+  topicId: z.string().regex(/^t\d{1,4}$/),
+});
+
+export const startTopicSchema = topicActionSchema.extend({
+  with: z.enum(["try", "chapter"]),
+});
+
+export const answerTaskSchema = topicActionSchema.extend({
+  taskId: z.uuid(),
+  answer: z
+    .string()
+    .trim()
+    .min(1, "Write an answer first.")
+    .max(MAX_ANSWER_LENGTH, "This answer is too long."),
+});
+
+export const markPassageSchema = topicActionSchema.extend({
+  passage: z.string().min(1).max(20_000),
+  mark: z.enum(MARKS),
+  note: z.string().trim().max(MAX_NOTE_LENGTH, "This note is too long."),
 });
 
 /** `sessions.chat` as stored. */

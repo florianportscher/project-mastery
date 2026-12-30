@@ -41,9 +41,9 @@ export async function prepareCourse(
   try {
     const source = await startPreparation(run);
     if (!source) return;
-    const { documents, portions, atOnce } = source;
+    const { documents, portions } = source;
 
-    const listed = await inGroups(portions, atOnce, async (portion) => ({
+    const listed = await atOnce(portions, async (portion) => ({
       portion,
       list: await askTwice(() =>
         listPortion(run, {
@@ -55,12 +55,11 @@ export async function prepareCourse(
     const outline = await writeOutline(run, documents, listed);
     if (!outline) return;
 
-    const drafts = await inGroups(
+    const drafts = await atOnce(
       mapParts(outline).map((part, index) => ({
         ...part,
         letters: partLetters(index),
       })),
-      atOnce,
       (part) => askTwice(() => mapPart(run, part)),
     );
     const topics = drafts.flat();
@@ -75,7 +74,7 @@ export async function prepareCourse(
       await askTwice(() => joinTopics(run, topics)),
     );
     const places = (
-      await inGroups(taskGroups(outline), atOnce, (tasks) =>
+      await atOnce(taskGroups(outline), (tasks) =>
         askTwice(() => placeTasks(run, joined, tasks)),
       )
     ).flat();
@@ -152,15 +151,8 @@ async function askTwice<T>(ask: () => Promise<Answer<T>>): Promise<T> {
   );
 }
 
-/** Runs `work` on all items, at most `size` at a time, in order. */
-async function inGroups<Item, Result>(
+/** Runs `work` on all items at the same time and gives the results in order. */
+const atOnce = <Item, Result>(
   items: Item[],
-  size: number,
   work: (item: Item) => Promise<Result>,
-): Promise<Result[]> {
-  const results: Result[] = [];
-  for (let at = 0; at < items.length; at += size) {
-    results.push(...(await Promise.all(items.slice(at, at + size).map(work))));
-  }
-  return results;
-}
+): Promise<Result[]> => Promise.all(items.map(work));

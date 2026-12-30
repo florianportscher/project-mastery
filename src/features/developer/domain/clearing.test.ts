@@ -5,6 +5,7 @@ const nothing: StoredData = {
   files: [],
   prepared: false,
   briefed: false,
+  learned: false,
   read: false,
 };
 const offered = (over: Partial<StoredData>) =>
@@ -24,5 +25,6 @@ test("only what is there can be cleared, and each step includes the ones before"
     "reading",
     "record",
   ]);
-  expect(offered({ briefed: true })).toEqual([...CLEARABLE]);
+  expect(offered({ briefed: true })).toEqual(CLEARABLE.slice(1));
+  expect(offered({ learned: true })).toEqual([...CLEARABLE]);
 });

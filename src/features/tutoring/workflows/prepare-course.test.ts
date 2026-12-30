@@ -132,8 +132,6 @@ function useAnswers(over: {
     map_tasks: models.map_tasks.model,
     map_gaps: models.map_gaps.model,
   });
-  // One call at a time, so the canned answers come in order.
-  vi.stubEnv("AI_CONCURRENCY", "1");
   return models;
 }
 
@@ -158,6 +156,24 @@ beforeEach(() => {
   db = createTutoringDb();
   start();
   silenceLogs("error", "warn");
+});
+
+test("asks about all pages at the same time", async () => {
+  const models = useAnswers({});
+  const { model } = models.outline;
+  const answer = model.doStream;
+  let inFlight = 0;
+  const all = Promise.withResolvers<void>();
+  // No call is answered before every one is under way.
+  model.doStream = async (options) => {
+    if (++inFlight === outlines().length) all.resolve();
+    await all.promise;
+    return answer(options);
+  };
+
+  await prepareCourse(COURSE, 1);
+
+  expect(preparation()).toMatchObject({ status: "ready" });
 });
 
 test("a Course becomes a map of topics, and nothing is left without a place", async () => {

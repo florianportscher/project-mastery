@@ -1,0 +1,141 @@
+import "server-only";
+import type { AiTask } from "./models";
+
+/**
+ * What the mock answers for tasks whose answers have marked parts, which code
+ * reads. The answer to a task that a test hands in is right when it has the
+ * word "right" in it.
+ */
+const ANSWERS: Partial<Record<AiTask, (sent: string) => string>> = {
+  try_task: () => `=== TASK ===
+Mock task: what is $2 + 2$?
+=== SOURCE ===
+none`,
+  solve: () => `=== FLAW ===
+none
+=== RESULT ===
+4
+=== SOLUTION ===
+$2 + 2 = 4$
+=== NEEDED ===
+the result
+=== DEFENSIBLE ===
+none`,
+  check_answer: (sent) => {
+    const answer = sent.split("THE STUDENT'S ANSWER").at(-1)!;
+    return /\bright\b/i.test(answer)
+      ? `=== VERDICT ===
+verdict: correct
+place: -
+mistake: -
+right: all
+=== TO THE STUDENT ===
+Mock feedback: that is right.`
+      : `=== VERDICT ===
+verdict: wrong
+place: the sum
+mistake: Mock mistake: they multiplied.
+right: none
+=== TO THE STUDENT ===
+Mock feedback: the sum does not hold.`;
+  },
+  chapter_sources: () => `=== USE ===
+D1.1 | core | what it is
+=== MISSING ===
+- why it holds`,
+  chapter_case: () => `=== WRONG THOUGHT ===
+More is always better.
+=== RULE IN FULL ===
+yes: it holds
+=== CASE ===
+told: Ana has 2 apples.`,
+  chapter_plan: () => `=== GAIN ===
+Add small numbers.
+=== PARTS ===
+part: What is two and two?`,
+  chapter_write: (sent) => {
+    const place = /\[([^\]\n]+ p\. \d+)[^\]\n]*\]/.exec(sent)?.[1];
+    return `=== CHAPTER ===
+# Mock chapter
+
+Ana has 2 apples and gets 2 more. ${place ? `[[${place}]]` : ""}
+
+$$
+2 + 2 = 4
+$$
+
+>> Adding is counting on.
+
+:::ask What if she gets none?
+She keeps **2**.
+:::
+
+\`\`\`draw bars
+title: Apples
+y: apples
+bar: Before | 2
+bar: After | 4
+\`\`\`
+
+\`\`\`draw curve
+title: Apples over time
+x: days, 0 to 10
+y: apples
+f: 2 + 2*x | Ana
+f: 20 - x | Ben
+point: 6, 14 | the same
+\`\`\`
+
+## Solving a task
+
+Count on from the larger number.`;
+  },
+  chapter_reader: () => `=== PROBLEMS ===
+none
+=== CUT ===
+none`,
+  chapter_facts: () => `=== CLAIMS ===
+2 + 2 = 4 | counted | holds
+=== PROBLEMS ===
+none`,
+  chapter_correct: () => "",
+  chapter_passage: (sent) => {
+    const [, mark = ""] = /THE MARK\n(.+)/.exec(sent) ?? [];
+    return mark === "wrong"
+      ? `=== DECISION ===
+keep
+=== PASSAGE ===
+=== REPLY ===
+Mock reply: it is right, count it yourself.`
+      : `=== DECISION ===
+replace
+=== PASSAGE ===
+Mock passage: written anew because it was ${mark}.
+=== REPLY ===
+Mock reply: said in other words.`;
+  },
+};
+
+/** The task in a call's Gateway tags. */
+function taskOf(providerOptions: unknown): AiTask | undefined {
+  const { tags = [] } =
+    (providerOptions as { gateway?: { tags?: string[] } } | undefined)
+      ?.gateway ?? {};
+  return tags.find((tag) => tag.startsWith("task:"))?.slice(5) as
+    AiTask | undefined;
+}
+
+/** The answer for a call's task, if it needs its own. */
+export function mockAnswer(
+  providerOptions: unknown,
+  sent: string,
+): string | null {
+  const task = taskOf(providerOptions);
+  return (task && ANSWERS[task]?.(sent)) ?? null;
+}
+
+/** The plan of a chapter calculates first, so that tests run real Python. */
+export const mockPython = (providerOptions: unknown): string | null =>
+  taskOf(providerOptions) === "chapter_plan"
+    ? "import sympy\nprint('Python says', sympy.Integer(2) + 2)"
+    : null;

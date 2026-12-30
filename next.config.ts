@@ -11,13 +11,16 @@ const nextConfig: NextConfig = {
   // they fail with "Cannot find native binding". Used to render PDF pages.
   // pdfjs-dist stays external so it reads its fonts from disk (see
   // src/features/ingestion/workflows/page-images.ts).
-  serverExternalPackages: ["@napi-rs/canvas", "pdfjs-dist"],
+  // Pyodide runs in a process of its own, started from its folder.
+  serverExternalPackages: ["@napi-rs/canvas", "pdfjs-dist", "pyodide"],
   outputFileTracingIncludes: {
     // Font and character map files are read at runtime, so tracing cannot
     // see them; without them a deployed function renders pages with no text.
     "/.well-known/workflow/v1/flow": [
       "./node_modules/pdfjs-dist/standard_fonts/**",
       "./node_modules/pdfjs-dist/cmaps/**",
+      // With the wheels of numpy and sympy (tools/python-packages.mjs).
+      "./node_modules/pyodide/**",
     ],
   },
 };

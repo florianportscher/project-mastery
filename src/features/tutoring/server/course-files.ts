@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { parseMapText } from "@/features/tutoring/domain/course-map";
+import { CHAPTERS } from "@/features/tutoring/domain/chapter";
 import { outlineSchema } from "@/features/tutoring/domain/outline";
 import { planSchema } from "@/features/tutoring/domain/plan";
 import { failed } from "@/lib/supabase/failed";
@@ -13,16 +14,11 @@ export const PLAN_FILE = "plan.json";
 
 /** What is known about a Course; null for a file that isn't there yet. */
 export async function readCourseFiles(supabase: Supabase, courseId: string) {
-  const { data, error } = await supabase
-    .from("course_files")
-    .select("name, content")
-    .eq("course_id", courseId)
-    .in("name", [OUTLINE_FILE, MAP_FILE, PLAN_FILE]);
-  if (error) failed("Loading the course's files", error);
-  const file = (name: string) => data.find((row) => row.name === name)?.content;
-  const outline = file(OUTLINE_FILE);
-  const map = file(MAP_FILE);
-  const plan = file(PLAN_FILE);
+  const {
+    [OUTLINE_FILE]: outline,
+    [MAP_FILE]: map,
+    [PLAN_FILE]: plan,
+  } = await readFiles(supabase, courseId, [OUTLINE_FILE, MAP_FILE, PLAN_FILE]);
   return {
     // One that an earlier version of the app wrote in another form counts as
     // missing, so the Student can prepare the Course again.
@@ -68,15 +64,23 @@ export async function readAnswer(
   course: { id: string; owner: string },
   name: string,
 ): Promise<unknown> {
-  const { data, error } = await admin
+  const { [name]: content } = await readFiles(admin, course.id, [name]);
+  return content === undefined ? undefined : JSON.parse(content);
+}
+
+/** The files with these names, as far as they are there. */
+export async function readFiles(
+  supabase: Supabase,
+  courseId: string,
+  names: string[],
+): Promise<Partial<Record<string, string>>> {
+  const { data, error } = await supabase
     .from("course_files")
-    .select("content")
-    .eq("course_id", course.id)
-    .eq("owner", course.owner)
-    .eq("name", name)
-    .maybeSingle();
-  if (error) failed("Loading an earlier answer", error);
-  return data ? JSON.parse(data.content) : undefined;
+    .select("name, content")
+    .eq("course_id", courseId)
+    .in("name", names);
+  if (error) failed("Loading the course's files", error);
+  return Object.fromEntries(data.map(({ name, content }) => [name, content]));
 }
 
 export const deleteAnswers = (
@@ -100,31 +104,35 @@ async function deleteStartingWith(
     .eq("course_id", course.id)
     .eq("owner", course.owner)
     .like("name", `${start}%`);
-  if (error) failed("Deleting the earlier answers", error);
+  if (error) failed(`Deleting ${start}`, error);
 }
 
 /**
- * Deletes the plan and the briefing it came from. They name topics by number,
- * and in new topics the same numbers mean others.
+ * Deletes the plan and all that came of it: the sessions, the tasks and the
+ * chapters. They name topics by number, and in new topics the same numbers
+ * mean others.
  */
 export async function deletePlan(
   admin: AdminSupabase,
   course: { id: string; owner: string },
 ): Promise<void> {
-  const [plan, briefing] = await Promise.all([
+  const deleted = await Promise.all([
     admin
       .from("course_files")
       .delete()
       .eq("course_id", course.id)
       .eq("owner", course.owner)
       .eq("name", PLAN_FILE),
-    admin
-      .from("sessions")
-      .delete()
-      .eq("course_id", course.id)
-      .eq("owner", course.owner)
-      .eq("kind", "briefing"),
+    ...(["sessions", "tasks"] as const).map((table) =>
+      admin
+        .from(table)
+        .delete()
+        .eq("course_id", course.id)
+        .eq("owner", course.owner),
+    ),
   ]);
-  if (plan.error) failed("Deleting the old plan", plan.error);
-  if (briefing.error) failed("Deleting the old briefing", briefing.error);
+  for (const { error } of deleted) {
+    if (error) failed("Deleting the old plan", error);
+  }
+  await deleteStartingWith(admin, course, CHAPTERS);
 }

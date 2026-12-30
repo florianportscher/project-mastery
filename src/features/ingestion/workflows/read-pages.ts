@@ -36,7 +36,6 @@ import {
 } from "@/features/usage/server";
 import { callFits } from "@/lib/ai/call-timeout";
 import { getAiEnv } from "@/lib/ai/env";
-import { paceCall } from "@/lib/ai/pacing";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { failed } from "@/lib/supabase/failed";
 import type { AdminSupabase } from "@/lib/supabase/types";
@@ -61,9 +60,8 @@ class PageCallFailed extends Error {}
  * stored `unreadable`, so the parse goes on. A page the answer skips as
  * titles or contents is stored `titles`. A page with neither units nor a
  * reason is read again alone, and stored `uncovered` when still none does.
- * No call starts that could run past the step's limit (`callFits`), also
- * after its wait for a slot (`paceCall`); the pages of calls not started are
- * left to the next step. A reached limit stops the parse, and so does
+ * No call starts that could run past the step's limit (`callFits`); the pages
+ * of calls not started are left to the next step. A reached limit stops the parse, and so does
  * a Material with unreadable pages and no page read.
  */
 export async function readPages(
@@ -293,8 +291,8 @@ function readAlone(
 /**
  * One streamed batch call: its answer, "failed" when the call fails for
  * good or gives no valid answer, "limit" when a limit is reached, whose
- * reason goes to `onLimit`, or "late" when, after its wait for a slot (`paceCall`), the
- * call no longer fits the step (`callFits`) and is not made.
+ * reason goes to `onLimit`, or "late" when the call no longer fits the step
+ * (`callFits`) and is not made.
  */
 async function callBatch(
   supabase: AdminSupabase,
@@ -310,7 +308,6 @@ async function callBatch(
     return "failed" as const;
   };
   let result: Awaited<ReturnType<typeof meteredStream>>;
-  await paceCall();
   if (!callFits(stepStartedAt)) return "late";
   try {
     result = await meteredStream(

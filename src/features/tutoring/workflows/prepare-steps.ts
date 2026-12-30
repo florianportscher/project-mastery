@@ -54,9 +54,7 @@ import {
   RATE_LIMITED_STEP_RETRIES,
   withOwnSettings,
 } from "@/features/usage/server";
-import { getAiEnv } from "@/lib/ai/env";
 import type { AiTask } from "@/lib/ai/models";
-import { paceCall } from "@/lib/ai/pacing";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { allRows } from "@/lib/supabase/all-rows";
 import { failed } from "@/lib/supabase/failed";
@@ -112,7 +110,6 @@ const eventOf = ({ id, owner }: Course) => ({
 export async function startPreparation(run: Preparation): Promise<{
   documents: SourceDocument[];
   portions: Portion[];
-  atOnce: number;
 } | null> {
   "use step";
   const admin = createAdminClient();
@@ -153,7 +150,7 @@ export async function startPreparation(run: Preparation): Promise<{
     type: "preparation_started",
     data: { materials: documents.map(({ name }) => name) },
   });
-  return { documents, portions, atOnce: getAiEnv().AI_CONCURRENCY };
+  return { documents, portions };
 }
 
 /** Lists what some pages of a document hold (task `outline`). */
@@ -456,7 +453,6 @@ async function ask<T>(
       if (!isInvalid(error)) throw error;
     }
   }
-  await paceCall();
   try {
     const result = await meteredStream(
       admin,

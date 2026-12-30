@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(19);
+select plan(22);
 
 insert into auth.users (id, email)
 values
@@ -21,9 +21,11 @@ where owner in ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222
 insert into public.course_files (course_id, owner, name, content)
 select c.id, c.owner, f.name, '{}'
 from own_courses as c,
-  (values ('plan.json'), ('toc.md'), ('outline.json'), ('answers/map-part/a.json'), ('answers/outline/a.json')) as f (name);
+  (values ('plan.json'), ('toc.md'), ('outline.json'), ('answers/map-part/a.json'), ('answers/outline/a.json'), ('chapters/t1.md')) as f (name);
 insert into public.preparations (course_id, owner, status) select id, owner, 'ready' from own_courses;
 insert into public.sessions (course_id, owner, kind, messages, working) select id, owner, 'briefing', '[]', false from own_courses;
+insert into public.sessions (course_id, owner, kind, topic, step, working) select id, owner, 'topic', 't1', 'chapter', false from own_courses;
+insert into public.tasks (course_id, owner, topic, kind, text, solution) select id, owner, 't1', 'try', 'Task', 'Solution' from own_courses;
 insert into public.materials (id, owner, course_id, name, media_type, size_bytes, storage_path, parse_status, pages_total, pages_done)
 select md5(c.id::text)::uuid, c.owner, c.id, 'Script', 'application/pdf', 1,
   c.owner || '/' || c.id || '/' || md5(c.id::text)::uuid, 'parsed', 1, 1
@@ -41,6 +43,7 @@ $$ select coalesce(string_agg(name, ' ' order by name), '') from public.course_f
 create function pg_temp.left_over(course uuid) returns text language sql security definer as $$
   select concat_ws(' ',
     (select count(*) from public.sessions where course_id = course),
+    (select count(*) from public.tasks where course_id = course),
     (select count(*) from public.preparations where course_id = course and status <> 'cleared'),
     (select count(*) from public.chunks where course_id = course),
     (select count(*) from public.material_pages as g join public.materials as m on m.id = g.material_id where m.course_id = course),
@@ -63,7 +66,7 @@ select is(public.clear_course_data('bbbbbbbb-0000-4000-8000-000000000001', 'read
 
 set local request.jwt.claims = '{"sub": "11111111-1111-1111-1111-111111111111", "role": "authenticated"}';
 select is(public.clear_course_data('bbbbbbbb-0000-4000-8000-000000000001', 'reading'), 'not_found', 'a developer cannot clear another''s Course');
-select is(pg_temp.left_over('bbbbbbbb-0000-4000-8000-000000000001'), '1 1 1 1 1 1 1 parsed1', 'and nothing of it is gone');
+select is(pg_temp.left_over('bbbbbbbb-0000-4000-8000-000000000001'), '2 1 1 1 1 1 1 1 parsed1', 'and nothing of it is gone');
 select throws_ok(
   $$select public.clear_course_data('aaaaaaaa-0000-4000-8000-000000000001', 'files')$$,
   '22023', null, 'unknown data is refused');
@@ -75,15 +78,18 @@ update public.preparations set status = 'running', heartbeat_at = now() where co
 select is(public.clear_course_data('aaaaaaaa-0000-4000-8000-000000000001', 'topics'), 'busy', 'nor while it is prepared');
 update public.preparations set heartbeat_at = now() - interval '16 minutes' where course_id = 'aaaaaaaa-0000-4000-8000-000000000001';
 
-select is(public.clear_course_data('aaaaaaaa-0000-4000-8000-000000000001', 'plan'), 'cleared', 'a preparation that died blocks nothing');
+select is(public.clear_course_data('aaaaaaaa-0000-4000-8000-000000000001', 'learning'), 'cleared', 'a preparation that died blocks nothing');
+select is(pg_temp.files('aaaaaaaa-0000-4000-8000-000000000001'), 'answers/map-part/a.json answers/outline/a.json outline.json plan.json toc.md', 'the chapters are gone, the plan stays');
+select is(pg_temp.left_over('aaaaaaaa-0000-4000-8000-000000000001'), '1 0 1 1 1 1 1 1 parsed1', 'with them go the tasks and the topic sessions, the briefing stays');
+select is(public.clear_course_data('aaaaaaaa-0000-4000-8000-000000000001', 'plan'), 'cleared', 'the plan can be cleared next');
 select is(pg_temp.files('aaaaaaaa-0000-4000-8000-000000000001'), 'answers/map-part/a.json answers/outline/a.json outline.json toc.md', 'the plan is gone, the topics stay');
-select is(pg_temp.left_over('aaaaaaaa-0000-4000-8000-000000000001'), '0 1 1 1 1 1 1 parsed1', 'with the plan goes the briefing');
+select is(pg_temp.left_over('aaaaaaaa-0000-4000-8000-000000000001'), '0 0 1 1 1 1 1 1 parsed1', 'with the plan goes the briefing');
 
 select public.clear_course_data('aaaaaaaa-0000-4000-8000-000000000001', 'topics');
 select is(pg_temp.files('aaaaaaaa-0000-4000-8000-000000000001'), 'answers/outline/a.json', 'of the topics only the lists of the Materials stay');
 select public.clear_course_data('aaaaaaaa-0000-4000-8000-000000000001', 'preparation');
 select is(pg_temp.files('aaaaaaaa-0000-4000-8000-000000000001'), '', 'the whole preparation leaves no file');
-select is(pg_temp.left_over('aaaaaaaa-0000-4000-8000-000000000001'), '0 0 1 1 1 1 1 parsed1', 'and the text of the Materials stays');
+select is(pg_temp.left_over('aaaaaaaa-0000-4000-8000-000000000001'), '0 0 0 1 1 1 1 1 parsed1', 'and the text of the Materials stays');
 reset role;
 update public.materials set parse_status = 'parsing', heartbeat_at = now() - interval '2 hours' where course_id = 'aaaaaaaa-0000-4000-8000-000000000001';
 set local role authenticated;
@@ -93,12 +99,12 @@ reset role;
 update public.materials set parse_status = 'parsed' where course_id = 'aaaaaaaa-0000-4000-8000-000000000001';
 set local role authenticated;
 select public.clear_course_data('aaaaaaaa-0000-4000-8000-000000000001', 'reading');
-select is(pg_temp.left_over('aaaaaaaa-0000-4000-8000-000000000001'), '0 0 0 0 1 1 1 not_parsed0', 'without its text a Material can be parsed again');
+select is(pg_temp.left_over('aaaaaaaa-0000-4000-8000-000000000001'), '0 0 0 0 0 1 1 1 not_parsed0', 'without its text a Material can be parsed again');
 select public.clear_course_data('aaaaaaaa-0000-4000-8000-000000000001', 'record');
-select is(pg_temp.left_over('aaaaaaaa-0000-4000-8000-000000000001'), '0 0 0 0 0 0 1 not_parsed0', 'of the record only the cost stays');
+select is(pg_temp.left_over('aaaaaaaa-0000-4000-8000-000000000001'), '0 0 0 0 0 0 0 1 not_parsed0', 'of the record only the cost stays');
 
-select is(pg_temp.left_over('aaaaaaaa-0000-4000-8000-000000000002'), '1 1 1 1 1 1 1 parsed1', 'another Course of the developer is untouched');
-select is(pg_temp.files('aaaaaaaa-0000-4000-8000-000000000002'), 'answers/map-part/a.json answers/outline/a.json outline.json plan.json toc.md', 'also its files');
+select is(pg_temp.left_over('aaaaaaaa-0000-4000-8000-000000000002'), '2 1 1 1 1 1 1 1 parsed1', 'another Course of the developer is untouched');
+select is(pg_temp.files('aaaaaaaa-0000-4000-8000-000000000002'), 'answers/map-part/a.json answers/outline/a.json chapters/t1.md outline.json plan.json toc.md', 'also its files');
 
 select * from finish();
 rollback;

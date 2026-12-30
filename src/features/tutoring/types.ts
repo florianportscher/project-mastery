@@ -1,4 +1,9 @@
+import type {
+  ChapterNote,
+  ChapterPassage,
+} from "@/features/tutoring/domain/chapter";
 import type { Plan } from "@/features/tutoring/domain/plan";
+import type { TopicStep } from "@/features/tutoring/domain/session";
 
 /** What the Student reads of a session, in order. */
 export type ChatEntry = {
@@ -24,6 +29,8 @@ export type TopicItem = {
   /** False for a topic known only from tasks, such as a lecture to come. */
   hasMaterial: boolean;
   mode: string | null;
+  /** How far the Student is; null for a topic they have not begun. */
+  step: TopicStep | null;
 };
 
 export type PlanView = Pick<
@@ -41,6 +48,53 @@ export type StudyState = {
   /** Whether the prepared Materials hold an old exam. */
   hasOldExam: boolean;
   topics: TopicItem[];
+  /** The id of the topic to go on with, once the plan is confirmed. */
+  nextTopicId: string | null;
   plan: PlanView | null;
   briefing: { working: boolean; chat: ChatEntry[] } | null;
+};
+
+/** A task as the Student may see it. */
+export type TaskView = {
+  id: string;
+  text: string;
+  source: string | null;
+  answer: string | null;
+  verdict: "correct" | "wrong" | "unclear" | null;
+  feedback: string | null;
+};
+
+/** The pictures on a page of a Material that a chapter shows. */
+export type Figure = {
+  document: string;
+  page: number;
+  materialId: string;
+  pictures: Array<{
+    description: string;
+    box: { left: number; top: number; right: number; bottom: number };
+  }>;
+};
+
+export type TopicState = {
+  title: string;
+  question: string;
+  number: number;
+  count: number;
+  /** Whether the plan is confirmed. */
+  canStart: boolean;
+  hasMaterial: boolean;
+  step: TopicStep | null;
+  working: boolean;
+  /** What the tutor does now. */
+  progress: string | null;
+  failure: string | null;
+  task: TaskView | null;
+  chapter: {
+    passages: ChapterPassage[];
+    notes: ChapterNote[];
+    figures: Figure[];
+  } | null;
+  /** The Materials that a chapter can link to. */
+  documents: Array<{ materialId: string; name: string }>;
+  next: { id: string; title: string } | null;
 };

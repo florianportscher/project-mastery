@@ -12,6 +12,7 @@ import {
 import {
   coursePath,
   materialsPath,
+  topicsPath,
 } from "@/features/courses/domain/course-paths";
 
 /** The sidebar's links to the parts of the open Course. */
@@ -24,7 +25,9 @@ export function CourseNav({ courseId }: { courseId: string }) {
       href: coursePath(courseId),
       label: "Study",
       icon: <GraduationCapIcon />,
-      active: pathname === coursePath(courseId),
+      active:
+        pathname === coursePath(courseId) ||
+        pathname.startsWith(topicsPath(courseId)),
     },
     {
       href: materials,

@@ -8,7 +8,7 @@ flowchart LR
 
   subgraph vercel [Vercel · fra1]
     app[Next.js app<br/>RSC + Server Actions]
-    jobs[Durable workflows<br/>reading Materials]
+    jobs[Durable workflows<br/>reading Materials, tutoring]
   end
 
   subgraph supabase [Supabase · Frankfurt]
@@ -40,6 +40,7 @@ flowchart LR
 | AI                      | Vercel AI SDK through Vercel AI Gateway                                   |
 | Background jobs         | Vercel Workflow                                                           |
 | PDF pages to images     | unpdf and pdfjs-dist with @napi-rs/canvas                                 |
+| A model's Python        | Pyodide in a closed process of our own                                    |
 
 ## Environments
 
@@ -89,7 +90,7 @@ features/<feature>/
 └── types.ts         Shared types
 ```
 
-Only the folders a feature needs exist. Unit tests sit next to the file they test. Today's features: `auth` (sign-in, account), `courses` (Courses and their Materials), `ingestion` (reading a Material), `usage` (AI calls: their record, cost and limits), `tracking` (the record of events), `tutoring` (preparing a Course, planning it, and from there teaching it) and `developer` (the developer view over all of it). `courses` depends on `ingestion`, and `tutoring` on both, never the other way round.
+Only the folders a feature needs exist. Unit tests sit next to the file they test. Today's features: `auth` (sign-in, account), `courses` (Courses and their Materials), `ingestion` (reading a Material), `usage` (AI calls: their record, cost and limits), `tracking` (the record of events), `tutoring` (preparing a Course, planning it, and teaching it topic by topic) and `developer` (the developer view over all of it). `courses` depends on `ingestion`, and `tutoring` on both, never the other way round.
 
 To add one, create the folder, export what pages and other features need from the entry files by name, and add thin routes in `src/app/`. Changing the structure itself means changing `eslint/architecture.mjs`, its tests and this section in the same PR.
 
@@ -100,6 +101,7 @@ To add one, create the folder, export what pages and other features need from th
 - **Upload:** the browser sends the file straight to the private bucket `course-files` at `<owner id>/<course id>/<material id>`, which the Storage policies allow only under the Student's own id. Then `registerMaterial` checks the upload and stores the Material, which starts its parse.
 - **Background work:** server code starts a workflow. Its steps run without a user, on the admin client, and scope every query themselves. They write progress to the database, where the page polls it. A stalled workflow can be started again, so every step can run twice without harm. One that a Student can restart carries a number (`attempt`, `turn`), and a step of an older one changes nothing.
 - **AI call:** through `meteredStream` in `usage`, which checks the Daily limit and the Course limit, and records what was sent, what came back and what it cost ([ADR 0006](adr/0006-ai-cost.md)). `aiTask` names the task and its model.
+- **Python a model wrote:** through `runPython` in `lib/python`, never in the server's own process ([ADR 0036](adr/0036-python-in-a-closed-process.md)).
 - **Event:** whatever a Student does and the code decides goes through `recordEvent` in `tracking`, after it has happened ([ADR 0012](adr/0012-ai-observability-and-evals.md)).
 - **NUL characters** in model output or PDF text would be refused by Postgres. The Supabase clients drop them (`lib/supabase/without-nul.ts`), so no write needs its own guard.
 
@@ -132,3 +134,4 @@ One file per decision, with its reason and consequences. Numbers that are missin
 - [0030](adr/0030-migrations-from-github-actions.md) Migrations and releases from GitHub Actions
 - [0034](adr/0034-leak-guards-for-real-materials.md) Leak guards for real Materials
 - [0035](adr/0035-daily-backup-of-staging.md) A daily backup of staging on the maintainer's machine
+- [0036](adr/0036-python-in-a-closed-process.md) A model's Python runs in a closed process of our own

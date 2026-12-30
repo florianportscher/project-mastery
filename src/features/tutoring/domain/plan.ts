@@ -1,5 +1,7 @@
 import { z } from "zod";
-import type { Topic } from "@/features/tutoring/domain/course-map";
+import { hasMaterial, type Topic } from "@/features/tutoring/domain/course-map";
+import type { Outline } from "@/features/tutoring/domain/outline";
+import type { TopicStep } from "@/features/tutoring/domain/session";
 
 /** `plan.json`: what the briefing found out and the Student confirms. */
 export const planSchema = z.object({
@@ -29,4 +31,26 @@ export function modeOf(plan: Plan, { id }: Pick<Topic, "id">): TopicMode {
   if (plan.leftOut.includes(id)) return "left out";
   if (plan.known.includes(id)) return "known";
   return plan.briefly.includes(id) ? "briefly" : "in depth";
+}
+
+/**
+ * The topic to go on with: the first one in order that the plan teaches, the
+ * Materials explain and the Student has neither read nor solved. One they
+ * have begun comes before a new one.
+ */
+export function nextTopic(
+  topics: readonly Topic[],
+  plan: Plan,
+  outline: Pick<Outline, "entries">,
+  steps: ReadonlyMap<string, TopicStep>,
+  except?: string,
+): Topic | null {
+  const open = topics.filter(
+    (topic) =>
+      topic.id !== except &&
+      modeOf(plan, topic) !== "left out" &&
+      hasMaterial(topic, outline) &&
+      !["read", "solved"].includes(steps.get(topic.id) ?? ""),
+  );
+  return open.find(({ id }) => steps.has(id)) ?? open[0] ?? null;
 }

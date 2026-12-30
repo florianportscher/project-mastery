@@ -16,6 +16,8 @@ type Table =
   | "course_files"
   | "preparations"
   | "sessions"
+  | "tasks"
+  | "material_pages"
   | "ai_usage"
   | "ai_call_contents"
   | "ai_task_settings"
@@ -81,6 +83,8 @@ export function createTutoringDb({ owner }: { owner?: string } = {}) {
       course_files: [],
       preparations: [],
       sessions: [],
+      tasks: [],
+      material_pages: [],
       ai_usage: [],
       ai_call_contents: [],
       ai_task_settings: [],
@@ -91,8 +95,8 @@ export function createTutoringDb({ owner }: { owner?: string } = {}) {
     primaryKeys: {
       course_files: ["course_id", "name"],
       preparations: ["course_id"],
-      // The database allows one briefing for each Course.
-      sessions: ["course_id", "kind"],
+      // One briefing for each Course, and one session for each topic.
+      sessions: ["course_id", "kind", "topic"],
     },
     defaults: {
       ai_usage: () => ({ created_at: now() }),
@@ -110,7 +114,22 @@ export function createTutoringDb({ owner }: { owner?: string } = {}) {
         turn: 1,
         working: true,
         heartbeat_at: now(),
+        messages: [],
         chat: [],
+        topic: null,
+        step: null,
+        progress: null,
+        failure: null,
+      }),
+      tasks: () => ({
+        ...own,
+        created_at: now(),
+        source: null,
+        answer: null,
+        answered_at: null,
+        verdict: null,
+        mistake: null,
+        feedback: null,
       }),
     },
   });

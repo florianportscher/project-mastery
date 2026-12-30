@@ -25,6 +25,28 @@ export const AI_TASKS = [
   "map_gaps",
   /** One reply of the tutor while the Student plans their Course. */
   "briefing",
+  /** The task a Student tries before the chapter on a topic. */
+  "try_task",
+  /** The solution of a task, before the Student sees it. */
+  "solve",
+  /** The verdict on an answer, and what the Student reads about it. */
+  "check_answer",
+  /** The passages of the Materials that a chapter rests on. */
+  "chapter_sources",
+  /** The case a chapter is built on. */
+  "chapter_case",
+  /** Everything a chapter says, thought out and calculated. */
+  "chapter_plan",
+  /** The plan as a chapter, and its second version. */
+  "chapter_write",
+  /** Where this Student would get stuck in a chapter. */
+  "chapter_reader",
+  /** False statements in a chapter. */
+  "chapter_facts",
+  /** Repairs of single passages of a chapter. */
+  "chapter_correct",
+  /** The passage a Student marked, changed or defended. */
+  "chapter_passage",
 ] as const;
 
 export type AiTask = (typeof AI_TASKS)[number];
@@ -50,6 +72,9 @@ export function aiTask(task: AiTask) {
       gateway: {
         // Groups the Gateway's spend reports by task.
         tags: [`task:${task}`],
+        // Only providers that keep nothing of what they are sent. A call is
+        // refused when there is none, or when the credit is only the free one.
+        zeroDataRetention: true,
       },
     },
   };

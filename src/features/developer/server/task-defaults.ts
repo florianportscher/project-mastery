@@ -2,6 +2,17 @@ import "server-only";
 import { batchCallSettings } from "@/features/ingestion/server";
 import {
   briefingCallSettings,
+  chapterCaseCallSettings,
+  chapterCorrectCallSettings,
+  chapterFactsCallSettings,
+  chapterPassageCallSettings,
+  chapterPlanCallSettings,
+  chapterReaderCallSettings,
+  chapterSourcesCallSettings,
+  chapterWriteCallSettings,
+  checkAnswerCallSettings,
+  solveCallSettings,
+  tryTaskCallSettings,
   mapGapsCallSettings,
   mapJoinCallSettings,
   mapPartCallSettings,
@@ -23,6 +34,17 @@ const CALL_SETTINGS: Record<
   map_tasks: mapTasksCallSettings,
   map_gaps: mapGapsCallSettings,
   briefing: briefingCallSettings,
+  try_task: tryTaskCallSettings,
+  solve: solveCallSettings,
+  check_answer: checkAnswerCallSettings,
+  chapter_sources: chapterSourcesCallSettings,
+  chapter_case: chapterCaseCallSettings,
+  chapter_plan: chapterPlanCallSettings,
+  chapter_write: chapterWriteCallSettings,
+  chapter_reader: chapterReaderCallSettings,
+  chapter_facts: chapterFactsCallSettings,
+  chapter_correct: chapterCorrectCallSettings,
+  chapter_passage: chapterPassageCallSettings,
 };
 
 /** What the app uses for each task when a developer changed nothing. */
