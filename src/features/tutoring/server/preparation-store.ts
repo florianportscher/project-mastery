@@ -1,7 +1,6 @@
 import "server-only";
 import { usedMaterials } from "@/features/courses/server";
-import { isParseRunning } from "@/features/ingestion";
-import { withLease } from "@/features/ingestion/server";
+import { isParseRunning, withLease } from "@/features/ingestion/server";
 import { MAP_FILE } from "@/features/tutoring/domain/course-map";
 import {
   automaticStart,

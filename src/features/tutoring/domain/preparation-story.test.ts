@@ -187,6 +187,21 @@ test("the work before the start belongs to it, and stored answers are named", as
   expect(used.calls.every(({ reused }) => reused)).toBe(true);
 });
 
+test("an update tells what was new, and that the rest needed no call", async () => {
+  const late = db.tables.materials.splice(2);
+  await prepare(1);
+  db.tables.materials.push(...late);
+  await prepare(2);
+  const { about, steps } = storyOf(-1);
+  expect(about).toContain("New: Another lecture, Solutions.");
+  const callsOf = (id: string) =>
+    steps.find((step) => step.id === id)!.calls.map((call) => call.about);
+  expect(callsOf("find_parts")).toEqual(["Another lecture", "Solutions"]);
+  expect(steps.find(({ id }) => id === "list_tasks")!.gave).toContain(
+    "nothing new to look at",
+  );
+});
+
 test("a step without a call says why", async () => {
   db.tables.materials = db.tables.materials.filter(({ id }) => id === SCRIPT);
   await prepare(1);

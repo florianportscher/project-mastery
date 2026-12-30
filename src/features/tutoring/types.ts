@@ -70,6 +70,8 @@ export type StudyState = {
   changes: {
     /** Names of Materials that are not in them yet. */
     added: string[];
+    /** Names of Materials that are not in them because reading them failed. */
+    unreadable: string[];
     /** Names of Materials in them that were deleted. */
     deleted: string[];
   };

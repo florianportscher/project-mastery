@@ -215,6 +215,18 @@ test("a topic that a later file teaches again gets its pages as new", async () =
   giveAnswers();
   await prepare();
   expect(topicOf("Variance")!.places[1]).toEqual(added);
+
+  // Without the first file it lives on in the second one, begun or not.
+  remove(SCRIPT);
+  giveAnswers();
+  await prepare();
+  expect(map().topics).toEqual([
+    expect.objectContaining({ id: before.id, places: [added] }),
+  ]);
+  const { parts, topics } = map();
+  expect(parts.find(({ id }) => id === topics[0]!.part)?.title).toBe(
+    "Another lecture",
+  );
 });
 
 test("a deleted file takes its topics along, but not what the Student did", async () => {

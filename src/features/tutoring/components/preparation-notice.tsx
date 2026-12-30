@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { coursePath } from "@/features/courses";
+import { coursePath, materialsPath } from "@/features/courses";
 import { Failure } from "@/features/tutoring/components/failure";
 import { StartButtons } from "@/features/tutoring/components/start-buttons";
 import { useAction } from "@/features/tutoring/hooks/use-action";
@@ -42,6 +42,10 @@ export function PreparationNotice({
   const failure =
     changes && (status === "failed" || status === "ready") && state.failure;
   if (!isWorking && !lacks && !failure) return null;
+  // What couldn't be read has to be read first, which the Materials offer.
+  const canUpdate =
+    status === "failed" ||
+    (!!changes && changes.added.length + changes.deleted.length > 0);
   const text = isRunning
     ? hasTopics
       ? `Your topics are being updated.${changes ? " You can go on meanwhile." : ""}`
@@ -73,7 +77,12 @@ export function PreparationNotice({
         </Button>
       )}
       {startsAt !== null && <StartButtons courseId={courseId} />}
-      {!isWorking && (lacks || status === "failed") && (
+      {!isWorking && !canUpdate && changes!.unreadable.length > 0 && (
+        <Button variant="outline" asChild>
+          <Link href={materialsPath(courseId)}>See the materials</Link>
+        </Button>
+      )}
+      {!isWorking && canUpdate && (
         <Button
           variant="outline"
           disabled={pending}
@@ -87,11 +96,13 @@ export function PreparationNotice({
   );
 }
 
-const changesText = ({ added, deleted }: StudyState["changes"]) =>
+const changesText = ({ added, deleted, unreadable }: StudyState["changes"]) =>
   [
     added.length > 0 && `Not in these topics yet: ${added.join(", ")}.`,
     deleted.length > 0 &&
       `Deleted, but still in these topics: ${deleted.join(", ")}.`,
+    unreadable.length > 0 &&
+      `Could not be read, so not in these topics: ${unreadable.join(", ")}.`,
   ]
     .filter(Boolean)
     .join(" ");

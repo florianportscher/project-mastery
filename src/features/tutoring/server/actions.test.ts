@@ -395,6 +395,7 @@ describe("the briefing", () => {
     expect((await getStudyState(COURSE)).changes).toEqual({
       added: ["Slides 9"],
       deleted: [],
+      unreadable: [],
     });
   });
 });
@@ -435,7 +436,7 @@ describe("topics that are there", () => {
     await waitForFiles(input);
     expect(await getStudyState(COURSE)).toMatchObject({
       preparation: { status: "none", startsAt: null, hasTopics: true },
-      changes: { added: ["Slides 9"], deleted: [] },
+      changes: { added: ["Slides 9"], deleted: [], unreadable: [] },
     });
   });
 
@@ -445,15 +446,30 @@ describe("topics that are there", () => {
     expect(await followDeletion(input)).toMatchObject({ ok: true });
     expect(started()).toEqual([[COURSE, null]]);
     const { preparation, changes } = await getStudyState(COURSE);
-    expect(changes).toEqual({ added: [], deleted: ["Exam 2025"] });
+    expect(changes).toEqual({
+      added: [],
+      deleted: ["Exam 2025"],
+      unreadable: [],
+    });
     expect(preparation).toMatchObject({ startsAt: expect.any(String) });
+  });
+
+  test("don't wait for a file that could not be read", async () => {
+    late({ parse_status: "failed" });
+    expect(await getStudyState(COURSE)).toMatchObject({
+      preparation: { status: "ready" },
+      changes: { added: [], deleted: [], unreadable: ["Slides 9"] },
+    });
+    await prepareCourse(input);
+    expect(startWorkflow).not.toHaveBeenCalled();
   });
 
   test("an old version counts as there until the new one is used", async () => {
     late({ replaces_id: SCRIPT, name: "Script", parse_status: "queued" });
     expect((await getStudyState(COURSE)).changes).toEqual({
-      added: ["Script"],
+      added: ["Script (new version)"],
       deleted: [],
+      unreadable: [],
     });
   });
 
@@ -486,6 +502,11 @@ describe("topics that are there", () => {
       status: "ready",
       hasTopics: true,
       failure: "The topics could not be changed. Try again.",
+    });
+    db.tables.preparations[0]!.heartbeat_at = LONG_AGO;
+    expect((await getStudyState(COURSE)).preparation).toEqual({
+      status: "ready",
+      hasTopics: true,
     });
   });
 

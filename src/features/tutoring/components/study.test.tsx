@@ -27,6 +27,7 @@ vi.mock("@/features/tutoring/server/actions", () => actions);
 // The page takes only its paths, not the viewer that opens a Material.
 vi.mock("@/features/courses", () => ({
   coursePath: (courseId: string) => `/courses/${courseId}`,
+  materialsPath: (courseId: string) => `/courses/${courseId}/materials`,
   topicPath: (courseId: string, topicId: string) =>
     `/courses/${courseId}/topics/${topicId}`,
 }));
@@ -42,7 +43,7 @@ beforeEach(() => {
 
 const none: StudyState = {
   preparation: { status: "none", startsAt: null, hasTopics: false },
-  changes: { added: [], deleted: [] },
+  changes: { added: [], deleted: [], unreadable: [] },
   hasOldExam: false,
   sections: [],
   uncovered: { count: 0, examShare: 0 },
@@ -168,7 +169,7 @@ test("topics stand under their lecture with their share of the old exams", () =>
       },
     ],
     uncovered: { count: 2, examShare: 7 },
-    changes: { added: ["Slides 9"], deleted: [] },
+    changes: { added: ["Slides 9"], deleted: [], unreadable: [] },
   });
   const [first, second, third] = [
     ...screen.getByRole("list", { name: "Topics" }).children,
@@ -309,12 +310,28 @@ test("the topics stay in use while they are updated, and can't be changed then",
       failure: "The limit is reached.",
       hasTopics: true,
     },
-    changes: { added: [], deleted: ["Script"] },
+    changes: { added: [], deleted: ["Script"], unreadable: [] },
   });
   expect(screen.getByRole("alert")).toHaveTextContent("The limit is reached.");
   expect(screen.getByText(/still in these topics: Script/)).toBeVisible();
   fireEvent.click(button("Try again"));
   expect(actions.prepareCourse).toHaveBeenCalledWith({ courseId: "c1" });
+});
+
+test("a file that could not be read leads to the materials, not to an update", () => {
+  show({
+    ...ready,
+    changes: { added: [], deleted: [], unreadable: ["Solutions"] },
+  });
+  expect(
+    screen.getByText("Could not be read, so not in these topics: Solutions."),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: "See the materials" }),
+  ).toHaveAttribute("href", "/courses/c1/materials");
+  expect(
+    screen.queryByRole("button", { name: "Update the topics" }),
+  ).toBeNull();
 });
 
 test("a wish changes the topics of one lecture", async () => {

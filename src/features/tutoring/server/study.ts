@@ -1,5 +1,6 @@
 import "server-only";
 import { getMaterialList } from "@/features/courses/server";
+import { isParseRunning } from "@/features/ingestion/server";
 import {
   examShare,
   knowsShares,
@@ -33,6 +34,8 @@ import type {
 import { failed } from "@/lib/supabase/failed";
 import { createClient } from "@/lib/supabase/server";
 
+const FAILURE_SHOWN_MS = 10 * 60 * 1000;
+
 /**
  * Where the signed-in Student is in a Course: its preparation, topics and
  * plan. Row Level Security scopes every read.
@@ -65,7 +68,7 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
               hasTopics: false,
             }
           : { ...state, hasTopics: false },
-      changes: { added: [], deleted: [] },
+      changes: { added: [], deleted: [], unreadable: [] },
       hasOldExam: false,
       sections: [],
       uncovered: { count: 0, examShare: 0 },
@@ -76,6 +79,11 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
   }
 
   const included = new Set(map.documents.map((each) => each.materialId));
+  const missing = materials.filter(({ id }) => !included.has(id));
+  const canBeUsed = (parse: (typeof materials)[number]["parse"]) =>
+    parse.status === "parsed" || isParseRunning(parse);
+  const nameOf = ({ name, versionsBefore }: (typeof materials)[number]) =>
+    versionsBefore.length > 0 ? `${name} (new version)` : name;
   // An old version is not listed, but still used.
   const here = new Set(
     materials.flatMap(({ id, versionsBefore }) => [id, ...versionsBefore]),
@@ -84,9 +92,8 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
   return {
     preparation: state,
     changes: {
-      added: materials
-        .filter(({ id }) => !included.has(id))
-        .map(({ name }) => name),
+      added: missing.filter(({ parse }) => canBeUsed(parse)).map(nameOf),
+      unreadable: missing.filter(({ parse }) => !canBeUsed(parse)).map(nameOf),
       deleted: map.documents
         .filter(({ materialId }) => !here.has(materialId))
         .map(({ name }) => name),
@@ -185,7 +192,11 @@ function toPreparationState({
     return {
       status: "ready",
       hasTopics,
-      ...(row.failure && { failure: row.failure }),
+      // Why a change came to nothing. Later nobody waits for it any more.
+      ...(row.failure &&
+        Date.now() - Date.parse(row.heartbeat_at) < FAILURE_SHOWN_MS && {
+          failure: row.failure,
+        }),
     };
   }
   const isStopped =

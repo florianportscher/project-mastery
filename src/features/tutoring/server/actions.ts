@@ -4,7 +4,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { start } from "workflow/api";
 import { getCourse, getMaterialList } from "@/features/courses/server";
-import { isParseRunning } from "@/features/ingestion";
+import { isParseRunning } from "@/features/ingestion/server";
 import {
   briefingCourse,
   briefingOpening,
