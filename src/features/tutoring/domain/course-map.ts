@@ -56,6 +56,8 @@ const partSchema = z.object({
   solves: z.array(z.string()).optional(),
   /** What tells its text from others (`sketchOf`), for when its file is gone. */
   sketch: z.string().optional(),
+  /** What a kept exam asked, to find its solutions once its file is gone. */
+  asked: z.array(z.object({ label: z.string(), asks: z.string() })).optional(),
   /** The old exam that this one is, once more, such as with solutions. */
   repeats: z.string().nullable(),
   /** The AI calls that looked at it, by their task. */
@@ -261,6 +263,10 @@ export function examShare(
   });
   return (100 * shares.reduce((sum, share) => sum + share, 0)) / shares.length;
 }
+
+/** Old exams whose file was deleted and that the Student kept for the end. */
+export const goneExams = ({ parts }: Pick<CourseMap, "parts">): Part[] =>
+  parts.filter(({ kind, gone }) => kind === "exam" && gone);
 
 /** Questions of old exams that neither a topic nor an announced part has. */
 export const uncovered = (question: Question) =>

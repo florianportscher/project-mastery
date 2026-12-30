@@ -429,6 +429,17 @@ describe("a marked passage", () => {
     },
   );
 
+  test("that changed meanwhile is no silent success", async () => {
+    await expect(
+      storePassage(
+        { sessionId: SESSION, turn: 1 },
+        { ...job, passage: "Not there." },
+        { replacement: null, reply: "Yes.", moves: 0 },
+      ),
+    ).rejects.toThrow("has changed");
+    expect(fileOf(db, "chapters/t1.md")).toBe(CHAPTER);
+  });
+
   test("can be marked again in the same words, and is changed again", async () => {
     const reply = "I added a step.";
     const store = (turn: number, added: string) =>

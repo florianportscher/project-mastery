@@ -250,7 +250,6 @@ export async function finishPreparation(
     readCourseFiles(admin, course.id),
     loadMaterials(admin, course),
   ]);
-  const checked = checkedMap(found, passages.flat());
   // Without a map from before, a plan would name topics by other numbers.
   if (!before) await deletePlan(admin, course);
   // A step that runs twice finds the new Materials in the map, and no page
@@ -260,6 +259,10 @@ export async function finishPreparation(
     ...known,
     ...(before ? await newMoves(admin, course, before, found, materials) : []),
   ];
+  const checked = {
+    ...checkedMap(found, passages.flat(), before),
+    moves,
+  };
   let map: CourseMap = checked;
   await rewriteCourseFiles(
     admin,
@@ -268,10 +271,7 @@ export async function finishPreparation(
     async ({ [PLAN_FILE]: plan, ...chapters }) => {
       const begun = await loadBegun(admin, course);
       const kept = planOf(plan)?.keptParts ?? [];
-      map = {
-        ...(before ? withWork(checked, before, { begun, kept }) : checked),
-        moves,
-      };
+      map = before ? withWork(checked, before, { begun, kept }) : checked;
       return {
         ...Object.fromEntries(
           Object.entries(chapters).map(([name, text]) => [

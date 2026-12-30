@@ -480,9 +480,10 @@ export async function storePassage(
       const notes = notesSchema.parse(JSON.parse(files[notesName] ?? "[]"));
       // The note and the chapter are written together, so a step that runs
       // twice finds the note of its turn once both are done.
-      if (index === -1 || notes.some(({ turn }) => turn === run.turn)) {
-        return null;
-      }
+      if (notes.some(({ turn }) => turn === run.turn)) return null;
+      // An update moved its pages before it was read. The Student can mark it
+      // again, which is better than an answer that nobody sees.
+      if (index === -1) throw new Error("The marked passage has changed.");
       const parts = replacement ? splitChapter(replacement) : [passage];
       const now = parts[0] ?? passage;
       const added = {

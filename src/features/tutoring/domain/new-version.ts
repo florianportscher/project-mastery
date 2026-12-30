@@ -95,7 +95,10 @@ export function newVersion(
   const holding = ({ parts: all, passages: from }: Version) =>
     all.map((item) => ({
       item,
-      holds: phrasesOf(passagesIn(from, item.place)),
+      // Two exams may have the same cover.
+      holds: phrasesOf(
+        passagesIn(from, item.place).filter(({ label }) => label !== "admin"),
+      ),
     }));
   const [was, is] = [holding(old), holding({ parts, passages })];
   /** Those of a kind that have no counterpart yet. */
@@ -113,9 +116,14 @@ export function newVersion(
   };
   for (const kind of new Set(parts.map((part) => part.kind))) {
     match(kind);
-    // Too little text to compare, such as an exam that is only pictures.
-    for (const { item } of left(kind)[1]) {
-      const [earlier, later] = left(kind);
+    // Too little text to compare, such as an exam that is only pictures. With
+    // enough of it, an exam that has nothing in common is another one.
+    const isShort = ({ holds }: { holds: Set<string> }) =>
+      kind === "teaching" || holds.size < LEAST_PHRASES;
+    for (const one of left(kind)[1]) {
+      const { item } = one;
+      const [all, later] = left(kind);
+      const earlier = all.filter((other) => isShort(one) || isShort(other));
       const twin =
         earlier.find((one) => plain(one.item.title) === plain(item.title)) ??
         (earlier.length === 1 && later.length === 1 ? earlier[0] : undefined);

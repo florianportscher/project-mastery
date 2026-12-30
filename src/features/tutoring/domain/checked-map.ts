@@ -3,9 +3,14 @@ import {
   type CourseMap,
   type Part,
 } from "@/features/tutoring/domain/course-map";
+import { withKnownAgain } from "@/features/tutoring/domain/known-course";
 import { passagesIn, placesOf } from "@/features/tutoring/domain/file-parts";
 import type { Passage } from "@/features/tutoring/domain/passages";
-import { phrasesOf, sketchOf } from "@/features/tutoring/domain/phrases";
+import {
+  phrasesOf,
+  printsSketched,
+  sketchOf,
+} from "@/features/tutoring/domain/phrases";
 
 /**
  * What code finds out about the exams, sheets and solutions of a finished map
@@ -36,6 +41,11 @@ const taskPhrases = (passages: readonly Passage[]) =>
     passages.filter(({ label }) => label !== "solution" && label !== "admin"),
   );
 
+/** By its tasks, or by all it prints when it has none. */
+const sketchOfPart = (passages: readonly Passage[]) =>
+  sketchOf(taskPhrases(passages)) ||
+  sketchOf(phrasesOf(passages.filter(({ label }) => label !== "admin")));
+
 /** How much of the shorter and of the longer text the other one prints too. */
 function shared(one: Set<string>, other: Set<string>) {
   const [least, most] = [one.size, other.size].toSorted((a, b) => a - b) as [
@@ -50,21 +60,35 @@ function shared(one: Set<string>, other: Set<string>) {
 /**
  * The map with the parts that print the same tasks: an exam in a collection
  * of exams is closed with it, but only one that is the same as a whole counts
- * no second time. And with every passage of an exam, a sheet or a document of
+ * no second time. What came back since `before` is the same part again, and
+ * one that prints a part that is gone names it too. And with every passage of an exam, a sheet or a document of
  * solutions that nothing points to, so that a forgotten task can be seen.
  */
 export function checkedMap(
-  map: CourseMap,
+  found: CourseMap,
   passages: readonly Passage[],
+  before: CourseMap | null = null,
 ): CourseMap {
+  const printedIn = ({ place }: Part) =>
+    passagesIn(
+      passages.filter(({ document }) => document === place.document),
+      place,
+    );
+  const toCheck = partsToCheck(found);
+  const sketched = {
+    ...found,
+    parts: found.parts.map((part) =>
+      toCheck.includes(part)
+        ? { ...part, sketch: sketchOfPart(printedIn(part)) }
+        : part,
+    ),
+  };
+  const map = before ? withKnownAgain(sketched, before) : sketched;
+  const gone = (before?.parts ?? []).filter(
+    ({ id }) => !map.parts.some((part) => part.id === id),
+  );
   const own = new Map(
-    partsToCheck(map).map((part) => [
-      part.id,
-      passagesIn(
-        passages.filter(({ document }) => document === part.place.document),
-        part.place,
-      ),
-    ]),
+    partsToCheck(map).map((part) => [part.id, printedIn(part)]),
   );
   const phrases = new Map(
     [...own].map(([id, printed]) => [id, taskPhrases(printed)]),
@@ -103,13 +127,17 @@ export function checkedMap(
             : "no question was found here";
       return {
         ...part,
-        copies: [...own.keys()].filter(
-          (id) => id !== part.id && compared(part.id, id).isIn,
-        ),
+        copies: [
+          ...[...own.keys()].filter(
+            (id) => id !== part.id && compared(part.id, id).isIn,
+          ),
+          ...gone
+            .filter(({ sketch }) =>
+              printsSketched(phrases.get(part.id)!, sketch, SAME),
+            )
+            .map(({ id }) => id),
+        ],
         repeats: repeats.get(part.id) ?? null,
-        sketch: sketchOf(
-          phrasesOf(printed.filter(({ label }) => label !== "admin")),
-        ),
         aside: [...Map.groupBy(left, why)]
           .flatMap(([reason, some]) =>
             placesOf(some).map((place) => ({ place, why: reason })),

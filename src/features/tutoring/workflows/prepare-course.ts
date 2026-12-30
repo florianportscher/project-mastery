@@ -65,11 +65,10 @@ export async function prepareCourse(
       );
     }
     const course = await askTwice(() => joinParts(run, documents, parts));
-    const hasQuestions = course.questions.length > 0;
     const [placed, solved] = await Promise.all([
       placeAll(run, course, questionsToPlace(course)),
       atOnce(
-        course.parts.filter(({ kind }) => hasQuestions && kind === "solutions"),
+        course.parts.filter(({ kind }) => kind === "solutions"),
         (part) => askTwice(() => matchSolutions(run, course, part)),
       ),
     ]);

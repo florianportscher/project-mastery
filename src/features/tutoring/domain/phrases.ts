@@ -49,16 +49,40 @@ export const sketchOf = (phrases: ReadonlySet<string>): string =>
         .map((hash) => hash.toString(36))
         .join(" ");
 
-/** Whether two sketches are of the same text, as far as they show it. */
-export function isSameSketch(one = "", other = ""): boolean {
-  if (!one || !other) return false;
-  const [a, b] = [one, other].map((sketch) => new Set(sketch.split(" "))) as [
-    Set<string>,
-    Set<string>,
-  ];
-  const lowest = [...a.union(b)]
-    .toSorted((x, y) => parseInt(x, 36) - parseInt(y, 36))
-    .slice(0, SKETCH);
+const numbersOf = (sketch: string) =>
+  new Set(sketch.split(" ").map((hash) => parseInt(hash, 36)));
+
+/** How much two sketched texts have in common, or 0 when they aren't the same. */
+export function sameSketch(one = "", other = ""): number {
+  if (!one || !other) return 0;
+  const [a, b] = [numbersOf(one), numbersOf(other)];
+  const lowest = [...a.union(b)].toSorted((x, y) => x - y).slice(0, SKETCH);
   const both = lowest.filter((hash) => a.has(hash) && b.has(hash)).length;
-  return both / lowest.length >= SAME_SKETCH;
+  const share = both / lowest.length;
+  return share >= SAME_SKETCH ? share : 0;
+}
+
+/** Fewer numbers in common can be chance. */
+const LEAST_COMMON = 6;
+
+/**
+ * Whether a text prints most of a sketched one, such as a collection with the
+ * exam in it, or the other way round.
+ */
+export function printsSketched(
+  phrases: ReadonlySet<string>,
+  sketch = "",
+  share: number,
+): boolean {
+  if (!sketch) return false;
+  const known = numbersOf(sketch);
+  // Of a longer text the sketch has only the lowest numbers.
+  const highest = known.size < SKETCH ? Infinity : Math.max(...known);
+  const own = [...new Set([...phrases].map(hashOf))].filter(
+    (hash) => hash <= highest,
+  );
+  const both = own.filter((hash) => known.has(hash)).length;
+  return (
+    both >= LEAST_COMMON && both / Math.min(own.length, known.size) >= share
+  );
 }

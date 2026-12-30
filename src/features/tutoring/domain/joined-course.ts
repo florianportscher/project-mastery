@@ -147,7 +147,7 @@ export function joinedCourse(
     calls,
     now,
   }: {
-    before?: (Pick<CourseMap, "parts"> & { last?: Numbers }) | null;
+    before?: { last?: Numbers } | null;
     missing?: readonly FilePart[];
     calls: string[];
     /** When passages come to a topic that was there before. */
@@ -165,19 +165,9 @@ export function joinedCourse(
     .filter((part) => files.includes(part));
   const taught = files.filter(hasTopics);
   const others = files.filter((part) => !hasTopics(part));
-  // An exam that was deleted and is uploaded again is still the same one.
-  const free = (before?.parts ?? []).filter(
-    ({ id }) => !files.some((part) => part.id === id),
-  );
-  const freeId = ({ kind, title }: FilePart) => {
-    const index = free.findIndex(
-      (part) => part.kind === kind && plain(part.title) === plain(title),
-    );
-    return index === -1 ? undefined : free.splice(index, 1)[0]!.id;
-  };
   const parts = [...inOrder, ...others].map((part) => ({
     part,
-    id: part.id ?? freeId(part) ?? `P${++last.parts}`,
+    id: part.id ?? `P${++last.parts}`,
   }));
   const idOf = (wanted: FilePart) =>
     parts.find(({ part }) => part === wanted)?.id ?? null;
@@ -401,6 +391,16 @@ export function connected(
     ...map,
     parts: map.parts.map((part) => ({
       ...part,
+      // An exam whose file is gone has no questions here (`withGoneExams`).
+      solves: [
+        ...new Set([
+          ...(part.solves ?? []),
+          ...solved
+            .filter((each) => each.part === part.id)
+            .flatMap((each) => each.solutions.map(({ question }) => question))
+            .filter((id) => !map.questions.some((each) => each.id === id)),
+        ]),
+      ],
       calls: {
         ...part.calls,
         ...(placed.some((each) => each.part === part.id) && {

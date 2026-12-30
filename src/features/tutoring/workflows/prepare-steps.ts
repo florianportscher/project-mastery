@@ -34,6 +34,7 @@ import {
 } from "@/features/tutoring/domain/joined-course";
 import {
   lastNumbers,
+  withGoneExams,
   missingParts,
 } from "@/features/tutoring/domain/known-course";
 import type { Passage } from "@/features/tutoring/domain/passages";
@@ -224,7 +225,7 @@ export async function joinParts(
   const { map } = await readCourseFiles(admin, course.id);
   const missing = map ? missingParts(map, files) : [];
   const known = {
-    before: map && { parts: map.parts, last: lastNumbers(map) },
+    before: map && { last: lastNumbers(map) },
     missing,
     now: new Date().toISOString(),
   };
@@ -339,7 +340,17 @@ export async function matchSolutions(
   const admin = createAdminClient();
   const course = await openCourse(admin, run);
   if (!course) return { kind: "gone" };
-  const { document, passages } = await loadPart(admin, course, map, part);
+  const [{ document, passages }, stored] = await Promise.all([
+    loadPart(admin, course, map, part),
+    readCourseFiles(admin, course.id),
+  ]);
+  const asked = withGoneExams(map, stored.map, stored.plan?.keptParts ?? []);
+  if (asked.questions.length === 0) {
+    return {
+      kind: "value",
+      value: { part: part.id, calls: [], solutions: [] },
+    };
+  }
   const solved = await askAll(
     portionsOf(passages, MOST_TASK_CHARS),
     (portion) =>
@@ -347,11 +358,11 @@ export async function matchSolutions(
         admin,
         course,
         "match_solutions",
-        `QUESTIONS\n${allQuestions(map)}\n\nDOCUMENT WITH SOLUTIONS\n${partHead(document.name, part.title)}\n\n${numberedText(portion)}`,
+        `QUESTIONS\n${allQuestions(asked)}\n\nDOCUMENT WITH SOLUTIONS\n${partHead(document.name, part.title)}\n\n${numberedText(portion)}`,
         (output, call) => ({
           found: solvedQuestions(
             matchSolutionsSchema.parse(output),
-            map,
+            asked,
             portion,
           ),
           call,

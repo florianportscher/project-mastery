@@ -124,8 +124,8 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
       goal: plan.goal,
       confirmed: plan.confirmed,
       kept: map.parts
-        .filter(({ id, gone }) => plan.keptParts.includes(id) && !gone)
-        .map(({ title }) => title),
+        .filter(({ id }) => plan.keptParts.includes(id))
+        .map(({ title, gone }) => (gone ? `${title} (file deleted)` : title)),
     },
     briefing: session.data && toBriefing(session.data),
   };

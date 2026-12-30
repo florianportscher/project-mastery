@@ -8,12 +8,12 @@ import {
   type Part,
   type Question,
 } from "@/features/tutoring/domain/course-map";
-import type { FilePart } from "@/features/tutoring/domain/file-parts";
+import { plain, type FilePart } from "@/features/tutoring/domain/file-parts";
 import {
   joinedCourse,
   type Numbers,
 } from "@/features/tutoring/domain/joined-course";
-import { isSameSketch } from "@/features/tutoring/domain/phrases";
+import { sameSketch } from "@/features/tutoring/domain/phrases";
 
 /**
  * What a preparation takes over from the one before it. The stored map is the
@@ -83,15 +83,33 @@ const without = <Item extends { id: string }>(
 ) => items.filter(({ id }) => !others.some((other) => other.id === id));
 
 /**
- * The map in which an exam, a sheet or its solutions that were deleted and
- * came back under another title are the same part as before, by their text.
+ * The map in which a part that was deleted and came back in another file is
+ * the same one as before: by its text, and by its title only when one of the
+ * two has no text to compare. Another exam may have the same title.
  */
-function withKnownAgain(map: CourseMap, before: CourseMap): CourseMap {
-  const free = without(before.parts, map.parts);
+export function withKnownAgain(map: CourseMap, before: CourseMap): CourseMap {
+  const isSolutions = ({ kind }: Part) => kind === "solutions";
+  const pairs = without(map.parts, before.parts).flatMap((part) =>
+    without(before.parts, map.parts).map((was) => ({
+      part,
+      was,
+      same:
+        isSolutions(part) === isSolutions(was)
+          ? sameSketch(was.sketch, part.sketch)
+          : 0,
+      isNamesake:
+        !(was.sketch && part.sketch) &&
+        was.kind === part.kind &&
+        plain(was.title) === plain(part.title),
+    })),
+  );
   const again = new Map<string, Part>();
-  for (const { id, sketch } of without(map.parts, before.parts)) {
-    const index = free.findIndex((part) => isSameSketch(part.sketch, sketch));
-    if (index !== -1) again.set(id, free.splice(index, 1)[0]!);
+  for (const { part, was } of [
+    ...pairs.filter(({ same }) => same > 0).toSorted((a, b) => b.same - a.same),
+    ...pairs.filter(({ isNamesake }) => isNamesake),
+  ]) {
+    if (again.has(part.id) || [...again.values()].includes(was)) continue;
+    again.set(part.id, was);
   }
   const idOf = (id: string) => again.get(id)?.id ?? id;
   return {
@@ -100,8 +118,6 @@ function withKnownAgain(map: CourseMap, before: CourseMap): CourseMap {
       ...part,
       id: idOf(part.id),
       kind: kindNow(again.get(part.id), part),
-      copies: part.copies.map(idOf),
-      repeats: part.repeats && idOf(part.repeats),
     })),
     topics: map.topics.map((topic) => ({ ...topic, part: idOf(topic.part) })),
     questions: map.questions.map((each) => ({
@@ -115,6 +131,45 @@ function withKnownAgain(map: CourseMap, before: CourseMap): CourseMap {
   };
 }
 
+const askedIn = ({ questions }: CourseMap, { id, asked }: Part) =>
+  asked ??
+  questions
+    .filter(({ part }) => part === id)
+    .map(({ label, asks }) => ({ label, asks }));
+
+/**
+ * The map to match solutions with: also with what the kept exams asked whose
+ * file is gone. Each such question has the id of its exam.
+ */
+export function withGoneExams(
+  map: CourseMap,
+  before: CourseMap | null,
+  kept: readonly string[],
+): CourseMap {
+  const gone = before
+    ? without(before.parts, map.parts).filter(({ id }) => kept.includes(id))
+    : [];
+  return {
+    ...map,
+    parts: [...map.parts, ...gone],
+    questions: [
+      ...map.questions,
+      ...gone.flatMap((part) =>
+        askedIn(before!, part).map((each) => ({
+          ...each,
+          id: part.id,
+          part: part.id,
+          place: part.place,
+          points: null,
+          topic: null,
+          announced: null,
+          solutions: [],
+        })),
+      ),
+    ],
+  };
+}
+
 /**
  * The map with everything from before that must not disappear: topics the
  * Student has `begun`, and old exams they keep for the end, with whatever
@@ -122,11 +177,10 @@ function withKnownAgain(map: CourseMap, before: CourseMap): CourseMap {
  * file went, came back or was looked at once more.
  */
 export function withWork(
-  checked: CourseMap,
+  map: CourseMap,
   before: CourseMap,
   { begun, kept }: { begun: ReadonlySet<string>; kept: readonly string[] },
 ): CourseMap {
-  const map = withKnownAgain(checked, before);
   const lost = without(before.topics, map.topics).filter(({ id }) =>
     begun.has(id),
   );
@@ -139,6 +193,7 @@ export function withWork(
     .map((part) => ({
       ...part,
       solves: solvedParts(before, part),
+      ...(kept.includes(part.id) && { asked: askedIn(before, part) }),
       gone: true,
     }));
   const all = [...map.parts, ...gone];
@@ -151,7 +206,15 @@ export function withWork(
       );
     return {
       ...part,
-      copies: known([...part.copies, ...(was?.copies ?? [])]),
+      copies: known([
+        ...part.copies,
+        // A new version was compared with every file that is there.
+        ...(was?.copies ?? []).filter(
+          (id) =>
+            was?.place.document === part.place.document ||
+            gone.some((other) => other.id === id),
+        ),
+      ]),
       solves: known([
         ...solvedParts(map, part),
         ...(was ? solvedParts(before, was) : []),
@@ -166,25 +229,51 @@ export function withWork(
       ...map.topics,
       ...lost.map((topic) => ({ ...topic, places: [] })),
     ].toSorted((a, b) => position.get(a.part)! - position.get(b.part)!),
-    deleted: [
-      ...(before.deleted ?? []),
-      ...without(before.documents, map.documents).map(
-        ({ id, materialId, name }) => ({
-          materialId,
-          name,
-          parts: before.parts
-            .filter(
-              ({ kind, place }) => kind !== "teaching" && place.document === id,
-            )
-            .map(({ id: part, place: { pageFrom, pageTo } }) => ({
-              id: part,
-              pageFrom,
-              pageTo,
-            })),
-        }),
-      ),
-    ],
+    deleted: deletedNow(map, before),
   };
+}
+
+/** The Materials that are gone, with the pages of what they held. */
+function deletedNow(map: CourseMap, before: CourseMap) {
+  const now = without(before.documents, map.documents).map(
+    ({ id, materialId, name }) => ({
+      materialId,
+      name,
+      parts: before.parts
+        .filter(
+          ({ kind, place }) => kind !== "teaching" && place.document === id,
+        )
+        .map(({ id: part, place: { pageFrom, pageTo } }) => ({
+          id: part,
+          pageFrom,
+          pageTo,
+        })),
+    }),
+  );
+  const moves = map.moves?.slice(before.moves?.length ?? 0) ?? [];
+  return [...(before.deleted ?? []), ...now].flatMap((entry) => {
+    const move = moves.find(({ from }) => from === entry.materialId);
+    if (!move) return [entry];
+    // Tasks and chapters go on with the new version, so only what that one
+    // doesn't have any more has to be remembered, on the pages it is now.
+    const document = map.documents.find(
+      ({ materialId }) => materialId === move.to,
+    );
+    const page = (old: number) => move.pages[old - 1] ?? old;
+    const parts = entry.parts
+      .filter(
+        ({ id }) =>
+          !map.parts.some(
+            (part) => part.id === id && part.place.document === document?.id,
+          ),
+      )
+      .map(({ id, pageFrom, pageTo }) => ({
+        id,
+        pageFrom: page(pageFrom),
+        pageTo: Math.max(page(pageFrom), page(pageTo)),
+      }));
+    return parts.length > 0 ? [{ ...entry, materialId: move.to, parts }] : [];
+  });
 }
 
 /**

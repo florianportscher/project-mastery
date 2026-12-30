@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, expect, test, vi } from "vitest";
 import {
+  closedPages,
   closedParts,
   openDocuments,
 } from "@/features/tutoring/domain/course-map";
@@ -180,6 +181,141 @@ test("the one that was kept stays the one, when it is uploaded twice", async () 
   await prepare();
   expect(open()).toEqual(["Script"]);
   expect(map().parts.find(({ id }) => id === kept()[0])!.repeats).toBeNull();
+});
+
+const THIRD_PROBLEM =
+  "A third problem asks how long a queue at a bakery becomes on a Sunday morning when every customer needs two minutes and new ones keep arriving all the time.";
+const OTHER_FILE = "aaaaaaaa-0000-4000-8000-000000000008";
+const again = async (over = {}) => {
+  giveAnswers(over);
+  await prepare();
+};
+/** A kept exam with enough text to know it again. */
+async function keepProblem() {
+  remove(EXAM);
+  upload(EXAM, { name: "Exam 2025" }, [PROBLEM], "exercise");
+  await keepExam();
+}
+
+test("another exam with its title doesn't take its place", async () => {
+  await keepProblem();
+  remove(EXAM);
+  await again();
+  upload(NEW, { name: "Exam 2025" }, [OTHER_PROBLEM], "exercise");
+  upload(OTHER_FILE, { name: "Exam winter" }, [PROBLEM], "exercise");
+  await again();
+  expect(closed()).toEqual(["Exam winter"]);
+  expect(open()).toEqual(["Exam 2025", "Script"]);
+});
+
+test("what comes only after it was deleted is closed too, when it belongs to it", async () => {
+  await keepProblem();
+  remove(EXAM);
+  await again();
+  upload(
+    NEW,
+    { name: "Exam collection" },
+    [PROBLEM, OTHER_PROBLEM, THIRD_PROBLEM],
+    "exercise",
+  );
+  // The first update after the deletion, and a second one from the stored map.
+  await again();
+  addLectureAndSolutions(db);
+  await again();
+  expect(open()).toEqual(["Another lecture", "Script"]);
+  expect(closed()).toEqual(["Exam 2025", "Exam collection", "Solutions"]);
+});
+
+test("solutions of something else stay open while it is gone", async () => {
+  await keepExam();
+  remove(EXAM);
+  addLectureAndSolutions(db);
+  await again({ match_solutions: () => ({ solves: [] }) });
+  expect(open()).toEqual(["Another lecture", "Script", "Solutions"]);
+});
+
+test("another exam in the new version of its file is another one", async () => {
+  remove(EXAM);
+  upload(EXAM, { name: "Exams" }, [PROBLEM, OTHER_PROBLEM], "exercise");
+  const two = {
+    find_parts: (sent: string) =>
+      sent.includes("MATERIAL: Exams")
+        ? {
+            parts: [
+              { title: "One", kind: "exam", from: 1 },
+              { title: "Two", kind: "exam", from: 2 },
+            ],
+          }
+        : usual.find_parts(sent),
+  };
+  await again(two);
+  // Named by its page, because the file prints no title.
+  const { id } = map().parts.find(({ title }) => title === "Exams, p. 2")!;
+  seedPlan(db, [id]);
+  upload(
+    NEW,
+    { name: "Exams", replaces: EXAM },
+    [PROBLEM, THIRD_PROBLEM],
+    "exercise",
+  );
+  await again(two);
+  expect(map().parts.find((part) => part.id === id)!.gone).toBe(true);
+  expect(openDocuments(map(), kept())).toContainEqual(
+    expect.objectContaining({ materialId: NEW, closedPages: [] }),
+  );
+
+  upload(OTHER_FILE, { name: "Exam winter" }, [OTHER_PROBLEM], "exercise");
+  await again();
+  expect(closed()).toEqual(["Exam winter"]);
+});
+
+test("in a new version only its new pages are closed", async () => {
+  remove(EXAM);
+  upload(EXAM, { name: "Exam 2025" }, ["Notes", PROBLEM], "exercise");
+  const from = (page: number) => ({
+    find_parts: (sent: string) =>
+      sent.includes("MATERIAL: Exam 2025")
+        ? {
+            parts: [
+              { title: "Notes", kind: "other", from: 1 },
+              { title: "The exam", kind: "exam", from: page },
+            ],
+          }
+        : usual.find_parts(sent),
+  });
+  await again(from(2));
+  seedPlan(db, [map().parts.find(({ kind }) => kind === "exam")!.id]);
+  upload(
+    NEW,
+    { name: "Exam 2025", replaces: EXAM },
+    ["Notes", "More", "Even more", PROBLEM],
+    "exercise",
+  );
+  await again(from(4));
+  expect(closedPages(map(), kept())).toEqual([
+    { materialId: NEW, name: "Exam 2025", pageFrom: 4, pageTo: 4 },
+  ]);
+});
+
+test("a collection opens when its new version doesn't print it any more", async () => {
+  remove(EXAM);
+  upload(EXAM, { name: "Exam 2025" }, [PROBLEM], "exercise");
+  upload(
+    NEW,
+    { name: "Exam collection" },
+    [PROBLEM, OTHER_PROBLEM],
+    "exercise",
+  );
+  await keepExam();
+  expect(open()).toEqual(["Script"]);
+  upload(
+    OTHER_FILE,
+    { name: "Exam collection", replaces: NEW },
+    [OTHER_PROBLEM, THIRD_PROBLEM],
+    "exercise",
+  );
+  await again();
+  expect(open()).toEqual(["Exam collection", "Script"]);
 });
 
 test("a task made from it stays withheld without its file", async () => {

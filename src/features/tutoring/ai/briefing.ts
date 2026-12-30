@@ -3,6 +3,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import {
   examShare,
+  goneExams,
   knowsShares,
   oldExams,
   sectionsOf,
@@ -119,7 +120,18 @@ ${organisation || "nothing"}
 
 # Old exams
 
-${exams.map(({ part, points, questions }) => `${part.id} ${part.title}${points > 0 ? `, ${points} points` : ""}${questions.length > 0 ? "" : ", its questions were not found"}`).join("\n") || "none"}
+${
+  [
+    ...exams.map(
+      ({ part, points, questions }) =>
+        `${part.id} ${part.title}${points > 0 ? `, ${points} points` : ""}${questions.length > 0 ? "" : ", its questions were not found"}`,
+    ),
+    ...goneExams(map).map(
+      ({ id, title }) =>
+        `${id} ${title}: kept for the end, and the student deleted its file since. As long as it stays kept, its solutions stay closed. Ask whether they still want that.`,
+    ),
+  ].join("\n") || "none"
+}
 
 # All topics, in the order they are taught
 
