@@ -425,6 +425,7 @@ describe("a marked passage", () => {
         note: "Isn't it 2?",
         reply: "You are right.",
         changed: true,
+        turn: 1,
       },
     ]);
     expect(session()).toMatchObject({ step: "chapter", working: false });
@@ -471,6 +472,24 @@ describe("a marked passage", () => {
       expect(session().working).toBe(false);
     },
   );
+
+  test("can be marked again in the same words, and is changed again", async () => {
+    const reply = "I added a step.";
+    const store = (turn: number, added: string) =>
+      storePassage({ sessionId: SESSION, turn }, job, {
+        replacement: `Each gets 3.\n\n${added}`,
+        reply,
+      });
+    await store(1, "Count them.");
+    Object.assign(session(), { turn: 2, working: true });
+
+    await store(2, "Halve them.");
+
+    expect(fileOf(db, "chapters/t1.md")).toContain(
+      "Each gets 3.\n\nHalve them.\n\nCount them.",
+    );
+    expect(JSON.parse(fileOf(db, "chapters/t1-notes.json")!)).toHaveLength(2);
+  });
 
   test("that comes back as a drawing which can't be drawn stays, and the Student hears why", async () => {
     const broken =

@@ -501,11 +501,8 @@ export async function storePassage(
   const now = parts[0] ?? passage;
   const notes = notesSchema.parse(JSON.parse(files[notesName] ?? "[]"));
   // The note and the chapter are written together, so a step that runs twice
-  // finds its note once both are done.
-  const stored = notes.some(
-    (each) =>
-      each.passage === now && each.note === note && each.reply === reply,
-  );
+  // finds the note of its turn once both are done.
+  const stored = notes.some(({ turn }) => turn === run.turn);
   if (index !== -1 && !stored) {
     const added = {
       passage: now,
@@ -513,6 +510,7 @@ export async function storePassage(
       note,
       reply,
       changed: parts.join("\n\n") !== passage,
+      turn: run.turn,
     };
     await writeCourseFiles(admin, courseOf(session), {
       [notesName]: JSON.stringify(
