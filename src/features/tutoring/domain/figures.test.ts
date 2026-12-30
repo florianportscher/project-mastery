@@ -100,6 +100,9 @@ describe("the figures an answer names", () => {
     ["Sheet 1 p. 1", [shown[0]]],
     ["- Sheet 1 p. 12.\n[[Sheet 1 p. 1]]", [shown[1], shown[0]]],
     ["Sheet 1 p. 1\nSheet 1 p. 1", [shown[0]]],
+    ["**Sheet 1 p. 1**", [shown[0]]],
+    ["[[Sheet 1 p.12]]", [shown[1]]],
+    ["Sheet 1 p. 1 (the graph).", [shown[0]]],
   ])("%j", (text, expected) => {
     expect(namedFigures(text, shown)).toEqual(expected);
   });

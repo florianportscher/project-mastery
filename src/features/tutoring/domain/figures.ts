@@ -101,7 +101,11 @@ function writtenAs(line: string): string[] {
     .trim()
     .replace(/^[-*]\s+/, "")
     .replaceAll("`", "")
-    .replace(/\.$/, "");
+    .replaceAll("**", "")
+    .replace(/\.$/, "")
+    // A remark without a number, such as "(the graph)".
+    .replace(/\s*\([^()\d]*\)$/, "")
+    .replace(/\bp\.[ \t]*(?=\d+\]*$)/, "p. ");
   return [
     bare,
     bare.replace(/^\[(.*)\]$/, "$1"),
