@@ -180,6 +180,22 @@ describe("registerMaterial", () => {
     }
   });
 
+  test("a second new version of a file replaces the first one", async () => {
+    const [first, second] = [upload(), upload()];
+    for (const { id, input } of [first, second, first]) {
+      expect(
+        await actions.registerMaterial({ ...input, replaces: materialId }),
+      ).toEqual({ ok: true, data: { id } });
+    }
+    expect(
+      db.tables.materials.map(({ id, replaces_id }) => [id, replaces_id]),
+    ).toEqual([
+      [materialId, undefined],
+      [first.id, materialId],
+      [second.id, first.id],
+    ]);
+  });
+
   test("reports a refused insert as a missing Course, and removes the upload", async () => {
     const { id, path, input } = upload();
     materialsDenied = true;

@@ -38,7 +38,8 @@ import {
 } from "@/features/tutoring/domain/figures";
 import { block } from "@/features/tutoring/domain/marked-text";
 import {
-  closedParts,
+  closedPages,
+  MAP_FILE,
   taskMaterialIds,
 } from "@/features/tutoring/domain/course-map";
 import {
@@ -46,15 +47,21 @@ import {
   contents,
   passagesFor,
   sheet,
-  withoutParts,
+  withoutPages,
 } from "@/features/tutoring/domain/passages";
 import { modeOf } from "@/features/tutoring/domain/plan";
 import {
+  mapOf,
+  PLAN_FILE,
+  planOf,
   readCourseFiles,
   readFiles,
-  writeCourseFile,
-  writeCourseFiles,
+  rewriteCourseFiles,
 } from "@/features/tutoring/server/course-files";
+import {
+  moveTasks,
+  withLaterMoves,
+} from "@/features/tutoring/server/moved-pages";
 import {
   topicFigures,
   withPictures,
@@ -253,6 +260,9 @@ export async function giveTask(
     });
     if (error) failed("Storing the task", error);
   }
+  // Its Material may have got a new version while it was made.
+  const { map } = await readCourseFiles(admin, session.courseId);
+  await moveTasks(admin, courseOf(session), map?.moves);
   await loadTopic(admin, run, done);
   await recordEvent(admin, {
     ...eventOf(session),
@@ -332,14 +342,30 @@ export async function takeSources(
   "use step";
   const admin = createAdminClient();
   const session = await loadTopic(admin, run);
-  const course = session && (await loadCourse(admin, session));
-  if (!session || !course) return null;
-  const { map, topic, passages } = course;
+  if (!session) return null;
+  let sources: ChapterSources | null = null;
+  await rewriteCourseFiles(
+    admin,
+    courseOf(session),
+    { names: [MAP_FILE] },
+    async () => {
+      const course = await loadCourse(admin, session);
+      sources = course && sourcesOf(course, choice);
+      return sources && { [chapterSourcesFile(session.topic)]: sources.pages };
+    },
+  );
+  return sources;
+}
+
+function sourcesOf(
+  { map, topic, passages }: NonNullable<Awaited<ReturnType<typeof loadCourse>>>,
+  choice: string,
+): ChapterSources {
   const own = passagesFor(topic, map, passages);
   const chosen = chosenPassages(block(choice, "USE"), passages);
   const hasChoice = chosen.core.length > 0;
   const reminder = sheet(chosen.reminder);
-  const sources: ChapterSources = {
+  return {
     pages: [
       sheet(hasChoice ? [...chosen.core, ...chosen.example] : own.lecture),
       ...(reminder ? [`FROM EARLIER TOPICS\n${reminder}`] : []),
@@ -348,26 +374,32 @@ export async function takeSources(
       most: 12_000,
     }),
     missing: block(choice, "MISSING"),
+    moves: map.moves?.length ?? 0,
   };
-  await writeCourseFile(
-    admin,
-    courseOf(session),
-    chapterSourcesFile(session.topic),
-    sources.pages,
-  );
-  return sources;
 }
 
-export async function storeChapter(run: Turn, chapter: string): Promise<void> {
+/** Stores the chapter, which names pages as they were after `moves` moves. */
+export async function storeChapter(
+  run: Turn,
+  chapter: string,
+  moves: number,
+): Promise<void> {
   "use step";
   const admin = createAdminClient();
   const session = await loadTopic(admin, run);
   if (!session) return;
-  await writeCourseFile(
+  await rewriteCourseFiles(
     admin,
     courseOf(session),
-    chapterFile(session.topic),
-    chapter,
+    { names: [MAP_FILE] },
+    async (files) => {
+      const map = mapOf(files[MAP_FILE]);
+      return {
+        [chapterFile(session.topic)]: map
+          ? withLaterMoves(chapter, map, moves)
+          : chapter,
+      };
+    },
   );
   await loadTopic(admin, run, done);
   await recordEvent(admin, {
@@ -388,31 +420,41 @@ export type MarkedPassage = { passage: string; mark: Mark; note: string };
 export async function openChapter(run: Turn): Promise<{
   chapter: string;
   pages: string;
+  /** How many moves the map had made. */
+  moves: number;
 } | null> {
   "use step";
   const admin = createAdminClient();
   const session = await loadTopic(admin, run);
   if (!session) return null;
-  const names = [
-    chapterFile(session.topic),
-    chapterSourcesFile(session.topic),
-  ] as const;
-  const [files, { map, plan }] = await Promise.all([
-    readFiles(admin, session.courseId, [...names]),
-    readCourseFiles(admin, session.courseId),
+  const chapterName = chapterFile(session.topic);
+  const sourcesName = chapterSourcesFile(session.topic);
+  // In one read, so that the chapter and the map are of the same moment.
+  const files = await readFiles(admin, session.courseId, [
+    chapterName,
+    sourcesName,
+    MAP_FILE,
+    PLAN_FILE,
   ]);
-  const [chapter, pages] = names.map((name) => files[name]);
+  const chapter = files[chapterName];
+  const [map, plan] = [mapOf(files[MAP_FILE]), planOf(files[PLAN_FILE])];
   if (chapter === undefined || !map || !plan) return null;
-  // The pages were chosen under the plan of that time.
-  const closed = closedParts(map, plan.keptParts);
-  return { chapter, pages: withoutParts(pages ?? "", map, closed) };
+  return {
+    chapter,
+    // The pages were chosen under the plan of that time.
+    pages: withoutPages(
+      files[sourcesName] ?? "",
+      closedPages(map, plan.keptParts),
+    ),
+    moves: map.moves?.length ?? 0,
+  };
 }
 
 /** Puts the new passage into the chapter, with the reply beside it. */
 export async function storePassage(
   run: Turn,
-  { passage, mark, note }: MarkedPassage,
-  { replacement, reply }: { replacement: string | null; reply: string },
+  { mark, note, ...marked }: MarkedPassage,
+  answer: { replacement: string | null; reply: string; moves: number },
 ): Promise<void> {
   "use step";
   const admin = createAdminClient();
@@ -420,41 +462,52 @@ export async function storePassage(
   if (!session) return;
   const chapterName = chapterFile(session.topic);
   const notesName = chapterNotesFile(session.topic);
-  const files = await readFiles(admin, session.courseId, [
-    chapterName,
-    notesName,
-  ]);
-  const passages = splitChapter(files[chapterName] ?? "");
-  const index = passages.indexOf(passage);
-  const parts = replacement ? splitChapter(replacement) : [passage];
-  const now = parts[0] ?? passage;
-  const notes = notesSchema.parse(JSON.parse(files[notesName] ?? "[]"));
-  // The note and the chapter are written together, so a step that runs twice
-  // finds the note of its turn once both are done.
-  const stored = notes.some(({ turn }) => turn === run.turn);
-  if (index !== -1 && !stored) {
-    const added = {
-      passage: now,
-      mark,
-      note,
-      reply,
-      changed: parts.join("\n\n") !== passage,
-      turn: run.turn,
-    };
-    await writeCourseFiles(admin, courseOf(session), {
-      [notesName]: JSON.stringify(
-        [
-          ...notes.map((each) =>
-            each.passage === passage ? { ...each, passage: now } : each,
-          ),
-          added,
-        ],
-        null,
-        1,
-      ),
-      [chapterName]: passages.toSpliced(index, 1, ...parts).join("\n\n"),
-    });
-  }
+  const { reply } = answer;
+  let { passage } = marked;
+  let { replacement } = answer;
+  await rewriteCourseFiles(
+    admin,
+    courseOf(session),
+    { names: [chapterName, notesName, MAP_FILE] },
+    async (files) => {
+      const map = mapOf(files[MAP_FILE]);
+      const asNow = (text: string) =>
+        map ? withLaterMoves(text, map, answer.moves) : text;
+      passage = asNow(marked.passage);
+      replacement = answer.replacement && asNow(answer.replacement);
+      const passages = splitChapter(files[chapterName] ?? "");
+      const index = passages.indexOf(passage);
+      const notes = notesSchema.parse(JSON.parse(files[notesName] ?? "[]"));
+      // The note and the chapter are written together, so a step that runs
+      // twice finds the note of its turn once both are done.
+      if (index === -1 || notes.some(({ turn }) => turn === run.turn)) {
+        return null;
+      }
+      const parts = replacement ? splitChapter(replacement) : [passage];
+      const now = parts[0] ?? passage;
+      const added = {
+        passage: now,
+        mark,
+        note,
+        reply,
+        changed: parts.join("\n\n") !== passage,
+        turn: run.turn,
+      };
+      return {
+        [notesName]: JSON.stringify(
+          [
+            ...notes.map((each) =>
+              each.passage === passage ? { ...each, passage: now } : each,
+            ),
+            added,
+          ],
+          null,
+          1,
+        ),
+        [chapterName]: passages.toSpliced(index, 1, ...parts).join("\n\n"),
+      };
+    },
+  );
   await loadTopic(admin, run, done);
   await recordEvent(admin, {
     ...eventOf(session),

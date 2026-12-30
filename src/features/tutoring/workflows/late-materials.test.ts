@@ -1,14 +1,15 @@
 // @vitest-environment node
 import { beforeEach, expect, test, vi } from "vitest";
 import {
-  courseMapSchema,
-  type CourseMap,
-} from "@/features/tutoring/domain/course-map";
-import {
   addLectureAndSolutions,
   giveAnswers,
+  lateFiles,
+  MEAN,
+  MEDIAN,
+  NEW,
   TESTING,
   usual,
+  VARIANCE,
 } from "@/features/tutoring/workflows/preparation-testing";
 import {
   COURSE,
@@ -18,7 +19,6 @@ import {
   handIn,
   SCRIPT,
   seedPlan,
-  STUDENT,
 } from "@/features/tutoring/workflows/tutoring-testing";
 import { silenceLogs } from "@/lib/log-testing";
 import { markAdminClient, type Supabase } from "@/lib/supabase/types";
@@ -33,33 +33,12 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 const { changeTopics, prepareCourse } = await import("./prepare-course");
 
-let attempt = 0;
-async function prepare() {
-  attempt += 1;
-  begin();
-  await prepareCourse(COURSE, attempt);
-  expect(db.tables.preparations[0]).toMatchObject({
-    status: "ready",
-    failure: null,
-  });
-}
-function begin() {
-  const now = new Date().toISOString();
-  const running = { status: "running", attempt, heartbeat_at: now };
-  const [row] = db.tables.preparations;
-  if (row) Object.assign(row, running);
-  else
-    db.tables.preparations.push({
-      course_id: COURSE,
-      owner: STUDENT,
-      failure: null,
-      ...running,
-    });
-}
-const map = (): CourseMap =>
-  courseMapSchema.parse(JSON.parse(fileOf(db, "map.json")!));
-const topicOf = (title: string) =>
-  map().topics.find((topic) => topic.title === title);
+const course = lateFiles(() => db);
+const { map, topicOf, material, remove, study, upload } = course;
+const prepare = () => course.run((attempt) => prepareCourse(COURSE, attempt));
+/** A run that doesn't end well. */
+const attemptOf = (work: (attempt: number) => Promise<void>) =>
+  course.attempt(work);
 /** The map in words, without ids and calls. */
 const inWords = () => {
   const { topics, parts, questions, announced } = map();
@@ -75,64 +54,8 @@ const inWords = () => {
     announced: announced.map(({ title, after }) => [title, titleOf(after)]),
   };
 };
-const material = (id: string) =>
-  db.tables.materials.find((row) => row.id === id)!;
-const remove = (id: string) => {
-  const isOther = (row: { id?: unknown; material_id?: unknown }) =>
-    row.id !== id && row.material_id !== id;
-  db.tables.materials = db.tables.materials.filter(isOther);
-  db.tables.chunks = db.tables.chunks.filter(isOther);
-};
-const own = { course_id: COURSE, owner: STUDENT };
-/** The Student has read the chapter of a topic. */
-function study(topic: string, chapter = "# A chapter") {
-  db.tables.sessions.push({
-    ...own,
-    id: `session-${topic}`,
-    kind: "topic",
-    topic,
-    step: "read",
-    materials_seen_at: new Date().toISOString(),
-  });
-  db.tables.course_files.push({
-    ...own,
-    name: `chapters/${topic}.md`,
-    content: chapter,
-  });
-}
-/** Another file with these pages of text, one passage each. */
-function upload(
-  id: string,
-  { name, replaces = null }: { name: string; replaces?: string | null },
-  pages: string[],
-  label = "content",
-) {
-  db.tables.materials.push({
-    ...db.tables.materials[0]!,
-    id,
-    name,
-    replaces_id: replaces,
-    storage_path: `${STUDENT}/${COURSE}/${id}`,
-  });
-  pages.forEach((markdown, position) =>
-    db.tables.chunks.push({
-      ...db.tables.chunks[0]!,
-      id: `${id}-${position}`,
-      material_id: id,
-      position,
-      page_from: position + 1,
-      page_to: position + 1,
-      heading: null,
-      label,
-      markdown,
-    }),
-  );
-}
-const NEW = "aaaaaaaa-0000-4000-8000-000000000009";
-
 beforeEach(() => {
   db = createTutoringDb();
-  attempt = 0;
   silenceLogs("error", "warn");
 });
 
@@ -143,7 +66,6 @@ test("week by week gives the same Course as all at once", async () => {
   const atOnce = inWords();
 
   db = createTutoringDb();
-  attempt = 0;
   giveAnswers();
   await prepare();
   expect(map().topics).toHaveLength(2);
@@ -288,13 +210,6 @@ test("a kept exam that is deleted and uploaded again is still kept", async () =>
   });
 });
 
-const MEAN =
-  "The mean is the sum of all values divided by how many of them there are, and one very large value moves it a lot.";
-const VARIANCE =
-  "The variance is the average of the squared distances of all values to their mean, so it is never below zero.";
-const MEDIAN =
-  "Added later: the median is the value in the middle of the sorted list, and one very large value hardly moves it at all.";
-
 test("a new version takes the place of the old one, with all that was done", async () => {
   remove(SCRIPT);
   upload(SCRIPT, { name: "Script" }, [MEAN, VARIANCE]);
@@ -404,9 +319,7 @@ test("without any lecture left the topics stay as they were", async () => {
   await prepare();
   const before = map();
   remove(SCRIPT);
-  attempt += 1;
-  begin();
-  await prepareCourse(COURSE, attempt);
+  await attemptOf((attempt) => prepareCourse(COURSE, attempt));
   expect(db.tables.preparations[0]).toMatchObject({
     status: "failed",
     failure: expect.stringContaining("no lecture or script"),
@@ -431,9 +344,9 @@ async function change(topics: Array<[string, number, number]>) {
     }),
     place_questions: () => ({ placed: [{ question: 1, topic: 1 }] }),
   });
-  attempt += 1;
-  begin();
-  await changeTopics(COURSE, attempt, { part, wish: "Join them" });
+  await attemptOf((attempt) =>
+    changeTopics(COURSE, attempt, { part, wish: "Join them" }),
+  );
   return models;
 }
 
@@ -492,9 +405,9 @@ test("a change that fails leaves the topics ready, and says so", async () => {
   await prepare();
   const before = map();
   giveAnswers({ cut_topics: () => new Error("broken") });
-  attempt += 1;
-  begin();
-  await changeTopics(COURSE, attempt, { part: "P1", wish: "Split it" });
+  await attemptOf((attempt) =>
+    changeTopics(COURSE, attempt, { part: "P1", wish: "Split it" }),
+  );
   expect(db.tables.preparations[0]).toMatchObject({
     status: "ready",
     failure: "The AI gave no usable answer. Please try again.",
@@ -550,4 +463,64 @@ test("a question at the end of a lecture gets its topic too", async () => {
     sent.includes("Self-test"),
   );
   expect(about).not.toContain("A test compares a sample");
+});
+
+test("a file with the name of another one gets a name of its own", async () => {
+  giveAnswers();
+  await prepare();
+  upload(NEW, { name: "Script" }, ["The mode."]);
+  giveAnswers();
+  await prepare();
+  expect(
+    map()
+      .documents.map(({ name }) => name)
+      .toSorted(),
+  ).toEqual(["Exam 2025", "Script", "Script (2)"]);
+});
+
+test("a topic of two lectures stays one topic in a new version", async () => {
+  remove(SCRIPT);
+  upload(SCRIPT, { name: "Script" }, [MEAN, VARIANCE]);
+  const cut = (title: string, from: number) => ({
+    title,
+    question: `What is ${title}?`,
+    passages: [{ from, to: from }],
+    terms: [],
+  });
+  giveAnswers({
+    find_parts: (sent) =>
+      sent.includes("MATERIAL: Script")
+        ? {
+            parts: [
+              { title: "One", kind: "teaching", from: 1 },
+              { title: "Two", kind: "teaching", from: 2 },
+            ],
+          }
+        : usual.find_parts(sent),
+    cut_topics: (sent) => ({
+      place: "",
+      plan: [],
+      topics: [sent.includes(MEAN) ? cut("Mean", 1) : cut("Variance", 2)],
+      aside: [],
+    }),
+    join_parts: () => ({
+      order: [1, 2],
+      same: [{ topic: 1, again: 2 }],
+      announced: [],
+    }),
+    place_questions: () => ({
+      placed: [1, 2].map((question) => ({ question, topic: 1 })),
+    }),
+  });
+  await prepare();
+  expect(map().topics.map(({ id }) => id)).toEqual(["t1"]);
+
+  upload(NEW, { name: "Script", replaces: SCRIPT }, [MEAN, VARIANCE]);
+  giveAnswers();
+  await prepare();
+  expect(
+    map()
+      .topics.map(({ id }) => id)
+      .toSorted(),
+  ).toEqual(["t1", "t2"]);
 });

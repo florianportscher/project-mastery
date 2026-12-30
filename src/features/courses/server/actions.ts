@@ -25,6 +25,7 @@ import {
   findMaterials,
   findStoredFile,
   insertMaterial,
+  newestVersion,
   moveMaterialPosition,
   removeCourseFiles,
   removeMaterial,
@@ -149,17 +150,28 @@ export async function registerMaterial(input: {
     supabase,
     material.replaces ? [material.replaces] : [],
   );
-  const replaces =
-    replaced?.courseId === material.courseId ? replaced.id : null;
-  const inserted = await insertMaterial(supabase, {
-    id: material.materialId,
-    courseId: material.courseId,
-    name: material.name,
-    mediaType: material.mediaType,
-    sizeBytes: material.sizeBytes,
-    storagePath: path,
-    replaces,
-  });
+  let replaces: string | null;
+  let inserted: Awaited<ReturnType<typeof insertMaterial>>;
+  do {
+    // Of two new versions of one file, the later one replaces the first.
+    replaces =
+      replaced?.courseId === material.courseId
+        ? await newestVersion(supabase, material.courseId, replaced.id)
+        : null;
+    // A second registration of the same upload.
+    if (replaces === material.materialId) {
+      return { ok: true, data: { id: material.materialId } };
+    }
+    inserted = await insertMaterial(supabase, {
+      id: material.materialId,
+      courseId: material.courseId,
+      name: material.name,
+      mediaType: material.mediaType,
+      sizeBytes: material.sizeBytes,
+      storagePath: path,
+      replaces,
+    });
+  } while (inserted === "replaced");
   // A second registration of the same upload keeps the first one's file.
   if (inserted === "duplicate")
     return { ok: true, data: { id: material.materialId } };

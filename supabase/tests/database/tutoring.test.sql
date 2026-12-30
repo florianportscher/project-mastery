@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(32);
+select plan(38);
 
 insert into auth.users (id, email)
 values
@@ -124,7 +124,33 @@ select throws_ok(
   $$insert into public.events (type, course_id) values ('plan_saved', 'aaaaaaaa-0000-4000-8000-000000000001')$$,
   '42501', null, 'a Student cannot invent what the tutor did');
 
+select throws_ok(
+  $$select public.store_course_files('aaaaaaaa-0000-4000-8000-000000000001', '{}', '{}')$$,
+  '42501', null, 'a Student cannot write files past the policies');
+
 reset role;
+-- Writing what rests on other files.
+savepoint files;
+delete from public.course_files where course_id = 'aaaaaaaa-0000-4000-8000-000000000001';
+set local role service_role;
+select is(
+  public.store_course_files('aaaaaaaa-0000-4000-8000-000000000001', '{"map.json": "1", "chapters/t1.md": "a"}', '{"map.json": null}'),
+  true, 'files are written when what they rest on is as it was read');
+select is(
+  public.store_course_files('aaaaaaaa-0000-4000-8000-000000000001', '{"chapters/t1.md": "b"}', '{"map.json": "0"}'),
+  false, 'and not when it has changed');
+select is(
+  public.store_course_files('aaaaaaaa-0000-4000-8000-000000000001', '{"map.json": "2"}', '{"map.json": "1"}', 'chapters/'),
+  false, 'nor when the folder has a file that was not read');
+select is(
+  public.store_course_files('aaaaaaaa-0000-4000-8000-000000000001', '{"map.json": "2"}', '{"map.json": "1", "chapters/t1.md": "a"}', 'chapters/'),
+  true, 'a folder that was read as a whole is no obstacle');
+reset role;
+select results_eq(
+  $$select name, content from public.course_files where course_id = 'aaaaaaaa-0000-4000-8000-000000000001' order by name collate "C"$$,
+  $$values ('chapters/t1.md', 'a'), ('map.json', '2')$$, 'a refused write changes nothing');
+rollback to savepoint files;
+
 select results_eq(
   $$select owner, content from public.course_files
     where owner in ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222') order by owner$$,

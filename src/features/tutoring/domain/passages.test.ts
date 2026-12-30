@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { CourseMap } from "./course-map";
+import { closedPages, type CourseMap } from "./course-map";
 import {
   chosenPassages,
   contents,
@@ -11,7 +11,7 @@ import {
   searchPassages,
   sheet,
   type SourceChunk,
-  withoutParts,
+  withoutPages,
 } from "./passages";
 
 const documents = [
@@ -216,8 +216,8 @@ test("a sheet loses what it holds of an exam that is kept for the end", () => {
   const text =
     "[Script p. 1]\n\nA.\n\n[Exam 2025 p. 1-2]\n\nSecret.\n\nMore.\n\nFROM EARLIER TOPICS\n[Script p. 4]\n\nB.";
 
-  expect(withoutParts(text, map, [map.parts[1]!])).toBe(
+  expect(withoutPages(text, closedPages(map, [map.parts[1]!.id]))).toBe(
     "[Script p. 1]\n\nA.\n\nFROM EARLIER TOPICS\n[Script p. 4]\n\nB.",
   );
-  expect(withoutParts(text, map, [])).toBe(text);
+  expect(withoutPages(text, [])).toBe(text);
 });

@@ -5,6 +5,7 @@ import {
   type FilePart,
   type FileTopic,
 } from "@/features/tutoring/domain/file-parts";
+import { kindNow, type Move } from "@/features/tutoring/domain/course-map";
 import type { Passage } from "@/features/tutoring/domain/passages";
 import { phrasesOf } from "@/features/tutoring/domain/phrases";
 
@@ -91,38 +92,50 @@ export function newVersion(
   { begun, now }: { begun: ReadonlySet<string>; now: string },
 ): FilePart[] {
   const samePart = new Map<FilePart, FilePart>();
-  for (const kind of new Set(parts.map((part) => part.kind))) {
-    const holding = ({ parts: all, passages: from }: Version) =>
-      all
-        .filter((item) => item.kind === kind)
-        .map((item) => ({
-          item,
-          holds: phrasesOf(passagesIn(from, item.place)),
-        }));
-    const [was, is] = [holding(old), holding({ parts, passages })];
-    for (const [later, earlier] of continued(was, is)) {
+  const holding = ({ parts: all, passages: from }: Version) =>
+    all.map((item) => ({
+      item,
+      holds: phrasesOf(passagesIn(from, item.place)),
+    }));
+  const [was, is] = [holding(old), holding({ parts, passages })];
+  /** Those of a kind that have no counterpart yet. */
+  const left = (kind?: FilePart["kind"]) => {
+    const isLeft = ({ item }: { item: FilePart }) =>
+      (!kind || item.kind === kind) &&
+      !samePart.has(item) &&
+      ![...samePart.values()].includes(item);
+    return [was.filter(isLeft), is.filter(isLeft)] as const;
+  };
+  const match = (kind?: FilePart["kind"]) => {
+    for (const [later, earlier] of continued(...left(kind))) {
       samePart.set(later, earlier);
     }
+  };
+  for (const kind of new Set(parts.map((part) => part.kind))) {
+    match(kind);
     // Too little text to compare, such as an exam that is only pictures.
-    for (const { item } of is) {
-      if (samePart.has(item)) continue;
-      const twin = was.find(
-        (one) =>
-          ![...samePart.values()].includes(one.item) &&
-          (plain(one.item.title) === plain(item.title) ||
-            (was.length === 1 && is.length === 1)),
-      );
+    for (const { item } of left(kind)[1]) {
+      const [earlier, later] = left(kind);
+      const twin =
+        earlier.find((one) => plain(one.item.title) === plain(item.title)) ??
+        (earlier.length === 1 && later.length === 1 ? earlier[0] : undefined);
       if (twin) samePart.set(item, twin.item);
     }
   }
+  // An exam may be taken for a sheet the second time.
+  match();
 
-  const topicsIn = ({ parts: all, passages: from }: Version) =>
-    all.flatMap(({ topics }) =>
-      topics.map((item) => ({
-        item,
-        holds: phrasesOf(passagesOfTopic(item, from)),
-      })),
-    );
+  /** One that is taught in several parts is there once, with all it holds. */
+  const topicsIn = ({ parts: all, passages: from }: Version) => {
+    const found: Array<{ item: FileTopic; holds: Set<string> }> = [];
+    for (const item of all.flatMap(({ topics }) => topics)) {
+      const holds = phrasesOf(passagesOfTopic(item, from));
+      const twin = found.find((one) => item.id && one.item.id === item.id);
+      if (twin) twin.holds = twin.holds.union(holds);
+      else found.push({ item, holds });
+    }
+    return found;
+  };
   const sameTopic = continued(
     topicsIn(old),
     topicsIn({ parts, passages }),
@@ -139,6 +152,8 @@ export function newVersion(
   return parts.map((part) => ({
     ...part,
     id: samePart.get(part)?.id,
+    kind:
+      part.topics.length === 0 ? kindNow(samePart.get(part), part) : part.kind,
     topics: part.topics.map((topic) => {
       const before = sameTopic.get(topic);
       if (!before) return topic;
@@ -165,7 +180,7 @@ export function newVersion(
 export function pagesNow(
   old: readonly Passage[],
   passages: readonly Passage[],
-): Map<number, number> {
+): number[] {
   const holders = new Map<string, Passage[]>();
   for (const passage of passages) {
     for (const phrase of phrasesOf([passage])) {
@@ -191,30 +206,42 @@ export function pagesNow(
   }
   const count = (all: readonly Passage[]) =>
     Math.max(1, ...all.map(({ pageTo }) => pageTo));
-  const pages = new Map<number, number>();
+  const pages: number[] = [];
   let moved = 0;
   for (let page = 1; page <= count(old); page++) {
     const now = best.get(page)?.page;
     if (now !== undefined) moved = now - page;
-    pages.set(page, Math.min(Math.max(1, page + moved), count(passages)));
+    pages.push(Math.min(Math.max(1, page + moved), count(passages)));
   }
   return pages;
 }
 
-/** A text that names pages of a document, such as "Script p. 5-7", as now. */
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * A text that names pages of documents, such as "Script p. 5-7", after these
+ * moves. `names` are all documents, so that "Old Script p. 5" isn't taken for
+ * one of "Script".
+ */
 export function withPagesNow(
   text: string,
-  { from, to }: { from: string; to: string },
-  pages: ReadonlyMap<number, number>,
+  moves: readonly Move[],
+  names: readonly string[],
 ): string {
-  const name = from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const now = (page: string) => pages.get(Number(page)) ?? Number(page);
-  return text.replace(
-    new RegExp(
-      `(?<![\\p{L}\\d])${name}([ \\t]+pp?\\.[ \\t]*)(\\d+)(?:-(\\d+))?`,
-      "gu",
-    ),
-    (_, between: string, first: string, last?: string) =>
-      `${to}${between}${now(first)}${last ? `-${Math.max(now(first), now(last))}` : ""}`,
-  );
+  return moves.reduce((before, { name, pages }) => {
+    const longestFirst = [...new Set([...names, name])].toSorted(
+      (a, b) => b.length - a.length,
+    );
+    const now = (page: string) => pages[Number(page) - 1] ?? Number(page);
+    return before.replace(
+      new RegExp(
+        `(?<![\\p{L}\\d])(${longestFirst.map(escaped).join("|")})([ \\t]+pp?\\.[ \\t]*)(\\d+)(?:-(\\d+))?`,
+        "gu",
+      ),
+      (all, found: string, between: string, first: string, last?: string) =>
+        found === name
+          ? `${name}${between}${now(first)}${last ? `-${Math.max(now(first), now(last))}` : ""}`
+          : all,
+    );
+  }, text);
 }

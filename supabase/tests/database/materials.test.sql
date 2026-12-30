@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(18);
+select plan(19);
 
 -- Two Students, each with a Course and a Material. The signup trigger
 -- creates their profiles.
@@ -70,6 +70,13 @@ select lives_ok(
       '11111111-1111-1111-1111-111111111111/aaaaaaaa-0000-0000-0000-000000000001/aaaaaaaa-1111-0000-0000-000000000006',
       'aaaaaaaa-1111-0000-0000-000000000001')$$,
   'a Student adds a new version of their own material'
+);
+select throws_ok(
+  $$insert into public.materials (id, course_id, name, media_type, size_bytes, storage_path, replaces_id)
+    values ('aaaaaaaa-1111-0000-0000-000000000009', 'aaaaaaaa-0000-0000-0000-000000000001', 'Lecture 1', 'application/pdf', 10,
+      '11111111-1111-1111-1111-111111111111/aaaaaaaa-0000-0000-0000-000000000001/aaaaaaaa-1111-0000-0000-000000000009',
+      'aaaaaaaa-1111-0000-0000-000000000001')$$,
+  '23505', null, 'a material has one new version at most'
 );
 select throws_ok(
   $$update public.materials set replaces_id = null$$,

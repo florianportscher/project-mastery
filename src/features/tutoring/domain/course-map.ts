@@ -52,6 +52,10 @@ const partSchema = z.object({
   aside: z.array(z.object({ place: placeSchema, why: z.string() })),
   /** Other parts that print most of its tasks, or whose tasks it prints. */
   copies: z.array(z.string()),
+  /** The parts whose tasks it solves, also once their file was deleted. */
+  solves: z.array(z.string()).optional(),
+  /** What tells its text from others (`sketchOf`), for when its file is gone. */
+  sketch: z.string().optional(),
   /** The old exam that this one is, once more, such as with solutions. */
   repeats: z.string().nullable(),
   /** The AI calls that looked at it, by their task. */
@@ -105,8 +109,33 @@ const announcedSchema = z.object({
   after: z.string().nullable(),
 });
 
+/** Pages that stand elsewhere since a new version took the place of a file. */
+const moveSchema = z.object({
+  /** The name of the document, which the new version keeps. */
+  name: z.string(),
+  /** The old Material and the new one. */
+  from: z.string(),
+  to: z.string(),
+  /** Where page 1, 2, … of the old one stands in the new one. */
+  pages: z.array(z.number()),
+});
+export type Move = z.infer<typeof moveSchema>;
+
+/** A Material that is gone, with the parts it had that no topic is made of. */
+const deletedSchema = z.object({
+  materialId: z.string(),
+  name: z.string(),
+  parts: z.array(
+    z.object({ id: z.string(), pageFrom: z.number(), pageTo: z.number() }),
+  ),
+});
+
 export const courseMapSchema = z.object({
   documents: z.array(documentSchema),
+  /** What a task or a chapter from before may still come from. */
+  deleted: z.array(deletedSchema).optional(),
+  /** All moves so far, for work that began before one and ends after it. */
+  moves: z.array(moveSchema).optional(),
   /** The ones that teach come first, in the order to learn them. */
   parts: z.array(partSchema),
   topics: z.array(topicSchema),
@@ -122,6 +151,16 @@ export const courseMapSchema = z.object({
   /** The AI calls that looked at the whole Course, by their task. */
   calls: z.record(z.string(), z.array(z.string())),
 });
+
+/**
+ * The kind of a part that is there again, in a new version or a new file:
+ * what the Student may keep for the end isn't taken for a sheet by then.
+ */
+export const kindNow = (
+  before: Pick<Part, "kind"> | undefined,
+  { kind }: Pick<Part, "kind">,
+) =>
+  before?.kind === "exam" || before?.kind === "solutions" ? before.kind : kind;
 
 export type SourceDocument = z.infer<typeof documentSchema>;
 export type Part = z.infer<typeof partSchema>;
@@ -267,15 +306,56 @@ export function closedParts(
     ({ id, copies }) =>
       kept.includes(id) || copies.some((copy) => kept.includes(copy)),
   );
-  const solutions = questions
-    .filter(({ part }) => printed.some(({ id }) => id === part))
-    .flatMap((question) => question.solutions);
   return parts.filter(
     (part) =>
       printed.includes(part) ||
       (part.kind === "solutions" &&
-        solutions.some((solution) => isWithin(solution, part.place))),
+        solvedParts({ questions }, part).some((solved) =>
+          printed.some(({ id }) => id === solved),
+        )),
   );
+}
+
+/** The parts whose tasks this part solves, as far as anybody found out. */
+export const solvedParts = (
+  { questions }: Pick<CourseMap, "questions">,
+  { place, solves = [] }: Part,
+): string[] => [
+  ...new Set([
+    ...solves,
+    ...questions
+      .filter(({ solutions }) =>
+        solutions.some((solution) => isWithin(solution, place)),
+      )
+      .map(({ part }) => part),
+  ]),
+];
+
+/** The pages of the closed parts, also of Materials that are gone. */
+export function closedPages(map: CourseMap, kept: readonly string[]) {
+  const closed = closedParts(map, kept);
+  return [
+    ...closed.flatMap(({ place: { document, pageFrom, pageTo } }) =>
+      map.documents
+        .filter(({ id }) => id === document)
+        .map(({ materialId, name }) => ({
+          materialId,
+          name,
+          pageFrom,
+          pageTo,
+        })),
+    ),
+    ...(map.deleted ?? []).flatMap(({ materialId, name, parts }) =>
+      parts
+        .filter(({ id }) => closed.some((part) => part.id === id))
+        .map(({ pageFrom, pageTo }) => ({
+          materialId,
+          name,
+          pageFrom,
+          pageTo,
+        })),
+    ),
+  ];
 }
 
 /** The Materials whose tasks or solutions a new task may come from. */
@@ -294,7 +374,7 @@ export const taskMaterialIds = (
       .map(({ document }) => document),
   );
 
-export const materialIdsOf = (
+const materialIdsOf = (
   { documents }: CourseMap,
   ids: readonly string[],
 ): string[] =>

@@ -411,6 +411,7 @@ describe("a marked passage", () => {
         storePassage({ sessionId: SESSION, turn: 1 }, job, {
           replacement,
           reply: "You are right.",
+          moves: 0,
         });
       await store();
       const files = structuredClone(db.tables.course_files);
@@ -434,6 +435,7 @@ describe("a marked passage", () => {
       storePassage({ sessionId: SESSION, turn }, job, {
         replacement: `Each gets 3.\n\n${added}`,
         reply,
+        moves: 0,
       });
     await store(1, "Count them.");
     Object.assign(session(), { turn: 2, working: true });

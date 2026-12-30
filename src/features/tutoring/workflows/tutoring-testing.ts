@@ -100,6 +100,38 @@ export function createTutoringDb({ owner }: { owner?: string } = {}) {
       profiles: [],
       events: [],
     },
+    functions: {
+      store_course_files: ({ course, files, seen, folder }, tables) => {
+        const known = seen as Record<string, string | null>;
+        const rows = () =>
+          tables.course_files.filter((row) => row.course_id === course);
+        const isChanged =
+          Object.entries(known).some(
+            ([name, content]) =>
+              (rows().find((row) => row.name === name)?.content ?? null) !==
+              content,
+          ) ||
+          rows().some(
+            ({ name }) =>
+              folder &&
+              String(name).startsWith(String(folder)) &&
+              !(String(name) in known),
+          );
+        if (isChanged) return false;
+        for (const [name, content] of Object.entries(files as object)) {
+          const row = rows().find((each) => each.name === name);
+          if (row) row.content = content;
+          else
+            tables.course_files.push({
+              course_id: course,
+              owner: STUDENT,
+              name,
+              content,
+            });
+        }
+        return true;
+      },
+    },
     foreignKeys: { ai_task_settings: { owner: "profiles" } },
     primaryKeys: {
       course_files: ["course_id", "name"],

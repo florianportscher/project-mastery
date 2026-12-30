@@ -12,7 +12,8 @@ alter table public.materials
 
 comment on column public.materials.replaces_id is 'The Material of which this one is a new version. The old one is used until this one is read, and deleted once the topics have moved over to this one.';
 
-create index materials_replaces_id_idx on public.materials (replaces_id, course_id);
+-- One new version for each: a second one replaces the first.
+create unique index materials_replaces_id_idx on public.materials (replaces_id, course_id);
 
 grant insert (replaces_id) on table public.materials to authenticated;
 
@@ -75,3 +76,56 @@ with check (
     )
   )
 );
+
+-- 5. Writing what rests on other files ------------------------------------
+
+create function public.store_course_files(
+  course uuid,
+  files jsonb,
+  seen jsonb,
+  folder text default null
+)
+returns boolean
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_owner uuid;
+begin
+  -- One writer at a time for each Course.
+  select c.owner into v_owner
+  from public.courses as c
+  where c.id = course
+  for update;
+  if not found then
+    return false;
+  end if;
+  if exists (
+    select 1
+    from jsonb_each_text(seen) as s
+    left join public.course_files as f
+      on f.course_id = course and f.name = s.key
+    where f.content is distinct from s.value
+  ) or exists (
+    select 1
+    from public.course_files as f
+    where f.course_id = course
+      and folder is not null
+      and starts_with(f.name, folder)
+      and not seen ? f.name
+  ) then
+    return false;
+  end if;
+  insert into public.course_files as f (course_id, owner, name, content)
+  select course, v_owner, n.key, n.value
+  from jsonb_each_text(files) as n
+  on conflict (course_id, name) do update set content = excluded.content;
+  return true;
+end;
+$$;
+
+comment on function public.store_course_files(uuid, jsonb, jsonb, text) is 'Writes files of a Course, given as name and content, unless a file in seen has another content by now (null: it was not there), or one in the folder is not in seen. Returns whether it wrote. For the app''s workflows only.';
+
+revoke execute on function public.store_course_files(uuid, jsonb, jsonb, text) from public, anon, authenticated;
+grant execute on function public.store_course_files(uuid, jsonb, jsonb, text) to service_role;

@@ -293,7 +293,7 @@ async function writeChapter(run: Turn): Promise<void> {
     if (wordCount(second) > 0.5 * wordCount(chapter)) chapter = second;
   }
   chapter = await withFactsChecked(run, texts, sources.pages, chapter);
-  await storeChapter(run, withoutBrokenDrawings(chapter));
+  await storeChapter(run, withoutBrokenDrawings(chapter), sources.moves);
 }
 
 /** The chapter of an answer, also when its mark at the top is missing. */
@@ -355,7 +355,7 @@ const isReply = (text: string) =>
  */
 async function changePassage(run: Turn, marked: MarkedPassage): Promise<void> {
   const texts = present(await openTopic(run, "Looking at your note"));
-  const { chapter, pages } = present(await openChapter(run));
+  const { chapter, pages, moves } = present(await openChapter(run));
   let messages: ModelMessage[] = [
     {
       role: "user",
@@ -368,7 +368,7 @@ async function changePassage(run: Turn, marked: MarkedPassage): Promise<void> {
     });
     const reply = block(answer.text, "REPLY");
     if (/^\W*keep/i.test(block(answer.text, "DECISION"))) {
-      return storePassage(run, marked, { replacement: null, reply });
+      return storePassage(run, marked, { replacement: null, reply, moves });
     }
     const passage = tidyChapter(block(answer.text, "PASSAGE"));
     const problems = [
@@ -389,7 +389,7 @@ async function changePassage(run: Turn, marked: MarkedPassage): Promise<void> {
       if (!replacement.trim()) {
         throw new Stopped("The new drawing did not work. Please try again.");
       }
-      return storePassage(run, marked, { replacement, reply });
+      return storePassage(run, marked, { replacement, reply, moves });
     }
     messages = [
       ...answer.messages,

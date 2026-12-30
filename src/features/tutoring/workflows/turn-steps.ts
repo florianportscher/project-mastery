@@ -270,13 +270,21 @@ async function savePlan(
       .flat()
       .filter((id) => !topicIds.includes(id)),
     ...wanted.keep_for_end.filter(
-      (id) => !exams.some((exam) => exam.id === id),
+      (id) =>
+        !exams.some((exam) => exam.id === id) &&
+        !before?.keptParts.includes(id),
     ),
   ];
   if (unknown.length > 0) {
     return `Not saved: ${unknown.join(", ")} is no id of this course. Topics are ${topicIds[0]} to ${topicIds.at(-1)}, old exams ${exams.map(({ id }) => id).join(", ") || "none"}. Call \`plan\` again.`;
   }
-  const kept = exams.filter(({ id }) => wanted.keep_for_end.includes(id));
+  const kept = map.parts.filter(
+    ({ id }) =>
+      wanted.keep_for_end.includes(id) ||
+      // One whose file was deleted is no choice now. It stays kept, for when
+      // the file comes back.
+      (before?.keptParts.includes(id) && !exams.some((exam) => exam.id === id)),
+  );
   const plan: Plan = {
     examDate,
     hoursPerWeek: wanted.hours_per_week > 0 ? wanted.hours_per_week : null,

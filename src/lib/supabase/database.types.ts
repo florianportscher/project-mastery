@@ -773,6 +773,10 @@ export type Database = {
         Args: { p_chunks: Json; p_material_id: string };
         Returns: undefined;
       };
+      store_course_files: {
+        Args: { course: string; files: Json; folder?: string; seen: Json };
+        Returns: boolean;
+      };
     };
     Enums: {
       [_ in never]: never;

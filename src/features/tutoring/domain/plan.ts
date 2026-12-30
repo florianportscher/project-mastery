@@ -1,8 +1,7 @@
 import { z } from "zod";
 import {
-  closedParts,
+  closedPages,
   isTaught,
-  materialIdsOf,
   type CourseMap,
   type Topic,
 } from "@/features/tutoring/domain/course-map";
@@ -52,19 +51,16 @@ export function isWithheld(
 ): boolean {
   if (keptSince === null || Date.parse(task.created_at) > Date.parse(keptSince))
     return false;
-  return closedParts(map, keptParts).some(({ place }) => {
-    const [materialId] = materialIdsOf(map, [place.document]);
-    return (
-      materialId !== undefined &&
-      (task.material_ids.includes(materialId) ||
-        task.figures.some(
-          (figure) =>
-            figure.materialId === materialId &&
-            figure.page >= place.pageFrom &&
-            figure.page <= place.pageTo,
-        ))
-    );
-  });
+  return closedPages(map, keptParts).some(
+    ({ materialId, pageFrom, pageTo }) =>
+      task.material_ids.includes(materialId) ||
+      task.figures.some(
+        (figure) =>
+          figure.materialId === materialId &&
+          figure.page >= pageFrom &&
+          figure.page <= pageTo,
+      ),
+  );
 }
 
 export type TopicMode = "in depth" | "briefly" | "known" | "left out";

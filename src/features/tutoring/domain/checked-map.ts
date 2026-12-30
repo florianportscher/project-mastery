@@ -5,7 +5,7 @@ import {
 } from "@/features/tutoring/domain/course-map";
 import { passagesIn, placesOf } from "@/features/tutoring/domain/file-parts";
 import type { Passage } from "@/features/tutoring/domain/passages";
-import { phrasesOf } from "@/features/tutoring/domain/phrases";
+import { phrasesOf, sketchOf } from "@/features/tutoring/domain/phrases";
 
 /**
  * What code finds out about the exams, sheets and solutions of a finished map
@@ -73,7 +73,11 @@ export function checkedMap(
     shared(phrases.get(id)!, phrases.get(other)!);
   const exams: string[] = [];
   const repeats = new Map<string, string>();
-  for (const { id, kind } of partsToCheck(map)) {
+  // The one that was there first stays the one that the plan can name.
+  const inOrder = partsToCheck(map).toSorted(
+    (a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)),
+  );
+  for (const { id, kind } of inOrder) {
     if (kind !== "exam") continue;
     const same = exams.find((exam) => compared(id, exam).isSame);
     if (same) repeats.set(id, same);
@@ -103,6 +107,9 @@ export function checkedMap(
           (id) => id !== part.id && compared(part.id, id).isIn,
         ),
         repeats: repeats.get(part.id) ?? null,
+        sketch: sketchOf(
+          phrasesOf(printed.filter(({ label }) => label !== "admin")),
+        ),
         aside: [...Map.groupBy(left, why)]
           .flatMap(([reason, some]) =>
             placesOf(some).map((place) => ({ place, why: reason })),

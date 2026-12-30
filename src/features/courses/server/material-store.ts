@@ -124,13 +124,13 @@ export async function removeCourseFiles(
 
 /**
  * Stores a Material owned by the signed-in Student. Returns "duplicate" when
- * a Material with this id already exists, and "denied" when the Course is not
- * theirs.
+ * a Material with this id already exists, "replaced" when the one it replaces
+ * has a new version already, and "denied" when the Course is not theirs.
  */
 export async function insertMaterial(
   supabase: Supabase,
   material: StoredMaterial & { replaces: string | null },
-): Promise<"ok" | "duplicate" | "denied"> {
+): Promise<"ok" | "duplicate" | "replaced" | "denied"> {
   const { error } = await supabase.from("materials").insert({
     replaces_id: material.replaces,
     id: material.id,
@@ -141,9 +141,30 @@ export async function insertMaterial(
     storage_path: material.storagePath,
   });
   if (!error) return "ok";
-  if (error.code === UNIQUE_VIOLATION) return "duplicate";
+  if (error.code === UNIQUE_VIOLATION) {
+    return error.message.includes("replaces_id") ? "replaced" : "duplicate";
+  }
   if (error.code === INSUFFICIENT_PRIVILEGE) return "denied";
   failed("Registering the Material", error);
+}
+
+/** The newest version of a Material: itself, or what replaces it by now. */
+export async function newestVersion(
+  supabase: Supabase,
+  courseId: string,
+  materialId: string,
+): Promise<string> {
+  const { data, error } = await supabase
+    .from("materials")
+    .select("id, replaces_id")
+    .eq("course_id", courseId);
+  if (error) failed("Loading the versions of a Material", error);
+  let newest = materialId;
+  for (;;) {
+    const next = data.find(({ replaces_id }) => replaces_id === newest);
+    if (!next) return newest;
+    newest = next.id;
+  }
 }
 
 /**

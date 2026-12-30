@@ -1,85 +1,69 @@
 import "server-only";
-import { CHAPTERS } from "@/features/tutoring/domain/chapter";
-import type { SourceDocument } from "@/features/tutoring/domain/course-map";
+import type { CourseMap, Move } from "@/features/tutoring/domain/course-map";
 import { figuresSchema } from "@/features/tutoring/domain/figures";
 import { withPagesNow } from "@/features/tutoring/domain/new-version";
 import { failed } from "@/lib/supabase/failed";
 import type { AdminSupabase } from "@/lib/supabase/types";
 
-/** A document of the map, its new version, and where each page stands in it. */
-type Moved = {
-  old: SourceDocument;
-  document: SourceDocument;
-  pages: ReadonlyMap<number, number>;
-};
+/**
+ * A text that was written when the map had made `known` moves, with the pages
+ * as they are now.
+ */
+export const withLaterMoves = (
+  text: string,
+  { documents, deleted = [], moves = [] }: CourseMap,
+  known: number,
+): string =>
+  withPagesNow(
+    text,
+    moves.slice(known),
+    [...documents, ...deleted].map(({ name }) => name),
+  );
 
 /**
- * Lets the Student's tasks point to the new versions of replaced Materials,
- * and gives the chapters that name other pages now. A second run finds no
- * task that still points to an old one.
+ * Lets the Student's tasks point to the new versions of replaced Materials.
+ * A second run finds no task that still points to an old one.
  */
-export async function movePages(
+export async function moveTasks(
   admin: AdminSupabase,
   course: { id: string; owner: string },
-  moved: readonly Moved[],
-): Promise<Record<string, string>> {
-  if (moved.length === 0) return {};
-  const [tasks, chapters] = await Promise.all([
-    admin
-      .from("tasks")
-      .select("id, material_ids, figures")
-      .eq("course_id", course.id)
-      .eq("owner", course.owner),
-    admin
-      .from("course_files")
-      .select("name, content")
-      .eq("course_id", course.id)
-      .eq("owner", course.owner)
-      .like("name", `${CHAPTERS}%`),
-  ]);
-  if (tasks.error) failed("Loading the tasks", tasks.error);
-  if (chapters.error) failed("Loading the chapters", chapters.error);
+  moves: readonly Move[] = [],
+): Promise<void> {
+  if (moves.length === 0) return;
+  const { data, error } = await admin
+    .from("tasks")
+    .select("id, material_ids, figures")
+    .eq("course_id", course.id)
+    .eq("owner", course.owner);
+  if (error) failed("Loading the tasks", error);
 
-  const nowOf = (materialId: string) =>
-    moved.find(({ old }) => old.materialId === materialId);
-  for (const task of tasks.data) {
-    const figures = figuresSchema.parse(task.figures);
-    const isMoved = [
-      ...task.material_ids,
-      ...figures.map(({ materialId }) => materialId),
-    ].some(nowOf);
-    if (!isMoved) continue;
-    const { error } = await admin
-      .from("tasks")
-      .update({
-        material_ids: task.material_ids.map(
-          (id) => nowOf(id)?.document.materialId ?? id,
-        ),
-        figures: figures.map((figure) => {
-          const now = nowOf(figure.materialId);
-          return now
+  for (const { id, ...task } of data) {
+    const before = {
+      material_ids: task.material_ids,
+      figures: figuresSchema.parse(task.figures),
+    };
+    const now = moves.reduce(
+      ({ material_ids, figures }, { from, to, name, pages }) => ({
+        material_ids: material_ids.map((each) => (each === from ? to : each)),
+        figures: figures.map((figure) =>
+          figure.materialId === from
             ? {
                 ...figure,
-                document: now.document.name,
-                materialId: now.document.materialId,
-                page: now.pages.get(figure.page) ?? figure.page,
+                document: name,
+                materialId: to,
+                page: pages[figure.page - 1] ?? figure.page,
               }
-            : figure;
-        }),
-      })
-      .eq("id", task.id)
+            : figure,
+        ),
+      }),
+      before,
+    );
+    if (JSON.stringify(now) === JSON.stringify(before)) continue;
+    const { error } = await admin
+      .from("tasks")
+      .update(now)
+      .eq("id", id)
       .eq("owner", course.owner);
     if (error) failed("Moving a task to the new version", error);
   }
-
-  return Object.fromEntries(
-    chapters.data.flatMap(({ name, content }) => {
-      const now = moved.reduce(
-        (text, { old, document, pages }) =>
-          withPagesNow(text, { from: old.name, to: document.name }, pages),
-        content,
-      );
-      return now === content ? [] : [[name, now]];
-    }),
-  );
 }

@@ -4,6 +4,7 @@ import {
   usedMaterials,
   versionsBefore,
 } from "@/features/courses/server";
+import { CHAPTERS } from "@/features/tutoring/domain/chapter";
 import {
   checkedMap,
   partsToCheck,
@@ -12,6 +13,7 @@ import {
   MAP_FILE,
   uncovered,
   type CourseMap,
+  type Move,
   type SourceDocument,
 } from "@/features/tutoring/domain/course-map";
 import {
@@ -34,10 +36,15 @@ import {
   deleteAnswers,
   deleteCourseAnswers,
   deletePlan,
+  PLAN_FILE,
+  planOf,
   readCourseFiles,
-  writeCourseFiles,
+  rewriteCourseFiles,
 } from "@/features/tutoring/server/course-files";
-import { movePages } from "@/features/tutoring/server/moved-pages";
+import {
+  moveTasks,
+  withLaterMoves,
+} from "@/features/tutoring/server/moved-pages";
 import {
   eventOf,
   type Course,
@@ -87,19 +94,31 @@ export async function startPreparation(run: Preparation): Promise<{
   const inMap = (materialId: string) =>
     map?.documents.find((document) => document.materialId === materialId);
   let { documents: number } = lastNumbers(map);
+  const predecessorOf = (materialId: string) =>
+    versionsBefore(materials, materialId).find(inMap) ?? null;
+  // Chapters name pages by the document, so its name stays and is its own.
+  const names = new Set(map?.documents.map(({ name }) => name));
+  const newName = (name: string) => {
+    let free = name;
+    for (let count = 2; names.has(free); count++) free = `${name} (${count})`;
+    names.add(free);
+    return free;
+  };
   const documents = inFixedOrder(usedMaterials(materials)).map(
     ({ id, name }) => ({
       id: inMap(id)?.id ?? `D${++number}`,
       materialId: id,
-      name,
+      name:
+        inMap(id)?.name ??
+        inMap(predecessorOf(id) ?? "")?.name ??
+        newName(name),
     }),
   );
   const fresh = documents
     .filter(({ materialId }) => !inMap(materialId))
     .map((document) => ({
       document,
-      replaces:
-        versionsBefore(materials, document.materialId).find(inMap) ?? null,
+      replaces: predecessorOf(document.materialId),
     }));
   await recordEvent(admin, {
     ...eventOf(course),
@@ -222,33 +241,49 @@ export async function finishPreparation(
   const course = await openCourse(admin, run);
   if (!course) return;
   const wanted = partsToCheck(found).map(({ place }) => place.document);
-  const [passages, { map: before, plan }, materials, begun] = await Promise.all(
-    [
-      Promise.all(
-        found.documents
-          .filter(({ id }) => wanted.includes(id))
-          .map((document) => loadDocument(admin, course, document)),
-      ),
-      readCourseFiles(admin, course.id),
-      loadMaterials(admin, course),
-      loadBegun(admin, course),
-    ],
-  );
+  const [passages, { map: before }, materials] = await Promise.all([
+    Promise.all(
+      found.documents
+        .filter(({ id }) => wanted.includes(id))
+        .map((document) => loadDocument(admin, course, document)),
+    ),
+    readCourseFiles(admin, course.id),
+    loadMaterials(admin, course),
+  ]);
   const checked = checkedMap(found, passages.flat());
-  const map = before
-    ? withWork(checked, before, { begun, kept: plan?.keptParts ?? [] })
-    : checked;
   // Without a map from before, a plan would name topics by other numbers.
   if (!before) await deletePlan(admin, course);
-  const moved = before
-    ? await movedPages(admin, course, { before, map, materials })
-    : {};
-  // One statement: a step that runs twice finds the new Materials in the map
-  // and moves no page a second time.
-  await writeCourseFiles(admin, course, {
-    ...moved,
-    [MAP_FILE]: JSON.stringify(map, null, 1),
-  });
+  // A step that runs twice finds the new Materials in the map, and no page
+  // moves a second time.
+  const known = before?.moves ?? [];
+  const moves = [
+    ...known,
+    ...(before ? await newMoves(admin, course, before, found, materials) : []),
+  ];
+  let map: CourseMap = checked;
+  await rewriteCourseFiles(
+    admin,
+    course,
+    { names: [PLAN_FILE], folder: CHAPTERS },
+    async ({ [PLAN_FILE]: plan, ...chapters }) => {
+      const begun = await loadBegun(admin, course);
+      const kept = planOf(plan)?.keptParts ?? [];
+      map = {
+        ...(before ? withWork(checked, before, { begun, kept }) : checked),
+        moves,
+      };
+      return {
+        ...Object.fromEntries(
+          Object.entries(chapters).map(([name, text]) => [
+            name,
+            withLaterMoves(text!, map, known.length),
+          ]),
+        ),
+        [MAP_FILE]: JSON.stringify(map, null, 1),
+      };
+    },
+  );
+  await moveTasks(admin, course, map.moves);
   // Only what the stored map has left behind: a version that was read since
   // this run began still needs the one before it, for the next update.
   await deleteMaterialsOf(
@@ -278,21 +313,15 @@ export async function finishPreparation(
   });
 }
 
-/** The chapters, as far as they name pages of a Material that was replaced. */
-async function movedPages(
+/** Where the pages stand now of each Material that this run replaces. */
+async function newMoves(
   admin: AdminSupabase,
   course: Course,
-  {
-    before,
-    map,
-    materials,
-  }: {
-    before: CourseMap;
-    map: CourseMap;
-    materials: Awaited<ReturnType<typeof loadMaterials>>;
-  },
-): Promise<Record<string, string>> {
-  const replaced = map.documents.flatMap((document) => {
+  before: CourseMap,
+  { documents }: CourseMap,
+  materials: Awaited<ReturnType<typeof loadMaterials>>,
+): Promise<Move[]> {
+  const replaced = documents.flatMap((document) => {
     const isIn = (id: string) =>
       before.documents.find(({ materialId }) => materialId === id);
     if (isIn(document.materialId)) return [];
@@ -301,18 +330,19 @@ async function movedPages(
       .find(Boolean);
     return old ? [{ old, document }] : [];
   });
-  return movePages(
-    admin,
-    course,
-    await Promise.all(
-      replaced.map(async ({ old, document }) => {
-        const [was, is] = await Promise.all([
-          loadDocument(admin, course, old),
-          loadDocument(admin, course, document),
-        ]);
-        return { old, document, pages: pagesNow(was, is) };
-      }),
-    ),
+  return Promise.all(
+    replaced.map(async ({ old, document }) => {
+      const [was, is] = await Promise.all([
+        loadDocument(admin, course, old),
+        loadDocument(admin, course, document),
+      ]);
+      return {
+        name: document.name,
+        from: old.materialId,
+        to: document.materialId,
+        pages: pagesNow(was, is),
+      };
+    }),
   );
 }
 

@@ -1,4 +1,5 @@
 import {
+  type closedPages,
   closedParts,
   isInPlace,
   openDocuments,
@@ -139,18 +140,15 @@ export function sheet(
 
 const PLACE = /^\[(.+) p\. (\d+)(?:-(\d+))?\]$/;
 
-/** A `sheet` without what it holds of closed parts. */
-export function withoutParts(
+/** A `sheet` without what it holds of closed pages. */
+export function withoutPages(
   text: string,
-  { documents }: Pick<CourseMap, "documents">,
-  closed: CourseMap["parts"],
+  closed: ReturnType<typeof closedPages>,
 ): string {
   const isClosed = (name: string, from: number, to: number) =>
     closed.some(
-      ({ place }) =>
-        documents.find(({ id }) => id === place.document)?.name === name &&
-        from <= place.pageTo &&
-        to >= place.pageFrom,
+      (each) =>
+        each.name === name && from <= each.pageTo && to >= each.pageFrom,
     );
   let isOut = false;
   return text

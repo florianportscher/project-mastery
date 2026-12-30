@@ -1,7 +1,11 @@
 import {
+  closedParts,
   isInPlace,
   isWithin,
+  kindNow,
+  solvedParts,
   type CourseMap,
+  type Part,
   type Question,
 } from "@/features/tutoring/domain/course-map";
 import type { FilePart } from "@/features/tutoring/domain/file-parts";
@@ -9,6 +13,7 @@ import {
   joinedCourse,
   type Numbers,
 } from "@/features/tutoring/domain/joined-course";
+import { isSameSketch } from "@/features/tutoring/domain/phrases";
 
 /**
  * What a preparation takes over from the one before it. The stored map is the
@@ -72,41 +77,87 @@ export function missingParts(
     .filter(({ topics }) => topics.length > 0);
 }
 
+const without = <Item extends { id: string }>(
+  items: readonly Item[],
+  others: ReadonlyArray<{ id: string }>,
+) => items.filter(({ id }) => !others.some((other) => other.id === id));
+
+/**
+ * The map in which an exam, a sheet or its solutions that were deleted and
+ * came back under another title are the same part as before, by their text.
+ */
+function withKnownAgain(map: CourseMap, before: CourseMap): CourseMap {
+  const free = without(before.parts, map.parts);
+  const again = new Map<string, Part>();
+  for (const { id, sketch } of without(map.parts, before.parts)) {
+    const index = free.findIndex((part) => isSameSketch(part.sketch, sketch));
+    if (index !== -1) again.set(id, free.splice(index, 1)[0]!);
+  }
+  const idOf = (id: string) => again.get(id)?.id ?? id;
+  return {
+    ...map,
+    parts: map.parts.map((part) => ({
+      ...part,
+      id: idOf(part.id),
+      kind: kindNow(again.get(part.id), part),
+      copies: part.copies.map(idOf),
+      repeats: part.repeats && idOf(part.repeats),
+    })),
+    topics: map.topics.map((topic) => ({ ...topic, part: idOf(topic.part) })),
+    questions: map.questions.map((each) => ({
+      ...each,
+      part: idOf(each.part),
+    })),
+    announced: map.announced.map((each) => ({
+      ...each,
+      after: each.after && idOf(each.after),
+    })),
+  };
+}
+
 /**
  * The map with everything from before that must not disappear: topics the
- * Student has `begun`, and old exams they keep for the end, so that one that
- * is uploaded again is still kept.
+ * Student has `begun`, and old exams they keep for the end, with whatever
+ * prints their tasks or solutions. So nothing of a kept exam opens because a
+ * file went, came back or was looked at once more.
  */
 export function withWork(
-  map: CourseMap,
+  checked: CourseMap,
   before: CourseMap,
   { begun, kept }: { begun: ReadonlySet<string>; kept: readonly string[] },
 ): CourseMap {
-  const lost = before.topics.filter(
-    ({ id }) => begun.has(id) && !map.topics.some((topic) => topic.id === id),
+  const map = withKnownAgain(checked, before);
+  const lost = without(before.topics, map.topics).filter(({ id }) =>
+    begun.has(id),
   );
-  const gone = before.parts
+  const closed = closedParts(before, kept);
+  const gone = without(before.parts, map.parts)
     .filter(
-      ({ id }) =>
-        !map.parts.some((part) => part.id === id) &&
-        (kept.includes(id) || lost.some(({ part }) => part === id)),
+      (part) =>
+        closed.includes(part) || lost.some((topic) => topic.part === part.id),
     )
-    .map((part) => ({ ...part, gone: true }));
-  const parts = [
-    // A collection that prints a kept exam stays closed without its file.
-    ...map.parts.map((part) => ({
+    .map((part) => ({
       ...part,
-      copies: [
-        ...new Set([
-          ...part.copies,
-          ...(
-            before.parts.find(({ id }) => id === part.id)?.copies ?? []
-          ).filter((copy) => gone.some(({ id }) => id === copy)),
-        ]),
-      ],
-    })),
-    ...gone,
-  ];
+      solves: solvedParts(before, part),
+      gone: true,
+    }));
+  const all = [...map.parts, ...gone];
+  // What was found out once stays, also when a later look misses it.
+  const parts = all.map((part) => {
+    const was = before.parts.find(({ id }) => id === part.id);
+    const known = (ids: readonly string[]) =>
+      [...new Set(ids)].filter(
+        (id) => id !== part.id && all.some((other) => other.id === id),
+      );
+    return {
+      ...part,
+      copies: known([...part.copies, ...(was?.copies ?? [])]),
+      solves: known([
+        ...solvedParts(map, part),
+        ...(was ? solvedParts(before, was) : []),
+      ]),
+    };
+  });
   const position = new Map(parts.map(({ id }, index) => [id, index]));
   return {
     ...map,
@@ -115,6 +166,24 @@ export function withWork(
       ...map.topics,
       ...lost.map((topic) => ({ ...topic, places: [] })),
     ].toSorted((a, b) => position.get(a.part)! - position.get(b.part)!),
+    deleted: [
+      ...(before.deleted ?? []),
+      ...without(before.documents, map.documents).map(
+        ({ id, materialId, name }) => ({
+          materialId,
+          name,
+          parts: before.parts
+            .filter(
+              ({ kind, place }) => kind !== "teaching" && place.document === id,
+            )
+            .map(({ id: part, place: { pageFrom, pageTo } }) => ({
+              id: part,
+              pageFrom,
+              pageTo,
+            })),
+        }),
+      ),
+    ],
   };
 }
 
