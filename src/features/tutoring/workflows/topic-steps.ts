@@ -33,7 +33,6 @@ import {
   type Mark,
 } from "@/features/tutoring/domain/chapter";
 import {
-  figuresSchema,
   type FigurePage,
   type TopicFigures,
 } from "@/features/tutoring/domain/figures";
@@ -280,13 +279,7 @@ export async function loadAnswer(run: Turn): Promise<AnsweredTask | null> {
   });
   const course = session && (await loadCourse(admin, session));
   const task = course && (await lastTask(admin, session, course));
-  return task?.answer
-    ? {
-        ...task,
-        answer: task.answer,
-        figures: figuresSchema.parse(task.figures),
-      }
-    : null;
+  return task?.answer ? { ...task, answer: task.answer } : null;
 }
 
 export type Verdict = {

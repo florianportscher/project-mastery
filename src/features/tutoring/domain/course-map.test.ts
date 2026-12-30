@@ -117,6 +117,7 @@ test("a kept exam closes its solutions with it, and nothing of the other", () =>
   const task = (material: string, created_at: string) => ({
     material_ids: [material],
     created_at,
+    figures: [],
   });
   const plan = { keptParts: ["P3"], keptSince: "2026-12-30T10:00:00Z" };
   const [before, after] = ["2026-12-30T09:00:00Z", "2026-12-30T11:00:00Z"];
@@ -124,6 +125,14 @@ test("a kept exam closes its solutions with it, and nothing of the other", () =>
   expect(isWithheld(task("mD3", before), map, plan)).toBe(true);
   expect(isWithheld(task("mD1", before), map, plan)).toBe(false);
   expect(isWithheld(task("mD2", after), map, plan)).toBe(false);
+  // From a lecture's own exercise, on the page where the exam starts.
+  const [{ place }] = closedParts(map, ["P3"]) as [CourseMap["parts"][number]];
+  const pictured = (page: number) => ({
+    ...task("none", before),
+    figures: [{ materialId: `m${place.document}`, document: "", page }],
+  });
+  expect(isWithheld(pictured(place.pageFrom), map, plan)).toBe(true);
+  expect(isWithheld(pictured(place.pageTo + 1), map, plan)).toBe(false);
   expect(closedParts(map, [])).toEqual([]);
 });
 

@@ -249,6 +249,7 @@ export function topicsOf(
 const MOST_PLAN_CHARS = 1_500;
 
 type ListedTasks = z.infer<typeof listTasksSchema>["tasks"];
+type ListedTask = ListedTasks[number];
 
 /**
  * The tasks of an answer. It is refused when it lists none in an exam or a
@@ -265,12 +266,42 @@ export function listedTasks(
   return known;
 }
 
-/** The tasks of several portions; one that was cut in two is one again. */
+/**
+ * The questions of a task that was cut in two. A first half without any is a
+ * question itself, and one that was cut too was listed twice.
+ */
+function joinedQuestions(first: ListedTask, second: ListedTask) {
+  const twinOf = (
+    { label }: { label: string },
+    all: ListedTask["questions"],
+  ) =>
+    label.trim() === ""
+      ? undefined
+      : all.find((other) => plain(other.label) === plain(label));
+  const before =
+    first.questions.length === 0 && second.questions.length > 0
+      ? [{ label: "", points: null, asks: first.label }]
+      : first.questions;
+  return [
+    ...before.map((question) => ({
+      ...question,
+      points:
+        question.points ?? twinOf(question, second.questions)?.points ?? null,
+    })),
+    ...second.questions.filter((question) => !twinOf(question, before)),
+  ];
+}
+
+/**
+ * The tasks of several portions; one that was cut in two is one again. Only a
+ * number tells it from two tasks that are both called "Exercise".
+ */
 export const joinedTasks = (portions: readonly ListedTasks[]): ListedTasks =>
   portions.flat().reduce<ListedTasks>((all, task) => {
     const before = all.at(-1);
     const isCut =
       before &&
+      /\d/.test(task.label) &&
       plain(before.label) === plain(task.label) &&
       portions.some((portion) => portion[0] === task);
     if (!isCut) return [...all, task];
@@ -280,7 +311,7 @@ export const joinedTasks = (portions: readonly ListedTasks[]): ListedTasks =>
         ...before,
         to: Math.max(before.to, task.to),
         points: before.points ?? task.points,
-        questions: [...before.questions, ...task.questions],
+        questions: joinedQuestions(before, task),
       },
     ];
   }, []);

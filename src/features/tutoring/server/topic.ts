@@ -68,7 +68,9 @@ export async function getTask(
     .limit(1)
     .maybeSingle();
   if (error) failed("Loading the task", error);
-  if (!data || (map && plan && isWithheld(data, map, plan))) return null;
+  if (!data) return null;
+  const figures = figuresSchema.parse(data.figures);
+  if (map && plan && isWithheld({ ...data, figures }, map, plan)) return null;
   return {
     id: data.id,
     text: data.text,
@@ -76,7 +78,7 @@ export async function getTask(
     answer: data.answer,
     verdict: data.verdict as TaskView["verdict"],
     feedback: data.feedback,
-    figures: await withPictures(supabase, figuresSchema.parse(data.figures)),
+    figures: await withPictures(supabase, figures),
   };
 }
 

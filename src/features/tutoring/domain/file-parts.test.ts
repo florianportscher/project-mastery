@@ -251,3 +251,33 @@ test("a task that was cut between two portions is one again", () => {
   ]);
   expect(joined[1]!.questions.map(({ label }) => label)).toEqual(["2)", "3)"]);
 });
+
+test("no question is lost or doubled where a task was cut", () => {
+  const task = (label: string, at: number, labels: string[]) => ({
+    label,
+    from: at,
+    to: at,
+    points: at === 1 ? 20 : null,
+    questions: labels.map((each) => ({ label: each, points: null, asks: "" })),
+  });
+  const labels = (...halves: Array<ReturnType<typeof task>>) =>
+    joinedTasks(halves.map((half) => [half])).map(({ questions }) =>
+      questions.map(({ label }) => label),
+    );
+  // The first half was a question without a letter.
+  expect(
+    labels(task("Problem 3", 1, []), task("Problem 3", 2, ["b)", "c)"])),
+  ).toEqual([["", "b)", "c)"]]);
+  // The cut went through b).
+  expect(
+    labels(
+      task("Problem 3", 1, ["a)", "b)"]),
+      task("Problem 3", 2, ["b)", "c)"]),
+    ),
+  ).toEqual([["a)", "b)", "c)"]]);
+  // Two tasks that only share a name without a number.
+  expect(labels(task("Exercise", 1, []), task("Exercise", 2, []))).toEqual([
+    [],
+    [],
+  ]);
+});

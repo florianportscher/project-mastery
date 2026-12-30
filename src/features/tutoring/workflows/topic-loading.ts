@@ -3,6 +3,7 @@ import {
   openDocuments,
   type CourseMap,
 } from "@/features/tutoring/domain/course-map";
+import { figuresSchema } from "@/features/tutoring/domain/figures";
 import { openPassages } from "@/features/tutoring/domain/passages";
 import { isWithheld, type Plan } from "@/features/tutoring/domain/plan";
 import { readCourseFiles } from "@/features/tutoring/server/course-files";
@@ -105,7 +106,7 @@ export const lastTask = async (
     .limit(1)
     .maybeSingle();
   if (error) failed("Loading the task", error);
-  return data && course && isWithheld(data, course.map, course.plan)
-    ? null
-    : data;
+  if (!data) return null;
+  const task = { ...data, figures: figuresSchema.parse(data.figures) };
+  return course && isWithheld(task, course.map, course.plan) ? null : task;
 };

@@ -5,6 +5,7 @@ import {
   type CourseMap,
   type Topic,
 } from "@/features/tutoring/domain/course-map";
+import type { FigurePage } from "@/features/tutoring/domain/figures";
 import type { TopicStep } from "@/features/tutoring/domain/session";
 
 /** `plan.json`: what the briefing found out and the Student confirms. */
@@ -35,21 +36,34 @@ export type Plan = z.infer<typeof planSchema>;
 /**
  * Whether a task may come from an exam that the Student kept for the end only
  * after it was made: it was made from a Material with something kept in it.
- * One made since then can't, because nothing kept is sent.
+ * One made since then can't, because nothing kept is sent. A task is withheld
+ * too when one of its figures is on a page that also holds something kept:
+ * the page is shown and sent as a picture.
  */
 export function isWithheld(
-  task: { material_ids: readonly string[]; created_at: string },
+  task: {
+    material_ids: readonly string[];
+    created_at: string;
+    figures: readonly FigurePage[];
+  },
   map: CourseMap,
   { keptParts, keptSince }: Pick<Plan, "keptParts" | "keptSince">,
 ): boolean {
   if (keptSince === null || Date.parse(task.created_at) > Date.parse(keptSince))
     return false;
-  const documents = closedParts(map, keptParts).map(
-    ({ place }) => place.document,
-  );
-  return materialIdsOf(map, documents).some((id) =>
-    task.material_ids.includes(id),
-  );
+  return closedParts(map, keptParts).some(({ place }) => {
+    const [materialId] = materialIdsOf(map, [place.document]);
+    return (
+      materialId !== undefined &&
+      (task.material_ids.includes(materialId) ||
+        task.figures.some(
+          (figure) =>
+            figure.materialId === materialId &&
+            figure.page >= place.pageFrom &&
+            figure.page <= place.pageTo,
+        ))
+    );
+  });
 }
 
 export type TopicMode = "in depth" | "briefly" | "known" | "left out";
