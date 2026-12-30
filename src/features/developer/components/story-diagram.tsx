@@ -3,7 +3,7 @@ import { counted, type RunStory } from "@/lib/run-story";
 import { cn } from "@/lib/utils";
 
 const BOX = { width: 180, height: 72 };
-const GAP = { x: 114, y: 56 };
+const GAP = { x: 114, y: 76 };
 
 const LOOKS = {
   ai: "border-violet-500 bg-violet-500/10",
@@ -106,7 +106,12 @@ export function StoryDiagram({
         {lines.map(({ x1, y1, x2, y2, what }, index) => (
           <span
             key={index}
-            className="absolute max-w-28 -translate-x-1/2 -translate-y-1/2 rounded bg-card px-1 text-center text-xs leading-tight"
+            className={cn(
+              "absolute w-max max-w-27 -translate-x-1/2 rounded bg-card px-1 text-center text-xs leading-tight",
+              // Beside a flat arrow there is no room: a label on it would
+              // hide it whole, with its head.
+              y1 === y2 ? "-mt-1.5 -translate-y-full" : "-translate-y-1/2",
+            )}
             style={{ left: (x1 + x2) / 2, top: (y1 + y2) / 2 }}
           >
             {what}
