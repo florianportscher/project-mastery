@@ -83,6 +83,10 @@ test("a Student prepares a Course, plans it with the tutor and confirms the plan
   await page
     .getByRole("link", { name: "Compare topics and materials" })
     .click();
+  // The page before has sections that open too.
+  await expect(
+    page.getByRole("heading", { name: `Topics of ${course.name}` }),
+  ).toBeVisible();
   const material = page.locator("details").first();
   await material.locator("summary").first().click();
   await material.getByRole("link", { name: /^t1 / }).first().click();

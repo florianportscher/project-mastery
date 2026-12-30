@@ -52,6 +52,14 @@ test("portions hold twenty pages and skip those without text", () => {
   ]);
 });
 
+test("portions follow the pages, whatever order the database gives them in", () => {
+  expect(portionsOf("D1", [45, 20, 3, 21, 1])).toEqual([
+    portion(1, 20),
+    portion(21, 21),
+    portion(45, 45),
+  ]);
+});
+
 test("a section over the border of two portions is one, equal titles far apart are two", () => {
   const { entries } = numberedOutline(documents, [
     {

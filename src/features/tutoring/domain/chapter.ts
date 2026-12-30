@@ -32,6 +32,8 @@ export const notesSchema = z.array(
     reply: z.string(),
     /** False when the passage stayed as it was. */
     changed: z.boolean(),
+    /** The session's turn that stored it. Older notes have none. */
+    turn: z.number().optional(),
   }),
 );
 export type ChapterNote = z.infer<typeof notesSchema>[number];

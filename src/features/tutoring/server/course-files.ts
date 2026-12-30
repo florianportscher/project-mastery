@@ -31,21 +31,33 @@ export async function readCourseFiles(supabase: Supabase, courseId: string) {
   };
 }
 
-/** Writes a file for the owner, who the caller has checked. */
-export async function writeCourseFile(
+/**
+ * Writes files, given as name and content, for the owner, who the caller has
+ * checked. It is one statement: all of them are written or none.
+ */
+export async function writeCourseFiles(
+  admin: AdminSupabase,
+  course: { id: string; owner: string },
+  files: Record<string, string>,
+): Promise<void> {
+  const { error } = await admin.from("course_files").upsert(
+    Object.entries(files).map(([name, content]) => ({
+      course_id: course.id,
+      owner: course.owner,
+      name,
+      content,
+    })),
+    { onConflict: "course_id,name" },
+  );
+  if (error) failed(`Writing ${Object.keys(files).join(" and ")}`, error);
+}
+
+export const writeCourseFile = (
   admin: AdminSupabase,
   course: { id: string; owner: string },
   name: string,
   content: string,
-): Promise<void> {
-  const { error } = await admin
-    .from("course_files")
-    .upsert(
-      { course_id: course.id, owner: course.owner, name, content },
-      { onConflict: "course_id,name" },
-    );
-  if (error) failed(`Writing ${name}`, error);
-}
+) => writeCourseFiles(admin, course, { [name]: content });
 
 /** Answers of preparations, so that a later one asks only for what is new. */
 const ANSWERS = "answers/";

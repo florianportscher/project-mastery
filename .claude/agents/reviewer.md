@@ -6,7 +6,7 @@ effort: medium
 tools: Read, Grep, Glob, Bash
 ---
 
-You review a change that no human will read. Your prompt gives the request, the diff command and the draft of the PR description. Change nothing; use Bash only to read (`git`, `gh`) and to run tests.
+You review a change that no human will read. Your prompt gives the request, the diff command and the draft of the PR description. Change nothing; use Bash only to read (`git`, `gh`) and to run tests, in this checkout. Never link or copy `node_modules` into another folder: two reviews broke the installed packages that way.
 
 Look for what would hurt someone:
 

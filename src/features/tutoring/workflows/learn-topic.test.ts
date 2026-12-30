@@ -27,6 +27,7 @@ vi.mock("@/lib/python/run-python", () => ({
 }));
 
 const { learnTopic } = await import("./learn-topic");
+const { storePassage } = await import("./topic-steps");
 
 type Answers = Parameters<typeof answersModel>[0];
 /** The answers of each task in turn, and what each call was sent. */
@@ -424,6 +425,7 @@ describe("a marked passage", () => {
         note: "Isn't it 2?",
         reply: "You are right.",
         changed: true,
+        turn: 1,
       },
     ]);
     expect(session()).toMatchObject({ step: "chapter", working: false });
@@ -440,6 +442,53 @@ describe("a marked passage", () => {
 
     expect(fileOf(db, "chapters/t1.md")).toBe(CHAPTER);
     expect(fileOf(db, "chapters/t1-notes.json")).toContain("There are three.");
+  });
+
+  test.each([
+    ["changed", "Each gets 2."],
+    ["kept", null],
+    ["kept and explained", "Each gets 3.\n\nCount them."],
+    ["introduced", "Count them.\n\nEach gets 3."],
+  ])(
+    "that was %s stays as it is when the step runs a second time",
+    async (_, replacement) => {
+      const store = () =>
+        storePassage({ sessionId: SESSION, turn: 1 }, job, {
+          replacement,
+          reply: "You are right.",
+        });
+      await store();
+      const files = structuredClone(db.tables.course_files);
+      expect(fileOf(db, "chapters/t1.md")).toBe(
+        CHAPTER.replace("Each gets 3.", replacement ?? "Each gets 3."),
+      );
+      expect(JSON.parse(fileOf(db, "chapters/t1-notes.json")!)).toHaveLength(1);
+      // It stopped before it could end the turn.
+      session().working = true;
+
+      await store();
+
+      expect(db.tables.course_files).toEqual(files);
+      expect(session().working).toBe(false);
+    },
+  );
+
+  test("can be marked again in the same words, and is changed again", async () => {
+    const reply = "I added a step.";
+    const store = (turn: number, added: string) =>
+      storePassage({ sessionId: SESSION, turn }, job, {
+        replacement: `Each gets 3.\n\n${added}`,
+        reply,
+      });
+    await store(1, "Count them.");
+    Object.assign(session(), { turn: 2, working: true });
+
+    await store(2, "Halve them.");
+
+    expect(fileOf(db, "chapters/t1.md")).toContain(
+      "Each gets 3.\n\nHalve them.\n\nCount them.",
+    );
+    expect(JSON.parse(fileOf(db, "chapters/t1-notes.json")!)).toHaveLength(2);
   });
 
   test("that comes back as a drawing which can't be drawn stays, and the Student hears why", async () => {

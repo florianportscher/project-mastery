@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   FOREIGN_KEY_VIOLATION,
   INSUFFICIENT_PRIVILEGE,
@@ -126,16 +126,34 @@ const compare = (a: unknown, b: unknown) =>
     ? a - b
     : String(a).localeCompare(String(b));
 
+const isId = (column: string) => /(^|_)id$/.test(column);
+
+/** With this seed, neither the oldest nor the newest of a few rows is first. */
+const SHUFFLE_SEED = 19;
+const shuffleKey = (value: unknown) =>
+  createHash("sha256")
+    .update(`${SHUFFLE_SEED}:${String(value)}`)
+    .digest("hex");
+
+/**
+ * Postgres promises no order that a query doesn't ask for, and real ids are
+ * random. So rows that `orders` leaves open, and rows ordered by an id, come
+ * in a fixed shuffle: neither first nor last in, first out.
+ */
 function sorted(
   rows: FakeRow[],
   orders: Array<{ column: string; ascending: boolean }>,
 ): FakeRow[] {
-  return rows.sort((a, b) => {
+  const keys = new Map(rows.map((row, index) => [row, shuffleKey(index)]));
+  return rows.toSorted((a, b) => {
     for (const { column, ascending } of orders) {
-      const order = compare(a[column], b[column]);
+      const [left, right] = isId(column)
+        ? [shuffleKey(a[column]), shuffleKey(b[column])]
+        : [a[column], b[column]];
+      const order = compare(left, right);
       if (order !== 0) return ascending ? order : -order;
     }
-    return 0;
+    return compare(keys.get(a), keys.get(b));
   });
 }
 
@@ -161,7 +179,7 @@ export function fakeSupabase<Table extends string>(
       | { kind: "select" }
       | { kind: "insert"; rows: FakeRow[] }
       | { kind: "update"; values: FakeRow }
-      | { kind: "upsert"; row: FakeRow; onConflict: string[] }
+      | { kind: "upsert"; rows: FakeRow[]; onConflict: string[] }
       | { kind: "delete" };
     let action: Action = { kind: "select" };
     const filters: Array<(row: FakeRow) => boolean> = [];
@@ -291,17 +309,20 @@ export function fakeSupabase<Table extends string>(
       if (action.kind === "insert") {
         result = insert(action.rows);
       } else if (action.kind === "upsert") {
-        const { row, onConflict } = action;
-        const existing = rowsOf(table).find(
-          (other) =>
-            visible(table, other) &&
-            onConflict.every((column) => other[column] === row[column]),
-        );
-        if (existing) {
-          Object.assign(existing, row, { updated_at: timestamp() });
-          result = { data: [existing], error: null };
-        } else {
-          result = insert([row]);
+        const { rows, onConflict } = action;
+        const existing = (row: FakeRow) =>
+          rowsOf(table).find(
+            (other) =>
+              visible(table, other) &&
+              onConflict.every((column) => other[column] === row[column]),
+          );
+        // First the new ones, which can fail: one statement writes all or none.
+        result = insert(rows.filter((row) => !existing(row)));
+        if (!result.error) {
+          const stored = rows.map((row) =>
+            Object.assign(existing(row)!, row, { updated_at: timestamp() }),
+          );
+          result = { data: stored, error: null };
         }
       } else if (action.kind === "update") {
         const rows = matching();
@@ -373,11 +394,14 @@ export function fakeSupabase<Table extends string>(
         action = { kind: "insert", rows: [values].flat() };
         return builder;
       },
-      /** One row; `onConflict` names its key columns, as PostgREST takes them. */
-      upsert(values: FakeRow, { onConflict }: { onConflict: string }) {
+      /** `onConflict` names the key columns, as PostgREST takes them. */
+      upsert(
+        values: FakeRow | FakeRow[],
+        { onConflict }: { onConflict: string },
+      ) {
         action = {
           kind: "upsert",
-          row: values,
+          rows: [values].flat(),
           onConflict: onConflict.split(",").map((column) => column.trim()),
         };
         return builder;

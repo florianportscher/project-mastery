@@ -47,6 +47,7 @@ import {
   readCourseFiles,
   readFiles,
   writeCourseFile,
+  writeCourseFiles,
 } from "@/features/tutoring/server/course-files";
 import { toolResults } from "@/features/tutoring/workflows/topic-tools";
 import type { Turn } from "@/features/tutoring/workflows/turn-steps";
@@ -496,38 +497,34 @@ export async function storePassage(
   ]);
   const passages = splitChapter(files[chapterName] ?? "");
   const index = passages.indexOf(passage);
-  // A step that runs twice finds the passage already changed.
-  if (index !== -1) {
-    const parts = replacement ? splitChapter(replacement) : [passage];
-    const now = parts[0] ?? passage;
-    const notes = notesSchema.parse(JSON.parse(files[notesName] ?? "[]"));
-    await writeCourseFile(
-      admin,
-      courseOf(session),
-      notesName,
-      JSON.stringify(
+  const parts = replacement ? splitChapter(replacement) : [passage];
+  const now = parts[0] ?? passage;
+  const notes = notesSchema.parse(JSON.parse(files[notesName] ?? "[]"));
+  // The note and the chapter are written together, so a step that runs twice
+  // finds the note of its turn once both are done.
+  const stored = notes.some(({ turn }) => turn === run.turn);
+  if (index !== -1 && !stored) {
+    const added = {
+      passage: now,
+      mark,
+      note,
+      reply,
+      changed: parts.join("\n\n") !== passage,
+      turn: run.turn,
+    };
+    await writeCourseFiles(admin, courseOf(session), {
+      [notesName]: JSON.stringify(
         [
           ...notes.map((each) =>
             each.passage === passage ? { ...each, passage: now } : each,
           ),
-          {
-            passage: now,
-            mark,
-            note,
-            reply,
-            changed: parts.join("\n\n") !== passage,
-          },
+          added,
         ],
         null,
         1,
       ),
-    );
-    await writeCourseFile(
-      admin,
-      courseOf(session),
-      chapterName,
-      passages.toSpliced(index, 1, ...parts).join("\n\n"),
-    );
+      [chapterName]: passages.toSpliced(index, 1, ...parts).join("\n\n"),
+    });
   }
   await loadTopic(admin, run, done);
   await recordEvent(admin, {
