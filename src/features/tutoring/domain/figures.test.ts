@@ -104,10 +104,27 @@ describe("the figures an answer names", () => {
     expect(namedFigures(text, shown)).toEqual(expected);
   });
 
-  test.each(["Sheet 1 p. 2", "Exam p. 1", "the figure", "Sheet 1 p. 1\nx"])(
-    "%j cannot be shown",
-    (text) => {
-      expect(namedFigures(text, shown)).toBeNull();
-    },
-  );
+  const bracketed = page("sheet", "[WS24] Sheet", 1);
+
+  test.each([
+    "[WS24] Sheet p. 1",
+    "[[WS24] Sheet p. 1]",
+    "[[[WS24] Sheet p. 1]]",
+    "* `[WS24] Sheet p. 1`.",
+  ])("%j names a Material whose name has a bracket", (text) => {
+    expect(namedFigures(text, [bracketed])).toEqual([bracketed]);
+  });
+
+  test.each([
+    "Sheet 1 p. 2",
+    "Exam p. 1",
+    "the figure",
+    "Sheet 1 p. 1\nx",
+    // Two pages on one line: none may be dropped.
+    "Sheet 1 p. 1-12",
+    "Sheet 1 p. 1, p. 12",
+    "Sheet 1 p. 1, Sheet 1 p. 12",
+  ])("%j cannot be shown", (text) => {
+    expect(namedFigures(text, shown)).toBeNull();
+  });
 });

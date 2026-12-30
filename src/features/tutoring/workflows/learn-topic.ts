@@ -174,7 +174,7 @@ async function findTask(run: Turn): Promise<void> {
     const text = block(found, "TASK");
     const figures = namedFigures(block(found, "FIGURE"), texts.figures.shown);
     if (!figures) {
-      flaw = `${text}\n\nWhat is wrong with it: a page under FIGURE can't be shown to the student. Name only pages of exercises whose picture you got, or describe the figure in words.`;
+      flaw = `${text}\n\nWhat is wrong with it: a page under FIGURE can't be shown to the student. Name only pages of exercises whose picture you got, one page per line and nothing else on it, such as Script p. 3, or describe the figure in words.`;
       continue;
     }
     const solved = await ask(run, "solve", solveMessage(texts, text), {

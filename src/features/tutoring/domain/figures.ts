@@ -1,6 +1,5 @@
 import { z } from "zod";
 import type { SourceDocument } from "@/features/tutoring/domain/outline";
-import { placeOf } from "@/features/tutoring/domain/chapter";
 import { isNone } from "@/features/tutoring/domain/marked-text";
 import type { Passage } from "@/features/tutoring/domain/passages";
 
@@ -94,8 +93,26 @@ export const figurePlace = ({ document, page }: FigurePage) =>
   `${document} p. ${page}`;
 
 /**
- * The pages that the lines of an answer name, such as `Script p. 5`; null when
- * one of them is none of `shown`, so the figure could not be shown.
+ * A line of an answer as it may name a page: with the marks around it off.
+ * A Material's name may start with a bracket of its own.
+ */
+function writtenAs(line: string): string[] {
+  const bare = line
+    .trim()
+    .replace(/^[-*]\s+/, "")
+    .replaceAll("`", "")
+    .replace(/\.$/, "");
+  return [
+    bare,
+    bare.replace(/^\[(.*)\]$/, "$1"),
+    bare.replace(/^\[\[(.*)\]\]$/, "$1"),
+  ];
+}
+
+/**
+ * The pages that the lines of an answer name, one each such as `Script p. 5`;
+ * null when a line says anything but one of `shown`, so that no figure is
+ * dropped from a line that names two.
  */
 export function namedFigures(
   text: string,
@@ -104,13 +121,10 @@ export function namedFigures(
   if (!text.trim() || isNone(text)) return [];
   const named = text
     .split("\n")
-    .map((line) => line.replace(/^[\s\-*[]+|[\]\s.]+$/g, ""))
-    .filter(Boolean)
+    .filter((line) => line.trim())
     .map((line) => {
-      const place = placeOf(line);
-      return shown.find(
-        (each) => each.document === place?.document && each.page === place.page,
-      );
+      const written = writtenAs(line);
+      return shown.find((each) => written.includes(figurePlace(each)));
     });
   return named.every((each) => each !== undefined) ? [...new Set(named)] : null;
 }
