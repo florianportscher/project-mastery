@@ -26,22 +26,24 @@ const MOST_COLUMNS = 7;
 
 /**
  * JSON as a person reads it, whatever call it comes from: items with a title
- * as cards, items of short fields as a table, text as Markdown, and ids with
- * the name they stand for. It covers nothing itself.
+ * as cards, items of short fields as a table, text as Markdown, and numbers
+ * with the name they stand for. It covers nothing itself.
  */
 export function Value({
   value,
+  field = "",
   names = {},
 }: {
   value: Json | undefined;
-  /** What ids stand for, such as S12 for the title of a section. */
+  /** The field it is in, since a number alone doesn't say what it numbers. */
+  field?: string;
+  /** What numbers stand for: "topic 12" for the title of that topic. */
   names?: Names;
 }): ReactNode {
   if (value === null || value === undefined || value === "") {
     return <span className="text-muted-foreground">none</span>;
   }
   if (typeof value === "string") {
-    if (names[value]) return <Id id={value} name={names[value]} />;
     return /[\n$*#]|^- /.test(value) ? (
       <Markdown className="min-w-0 [&_h1]:text-lg [&_h2]:text-base [&_h3]:text-base">
         {value}
@@ -51,15 +53,22 @@ export function Value({
     );
   }
   if (typeof value === "boolean") return <span>{value ? "yes" : "no"}</span>;
-  if (typeof value === "number") return <span>{value}</span>;
+  if (typeof value === "number") {
+    const name = names[`${field} ${value}`];
+    return name ? (
+      <Numbered number={value} name={name} />
+    ) : (
+      <span>{value}</span>
+    );
+  }
   if (Array.isArray(value)) return <List items={value} names={names} />;
   return <Card fields={value} names={names} />;
 }
 
-function Id({ id, name }: { id: string; name: string }) {
+function Numbered({ number, name }: { number: number; name: string }) {
   return (
     <span className="break-words" title={name}>
-      <span className="font-mono text-xs text-muted-foreground">{id}</span>{" "}
+      <span className="font-mono text-xs text-muted-foreground">{number}</span>{" "}
       {name.length > 120 ? `${name.slice(0, 120)}…` : name}
     </span>
   );
@@ -118,7 +127,7 @@ function Card({ fields, names }: { fields: Fields; names: Names }) {
             <div key={key} className="flex gap-1">
               <dt className="text-muted-foreground">{title(key)}</dt>
               <dd className="font-medium">
-                <Value value={item} names={names} />
+                <Value value={item} field={key} names={names} />
               </dd>
             </div>
           ))}
@@ -132,7 +141,7 @@ function Card({ fields, names }: { fields: Fields; names: Names }) {
               {title(key)}
               {Array.isArray(item) && ` (${item.length})`}
             </span>
-            <Value value={item} names={names} />
+            <Value value={item} field={key} names={names} />
           </div>
         ))}
       {empty.length > 0 && (
@@ -170,7 +179,7 @@ function Rows({ rows, names }: { rows: Fields[]; names: Names }) {
                   key={column}
                   className="max-w-80 align-top whitespace-normal"
                 >
-                  <Value value={row[column]} names={names} />
+                  <Value value={row[column]} field={column} names={names} />
                 </TableCell>
               ))}
             </TableRow>

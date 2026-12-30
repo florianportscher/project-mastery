@@ -11,6 +11,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   type DragEvent,
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -60,7 +63,16 @@ type MaterialsProps = {
   /** Whether to link to what each Material's parse did and gave. */
   developer: boolean;
   materials: MaterialListItem[];
+  /** Shown above the list, such as what happens to the Materials next. */
+  notice?: ReactNode;
+  /** Called when files begin to upload, and again and again until they are. */
+  onUploading?: () => Promise<unknown>;
+  /** Called when a Material begins to be read. */
+  onReading?: (materialId: string) => Promise<unknown>;
 };
+
+/** Often enough that nobody takes the uploads for done. */
+const STILL_UPLOADING_MS = 20_000;
 
 /**
  * A Course's Materials page: uploading PDFs and images by picking or
@@ -72,6 +84,9 @@ export function Materials({
   courseId,
   developer,
   materials,
+  notice,
+  onUploading,
+  onReading,
 }: MaterialsProps) {
   const listedIds = useMemo(
     () => new Set(materials.map((material) => material.id)),
@@ -81,7 +96,18 @@ export function Materials({
     ownerId,
     courseId,
     listedIds,
+    onReading,
   });
+  const isUploading = uploads.some(({ status }) => status !== "failed");
+  const tellUploading = useEffectEvent(
+    () => void onUploading?.().catch(console.error),
+  );
+  useEffect(() => {
+    if (!isUploading) return;
+    tellUploading();
+    const timer = setInterval(() => tellUploading(), STILL_UPLOADING_MS);
+    return () => clearInterval(timer);
+  }, [isUploading]);
   const [opened, setOpened] = useState<MaterialListItem | null>(null);
   const [dragging, setDragging] = useState(false);
   useRefreshWhile(materials.some((material) => isParseRunning(material.parse)));
@@ -136,6 +162,7 @@ export function Materials({
           </>
         }
       >
+        {notice}
         {uploads.length > 0 && (
           <ul aria-label="Uploads" className="flex flex-col gap-2">
             {uploads.map((upload) => (
@@ -174,6 +201,7 @@ export function Materials({
                 canMoveUp={index > 0}
                 canMoveDown={index < materials.length - 1}
                 onOpen={() => setOpened(material)}
+                onReading={onReading}
               />
             ))}
           </ul>
@@ -260,10 +288,12 @@ function ParseStateLine({
   courseId,
   material,
   developer,
+  onReading,
 }: {
   courseId: string;
   material: MaterialListItem;
   developer: boolean;
+  onReading: MaterialsProps["onReading"];
 }) {
   const { parse } = material;
   return (
@@ -283,7 +313,11 @@ function ParseStateLine({
         </span>
       )}
       {canStartParse(parse) && (
-        <ParseButton materialId={material.id} status={parse.status} />
+        <ParseButton
+          materialId={material.id}
+          status={parse.status}
+          onReading={onReading}
+        />
       )}
       {developer && parse.status === "parsed" && (
         <Link
@@ -324,9 +358,11 @@ function unreadablePagesText(pages: number[]): string {
 function ParseButton({
   materialId,
   status,
+  onReading,
 }: {
   materialId: string;
   status: ParseState["status"];
+  onReading: MaterialsProps["onReading"];
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -344,7 +380,8 @@ function ParseButton({
           startTransition(async () => {
             setError(null);
             const result = await startMaterialParse({ materialId });
-            if (!result.ok) setError(result.message);
+            if (result.ok) void onReading?.(materialId).catch(console.error);
+            else setError(result.message);
             router.refresh();
           })
         }
@@ -372,6 +409,7 @@ function MaterialEntry({
   canMoveUp,
   canMoveDown,
   onOpen,
+  onReading,
 }: {
   courseId: string;
   developer: boolean;
@@ -379,6 +417,7 @@ function MaterialEntry({
   canMoveUp: boolean;
   canMoveDown: boolean;
   onOpen: () => void;
+  onReading: MaterialsProps["onReading"];
 }) {
   const [dialog, setDialog] = useState<"rename" | "delete" | null>(null);
   const [moving, startMove] = useTransition();
@@ -415,6 +454,7 @@ function MaterialEntry({
           courseId={courseId}
           material={material}
           developer={developer}
+          onReading={onReading}
         />
       </div>
       <RowActionsMenu

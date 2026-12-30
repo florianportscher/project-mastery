@@ -1,12 +1,12 @@
 "use client";
 
-import { BookOpenIcon, UploadIcon } from "lucide-react";
+import { BookOpenIcon } from "lucide-react";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { PageFrame } from "@/components/page-frame";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { coursePath, materialsPath, topicPath } from "@/features/courses";
+import { coursePath, topicPath } from "@/features/courses";
 import { Chapter } from "@/features/tutoring/components/chapter";
 import { Failure } from "@/features/tutoring/components/failure";
 import { Line } from "@/features/tutoring/components/line";
@@ -184,7 +184,7 @@ function Working({
 
 function Beginning({
   courseId,
-  state: { canStart, hasMaterial },
+  state: { canStart },
   pending,
   onStart,
 }: {
@@ -193,20 +193,6 @@ function Beginning({
   pending: boolean;
   onStart: (first: "try" | "chapter") => void;
 }) {
-  if (!hasMaterial) {
-    return (
-      <EmptyState
-        icon={<UploadIcon />}
-        title="No material yet"
-        description="This topic is known only from tasks. Upload the slides or the script that explain it."
-        action={
-          <Button asChild>
-            <Link href={materialsPath(courseId)}>Go to materials</Link>
-          </Button>
-        }
-      />
-    );
-  }
   if (!canStart) {
     return (
       <EmptyState

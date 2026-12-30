@@ -6,10 +6,11 @@ import {
   type FigurePage,
   type TopicFigures,
 } from "@/features/tutoring/domain/figures";
-import type {
-  Outline,
-  SourceDocument,
-} from "@/features/tutoring/domain/outline";
+import {
+  isOpenPage,
+  type CourseMap,
+  type openDocuments,
+} from "@/features/tutoring/domain/course-map";
 import type { Passage } from "@/features/tutoring/domain/passages";
 import { pageSource } from "@/features/ingestion/server";
 import { allRows } from "@/lib/supabase/all-rows";
@@ -107,10 +108,13 @@ export async function topicFigures(
   admin: AdminSupabase,
   { owner }: { owner: string },
   own: { exercises: Passage[]; solutions: Passage[] },
-  /** From the Course's outline, so their Materials are this Course's. */
-  documents: SourceDocument[],
-  /** The open passages and the outline's entries, to know what is solved. */
-  { passages, entries }: { passages: Passage[]; entries: Outline["entries"] },
+  /** From the Course's map, so their Materials are this Course's. */
+  documents: ReturnType<typeof openDocuments>,
+  /** The open passages and all questions, to know what is solved. */
+  {
+    passages,
+    questions,
+  }: { passages: Passage[] } & Pick<CourseMap, "questions">,
 ): Promise<TopicFigures> {
   const onTasks = [...own.exercises, ...own.solutions];
   const materialIds = documents
@@ -126,17 +130,30 @@ export async function topicFigures(
       .order("id")
       .range(from, to),
   );
-  // A parse labels pieces and the preparation sections: either may miss one.
+  // A parse labels passages and the preparation connects solutions with their
+  // questions: either may miss one.
   const solved = [
     ...passages.filter(({ label }) => label === "solution"),
-    ...entries.filter(({ kind }) => kind === "solution"),
+    ...questions.flatMap(({ solutions }) => solutions),
   ];
+  // A page may also hold a piece of an exam that is kept for the end.
+  const isOpen = (page: { material_id: string; page_number: number }) =>
+    documents.some(
+      (document) =>
+        document.materialId === page.material_id &&
+        isOpenPage(document, page.page_number),
+    );
   return figurePages(
     own,
     documents,
     solved,
     pages
-      .filter(({ pictures }) => Array.isArray(pictures) && pictures.length > 0)
+      .filter(
+        (page) =>
+          Array.isArray(page.pictures) &&
+          page.pictures.length > 0 &&
+          isOpen(page),
+      )
       .map((page) => ({
         materialId: page.material_id,
         page: page.page_number,

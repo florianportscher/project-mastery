@@ -6,13 +6,15 @@ import {
   notesSchema,
   type ChapterPassage,
 } from "@/features/tutoring/domain/chapter";
-import { hasMaterial } from "@/features/tutoring/domain/course-map";
+import {
+  isOpenPage,
+  openDocuments,
+} from "@/features/tutoring/domain/course-map";
 import {
   figuresSchema,
   type FigurePage,
 } from "@/features/tutoring/domain/figures";
-import { openDocuments } from "@/features/tutoring/domain/passages";
-import { nextTopic } from "@/features/tutoring/domain/plan";
+import { isWithheld, nextTopic } from "@/features/tutoring/domain/plan";
 import {
   isBefore,
   replyCutoff,
@@ -47,18 +49,18 @@ export async function getTopicSteps(
 
 /**
  * The task of a topic, without its solution, which stays on the server. None
- * when it was made from a Material that is kept for the end by now.
+ * when it was made from an exam that is kept for the end by now.
  */
 export async function getTask(
   supabase: Supabase,
   courseId: string,
   topicId: string,
-  locked: readonly string[],
+  { map, plan }: Awaited<ReturnType<typeof readCourseFiles>>,
 ): Promise<TaskView | null> {
   const { data, error } = await supabase
     .from("tasks")
     .select(
-      "id, text, source, answer, verdict, feedback, material_ids, figures",
+      "id, text, source, answer, verdict, feedback, material_ids, created_at, figures",
     )
     .eq("course_id", courseId)
     .eq("topic", topicId)
@@ -66,7 +68,9 @@ export async function getTask(
     .limit(1)
     .maybeSingle();
   if (error) failed("Loading the task", error);
-  if (!data || data.material_ids.some((id) => locked.includes(id))) return null;
+  if (!data) return null;
+  const figures = figuresSchema.parse(data.figures);
+  if (map && plan && isWithheld({ ...data, figures }, map, plan)) return null;
   return {
     id: data.id,
     text: data.text,
@@ -74,7 +78,7 @@ export async function getTask(
     answer: data.answer,
     verdict: data.verdict as TaskView["verdict"],
     feedback: data.feedback,
-    figures: await withPictures(supabase, figuresSchema.parse(data.figures)),
+    figures: await withPictures(supabase, figures),
   };
 }
 
@@ -104,9 +108,9 @@ export async function getTopicState(
   topicId: string,
 ): Promise<TopicState | null> {
   const supabase = await createClient();
-  const { outline, map, plan } = await readCourseFiles(supabase, courseId);
+  const { map, plan } = await readCourseFiles(supabase, courseId);
   const topic = map?.topics.find(({ id }) => id === topicId);
-  if (!outline || !map || !topic) return null;
+  if (!map || !topic) return null;
   const chapterName = chapterFile(topicId);
   const notesName = chapterNotesFile(topicId);
   const [session, steps, task, files] = await Promise.all([
@@ -118,23 +122,22 @@ export async function getTopicState(
       .eq("topic", topicId)
       .maybeSingle(),
     getTopicSteps(supabase, courseId),
-    getTask(supabase, courseId, topicId, plan?.lockedMaterialIds ?? []),
+    getTask(supabase, courseId, topicId, { map, plan }),
     readFiles(supabase, courseId, [chapterName, notesName]),
   ]);
   if (session.error) failed("Loading the topic's session", session.error);
-  const documents = openDocuments(outline, plan?.lockedMaterialIds ?? []);
+  const documents = openDocuments(map, plan?.keptParts ?? []);
   const chapter = files[chapterName];
   const passages = chapter === undefined ? null : chapterPassages(chapter);
   const row = session.data;
   const died = row?.working && isBefore(row.heartbeat_at, replyCutoff());
-  const next = plan && nextTopic(map.topics, plan, outline, steps, topicId);
+  const next = plan && nextTopic(map.topics, plan, steps, topicId);
   return {
     title: topic.title,
     question: topic.question,
     number: map.topics.indexOf(topic) + 1,
     count: map.topics.length,
     canStart: Boolean(plan?.confirmed),
-    hasMaterial: hasMaterial(topic, outline),
     step: (row?.step as TopicStep | undefined) ?? null,
     working: Boolean(row?.working) && !died,
     progress: row?.progress ?? null,
@@ -145,7 +148,11 @@ export async function getTopicState(
       notes: notesSchema.parse(JSON.parse(files[notesName] ?? "[]")),
       figures: await figuresOf(supabase, passages, documents),
     },
-    documents: documents.map(({ materialId, name }) => ({ materialId, name })),
+    documents: documents.map(({ materialId, name, closedPages }) => ({
+      materialId,
+      name,
+      closedPages,
+    })),
     next: next && { id: next.id, title: next.title },
   };
 }
@@ -154,12 +161,12 @@ export async function getTopicState(
 function figuresOf(
   supabase: Supabase,
   passages: readonly ChapterPassage[],
-  documents: readonly { materialId: string; name: string }[],
+  documents: ReturnType<typeof openDocuments>,
 ): Promise<Figure[]> {
   const wanted = passages.flatMap(({ part }) => {
     if (part.kind !== "figure") return [];
     const document = documents.find(({ name }) => name === part.document);
-    return document
+    return document && isOpenPage(document, part.page)
       ? [
           {
             document: part.document,

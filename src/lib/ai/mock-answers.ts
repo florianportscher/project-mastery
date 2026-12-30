@@ -1,12 +1,92 @@
 import "server-only";
 import type { AiTask } from "./models";
 
+const json = (answer: (sent: string) => object) => (sent: string) =>
+  JSON.stringify(answer(sent));
+
+const materialIn = (sent: string) => /^MATERIAL: (.+)$/m.exec(sent)?.[1] ?? "";
+
+/** The kind of a Material by its name, so that a test can choose it. */
+const kindOf = (name: string) =>
+  /solution/i.test(name)
+    ? "solutions"
+    : /exam/i.test(name)
+      ? "exam"
+      : /sheet/i.test(name)
+        ? "exercises"
+        : "teaching";
+
+/** The numbers of the passages a call was sent. */
+const passagesIn = (sent: string) =>
+  [...sent.matchAll(/^\[(\d+)\] p\. /gm)].map(([, number]) => Number(number));
+
 /**
- * What the mock answers for tasks whose answers have marked parts, which code
- * reads. The answer to a task that a test hands in is right when it has the
- * word "right" in it.
+ * What the mock answers for tasks whose answers point to what they were sent,
+ * or have marked parts, which code reads. The answer to a task that a test
+ * hands in is right when it has the word "right" in it.
  */
 const ANSWERS: Partial<Record<AiTask, (sent: string) => string>> = {
+  find_parts: json((sent) => ({
+    parts: [
+      { title: materialIn(sent), kind: kindOf(materialIn(sent)), from: 1 },
+    ],
+  })),
+  cut_topics: json((sent) => {
+    const passages = passagesIn(sent);
+    const middle = Math.ceil(passages.length / 2);
+    return {
+      place: "",
+      plan: [],
+      topics: [passages.slice(0, middle), passages.slice(middle)]
+        .filter((own) => own.length > 0)
+        .map((own, index) => ({
+          title: `Mock topic ${index + 1} of ${materialIn(sent)}`,
+          question: "What does this part explain?",
+          passages: [{ from: own[0], to: own.at(-1) }],
+          terms: [],
+        })),
+      aside: [],
+    };
+  }),
+  list_tasks: json((sent) => {
+    const [first = 1] = passagesIn(sent);
+    const question = (label: string, points: number, asks: string) => ({
+      label,
+      points,
+      asks,
+    });
+    return {
+      tasks: [
+        {
+          label: "Problem 1",
+          from: first,
+          to: first,
+          questions: [
+            question("a)", 6, "Mock question about the first topic"),
+            question("b)", 4, "Mock question about something else"),
+          ],
+          points: 10,
+        },
+      ],
+    };
+  }),
+  join_parts: json((sent) => ({
+    order: [...sent.matchAll(/^MATERIAL (\d+) /gm)].map(([, n]) => Number(n)),
+    same: [],
+    announced: [],
+  })),
+  place_questions: json(() => ({
+    placed: [
+      { question: 1, topic: 1 },
+      { question: 2, topic: null },
+    ],
+  })),
+  match_solutions: json((sent) => {
+    const [first = 1] = passagesIn(sent);
+    return {
+      solves: [{ solution: "1 a)", from: first, to: first, question: 1 }],
+    };
+  }),
   try_task: (sent) => {
     // A figure of the exercises, when the call got the picture of one.
     const figure = /page of the exercises with a figure: (.+ p\. \d+)/.exec(

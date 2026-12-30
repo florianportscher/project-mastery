@@ -261,10 +261,7 @@ async function callFor(
     task,
     source: `the input of ${what}${staging ? " from staging" : ""}${lacksReasoning ? ", without the model's earlier reasoning, which the app does send" : ""}`,
     settings,
-    schema: withOfferedIds(
-      await answerSchema(settings),
-      row.request.outputSchema,
-    ),
+    schema: await answerSchema(settings),
     messages,
   };
 }
@@ -297,27 +294,6 @@ type Settings = ReturnType<
 async function answerSchema({ output }: Settings) {
   const format = await output?.responseFormat;
   return format?.type === "json" ? format.schema : undefined;
-}
-
-const ID = /^[A-Za-z]+\d+(\.\d+)*$/;
-
-/**
- * `schema` with the ids that the recorded call could choose from, such as S12
- * or t3. The app adds them for each call, so the task's settings lack them.
- */
-function withOfferedIds<Schema>(schema: Schema, recorded: unknown): Schema {
-  if (!isObject(schema) || !isObject(recorded)) return schema;
-  const own = Object.fromEntries(
-    Object.entries(schema).map(([key, value]) => [
-      key,
-      withOfferedIds(value, recorded[key]),
-    ]),
-  );
-  const offered = Array.isArray(recorded.enum) ? recorded.enum.map(String) : [];
-  const areIds =
-    offered.some((value) => ID.test(value)) &&
-    offered.every((value) => ID.test(value) || value === "none");
-  return (areIds ? { ...own, enum: offered } : own) as Schema;
 }
 
 /**

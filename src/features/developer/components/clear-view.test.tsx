@@ -26,7 +26,7 @@ beforeEach(() => {
 
 test("clearing asks first, names the course and clears only what was chosen", async () => {
   render(
-    <ClearView courses={[course({ files: ["toc.md"], prepared: true })]} />,
+    <ClearView courses={[course({ files: ["map.json"], prepared: true })]} />,
   );
   expect(button("Clear: Plan and briefing")).toBeDisabled();
 

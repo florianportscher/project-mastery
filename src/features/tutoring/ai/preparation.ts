@@ -1,0 +1,119 @@
+import "server-only";
+import { Output } from "ai";
+import {
+  cutTopicsSchema,
+  foundPartsSchema,
+  joinPartsSchema,
+  listTasksSchema,
+  matchSolutionsSchema,
+  placeQuestionsSchema,
+} from "@/features/tutoring/domain/preparation-calls";
+import { aiTask } from "@/lib/ai/models";
+
+/**
+ * The calls of a preparation (docs/rebuild.md). Each answers with the numbers
+ * of passages, topics or questions, never with what they say: code can check
+ * a number, and it is short. Tried on real and invented courses before.
+ */
+
+const PARTS_INSTRUCTIONS = `You find the parts of one file of a university course. A file can hold a single lecture, or everything a course has: many lectures or chapters, exercise sheets, old exams and solutions, one after the other. You get a line for each passage: its number, its page, its kind and how it begins.
+
+A part is what a lecturer would hand out or teach as one piece: one lecture, one chapter of a script, one exercise sheet, one exam, the solutions of one exam or one sheet. Sections inside a lecture or a chapter are not parts, and neither are the tasks of a sheet or an exam.
+
+- Signs of a new part: a title page, a new number of a lecture, a chapter, a sheet or an exam, another date, page numbers that start again, a change from teaching to tasks or to solutions.
+- What the file prints about its structure helps, such as a table of contents.
+- Solutions right after their own task, inside a sheet or a chapter, stay in that part. Solutions collected in one place are a part of their own.
+- A script, a book or a set of slides for a whole term has one part for each of its chapters, weeks or lectures, also when they follow each other without a title page. Its title page and contents go with the first one.
+- A file that holds one lecture, one sheet or one exam is one part.
+
+Write titles in the language of the file. The first part starts at the first passage.`;
+
+/** Finds the lectures, sheets and exams in one Material. */
+export const findPartsCallSettings = () => ({
+  ...aiTask("find_parts"),
+  reasoning: "low" as const,
+  maxOutputTokens: 8_000,
+  instructions: PARTS_INSTRUCTIONS,
+  output: Output.object({ schema: foundPartsSchema }),
+});
+
+const TOPICS_INSTRUCTIONS = `You divide one material of a university course into topics, for a private tutor who teaches one topic in one session. You get its passages, each with a number in brackets, its page and its kind. You answer with the numbers: the tutor reads the passages themselves, so never retell them.
+
+A topic is one question that a student learns to answer in one session of about 40 minutes. It holds two or three ideas that build on each other, together with their reasons, formulas, examples, special cases, limits and the exercises about them, also when each of these has a page of its own.
+
+- Start from the structure the material prints: an agenda, goals, a table of contents, numbered headings. Its parts are topics when they fit a session. A part that is too large becomes several topics, and small ones that answer the same question become one.
+- Where nothing is printed, a new topic starts where a new question starts, not where a new page or heading starts.
+- An idea that is only mentioned, a motivation, a history or an outlook joins the topic it leads to. Many pages of it are still one topic.
+- A summary, a recap or a self-test belongs to the topic it repeats. One that repeats several topics is set aside.
+- Topics stand in the order of the material.
+- A sheet of exercises, an exam or a document of solutions has no topics, also when it explains something in between.
+
+Every passage stands in exactly one topic, or in "aside" with the reason. Set aside only what holds nothing to learn about the subject.
+
+Write in the language of the material.`;
+
+/** Divides a lecture or a chapter into topics. */
+export const cutTopicsCallSettings = () => ({
+  ...aiTask("cut_topics"),
+  reasoning: "medium" as const,
+  maxOutputTokens: 12_000,
+  instructions: TOPICS_INSTRUCTIONS,
+  output: Output.object({ schema: cutTopicsSchema }),
+});
+
+const TASKS_INSTRUCTIONS = `You list the tasks of one material of a university course for a private tutor, who later looks up the ones that fit a topic. You get its passages, each with a number in brackets, its page and its kind.
+
+List every question that a student is asked to answer, also the questions of a self-test, in the order they stand. A question is the smallest part that has a label or points of its own. The options of a multiple-choice question are not questions. Steps inside a solution are not questions, and a document that holds only solutions has no tasks.
+
+Never write down a result or a solution, also when one is printed next to the question. Write in the language of the material.`;
+
+/** Lists the questions of an exam, a sheet or the exercises of a lecture. */
+export const listTasksCallSettings = () => ({
+  ...aiTask("list_tasks"),
+  reasoning: "low" as const,
+  maxOutputTokens: 14_000,
+  instructions: TASKS_INSTRUCTIONS,
+  output: Output.object({ schema: listTasksSchema }),
+});
+
+const JOIN_INSTRUCTIONS = `You put the materials of one university course in the order in which a student learns them. You get for each material its number, what it prints about its place and the plan of the course, and its topics.
+
+- What the materials print decides: numbers, dates, "builds on", "next time", the plan of the course. Copies of the same plan can hold reading errors, so go by what most of them say.
+- Where nothing is printed, a material comes after the ones whose topics it needs. Materials of the same file mostly follow each other as they stand in it.
+- A material that teaches the same as another stands right after it.
+- The numbers of the files and the order in which you get them mean nothing.
+
+Write in the language of the materials.`;
+
+/** Puts the lectures in order and finds what is taught twice or announced. */
+export const joinPartsCallSettings = () => ({
+  ...aiTask("join_parts"),
+  reasoning: "medium" as const,
+  maxOutputTokens: 8_000,
+  instructions: JOIN_INSTRUCTIONS,
+  output: Output.object({ schema: joinPartsSchema }),
+});
+
+const PLACE_INSTRUCTIONS = `You say which topic of a course each question of an old exam or an exercise sheet tests. You get the topics with their terms, the parts of the course that are announced and have no material yet, then the exam or sheet, then its questions with numbers. For each question name the one topic that a student has to have learned to answer it: the most specific one, not an overview that only mentions the subject. A question about an announced part belongs there, also when an overview at the start of the course touches the subject. If neither a topic nor an announced part teaches it, answer null and never the nearest one. Every question appears once.`;
+
+/** Finds the topic of each question of one exam or sheet. */
+export const placeQuestionsCallSettings = () => ({
+  ...aiTask("place_questions"),
+  reasoning: "low" as const,
+  maxOutputTokens: 8_000,
+  instructions: PLACE_INSTRUCTIONS,
+  output: Output.object({ schema: placeQuestionsSchema }),
+});
+
+const SOLUTIONS_INSTRUCTIONS = `You connect printed solutions with the questions they solve. You get the questions of the exercise sheets and old exams of a course, each with a number, and then the passages of one document with solutions.
+
+List every solution in the order it stands, one entry for each question it answers. First find out which sheet or exam the document belongs to: by its title, its date, and whether the numbers and the subjects of its tasks fit. Then connect by the label and check that the solution really answers what the question asks. A solution whose sheet or exam is not in the list gets null, also when a similar question stands in another one. A wrong connection is worse than none.`;
+
+/** Finds the questions that a document of solutions answers. */
+export const matchSolutionsCallSettings = () => ({
+  ...aiTask("match_solutions"),
+  reasoning: "low" as const,
+  maxOutputTokens: 8_000,
+  instructions: SOLUTIONS_INSTRUCTIONS,
+  output: Output.object({ schema: matchSolutionsSchema }),
+});

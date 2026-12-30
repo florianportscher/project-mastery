@@ -1,106 +1,224 @@
 import { z } from "zod";
-import { sentColumns, type RecordedCall } from "@/lib/ai/recorded-call";
-
-/** Reads back what the calls of a preparation were sent and answered. */
-
-const titled = z.object({ title: z.string() });
-export const listSchema = z.object({
-  sections: z.array(titled.extend({ kind: z.string() })),
-  tasks: z.array(titled),
-  facts: z.array(z.string()),
-});
-export const partSchema = z.object({
-  topics: z.array(
-    titled.extend({ question: z.string(), sections: z.array(z.string()) }),
-  ),
-});
-export const joinSchema = z.object({
-  order: z.array(
-    titled.extend({ keys: z.array(z.string()), weight: z.string() }),
-  ),
-});
-export const tasksSchema = z.object({
-  questions: z.array(
-    z.object({ id: z.string(), main: z.string(), also: z.array(z.string()) }),
-  ),
-});
-export const gapsSchema = z.object({
-  places: z.array(z.object({ entry: z.string(), topics: z.array(z.string()) })),
-  topics: z.array(titled.extend({ entries: z.array(z.string()) })),
-});
-
-/** The calls of a task whose answer could be used, with that answer. */
-export const answered = <T>(
-  calls: readonly RecordedCall[],
-  task: string,
-  schema: z.ZodType<T>,
-) =>
-  calls
-    .filter((call) => call.task === task)
-    .flatMap((call) => {
-      const { data } = schema.safeParse(call.answer);
-      return data ? [{ call, answer: data }] : [];
-    });
-
-/** Which Material and pages a call that lists contents was sent. */
-export function pagesSent({ sent }: RecordedCall) {
-  const pages = [...sent.matchAll(/^\[p\. (\d+)(?:-(\d+))?, /gm)];
-  return {
-    document: sent.match(/^Document: (.*)$/m)?.[1] ?? "?",
-    from: Math.min(...pages.map(([, from]) => Number(from))),
-    to: Math.max(...pages.map(([, from, to]) => Number(to ?? from))),
-  };
-}
-
-/** The first line of each section and task in a prompt (`entryText`). */
-export function entriesSent(
-  { sent }: RecordedCall,
-  materials: readonly string[],
-) {
-  return [
-    ...sent.matchAll(
-      /^([ST]\d+) (.*) p\. (\d+)(?:-(\d+))?, (?:lecture|solution|information|exercise|exam)[,)]/gm,
-    ),
-  ].map(([, id = "", head = "", from, to]) => {
-    const material =
-      materials.find((name) => head.endsWith(` (${name}`)) ??
-      head.slice(head.lastIndexOf(" (") + 2);
-    return {
-      id,
-      title: head.slice(0, -material.length - 2),
-      material,
-      from: Number(from),
-      to: Number(to ?? from),
-    };
-  });
-}
-
-/** The lines `<key> | <title> | <question or ability> | …` of a prompt. */
-export const topicLines = ({ sent }: RecordedCall) =>
-  [...sent.matchAll(/^([a-z]+\d+) \| (.*)$/gm)].map(
-    ([, key = "", line = ""]) => {
-      const [title = "", text = ""] = sentColumns(line);
-      return { key, title, text, line };
-    },
-  );
+import { PART_KINDS } from "@/features/tutoring/domain/course-map";
+import type { RecordedCall } from "@/lib/ai/recorded-call";
 
 /**
- * What the ids in a call stand for, such as S12 for a section's title, taken
- * from what the call was sent.
+ * What the calls of a preparation answer, always with the numbers of what
+ * they were sent. The calls ask for these forms, and the developer view reads
+ * them back.
  */
-export function namesSent(call: RecordedCall): Record<string, string> {
-  const questions = [
-    ...call.sent.matchAll(
-      /^(T\d+(?:\.\d+)?) (?:.*?\((?:points: |now |in: |[^()]*, in: )[^)]*\)|.*?): (.+)$/gm,
+
+const range = z.object({
+  from: z.number().int(),
+  to: z.number().int(),
+});
+
+export const foundPartsSchema = z.object({
+  parts: z.array(
+    z.object({
+      title: z
+        .string()
+        .describe(
+          "As printed, with its number, such as 'Lecture 4: Supply and demand' or 'Exam 2024'.",
+        ),
+      kind: z.enum(PART_KINDS),
+      from: z
+        .number()
+        .int()
+        .describe(
+          "Its first passage. The part ends where the next one starts.",
+        ),
+    }),
+  ),
+});
+
+export const ASIDE = [
+  "organisation",
+  "title or literature",
+  "structure",
+  "repeats what is elsewhere",
+  "nothing to learn",
+] as const;
+
+export const cutTopicsSchema = z.object({
+  place: z
+    .string()
+    .describe(
+      "What it prints about its place in the course: its number, its date, what it builds on, what comes next. Copied, in at most 30 words, or empty.",
     ),
-  ].map(([, id = "", asks = ""]) => [id, asks] as const);
-  const topics = [...call.sent.matchAll(/^## (t\d+) (.+)$/gm)].map(
-    ([, id = "", title = ""]) => [id, title] as const,
-  );
-  return Object.fromEntries([
-    ...questions,
-    ...topics,
-    ...topicLines(call).map(({ key, title }) => [key, title] as const),
-    ...entriesSent(call, []).map(({ id, title }) => [id, title] as const),
-  ]);
+  plan: z
+    .array(range)
+    .describe(
+      "Passages that print the structure of the course or of this material: a plan, an agenda, goals, a table of contents. Or empty.",
+    ),
+  topics: z.array(
+    z.object({
+      title: z.string().describe("Short, as in a table of contents."),
+      question: z
+        .string()
+        .describe(
+          "The question it answers, in plain words that somebody who hasn't learned it understands.",
+        ),
+      passages: z.array(range).describe("All its passages, by their numbers."),
+      terms: z
+        .array(z.string())
+        .describe(
+          "Three to eight terms, methods or names that are learned here, spelled as in the passages.",
+        ),
+    }),
+  ),
+  aside: z
+    .array(z.object({ passages: z.array(range), why: z.enum(ASIDE) }))
+    .describe("Passages that belong to no topic."),
+});
+
+export const listTasksSchema = z.object({
+  tasks: z.array(
+    z.object({
+      label: z.string().describe("As printed, such as 'Problem 3'."),
+      from: z.number().int().describe("Its first passage."),
+      to: z.number().int().describe("Its last passage."),
+      questions: z.array(
+        z.object({
+          label: z
+            .string()
+            .describe(
+              "As printed, such as 'b)', or empty when the task is one question.",
+            ),
+          points: z
+            .number()
+            .nullable()
+            .describe(
+              "The points printed for this question alone, otherwise null.",
+            ),
+          asks: z
+            .string()
+            .describe(
+              "What a student has to do or know, with the method or term by its name, in at most 12 words. Never the answer.",
+            ),
+        }),
+      ),
+      points: z
+        .number()
+        .nullable()
+        .describe("The points printed for the whole task, otherwise null."),
+    }),
+  ),
+});
+
+export const joinPartsSchema = z.object({
+  order: z
+    .array(z.number().int())
+    .describe(
+      "The numbers of all materials in the order a student learns them.",
+    ),
+  same: z
+    .array(z.object({ topic: z.number().int(), again: z.number().int() }))
+    .describe(
+      "Pairs of topics from two materials that answer the same question, so that a student who learned one has learned the other. Usually empty.",
+    ),
+  announced: z
+    .array(
+      z.object({
+        title: z.string().describe("As the plan prints it."),
+        after: z
+          .number()
+          .int()
+          .nullable()
+          .describe("The material it comes after."),
+      }),
+    )
+    .describe(
+      "Parts of the course that a printed plan announces and no material here teaches.",
+    ),
+});
+
+export const placeQuestionsSchema = z.object({
+  placed: z.array(
+    z.object({
+      question: z.number().int(),
+      topic: z
+        .number()
+        .int()
+        .nullable()
+        .describe(
+          "The one topic whose passages teach what the question asks, or null when none does.",
+        ),
+    }),
+  ),
+});
+
+export const matchSolutionsSchema = z.object({
+  solves: z.array(
+    z.object({
+      solution: z
+        .string()
+        .describe("The label printed at the solution, such as '3 b)'."),
+      from: z.number().int().describe("Its first passage."),
+      to: z.number().int().describe("Its last passage."),
+      question: z
+        .number()
+        .int()
+        .nullable()
+        .describe(
+          "The number of the question it solves, or null when that question is not in the list.",
+        ),
+    }),
+  ),
+});
+
+/** The tasks of a preparation, in the order they run. */
+export const PREPARATION_TASKS = [
+  "find_parts",
+  "cut_topics",
+  "list_tasks",
+  "join_parts",
+  "place_questions",
+  "match_solutions",
+] as const;
+export type PreparationTask = (typeof PREPARATION_TASKS)[number];
+
+/** The first lines of a prompt about one part of a Material. */
+export const partHead = (material: string, part?: string) =>
+  `MATERIAL: ${material}${part && part !== material ? `\nPART: ${part}` : ""}`;
+
+/** Which Material and part a call was about, as its prompt says. */
+export function sentAbout({ sent }: RecordedCall): string {
+  const [, material] = /^MATERIAL: (.+)$/m.exec(sent) ?? [];
+  const [, part] = /^PART: (.+)$/m.exec(sent) ?? [];
+  return [material, part].filter(Boolean).join(", ") || "the whole course";
+}
+
+/** Under which heading of a prompt a numbered field of its answer stands. */
+const HEADINGS: Record<string, string[]> = {
+  topic: ["TOPICS", "ANNOUNCED, NO MATERIAL YET"],
+  again: ["TOPICS"],
+  question: ["QUESTIONS"],
+};
+
+/**
+ * What the numbers in an answer stand for, such as "topic 12" for its title,
+ * taken from what the call was sent.
+ */
+export function namesSent({
+  task,
+  sent,
+}: Pick<RecordedCall, "task" | "sent">): Record<string, string> {
+  if (!["join_parts", "place_questions", "match_solutions"].includes(task)) {
+    return {};
+  }
+  const names: Record<string, string> = {};
+  let heading = "";
+  for (const line of sent.split("\n")) {
+    if (line === "Topics:") heading = "TOPICS";
+    else if (/^[A-Z][A-Z ,]+$/.test(line)) heading = line;
+    // Of a join, whose materials may print a numbered plan.
+    else if (line === "" && task === "join_parts") heading = "";
+    const [, number, text] = /^(\d+)\. (.+)$/.exec(line) ?? [];
+    if (!number || !text) continue;
+    for (const [field, headings] of Object.entries(HEADINGS)) {
+      if (headings.includes(heading)) names[`${field} ${number}`] ??= text;
+    }
+  }
+  return names;
 }

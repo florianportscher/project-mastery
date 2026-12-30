@@ -84,7 +84,7 @@ One real AI call, paid by the maintainer (docs/agents/environment.md)
   try <call>             a recorded call again, with the prompt, form and effort that
                          this checkout has now; --staging for one recorded there
   try <task> --input <file>
-                         a task, such as outline, on a text you wrote
+                         a task, such as cut_topics, on a text you wrote
                          --dry          only show what would be sent, free
                          --effort <e>   another effort
                          --times <n>    ask until there are n answers, at most 5

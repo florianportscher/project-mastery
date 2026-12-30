@@ -41,14 +41,14 @@ const db = fakeSupabase({
     ],
     ai_call_contents: [],
     course_files: [],
+    chunks: [],
   },
 });
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db }));
 
-const { getCall, getOverview, getRun, getRunTopics, getTopicStory } =
-  await import("./record");
+const { getCall, getOverview, getRun, getRunTopics } = await import("./record");
 
 test("the overview lists runs by their latest activity, deleted ones too", async () => {
   const { runs, events, courseNames } = await getOverview();
@@ -140,8 +140,18 @@ test("a run shows one preparation, the last unless another is asked for", async 
   const started = { materials: ["Lecture 1"] };
   db.tables.courses.push({ id: PREPARED, name: "Algebra" });
   db.tables.ai_usage.push(
-    own({ ...call("p1", PREPARED, "2026-12-20T10:01:00Z"), task: "outline" }),
-    own({ ...call("p2", PREPARED, "2026-12-20T11:01:00Z"), task: "map_part" }),
+    own({
+      ...call("p1", PREPARED, "2026-12-20T10:01:00Z"),
+      task: "find_parts",
+    }),
+    own({
+      ...call("p0", PREPARED, "2026-12-20T10:59:00Z"),
+      task: "find_parts",
+    }),
+    own({
+      ...call("p2", PREPARED, "2026-12-20T11:01:00Z"),
+      task: "cut_topics",
+    }),
   );
   db.tables.events.push(
     own(
@@ -156,7 +166,7 @@ test("a run shows one preparation, the last unless another is asked for", async 
       started,
     ),
     own(event("r2", PREPARED, "answer_reused", "2026-12-20T11:00:30Z"), {
-      task: "outline",
+      task: "find_parts",
       call: "p1",
     }),
     own(event("f2", PREPARED, "preparation_finished", "2026-12-20T11:02:00Z"), {
@@ -170,9 +180,10 @@ test("a run shows one preparation, the last unless another is asked for", async 
   expect(last).toMatchObject({
     name: "Algebra",
     attempt: { number: 2, outcome: "ready", topics: 3 },
-    calls: { p1: { task: "outline" }, p2: { task: "map_part" } },
+    calls: { p1: { task: "find_parts" }, p2: { task: "cut_topics" } },
   });
-  expect(ids(last)).toEqual(["s2", "p2", "f2"]);
+  // The work on a Material that came before it belongs to it.
+  expect(ids(last)).toEqual(["p0", "s2", "p2", "f2"]);
   const first = await getRun(PREPARED, 1);
   expect(first?.attempt).toMatchObject({ outcome: "failed", reason: "budget" });
   expect(ids(first)).toEqual(["s1", "p1", "f1"]);
@@ -183,11 +194,39 @@ test("a run shows one preparation, the last unless another is asked for", async 
 
   // Finished, but its topics were cleared since, or are of an old form.
   expect(last?.hasTopics).toBe(false);
-  db.tables.course_files.push(
-    { course_id: PREPARED, name: "toc.md", content: "# Course\nAlgebra" },
-    { course_id: PREPARED, name: "outline.json", content: '{"entries":[1]}' },
-  );
+  const file = { course_id: PREPARED, name: "map.json", content: "{}" };
+  db.tables.course_files.push(file);
   expect((await getRun(PREPARED))?.hasTopics).toBe(false);
   expect(await getRunTopics(PREPARED)).toBeNull();
-  expect(await getTopicStory(PREPARED, "t1")).toBeNull();
+  file.content = JSON.stringify({
+    documents: [{ id: "D1", materialId: MATERIAL, name: "Lecture 1" }],
+    parts: [],
+    topics: [],
+    questions: [],
+    announced: [],
+    calls: {},
+  });
+  expect((await getRun(PREPARED))?.hasTopics).toBe(true);
+  expect(await getRunTopics(PREPARED)).toMatchObject({
+    courseName: "Algebra",
+    materials: [{ name: "Lecture 1" }],
+  });
+});
+
+test("a preparation of an earlier version shows only what happened", async () => {
+  const OLD = "aaaaaaaa-c000-4000-8000-000000000008";
+  const own = { run_kind: "prepare", course_id: OLD };
+  db.tables.ai_usage.push({
+    ...call("o1", OLD, "2026-12-20T10:01:00Z"),
+    ...own,
+    task: "map_part",
+  });
+  db.tables.events.push({
+    ...event("o0", OLD, "preparation_started", "2026-12-20T10:00:00Z"),
+    ...own,
+    data: { materials: ["Lecture 1"] },
+  });
+  const run = await getRun(OLD);
+  expect(run?.story).toBeNull();
+  expect(run?.timeline).toHaveLength(2);
 });

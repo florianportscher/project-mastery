@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { SourceDocument } from "@/features/tutoring/domain/outline";
+import type { SourceDocument } from "@/features/tutoring/domain/course-map";
 import { isNone } from "@/features/tutoring/domain/marked-text";
 import type { Passage } from "@/features/tutoring/domain/passages";
 

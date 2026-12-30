@@ -1,6 +1,11 @@
 import { z } from "zod";
-import { hasMaterial, type Topic } from "@/features/tutoring/domain/course-map";
-import type { Outline } from "@/features/tutoring/domain/outline";
+import {
+  closedParts,
+  materialIdsOf,
+  type CourseMap,
+  type Topic,
+} from "@/features/tutoring/domain/course-map";
+import type { FigurePage } from "@/features/tutoring/domain/figures";
 import type { TopicStep } from "@/features/tutoring/domain/session";
 
 /** `plan.json`: what the briefing found out and the Student confirms. */
@@ -16,14 +21,50 @@ export const planSchema = z.object({
   leftOut: z.array(z.string()),
   known: z.array(z.string()),
   /**
-   * The Materials kept for a rehearsal at the end, as the Student chose. The
-   * tutor never sees their tasks.
+   * The old exams kept for a rehearsal at the end, as the Student chose: ids
+   * of parts, such as P9. The tutor sees neither their tasks nor their
+   * printed solutions.
    */
-  lockedMaterialIds: z.array(z.string()),
+  keptParts: z.array(z.string()),
+  /** When the last of them was added, or null when none is kept. */
+  keptSince: z.iso.datetime().nullable(),
   confirmed: z.boolean(),
 });
 
 export type Plan = z.infer<typeof planSchema>;
+
+/**
+ * Whether a task may come from an exam that the Student kept for the end only
+ * after it was made: it was made from a Material with something kept in it.
+ * One made since then can't, because nothing kept is sent. A task is withheld
+ * too when one of its figures is on a page that also holds something kept:
+ * the page is shown and sent as a picture.
+ */
+export function isWithheld(
+  task: {
+    material_ids: readonly string[];
+    created_at: string;
+    figures: readonly FigurePage[];
+  },
+  map: CourseMap,
+  { keptParts, keptSince }: Pick<Plan, "keptParts" | "keptSince">,
+): boolean {
+  if (keptSince === null || Date.parse(task.created_at) > Date.parse(keptSince))
+    return false;
+  return closedParts(map, keptParts).some(({ place }) => {
+    const [materialId] = materialIdsOf(map, [place.document]);
+    return (
+      materialId !== undefined &&
+      (task.material_ids.includes(materialId) ||
+        task.figures.some(
+          (figure) =>
+            figure.materialId === materialId &&
+            figure.page >= place.pageFrom &&
+            figure.page <= place.pageTo,
+        ))
+    );
+  });
+}
 
 export type TopicMode = "in depth" | "briefly" | "known" | "left out";
 
@@ -34,14 +75,13 @@ export function modeOf(plan: Plan, { id }: Pick<Topic, "id">): TopicMode {
 }
 
 /**
- * The topic to go on with: the first one in order that the plan teaches, the
- * Materials explain and the Student has neither read nor solved. One they
- * have begun comes before a new one.
+ * The topic to go on with: the first one in order that the plan teaches and
+ * the Student has neither read nor solved. One they have begun comes before a
+ * new one.
  */
 export function nextTopic(
   topics: readonly Topic[],
   plan: Plan,
-  outline: Pick<Outline, "entries">,
   steps: ReadonlyMap<string, TopicStep>,
   except?: string,
 ): Topic | null {
@@ -49,7 +89,6 @@ export function nextTopic(
     (topic) =>
       topic.id !== except &&
       modeOf(plan, topic) !== "left out" &&
-      hasMaterial(topic, outline) &&
       !["read", "solved"].includes(steps.get(topic.id) ?? ""),
   );
   return open.find(({ id }) => steps.has(id)) ?? open[0] ?? null;

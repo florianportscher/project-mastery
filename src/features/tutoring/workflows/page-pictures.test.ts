@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   beginTopic,
   COURSE,
+  courseMap,
   createTutoringDb,
   EXAM,
   handIn,
@@ -164,18 +165,14 @@ Exam 2025 p. 1`;
 
   test("is not shown from a page the preparation marks as solved", async () => {
     const file = db.tables.course_files.find(
-      ({ name }) => name === "outline.json",
+      ({ name }) => name === "map.json",
     )!;
-    const outline = JSON.parse(String(file.content)) as {
-      entries: Array<{ document: string }>;
-    };
-    const exam = outline.entries.find(({ document }) => document === "D2")!;
-    // Its pieces carry no such label.
-    outline.entries.push({
-      ...exam,
-      ...{ id: "S9", type: "section", kind: "solution" },
+    // Its passages carry no such label.
+    const [question] = courseMap.questions;
+    file.content = JSON.stringify({
+      ...courseMap,
+      questions: [{ ...question!, solutions: [question!.place] }],
     });
-    file.content = JSON.stringify(outline);
     beginTopic(db, "try");
     const sent = useAnswers({ try_task: [TASK], solve: [SOLVED] });
 
@@ -183,6 +180,36 @@ Exam 2025 p. 1`;
 
     expect(pictures(sent.try_task[0]!)).toBe(0);
     expect(sent.solve[0]).toContain("A page with a printed solution");
+  });
+
+  test("is not shown from a page on which a document of solutions starts", async () => {
+    const [lecture, exam] = courseMap.parts;
+    const chunk = db.tables.chunks.find(
+      ({ material_id }) => material_id === EXAM,
+    )!;
+    // Neither labelled as a solution nor connected with a question.
+    db.tables.chunks.push({ ...chunk, id: "solved", position: 1 });
+    const at = (number: number) => ({
+      ...exam!.place,
+      from: number,
+      to: number,
+    });
+    db.tables.course_files.find(({ name }) => name === "map.json")!.content =
+      JSON.stringify({
+        ...courseMap,
+        parts: [
+          lecture,
+          { ...exam!, place: at(1) },
+          { ...exam!, id: "P3", kind: "solutions", place: at(2) },
+        ],
+      });
+    beginTopic(db, "try");
+    const sent = useAnswers({ try_task: [TASK], solve: [SOLVED] });
+
+    await learnTopic(SESSION, 1, { kind: "task" });
+
+    expect(sent.try_task[0]).toContain("Exam 2025 p. 1");
+    expect(pictures(sent.try_task[0]!)).toBe(0);
   });
 
   test("goes on by the text when the page cannot be drawn", async () => {
@@ -205,7 +232,7 @@ Exam 2025 p. 1`;
     db.tables.course_files = db.tables.course_files.filter(
       ({ name }) => name !== "plan.json",
     );
-    seedPlan(db, [EXAM]);
+    seedPlan(db, ["P2"]);
     beginTopic(db, "try");
     const sent = useAnswers({ try_task: [TASK], solve: [SOLVED] });
 
@@ -213,5 +240,40 @@ Exam 2025 p. 1`;
 
     expect(pictures(sent.try_task[0]!) + pictures(sent.solve[0]!)).toBe(0);
     expect(sent.try_task[0]! + sent.solve[0]!).not.toContain("Exam 2025");
+  });
+
+  test("is not sent from a page that also holds a piece of a kept exam", async () => {
+    const [lecture, exam] = courseMap.parts;
+    const chunk = db.tables.chunks.find(
+      ({ material_id }) => material_id === EXAM,
+    )!;
+    // The page starts with a sheet and ends with the exam.
+    db.tables.chunks.push({ ...chunk, id: "kept", position: 1 });
+    const at = (number: number) => ({
+      ...exam!.place,
+      from: number,
+      to: number,
+    });
+    db.tables.course_files.find(({ name }) => name === "map.json")!.content =
+      JSON.stringify({
+        ...courseMap,
+        parts: [
+          lecture,
+          { ...exam!, id: "P3", kind: "exercises", place: at(1) },
+          { ...exam!, place: at(2) },
+        ],
+      });
+    db.tables.course_files = db.tables.course_files.filter(
+      ({ name }) => name !== "plan.json",
+    );
+    seedPlan(db, ["P2"]);
+    beginTopic(db, "try");
+    const sent = useAnswers({ try_task: [TASK], solve: [SOLVED] });
+
+    await learnTopic(SESSION, 1, { kind: "task" });
+
+    // The sheet's text is there, the picture of the page is not.
+    expect(sent.try_task[0]).toContain("Exam 2025 p. 1");
+    expect(pictures(sent.try_task[0]!) + pictures(sent.solve[0]!)).toBe(0);
   });
 });

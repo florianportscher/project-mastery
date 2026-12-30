@@ -4,6 +4,8 @@ import type { ChatEntry } from "@/features/tutoring/types";
 const PREPARATION_LEASE_MS = 15 * 60_000;
 /** The same for one reply, whose model call ends after 170 seconds. */
 const REPLY_LEASE_MS = 5 * 60_000;
+/** The same for a start by itself: the calls about a long file may outlast the countdown. */
+const START_LEASE_MS = 2 * 60_000;
 
 const ago = (ms: number, now: number) => new Date(now - ms).toISOString();
 
@@ -11,6 +13,61 @@ const ago = (ms: number, now: number) => new Date(now - ms).toISOString();
 export const preparationCutoff = (now = Date.now()) =>
   ago(PREPARATION_LEASE_MS, now);
 export const replyCutoff = (now = Date.now()) => ago(REPLY_LEASE_MS, now);
+export const startCutoff = (now = Date.now()) => ago(START_LEASE_MS, now);
+
+/** How long the Student has to add files before the preparation starts. */
+const COUNTDOWN_MS = 60_000;
+/** In `preparations.progress` while files are on their way to the app. */
+export const UPLOADING = "uploading";
+/** The page says every 20 seconds that they still are. */
+const UPLOADING_LEASE_MS = 45_000;
+
+/**
+ * When the preparation starts by itself: a while after the last Material was
+ * read. Not while one is still being uploaded or read, and not again after it
+ * has run or the Student said that more files are coming, until a later one is
+ * read. An upload or a reading that fails only starts the countdown again.
+ */
+export function automaticStart(
+  materials: ReadonlyArray<{
+    isRead: boolean;
+    isBeingRead: boolean;
+    heartbeatAt: string;
+  }>,
+  preparation: {
+    status: string;
+    progress: string | null;
+    heartbeat_at: string;
+  } | null,
+  now = Date.now(),
+): "reading" | "never" | { at: string } {
+  if (materials.some(({ isBeingRead }) => isBeingRead)) return "reading";
+  const last = Math.max(
+    ...materials
+      .filter(({ isRead }) => isRead)
+      .map(({ heartbeatAt }) => Date.parse(heartbeatAt)),
+  );
+  if (last === -Infinity) return "never";
+  // Also of one that couldn't be read.
+  const ended = Math.max(
+    ...materials.map(({ heartbeatAt }) => Date.parse(heartbeatAt)),
+  );
+  const startAfter = (moment: number) => ({
+    at: new Date(moment + COUNTDOWN_MS).toISOString(),
+  });
+  if (preparation?.status === "cleared" && preparation.progress === UPLOADING) {
+    const signal = Date.parse(preparation.heartbeat_at);
+    if (signal <= ended) return startAfter(ended);
+    // Nobody says when an upload breaks off, only when it still goes on.
+    const over = signal + UPLOADING_LEASE_MS;
+    return now < over ? "reading" : startAfter(over);
+  }
+  const isOpen =
+    preparation === null ||
+    (["cleared", "failed"].includes(preparation.status) &&
+      Date.parse(preparation.heartbeat_at) < last);
+  return isOpen ? startAfter(ended) : "never";
+}
 
 export const isBefore = (at: string, cutoff: string) =>
   Date.parse(at) < Date.parse(cutoff);

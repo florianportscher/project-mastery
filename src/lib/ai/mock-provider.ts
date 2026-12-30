@@ -197,14 +197,15 @@ function mockText(
       throw new Error("Mock AI fault: the call failed.");
     return '{"mock": [';
   }
-  if (responseFormat?.type === "json") {
-    assertStrictOutputSchema(responseFormat);
-    return JSON.stringify(mockObject(responseFormat.schema));
-  }
   const sent = lastUserParts(prompt)
     .map(({ text }) => text ?? "")
     .join(" ");
-  return mockAnswer(providerOptions, sent) ?? mockReply(prompt);
+  const answer = mockAnswer(providerOptions, sent);
+  if (responseFormat?.type === "json") {
+    assertStrictOutputSchema(responseFormat);
+    return answer ?? JSON.stringify(mockObject(responseFormat.schema));
+  }
+  return answer ?? mockReply(prompt);
 }
 
 function languageModel(modelId: string) {

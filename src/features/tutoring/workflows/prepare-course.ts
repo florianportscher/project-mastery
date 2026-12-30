@@ -1,36 +1,34 @@
-import {
-  mapParts,
-  neighbourIds,
-  placeIds,
-  taskGroups,
-  unplacedIds,
-} from "@/features/tutoring/domain/outline";
-import {
-  joinedMap,
-  partLetters,
-  withExamWeights,
-  withGapsFilled,
-  withTasks,
+import type {
+  CourseMap,
+  Part,
+  SourceDocument,
 } from "@/features/tutoring/domain/course-map";
+import type { FilePart } from "@/features/tutoring/domain/file-parts";
 import {
+  connected,
+  partsToPlace,
+} from "@/features/tutoring/domain/joined-course";
+import type { Answer } from "@/features/tutoring/workflows/ask-preparation";
+import {
+  cutTopics,
   failPreparation,
-  fillGaps,
+  findParts,
   finishPreparation,
-  joinTopics,
-  listPortion,
-  mapPart,
-  placeTasks,
+  joinParts,
+  listTasks,
+  matchSolutions,
+  placeQuestions,
   startPreparation,
-  writeOutline,
-  type Answer,
   type Preparation,
 } from "@/features/tutoring/workflows/prepare-steps";
 
 /**
- * Prepares a Course once its Materials are read: lists what they hold,
- * makes topics of it part by part, joins them to one map, gives every question
- * of the tasks its topic and stores the map (docs/rebuild.md). An answer that is no use is asked for once more. A later attempt or a
- * deleted Course stops it quietly.
+ * Prepares a Course once its Materials are read (docs/rebuild.md). First each
+ * Material by itself: its lectures, sheets and exams, and their topics and
+ * tasks. Then a small step over all of them: the order of the lectures, what
+ * is taught twice or announced, the topic of every question and the question
+ * of every printed solution. An answer that is no use is asked for once more.
+ * A later attempt or a deleted Course stops it quietly.
  */
 export async function prepareCourse(
   courseId: string,
@@ -39,75 +37,26 @@ export async function prepareCourse(
   "use workflow";
   const run: Preparation = { courseId, attempt };
   try {
-    const source = await startPreparation(run);
-    if (!source) return;
-    const { documents, portions } = source;
-
-    const listed = await atOnce(portions, async (portion) => ({
-      portion,
-      list: await askTwice(() =>
-        listPortion(run, {
-          portion,
-          document: documents.find(({ id }) => id === portion.document)!,
-        }),
+    const documents = await startPreparation(run);
+    if (!documents) return;
+    const files = await atOnce(documents, (each) => readParts(run, each));
+    const parts = files.flat();
+    if (parts.every(({ topics }) => topics.length === 0)) {
+      throw new Stopped(
+        "Your materials hold no lecture or script that explains the subject. Upload the slides or the script, then try again.",
+        { startOver: true },
+      );
+    }
+    const course = await askTwice(() => joinParts(run, documents, parts));
+    const hasQuestions = course.questions.length > 0;
+    const [placed, solved] = await Promise.all([
+      atOnce(partsToPlace(course), (part) => placeAll(run, course, part)),
+      atOnce(
+        course.parts.filter(({ kind }) => hasQuestions && kind === "solutions"),
+        (part) => askTwice(() => matchSolutions(run, course, part)),
       ),
-    }));
-    const outline = await writeOutline(run, documents, listed);
-    if (!outline) return;
-
-    const drafts = await atOnce(
-      mapParts(outline).map((part, index) => ({
-        ...part,
-        letters: partLetters(index),
-      })),
-      (part) => askTwice(() => mapPart(run, part)),
-    );
-    const topics = drafts.flat();
-    if (topics.length === 0) {
-      throw new Stopped("No topic was found in these materials.", {
-        startOver: true,
-      });
-    }
-
-    const joined = joinedMap(
-      topics,
-      await askTwice(() => joinTopics(run, topics)),
-    );
-    const places = (
-      await atOnce(taskGroups(outline), (tasks) =>
-        askTwice(() => placeTasks(run, joined, tasks)),
-      )
-    ).flat();
-    let map = withTasks(joined, places);
-    const missing = Object.fromEntries(
-      places.map((place) => [place.id, place.missing]),
-    );
-    let unplaced = unplacedIds(outline, map.topics);
-    let open = unplaced;
-    // What the first answer passes over is asked for once more.
-    for (let round = 0; round < 2 && open.length > 0; round++) {
-      const asked = open;
-      const near = round === 0 ? neighbourIds(outline, asked) : [];
-      const filled = await askTwice(() =>
-        fillGaps(run, map, asked, near, missing, round > 0),
-      );
-      map = withGapsFilled(map, filled, asked, near);
-      unplaced = unplacedIds(outline, map.topics);
-      // A section or an exercise may hold nothing to learn, such as one that
-      // only names a file: its list of topics is then empty. A question of an
-      // old exam always tests something.
-      const inExam = new Set(
-        outline.entries.filter(({ kind }) => kind === "exam").flatMap(placeIds),
-      );
-      open = unplaced.filter(
-        (id) =>
-          inExam.has(id) ||
-          !filled.places.some(
-            ({ entry, topics }) => entry === id && topics.length === 0,
-          ),
-      );
-    }
-    await finishPreparation(run, withExamWeights(map, outline), unplaced);
+    ]);
+    await finishPreparation(run, connected(course, placed, solved));
   } catch (error) {
     if (error instanceof Superseded) return;
     if (!(error instanceof Stopped)) {
@@ -124,6 +73,61 @@ export async function prepareCourse(
 }
 
 /**
+ * The parts of one Material with their topics and tasks. It depends on no
+ * other Material, so it runs as soon as this one is read.
+ */
+export async function readParts(
+  run: Preparation,
+  document: SourceDocument,
+): Promise<FilePart[]> {
+  const found = await askTwice(() => findParts(run, document));
+  return atOnce(found, async (part) => {
+    const [cuts, tasks] = await Promise.all([
+      atOnce(part.portions, (portion) =>
+        askTwice(() => cutTopics(run, document, part, portion)),
+      ),
+      part.hasTasks
+        ? askTwice((isLast) => listTasks(run, document, part, isLast))
+        : null,
+    ]);
+    const { title, kind, place, call } = part;
+    return {
+      title,
+      kind,
+      place,
+      printed: cuts[0]?.printed ?? "",
+      plan: cuts.map(({ plan }) => plan).find(Boolean) ?? "",
+      topics: cuts.flatMap(({ topics }) => topics),
+      aside: cuts.flatMap(({ aside }) => aside),
+      questions: tasks?.questions ?? [],
+      calls: {
+        find_parts: [call],
+        cut_topics: cuts.map((cut) => cut.call),
+        list_tasks: tasks?.calls ?? [],
+      },
+    };
+  });
+}
+
+/** The topic of every question of a part; what was forgotten is asked again. */
+async function placeAll(run: Preparation, course: CourseMap, part: Part) {
+  const first = await askTwice(() => placeQuestions(run, course, part));
+  const forgotten = course.questions
+    .filter((question) => question.part === part.id)
+    .map(({ id }) => id)
+    .filter((id) => !first.questions.some((placed) => placed.id === id));
+  if (forgotten.length === 0) return { part: part.id, ...first };
+  const second = await askTwice(() =>
+    placeQuestions(run, course, part, forgotten),
+  );
+  return {
+    part: part.id,
+    calls: [...first.calls, ...second.calls],
+    questions: [...first.questions, ...second.questions],
+  };
+}
+
+/**
  * Ends the preparation with a reason for the Student. With `startOver`, the
  * answers so far led to it, so the next attempt asks for all of them again.
  */
@@ -135,13 +139,15 @@ class Stopped extends Error {
   }
 }
 
-/** The Course is gone, or a later attempt works on it. */
-class Superseded extends Error {}
+/** The Course is gone, or another attempt works on it. */
+export class Superseded extends Error {}
 
 /** The value of an answer, asked for once more when it was no use. */
-async function askTwice<T>(ask: () => Promise<Answer<T>>): Promise<T> {
-  let answer = await ask();
-  if (answer.kind === "useless") answer = await ask();
+async function askTwice<T>(
+  ask: (isLast: boolean) => Promise<Answer<T>>,
+): Promise<T> {
+  let answer = await ask(false);
+  if (answer.kind === "useless") answer = await ask(true);
   if (answer.kind === "value") return answer.value;
   if (answer.kind === "gone") throw new Superseded();
   throw new Stopped(

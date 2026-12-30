@@ -1,8 +1,14 @@
 import "server-only";
-import { openDocuments, passagesOf } from "@/features/tutoring/domain/passages";
+import {
+  openDocuments,
+  type CourseMap,
+} from "@/features/tutoring/domain/course-map";
+import { figuresSchema } from "@/features/tutoring/domain/figures";
+import { openPassages } from "@/features/tutoring/domain/passages";
+import { isWithheld, type Plan } from "@/features/tutoring/domain/plan";
 import { readCourseFiles } from "@/features/tutoring/server/course-files";
+import { loadChunks } from "@/features/tutoring/server/passages";
 import type { Turn } from "@/features/tutoring/workflows/turn-steps";
-import { allRows } from "@/lib/supabase/all-rows";
 import { failed } from "@/lib/supabase/failed";
 import type { AdminSupabase } from "@/lib/supabase/types";
 
@@ -67,46 +73,31 @@ export const courseOf = ({ courseId, owner }: TopicSession) => ({
 
 export async function loadCourse(admin: AdminSupabase, session: TopicSession) {
   const { courseId, owner } = session;
-  const [{ outline, map, plan }, chunks] = await Promise.all([
+  const [{ map, plan }, chunks] = await Promise.all([
     readCourseFiles(admin, courseId),
-    allRows("Loading the chunks", (from, to) =>
-      admin
-        .from("chunks")
-        .select("material_id, page_from, page_to, heading, label, markdown")
-        .eq("course_id", courseId)
-        .eq("owner", owner)
-        .order("material_id")
-        .order("position")
-        .range(from, to),
-    ),
+    loadChunks(admin, courseId, { owner }),
   ]);
   const topic = map?.topics.find(({ id }) => id === session.topic);
-  if (!outline || !map || !plan || !topic) return null;
+  if (!map || !plan || !topic) return null;
   // What the Student keeps for the end is in nothing that a call is sent.
-  const documents = openDocuments(outline, plan.lockedMaterialIds);
-  return {
-    outline,
-    map,
-    plan,
-    topic,
-    documents,
-    passages: passagesOf(documents, chunks),
-  };
+  const passages = openPassages(map, chunks, plan.keptParts);
+  const documents = openDocuments(map, plan.keptParts);
+  return { map, plan, topic, documents, passages };
 }
 
 /**
- * The task given last. One made from a Material that the Student keeps for the
+ * The task given last. One made from an exam that the Student keeps for the
  * end since then counts as none.
  */
 export const lastTask = async (
   admin: AdminSupabase,
   session: TopicSession,
-  locked: readonly string[],
+  course?: { map: CourseMap; plan: Plan },
 ) => {
   const { data, error } = await admin
     .from("tasks")
     .select(
-      "id, text, solution, answer, verdict, mistake, material_ids, figures",
+      "id, text, solution, answer, verdict, mistake, material_ids, created_at, figures",
     )
     .eq("course_id", session.courseId)
     .eq("owner", session.owner)
@@ -115,5 +106,7 @@ export const lastTask = async (
     .limit(1)
     .maybeSingle();
   if (error) failed("Loading the task", error);
-  return data?.material_ids.some((id) => locked.includes(id)) ? null : data;
+  if (!data) return null;
+  const task = { ...data, figures: figuresSchema.parse(data.figures) };
+  return course && isWithheld(task, course.map, course.plan) ? null : task;
 };

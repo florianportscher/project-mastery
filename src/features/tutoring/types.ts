@@ -13,7 +13,11 @@ export type ChatEntry = {
 };
 
 export type PreparationState =
-  | { status: "none" }
+  /**
+   * `startsAt` is when it starts by itself, or null when it doesn't, or not
+   * yet, because files are still coming (`isWaiting`).
+   */
+  | { status: "none"; startsAt: string | null; isWaiting?: boolean }
   | { status: "running"; progress: string | null }
   | { status: "failed"; failure: string }
   | { status: "ready" };
@@ -23,21 +27,29 @@ export type TopicItem = {
   id: string;
   title: string;
   question: string;
-  weight: string;
-  /** Percent of the old exams' points that test it; 0 if unknown. */
-  examShare: number;
-  /** False for a topic known only from tasks, such as a lecture to come. */
-  hasMaterial: boolean;
+  /** Percent of the old exams that test it, by points; null without one. */
+  examShare: number | null;
   mode: string | null;
   /** How far the Student is; null for a topic they have not begun. */
   step: TopicStep | null;
+};
+
+/** A lecture with its topics, or one that is announced and has none yet. */
+export type TopicSection = {
+  id: string;
+  title: string;
+  /** The Material it stands in; null when it is only announced. */
+  file: string | null;
+  /** Percent of the old exams that ask about it, by points. */
+  examShare: number;
+  topics: TopicItem[];
 };
 
 export type PlanView = Pick<
   Plan,
   "examDate" | "hoursPerWeek" | "goal" | "confirmed"
 > & {
-  /** The names of the Materials kept for the end. */
+  /** The titles of the old exams kept for the end. */
   kept: string[];
 };
 
@@ -47,7 +59,10 @@ export type StudyState = {
   notIncluded: string[];
   /** Whether the prepared Materials hold an old exam. */
   hasOldExam: boolean;
-  topics: TopicItem[];
+  /** In the order to learn them. */
+  sections: TopicSection[];
+  /** Questions of old exams that nothing here teaches, and their share. */
+  uncovered: { count: number; examShare: number };
   /** The id of the topic to go on with, once the plan is confirmed. */
   nextTopicId: string | null;
   plan: PlanView | null;
@@ -84,7 +99,6 @@ export type TopicState = {
   count: number;
   /** Whether the plan is confirmed. */
   canStart: boolean;
-  hasMaterial: boolean;
   step: TopicStep | null;
   working: boolean;
   /** What the tutor does now. */
@@ -96,7 +110,11 @@ export type TopicState = {
     notes: ChapterNote[];
     figures: Figure[];
   } | null;
-  /** The Materials that a chapter can link to. */
-  documents: Array<{ materialId: string; name: string }>;
+  /** The Materials that a chapter can link to, but for the closed pages. */
+  documents: Array<{
+    materialId: string;
+    name: string;
+    closedPages: Array<{ pageFrom: number; pageTo: number }>;
+  }>;
   next: { id: string; title: string } | null;
 };

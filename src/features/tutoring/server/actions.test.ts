@@ -4,6 +4,7 @@ import {
   COURSE,
   createTutoringDb,
   fileOf,
+  SCRIPT,
   seedPrepared,
   STUDENT,
 } from "@/features/tutoring/workflows/tutoring-testing";
@@ -21,8 +22,15 @@ vi.mock("@/lib/auth/user", () => ({
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db }));
 vi.mock("workflow/api", () => ({ start: startWorkflow }));
 
-const { confirmPlan, openBriefing, prepareCourse, retryReply, sendMessage } =
-  await import("./actions");
+const {
+  confirmPlan,
+  followReading,
+  openBriefing,
+  prepareCourse,
+  retryReply,
+  sendMessage,
+  waitForFiles,
+} = await import("./actions");
 const { getStudyState } = await import("./study");
 
 const input = { courseId: COURSE };
@@ -39,7 +47,14 @@ beforeEach(() => {
 
 test("nothing works signed out or for another Student's Course", async () => {
   signedIn = null;
-  const actions = [prepareCourse, openBriefing, retryReply, confirmPlan];
+  const actions = [
+    prepareCourse,
+    openBriefing,
+    retryReply,
+    confirmPlan,
+    waitForFiles,
+    ({ courseId }: { courseId: string }) => followReading(courseId, SCRIPT),
+  ];
   for (const action of actions) {
     expect(await action(input)).toMatchObject({ ok: false });
   }
@@ -116,15 +131,96 @@ describe("prepareCourse", () => {
   });
 });
 
+describe("the start by itself", () => {
+  const preparationOf = async () => (await getStudyState(COURSE)).preparation;
+
+  test("comes a minute after the last Material was read", async () => {
+    const [script, exam] = db.tables.materials;
+    exam!.parse_status = "queued";
+    expect(await preparationOf()).toEqual({
+      status: "none",
+      startsAt: null,
+      isWaiting: true,
+    });
+    const read = new Date().toISOString();
+    Object.assign(script!, { heartbeat_at: LONG_AGO });
+    Object.assign(exam!, { parse_status: "parsed", heartbeat_at: read });
+    expect(await preparationOf()).toEqual({
+      status: "none",
+      startsAt: new Date(Date.parse(read) + 60_000).toISOString(),
+    });
+    // Nothing started it, such as in a Course from before: then it is a button.
+    exam!.heartbeat_at = LONG_AGO;
+    expect(await preparationOf()).toEqual({ status: "none", startsAt: null });
+  });
+
+  test("waits when more files are coming, until one of them is read", async () => {
+    expect(await waitForFiles(input)).toMatchObject({ ok: true });
+    expect(await preparationOf()).toEqual({ status: "none", startsAt: null });
+    await waitForFiles(input);
+    expect(db.tables.preparations).toHaveLength(1);
+
+    db.tables.materials.push({
+      ...db.tables.materials[0]!,
+      id: "new",
+      heartbeat_at: new Date(Date.now() + 5_000).toISOString(),
+    });
+    expect(await preparationOf()).toMatchObject({
+      startsAt: expect.any(String),
+    });
+  });
+
+  test("waits while files are on their way, and only then", async () => {
+    const read = new Date(Date.now() - 1_000).toISOString();
+    for (const row of db.tables.materials) {
+      Object.assign(row, { parse_status: "parsed", heartbeat_at: read });
+    }
+    await waitForFiles({ ...input, isUploading: true });
+    expect(await preparationOf()).toEqual({
+      status: "none",
+      startsAt: null,
+      isWaiting: true,
+    });
+    // The page said nothing any more: the upload has failed or broken off.
+    const last = new Date(Date.now() - 50_000).toISOString();
+    db.tables.preparations[0]!.heartbeat_at = last;
+    for (const row of db.tables.materials) row.heartbeat_at = LONG_AGO;
+    expect(await preparationOf()).toEqual({
+      status: "none",
+      startsAt: new Date(Date.parse(last) + 105_000).toISOString(),
+    });
+  });
+
+  test("a preparation that runs or is ready goes on", async () => {
+    await prepareCourse(input);
+    await waitForFiles(input);
+    expect(await preparationOf()).toMatchObject({ status: "running" });
+    db.tables.preparations[0]!.status = "ready";
+    await waitForFiles(input);
+    expect(db.tables.preparations[0]!.status).toBe("ready");
+  });
+
+  test("goes with a Material of the Course, and its failure stops nothing", async () => {
+    expect(await followReading(COURSE, SCRIPT)).toMatchObject({ ok: true });
+    expect(started()).toEqual([[COURSE, SCRIPT]]);
+    expect(
+      await followReading(COURSE, "aaaaaaaa-0000-4000-8000-00000000000f"),
+    ).toMatchObject({ ok: false });
+    startWorkflow.mockRejectedValue(new Error("down"));
+    expect(await followReading(COURSE, SCRIPT)).toMatchObject({ ok: true });
+  });
+});
+
 test("a prepared Course is prepared again only when its files can't be read", async () => {
   seedPrepared(db);
   await prepareCourse(input);
   expect(started()).toEqual([]);
 
-  const outline = db.tables.course_files.find(
-    ({ name }) => name === "outline.json",
-  )!;
-  outline.content = '{"entries": [{"parts": "(a) 2: as an older version"}]}';
+  const map = db.tables.course_files.find(({ name }) => name === "map.json")!;
+  map.content = '{"topics": [{"sections": "as another version"}]}';
+  expect(await getStudyState(COURSE)).toMatchObject({
+    preparation: { status: "failed" },
+  });
   await prepareCourse(input);
   expect(started()).toEqual([[COURSE, 2]]);
 });
@@ -147,14 +243,10 @@ describe("the briefing", () => {
     await Promise.all([openBriefing(input), openBriefing(input)]);
     expect(started()).toEqual([[session().id, 1]]);
     const opening = JSON.stringify(session().messages);
-    expect(opening).toContain("D2 Exam 2025 (holds old exam tasks, 10 points)");
-    expect(opening).toContain(
-      "t1 Mean (weight high, 100% of the old exams' points)",
-    );
-    // No section explains it.
-    expect(opening).toContain(
-      "t2 Variance (weight low, no material yet; builds on t1)",
-    );
+    expect(opening).toContain("P2 Exam 2025, 10 points");
+    expect(opening).toContain("## Script");
+    expect(opening).toContain("t1 Mean (100% of the old exams)");
+    expect(opening).toContain("t2 Variance (0% of the old exams)");
     expect(opening).not.toContain("SECRET");
   });
 
@@ -237,7 +329,8 @@ describe("the briefing", () => {
         briefly: [],
         leftOut: ["t2"],
         known: [],
-        lockedMaterialIds: [db.tables.materials[1]!.id, "deleted"],
+        keptParts: ["P2"],
+        keptSince: LONG_AGO,
         confirmed: false,
       }),
     });
@@ -251,10 +344,16 @@ describe("the briefing", () => {
     expect(await getStudyState(COURSE)).toMatchObject({
       plan: { confirmed: true, kept: ["Exam 2025"] },
       hasOldExam: true,
-      topics: [
-        { title: "Mean", examShare: 100, mode: "in depth" },
-        { title: "Variance", examShare: 0, mode: "left out" },
+      sections: [
+        {
+          title: "Script",
+          topics: [
+            { title: "Mean", examShare: 100, mode: "in depth" },
+            { title: "Variance", examShare: 0, mode: "left out" },
+          ],
+        },
       ],
+      uncovered: { count: 0 },
     });
 
     // Changing it goes on in the same conversation.

@@ -14,6 +14,7 @@ const passage = (
 ): Passage => ({
   id: `${document}.${pageFrom}-${label}`,
   document,
+  number: 1,
   documentName: document,
   pageFrom,
   pageTo,

@@ -5,6 +5,14 @@ export const MAX_MESSAGE_LENGTH = 4_000;
 
 export const courseActionSchema = z.object({ courseId: z.uuid() });
 
+export const waitForFilesSchema = courseActionSchema.extend({
+  isUploading: z.boolean().default(false),
+});
+
+export const followReadingSchema = courseActionSchema.extend({
+  materialId: z.uuid(),
+});
+
 export const sendMessageSchema = z.object({
   courseId: z.uuid(),
   text: z

@@ -33,17 +33,20 @@ import {
   type Mark,
 } from "@/features/tutoring/domain/chapter";
 import {
-  figuresSchema,
   type FigurePage,
   type TopicFigures,
 } from "@/features/tutoring/domain/figures";
 import { block } from "@/features/tutoring/domain/marked-text";
 import {
+  closedParts,
+  taskMaterialIds,
+} from "@/features/tutoring/domain/course-map";
+import {
   chosenPassages,
   contents,
   passagesFor,
   sheet,
-  withoutDocuments,
+  withoutParts,
 } from "@/features/tutoring/domain/passages";
 import { modeOf } from "@/features/tutoring/domain/plan";
 import {
@@ -86,29 +89,31 @@ export async function openTopic(
   run: Turn,
   progress: string,
 ): Promise<
-  (TopicTexts & { materialIds: string[]; figures: TopicFigures }) | null
+  | (TopicTexts & {
+      materialIds: string[];
+      figures: TopicFigures;
+      readAt: string;
+    })
+  | null
 > {
   "use step";
   const admin = createAdminClient();
   const session = await loadTopic(admin, run, { progress });
   if (!session) return null;
+  const readAt = new Date().toISOString();
   const course = await loadCourse(admin, session);
   if (!course) throw new Error("The course of this topic has no plan.");
-  const { outline, map, plan, topic, documents, passages } = course;
-  const own = passagesFor(topic, outline, passages);
-  const used = new Set(
-    Object.values(own).flatMap((each) => each.map(({ document }) => document)),
-  );
-  const tried = await lastTask(admin, session, plan.lockedMaterialIds);
+  const { map, plan, topic, documents, passages } = course;
+  const own = passagesFor(topic, map, passages);
+  const tried = await lastTask(admin, session, course);
   return {
-    materialIds: documents
-      .filter(({ id }) => used.has(id))
-      .map(({ materialId }) => materialId),
+    readAt,
+    materialIds: taskMaterialIds(map, [...own.exercises, ...own.solutions]),
     figures: await topicFigures(admin, session, own, documents, {
       passages,
-      entries: outline.entries,
+      questions: map.questions,
     }),
-    topic: topicText(topic),
+    topic: topicText(map, topic),
     around: aroundText(map, topic),
     student: studentText(
       plan,
@@ -120,7 +125,7 @@ export async function openTopic(
     lecture: sheet(own.lecture),
     exercises: sheet(own.exercises, { most: 12_000 }),
     solutions: sheet(own.solutions, { most: 20_000 }),
-    contents: contents(outline, documents),
+    contents: contents(map, plan.keptParts),
     brief: modeOf(plan, topic) === "briefly",
   };
 }
@@ -222,6 +227,7 @@ export async function giveTask(
     source: string;
     solution: string;
     materialIds: string[];
+    readAt: string;
     figures: FigurePage[];
   },
 ): Promise<void> {
@@ -230,7 +236,7 @@ export async function giveTask(
   const session = await loadTopic(admin, run);
   if (!session) return;
   // A step that runs twice finds the task already there.
-  const given = await lastTask(admin, session, []);
+  const given = await lastTask(admin, session);
   if (given?.text !== task.text || given.answer !== null) {
     const { error } = await admin.from("tasks").insert({
       course_id: session.courseId,
@@ -242,6 +248,8 @@ export async function giveTask(
       material_ids: task.materialIds,
       figures: task.figures,
       solution: task.solution,
+      // An exam kept while this was made counts as kept after it.
+      created_at: task.readAt,
     });
     if (error) failed("Storing the task", error);
   }
@@ -270,15 +278,8 @@ export async function loadAnswer(run: Turn): Promise<AnsweredTask | null> {
     progress: "Checking your answer",
   });
   const course = session && (await loadCourse(admin, session));
-  const task =
-    course && (await lastTask(admin, session, course.plan.lockedMaterialIds));
-  return task?.answer
-    ? {
-        ...task,
-        answer: task.answer,
-        figures: figuresSchema.parse(task.figures),
-      }
-    : null;
+  const task = course && (await lastTask(admin, session, course));
+  return task?.answer ? { ...task, answer: task.answer } : null;
 }
 
 export type Verdict = {
@@ -333,8 +334,8 @@ export async function takeSources(
   const session = await loadTopic(admin, run);
   const course = session && (await loadCourse(admin, session));
   if (!session || !course) return null;
-  const { outline, topic, passages } = course;
-  const own = passagesFor(topic, outline, passages);
+  const { map, topic, passages } = course;
+  const own = passagesFor(topic, map, passages);
   const chosen = chosenPassages(block(choice, "USE"), passages);
   const hasChoice = chosen.core.length > 0;
   const reminder = sheet(chosen.reminder);
@@ -396,17 +397,15 @@ export async function openChapter(run: Turn): Promise<{
     chapterFile(session.topic),
     chapterSourcesFile(session.topic),
   ] as const;
-  const [files, { outline, plan }] = await Promise.all([
+  const [files, { map, plan }] = await Promise.all([
     readFiles(admin, session.courseId, [...names]),
     readCourseFiles(admin, session.courseId),
   ]);
   const [chapter, pages] = names.map((name) => files[name]);
-  if (chapter === undefined) return null;
+  if (chapter === undefined || !map || !plan) return null;
   // The pages were chosen under the plan of that time.
-  const kept = (outline?.documents ?? [])
-    .filter(({ materialId }) => plan?.lockedMaterialIds.includes(materialId))
-    .map(({ name }) => name);
-  return { chapter, pages: withoutDocuments(pages ?? "", kept) };
+  const closed = closedParts(map, plan.keptParts);
+  return { chapter, pages: withoutParts(pages ?? "", map, closed) };
 }
 
 /** Puts the new passage into the chapter, with the reply beside it. */

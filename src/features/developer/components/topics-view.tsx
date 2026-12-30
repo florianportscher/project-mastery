@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Covered } from "@/components/covered";
-import { Markdown } from "@/components/markdown";
 import { PageFrame } from "@/components/page-frame";
 import { Badge } from "@/components/ui/badge";
 import { UncoverSwitch } from "@/components/uncover-switch";
@@ -13,160 +12,157 @@ import { counted } from "@/lib/run-story";
 import { cn } from "@/lib/utils";
 
 type Material = RunTopics["materials"][number];
-type Line = Material["entries"][number];
+type Row = Material["parts"][number]["rows"][number];
 
-/** A task or solution is covered with its title and topics, as in a call. */
-const isOpen = ({ kind }: Line["entry"]) =>
-  kind === "lecture" || kind === "information";
-
-const COLUMNS =
-  "grid min-w-0 gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]";
-
-/** Each Material page by page, with the topic the app made of each section. */
+/** Each Material part by part, with the topic that every passage is in. */
 export function TopicsView({
-  topics: { runId, courseName, topics, materials },
+  topics: { runId, courseName, map, materials },
 }: {
   topics: RunTopics;
 }) {
-  const withoutSection = topics.filter(({ sections }) => sections.length === 0);
   return (
     <PageFrame
       variant="wide"
       eyebrow={<BackLink href={runPath(runId)} label="Preparation" />}
       title={`Topics of ${courseName ?? "a deleted course"}`}
-      description={`${counted(topics.length, "topic")} from ${counted(materials.length, "material")}. Compare the order and the split of each material with the topics on the right.`}
+      description={`${counted(map.topics.length, "topic")} from ${counted(materials.length, "material")}. Compare the order and the split of each material with the topics on the right.`}
       actions={<UncoverSwitch />}
     >
       <p className="text-sm text-muted-foreground">
-        A row is a section or a task, as the first step listed it. A line
-        between rows means that the topic changes. Yellow rows are information,
-        such as an agenda or a learning goal: no later step gets them. Open a
-        page to see the slide, or a topic to see where it came from.
+        A row is a run of passages that went to the same place, with the
+        headings in it. Yellow rows are in no topic, with the reason. Open a
+        page to see the slide, or a topic to see all its passages and questions.
       </p>
-      {materials.map((material) => (
-        <MaterialTopics key={material.id} runId={runId} material={material} />
-      ))}
-      {withoutSection.length > 0 && (
-        <section
-          aria-label="Topics without a section"
-          className="flex flex-col gap-2 text-sm"
-        >
-          <h2 className="font-medium">Topics without a section</h2>
-          <p className="text-muted-foreground">
-            Made from tasks alone, mostly because their lecture isn&apos;t
-            uploaded yet.
-          </p>
-          <ul className="flex flex-col gap-1">
-            {withoutSection.map((topic) => (
-              <li key={topic.id}>
-                <TopicLink runId={runId} topic={topic} />
-              </li>
-            ))}
-          </ul>
-        </section>
+      {map.announced.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          Announced, but not uploaded:{" "}
+          {map.announced.map((each) => each.title).join(" · ")}
+        </p>
       )}
+      {materials.map((material) => (
+        <MaterialParts key={material.id} runId={runId} material={material} />
+      ))}
     </PageFrame>
   );
 }
 
-function MaterialTopics({
+function MaterialParts({
   runId,
-  material,
+  material: { name, materialId, parts },
 }: {
   runId: string;
   material: Material;
 }) {
-  const { name, entries, topics } = material;
-  const key = (line: Line | undefined) =>
-    line?.topics.map(({ id }) => id).join(" ");
+  const topics = new Set(
+    parts.flatMap(({ rows }) =>
+      rows.flatMap((row) => (row.kind === "topic" ? row.topic.id : [])),
+    ),
+  );
   return (
     <details className="min-w-0 rounded-xl border bg-card">
       <summary className="cursor-pointer px-4 py-3 text-sm">
         <span className="font-medium">{name}</span>{" "}
         <span className="text-muted-foreground">
-          {counted(entries.length, "section or task", "sections and tasks")},{" "}
-          {counted(topics.length, "topic")}
+          {counted(parts.length, "part")}, {counted(topics.size, "topic")}
         </span>
       </summary>
-      <ol aria-label={name} className="border-t text-sm">
-        {entries.map((line, index) => {
-          const { entry } = line;
-          const isCovered = !isOpen(entry);
-          const before = entries[index - 1];
-          const isNew =
-            !before ||
-            isCovered ||
-            !isOpen(before.entry) ||
-            key(line) !== key(before);
-          const row = (
-            <>
-              <Entry entry={entry} />
-              <span>
-                {isNew &&
-                  line.topics.map((topic) => (
-                    <TopicLink key={topic.id} runId={runId} topic={topic} />
-                  ))}
-                {line.topics.length === 0 && (
-                  <span className="text-muted-foreground">
-                    {entry.kind === "information"
-                      ? "not used for the topics"
-                      : "no topic"}
-                  </span>
+      {parts.map(({ part, rows }) => (
+        <section
+          key={part.id}
+          aria-label={part.title}
+          className="border-t text-sm"
+        >
+          <h2 className="flex flex-wrap items-center gap-2 px-4 pt-3 pb-1.5 font-medium">
+            <span className="font-mono text-xs text-muted-foreground">
+              {part.id}
+            </span>
+            <span className="min-w-0 break-words">{part.title}</span>
+            <Badge variant="secondary">{title(part.kind)}</Badge>
+          </h2>
+          <ol className="divide-y">
+            {rows.map((row, index) => (
+              <li
+                key={index}
+                className={cn(
+                  "grid gap-x-4 gap-y-1 px-4 py-1.5 sm:grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,20rem)]",
+                  row.kind === "aside" && "bg-amber-500/10",
                 )}
-              </span>
-            </>
-          );
-          return (
-            <li
-              key={entry.id}
-              className={cn(
-                "grid gap-x-4 gap-y-1 px-4 py-1.5 sm:grid-cols-[4.5rem_minmax(0,1fr)]",
-                isNew && index > 0 && "border-t",
-                entry.kind === "information" && "bg-amber-500/10",
-              )}
-            >
-              <span>
-                <PageLink
-                  materialId={material.materialId}
-                  name={name}
-                  from={entry.pageFrom}
-                  to={entry.pageTo}
-                />
-              </span>
-              {isCovered ? (
-                <Covered what={`${title(entry.kind)} ${entry.id}`}>
-                  <div className={COLUMNS}>{row}</div>
-                </Covered>
-              ) : (
-                <div className={COLUMNS}>{row}</div>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+              >
+                <span>
+                  <PageLink
+                    materialId={materialId}
+                    name={name}
+                    from={row.place.pageFrom}
+                    to={row.place.pageTo}
+                  />
+                </span>
+                <RowText row={row} runId={runId} isTaught={teaches(part)} />
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
     </details>
   );
 }
 
-function Entry({ entry }: { entry: Line["entry"] }) {
-  const about = (
-    <Markdown className="min-w-0 text-muted-foreground">
-      {[entry.about, ...entry.parts.map((part) => `- ${part.asks}`)].join("\n")}
-    </Markdown>
+const teaches = ({ kind }: { kind: string }) =>
+  kind === "teaching" || kind === "other";
+
+/**
+ * What stands there and where it went. A question stays covered, and so do
+ * the headings of an exam, which can say what it asks.
+ */
+function RowText({
+  row,
+  runId,
+  isTaught,
+}: {
+  row: Row;
+  runId: string;
+  isTaught: boolean;
+}) {
+  if (row.kind === "question") {
+    const { label, asks, points } = row.question;
+    return (
+      <div className="min-w-0 sm:col-span-2">
+        <Covered what="Question">
+          <p className="break-words">
+            <span className="font-medium">{label}</span>: {asks}
+            {points !== null && ` (${counted(points, "point")})`}
+          </p>
+          {row.topic ? (
+            <TopicLink runId={runId} topic={row.topic} />
+          ) : (
+            <span className="text-muted-foreground">
+              {row.announced ? `no material yet: ${row.announced}` : "no topic"}
+            </span>
+          )}
+        </Covered>
+      </div>
+    );
+  }
+  if (row.kind === "solution") {
+    return (
+      <span className="min-w-0 text-muted-foreground sm:col-span-2">
+        Solution of {counted(row.of.length, "question")}
+      </span>
+    );
+  }
+  const headings = new Set(
+    row.passages.flatMap(({ heading }) => heading ?? []),
   );
   return (
-    <details open={entry.kind === "information"} className="min-w-0">
-      <summary className="cursor-pointer break-words">
-        <span className="font-mono text-xs text-muted-foreground">
-          {entry.id}
-        </span>{" "}
-        {entry.title}{" "}
-        {entry.kind !== "lecture" && (
-          <Badge variant="secondary">{title(entry.kind)}</Badge>
-        )}
-      </summary>
-      <div className="py-1 pl-4">{about}</div>
-    </details>
+    <>
+      <span className="min-w-0 break-words text-muted-foreground">
+        {isTaught && ([...headings].join(" · ") || "without a heading")}
+      </span>
+      {row.kind === "topic" ? (
+        <TopicLink runId={runId} topic={row.topic} />
+      ) : (
+        <span className="text-muted-foreground">{row.why}</span>
+      )}
+    </>
   );
 }
 

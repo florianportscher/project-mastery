@@ -206,7 +206,7 @@ export const architecture = [
               allow: {
                 to: [
                   featureEntries(
-                    "{domain/{*-story,preparation-calls,topic-origin,topics-by-material,task-texts,course-map,outline},server/task-defaults}.ts",
+                    "{domain/{*-story,preparation-calls,topics-by-material,task-texts,course-map},server/task-defaults}.ts",
                   ),
                   {
                     element: {

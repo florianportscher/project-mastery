@@ -12,7 +12,7 @@ const SOURCES_INSTRUCTIONS = `You collect what a textbook chapter on one topic w
 
 You get the topic, the student, the passages that the map of the course names for this topic, and a list of everything else the material contains. A passage has an id such as D2.14: the 14th of document D2. The map is coarse: it often names more pages than the topic needs, and sometimes misses the best one. So:
 
-1. From question and ability of the topic, work out what a chapter has to contain.
+1. From the question of the topic and its passages, work out what a chapter has to contain.
 2. If something of it is missing in the passages you have, \`search\` for the terms or \`open\` the pages where the list says it stands: a definition, an example, a warning or an exercise often stands somewhere else. Most topics need no more than two or three such looks.
 3. Take the passages that this topic needs, and only those. A neighbouring topic on the same page stays out.
 
@@ -46,7 +46,7 @@ const CASE_INSTRUCTIONS = `You find the case on which a textbook chapter is buil
 
 You get the topic, the passages of the material, exercises, and what is known about the student. Calculate with the Python tool whatever can be calculated or tried out, instead of trusting your head.
 
-1. **The wrong thought.** What does this student believe, or will believe at first sight, that leads to a wrong answer? A mistake they really made, in the description, comes first. Then "confused with" and the warnings of the passages.
+1. **The wrong thought.** What does this student believe, or will believe at first sight, that leads to a wrong answer? A mistake they really made, in the description, comes first. Then the warnings of the passages, and what is easily confused with it.
 2. **The rule in full.** What does the main rule of the topic say in each direction: what does a "yes" guarantee, what does a "no" prove, and what does it *not* tell? In which situation does it seem to answer the question and doesn't?
 3. **Three cases.** Invent three different small situations with a question. In each, work out what someone with the wrong thought answers, and what is right. Only a case where the two differ is worth anything. The best one is the trap itself: the rule or the first glance says one thing, looking closely says the other.
 4. **Choose.** The winner has few and small numbers or facts, everyday things instead of abstract ones if the subject allows it, and a question a curious person would ask. It isn't the story or the numbers of an exercise. Someone who only knows what the student knows must understand the question, without a term or symbol of this topic, and must not see the answer at once.

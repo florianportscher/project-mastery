@@ -1,48 +1,90 @@
-import type { CourseMap, Topic } from "@/features/tutoring/domain/course-map";
 import {
-  placeIds,
-  type Entry,
-  type Outline,
-} from "@/features/tutoring/domain/outline";
+  isInPlace,
+  type CourseMap,
+  type Part,
+  type Place,
+  type Question,
+  type SourceDocument,
+  type Topic,
+} from "@/features/tutoring/domain/course-map";
+import type { Passage } from "@/features/tutoring/domain/passages";
 
-/** A Material page by page: what was listed there, and where it went. */
-export type MaterialTopics = {
-  id: string;
-  materialId: string;
-  name: string;
-  entries: Array<{
-    entry: Entry;
-    /** The topics it is in, each once. None when no topic uses it. */
-    topics: Topic[];
-  }>;
-  /** Every topic with something of this Material, in the order to learn them. */
-  topics: Topic[];
+/** What became of passages that follow each other. */
+type Row = { place: Place } & (
+  | { kind: "topic"; topic: Topic }
+  /** In no topic, and why. */
+  | { kind: "aside"; why: string }
+  | {
+      kind: "question";
+      question: Question;
+      topic: Topic | null;
+      /** The announced lecture that will teach it. */
+      announced: string | null;
+    }
+  | { kind: "solution"; of: Question[] }
+);
+type MaterialRow = Row & { passages: Passage[] };
+
+/** A Material from its first page to its last, part by part. */
+export type MaterialTopics = SourceDocument & {
+  parts: Array<{ part: Part; rows: MaterialRow[] }>;
 };
 
-/** Each Material with its entries by page, however they are numbered. */
+/** Each Material with its parts, and the topic of all that stands in them. */
 export function topicsByMaterial(
-  { documents, entries }: Outline,
-  { topics }: CourseMap,
+  { documents, parts, topics, questions, announced }: CourseMap,
+  passages: readonly Passage[],
 ): MaterialTopics[] {
-  return documents.map((document) => {
-    const own = entries
-      .filter((entry) => entry.document === document.id)
-      .toSorted((a, b) => a.pageFrom - b.pageFrom || a.pageTo - b.pageTo)
-      .map((entry) => {
-        const ids = new Set([entry.id, ...placeIds(entry)]);
-        return {
-          entry,
-          topics: topics.filter(({ sections, tasks }) =>
-            [...sections, ...tasks].some((id) => ids.has(id)),
-          ),
-        };
-      });
-    return {
-      ...document,
-      entries: own,
-      topics: topics.filter((topic) =>
-        own.some((each) => each.topics.includes(topic)),
-      ),
-    };
-  });
+  const rows: Row[] = [
+    ...topics.flatMap((topic) =>
+      topic.places.map((place) => ({ kind: "topic" as const, place, topic })),
+    ),
+    ...parts.flatMap(({ aside }) =>
+      aside.map((each) => ({ kind: "aside" as const, ...each })),
+    ),
+    ...questions.map((question) => ({
+      kind: "question" as const,
+      place: question.place,
+      question,
+      topic: topics.find(({ id }) => id === question.topic) ?? null,
+      announced:
+        announced.find(({ id }) => id === question.announced)?.title ?? null,
+    })),
+    ...solutionRows(questions),
+  ];
+  return documents.map((document) => ({
+    ...document,
+    parts: parts
+      .filter(({ place }) => place.document === document.id)
+      .toSorted((a, b) => a.place.from - b.place.from)
+      .map((part) => ({
+        part,
+        rows: rows
+          .filter(({ place }) =>
+            isInPlace(part.place, {
+              document: place.document,
+              number: place.from,
+            }),
+          )
+          .toSorted((a, b) => a.place.from - b.place.from)
+          .map((row) => ({
+            ...row,
+            passages: passages.filter((each) => isInPlace(row.place, each)),
+          })),
+      })),
+  }));
+}
+
+/** One row for each printed solution, with all questions it answers. */
+function solutionRows(questions: readonly Question[]): Row[] {
+  const solved = questions.flatMap((question) =>
+    question.solutions.map((place) => ({ place, question })),
+  );
+  return [
+    ...Map.groupBy(solved, ({ place }) => `${place.document} ${place.from}`),
+  ].map(([, own]) => ({
+    kind: "solution",
+    place: own[0]!.place,
+    of: own.map(({ question }) => question),
+  }));
 }

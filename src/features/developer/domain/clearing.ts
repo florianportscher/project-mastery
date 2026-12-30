@@ -16,7 +16,7 @@ export type Clearable = (typeof CLEARABLE)[number];
 
 /** What there is of a Course, as far as it can be cleared. */
 export type StoredData = {
-  /** Names in the Course's memory, such as `toc.md`. */
+  /** Names in the Course's memory, such as `map.json`. */
   files: string[];
   prepared: boolean;
   briefed: boolean;
@@ -43,12 +43,12 @@ export const CLEAR_TEXT: Record<
   topics: {
     title: "Topics",
     description:
-      "The topics, the plan and what was learned. Preparing again makes new topics from the stored lists of what the materials hold, which is faster and cheaper.",
+      "The topics, the plan and what was learned. Preparing again makes new topics from what is stored about each file, which is faster and cheaper.",
   },
   preparation: {
     title: "Whole preparation",
     description:
-      "The stored lists, the topics, the plan and what was learned. Preparing again asks the AI for everything, as in a new course.",
+      "What is stored about each file, the topics, the plan and what was learned. Preparing again asks the AI for everything, as in a new course.",
   },
   reading: {
     title: "Text of the materials",

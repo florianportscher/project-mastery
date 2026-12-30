@@ -1,61 +1,98 @@
 import { describe, expect, test } from "vitest";
-import type { Entry, Outline } from "./outline";
+import type { CourseMap } from "./course-map";
 import {
   chosenPassages,
   contents,
-  openDocuments,
   openPages,
+  openPassages,
+  organisation,
   passagesFor,
   passagesOf,
   searchPassages,
   sheet,
   type SourceChunk,
-  withoutDocuments,
+  withoutParts,
 } from "./passages";
 
 const documents = [
   { id: "D1", materialId: "script", name: "Script" },
   { id: "D2", materialId: "exam", name: "Exam 2025" },
 ];
-const entry = (over: Partial<Entry>): Entry => ({
-  id: "S1",
-  type: "section",
-  document: "D1",
-  title: "Mean",
-  pageFrom: 1,
-  pageTo: 2,
-  kind: "lecture",
-  about: "",
-  uses: "",
-  assumes: "",
-  points: null,
-  parts: [],
-  ...over,
+const at = (
+  document: string,
+  from: number,
+  to: number,
+  pages = [from, to],
+) => ({
+  document,
+  from,
+  to,
+  pageFrom: pages[0]!,
+  pageTo: pages[1]!,
 });
-const outline: Outline = {
+const topic = (id: string, title: string, place: ReturnType<typeof at>) => ({
+  id,
+  part: "P1",
+  title,
+  question: "",
+  terms: [],
+  places: [place],
+});
+/** A script with an exercise and its solution, and an exam. */
+const map: CourseMap = {
   documents,
-  entries: [
-    entry({}),
-    entry({ id: "S2", title: "Variance", pageFrom: 3, pageTo: 4 }),
-    entry({
-      id: "T1",
-      type: "task",
-      kind: "exercise",
-      title: "Sheet 1",
-      pageFrom: 5,
-      pageTo: 5,
-    }),
-    entry({
-      id: "T2",
-      type: "task",
+  parts: [
+    {
+      id: "P1",
+      title: "Script",
+      kind: "teaching",
+      place: at("D1", 1, 4, [1, 5]),
+      aside: [{ place: at("D1", 1, 1), why: "organisation" }],
+      copies: [],
+      repeats: null,
+      calls: {},
+    },
+    {
+      id: "P2",
+      title: "Exam 2025",
       kind: "exam",
-      document: "D2",
-      title: "Problem 1",
-      pageFrom: 1,
-      pageTo: 1,
-    }),
+      place: at("D2", 1, 1),
+      aside: [],
+      copies: [],
+      repeats: null,
+      calls: {},
+    },
   ],
-  facts: [],
+  topics: [
+    topic("t1", "Mean", at("D1", 1, 1)),
+    topic("t2", "Variance", at("D1", 2, 2, [3, 3])),
+  ],
+  questions: [
+    {
+      id: "q1",
+      part: "P1",
+      label: "Sheet 1",
+      asks: "Compute it",
+      points: null,
+      place: at("D1", 3, 3, [5, 5]),
+      topic: "t2",
+      announced: null,
+      solutions: [at("D1", 4, 4, [5, 5])],
+    },
+    {
+      id: "q2",
+      part: "P2",
+      label: "Problem 1",
+      asks: "SECRET",
+      points: 10,
+      place: at("D2", 1, 1),
+      topic: "t2",
+      announced: null,
+      solutions: [],
+    },
+  ],
+  announced: [],
+  calls: {},
 };
 const chunk = (
   material_id: string,
@@ -79,26 +116,48 @@ const chunks = [
 ];
 const passages = passagesOf(documents, chunks);
 
-test("a Material kept for the end is in no passage", () => {
-  const open = passagesOf(openDocuments(outline, ["exam"]), chunks);
+test("an exam kept for the end is in no passage", () => {
+  const open = openPassages(map, chunks, ["P2"]);
 
   expect(open.map(({ id }) => id)).toEqual(["D1.1", "D1.2", "D1.3", "D1.4"]);
   expect(sheet(open)).not.toContain("SECRET");
-  expect(contents(outline, openDocuments(outline, ["exam"]))).not.toMatch(
-    /Exam|Problem/,
+  expect(contents(map, ["P2"])).not.toMatch(/Exam|Problem|SECRET/);
+  expect(contents(map, [])).toContain("D2 p. 1 | Problem 1: SECRET | task");
+});
+
+test("of an exam in the file of the lectures only its own passages are closed", () => {
+  const exam = { ...map.parts[1]!, place: at("D1", 3, 4, [5, 5]) };
+  const open = openPassages(
+    { ...map, parts: [{ ...map.parts[0]!, place: at("D1", 1, 2) }, exam] },
+    chunks,
+    ["P2"],
   );
+  expect(open.map(({ id }) => id)).toEqual(["D1.1", "D1.2", "D2.1"]);
 });
 
 test("a topic has its lecture, its tasks and their printed solutions apart", () => {
-  const found = passagesFor(
-    { sections: ["S2"], tasks: ["T1.2", "T2"] },
-    outline,
-    passages,
-  );
+  const found = passagesFor(map.topics[1]!, map, passages);
 
   expect(found.lecture.map(({ id }) => id)).toEqual(["D1.2"]);
   expect(found.exercises.map(({ id }) => id)).toEqual(["D1.3", "D2.1"]);
   expect(found.solutions.map(({ id }) => id)).toEqual(["D1.4"]);
+});
+
+test("in a document of solutions every passage is one", () => {
+  const solutions = { ...map.parts[1]!, kind: "solutions" as const };
+  const open = openPassages(
+    { ...map, parts: [map.parts[0]!, solutions] },
+    chunks,
+    [],
+  );
+  expect(open.at(-1)).toMatchObject({ id: "D2.1", label: "solution" });
+});
+
+test("what the lectures print about the course is told once", () => {
+  const twice = [...passages, { ...passages[0]!, id: "D1.9", number: 1 }];
+  expect(organisation(map, twice)).toBe(
+    "[Script p. 1]\n\nThe mean is typical.",
+  );
 });
 
 describe("what a model can look up", () => {
@@ -147,12 +206,12 @@ test("a sheet names each place once and says when it is cut", () => {
   expect(sheet(passages, { most: 30 })).toMatch(/left out here/);
 });
 
-test("a sheet loses what it holds of a document that is kept for the end", () => {
+test("a sheet loses what it holds of an exam that is kept for the end", () => {
   const text =
-    "[Script p. 1]\n\nA.\n\n[Exam p. 2-3]\n\nSecret.\n\nMore.\n\nFROM EARLIER TOPICS\n[Script p. 4]\n\nB.";
+    "[Script p. 1]\n\nA.\n\n[Exam 2025 p. 1-2]\n\nSecret.\n\nMore.\n\nFROM EARLIER TOPICS\n[Script p. 4]\n\nB.";
 
-  expect(withoutDocuments(text, ["Exam"])).toBe(
+  expect(withoutParts(text, map, [map.parts[1]!])).toBe(
     "[Script p. 1]\n\nA.\n\nFROM EARLIER TOPICS\n[Script p. 4]\n\nB.",
   );
-  expect(withoutDocuments(text, [])).toBe(text);
+  expect(withoutParts(text, map, [])).toBe(text);
 });

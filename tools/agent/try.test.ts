@@ -23,14 +23,14 @@ vi.mock("./staging", () => ({ readStaging: staging }));
 
 const CALL = "aaaaaaaa-0000-4000-8000-0000000000c1";
 const recorded = (task: string, request: object) => [{ task, request }];
-const outline = recorded("outline", { prompt: "Document: Script" });
+const cutTopics = recorded("cut_topics", { prompt: "Document: Script" });
 
 let dir: string;
 beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), "tries-"));
   vi.stubEnv("AGENT_TRIES_DIR", dir);
-  local.mockReset().mockResolvedValue(outline);
-  staging.mockReset().mockResolvedValue(outline);
+  local.mockReset().mockResolvedValue(cutTopics);
+  staging.mockReset().mockResolvedValue(cutTopics);
 });
 afterEach(() => rmSync(dir, { recursive: true }));
 
@@ -53,23 +53,23 @@ const change = (values: Partial<StoredTry>) => {
   writeFileSync(file!, JSON.stringify({ ...read(file!), ...values }));
 };
 
-/** The most that a call of `outline` can cost. */
-const MOST = 0.0084;
+/** The most that a call of `cut_topics` can cost. */
+const MOST = 0.0042;
 
 it("sends a recorded call with the settings of the checkout, and keeps the answer", async () => {
-  const model = mockTextModel('{"sections":[]}');
-  useMockModels({ outline: model });
+  const model = mockTextModel('{"topics":[]}');
+  useMockModels({ cut_topics: model });
 
   const text = await tryCall([CALL]);
 
   const [sent] = model.doStreamCalls;
   expect(sent!.reasoning).toBe("medium");
-  expect(JSON.stringify(sent!.prompt)).toContain("You list what a part");
+  expect(JSON.stringify(sent!.prompt)).toContain("You divide one material");
   expect(JSON.stringify(sent!.prompt)).toContain("Document: Script");
-  expect(text).toContain('{"sections":[]}');
+  expect(text).toContain('{"topics":[]}');
   expect(text).toContain("20 out");
   expect(text).toContain("of $0.10.");
-  expect(stored()).toMatchObject([{ answer: '{"sections":[]}' }]);
+  expect(stored()).toMatchObject([{ answer: '{"topics":[]}' }]);
   // 10 tokens in, 20 out, and Vercel's price for the tag.
   expect(stored()[0]!.costUsd).toBeCloseTo(0.0000827, 8);
   expect(staging).not.toHaveBeenCalled();
@@ -77,7 +77,7 @@ it("sends a recorded call with the settings of the checkout, and keeps the answe
 
 it("never pays twice for the same call, unless more answers are asked for", async () => {
   const model = mockTextModel("An answer");
-  useMockModels({ outline: model });
+  useMockModels({ cut_topics: model });
   await tryCall([CALL]);
 
   const again = await tryCall([CALL]);
@@ -95,7 +95,7 @@ it("never pays twice for the same call, unless more answers are asked for", asyn
 
 it("knows an answer from another branch, which has its own limit", async () => {
   const model = mockTextModel("An answer");
-  useMockModels({ outline: model });
+  useMockModels({ cut_topics: model });
   await tryCall([CALL]);
   change({ branch: "feat/another", costUsd: 0.099 });
 
@@ -107,7 +107,7 @@ it("knows an answer from another branch, which has its own limit", async () => {
 
 it("doesn't send a call that is still on its way, until it must have ended", async () => {
   const model = mockTextModel("An answer");
-  useMockModels({ outline: model });
+  useMockModels({ cut_topics: model });
   const [first, second] = await Promise.allSettled([
     tryCall([CALL]),
     tryCall([CALL]),
@@ -128,12 +128,12 @@ it("doesn't send a call that is still on its way, until it must have ended", asy
 
 it("sends nothing that could pass the branch's limit", async () => {
   const model = mockTextModel("An answer");
-  useMockModels({ outline: model });
+  useMockModels({ cut_topics: model });
   await tryCall([CALL]);
-  change({ costUsd: 0.095 });
+  change({ costUsd: 0.098 });
 
   await expect(tryCall([CALL, "--times", "2"])).rejects.toThrow(
-    /has spent \$0\.0950.*over the limit of \$0\.10/,
+    /has spent \$0\.0980.*over the limit of \$0\.10/,
   );
   expect(model.doStreamCalls).toHaveLength(1);
   // What is paid already stays free, and the maintainer can allow more.
@@ -190,7 +190,7 @@ it.each([
 ])(
   "counts a call that %s with the most it can cost",
   async (_, start, reason) => {
-    useMockModels({ outline: failing(start) });
+    useMockModels({ cut_topics: failing(start) });
     expect(await tryCall([CALL])).toContain(reason);
     const [call] = stored();
     expect(call!.costUsd).toBeGreaterThan(MOST);
@@ -198,9 +198,9 @@ it.each([
 
     // So one that never works ends at the limit.
     await expect(async () => {
-      for (let i = 0; i < 20; i++) await tryCall([CALL]);
+      for (let i = 0; i < 40; i++) await tryCall([CALL]);
     }).rejects.toThrow("over the limit");
-    expect(stored().length).toBeLessThan(12);
+    expect(stored().length).toBeLessThan(24);
   },
 );
 
@@ -214,13 +214,13 @@ it("counts in full a call that is refused after it has begun", async () => {
         { type: "error", error },
       ],
     }) as ReadableStream<never>;
-  useMockModels({ outline: failing(start) });
+  useMockModels({ cut_topics: failing(start) });
   await tryCall([CALL]);
   expect(stored()[0]!.costUsd).toBeGreaterThan(MOST);
 });
 
 it("counts nothing for a call that the provider refused, and asks again", async () => {
-  useMockModels({ outline: failing(throws(withStatus(402))) });
+  useMockModels({ cut_topics: failing(throws(withStatus(402))) });
   expect(await tryCall([CALL])).toMatch(/FAILED: Error: No\.\nTop up/);
   await tryCall([CALL]);
   expect(stored()).toMatchObject([{ costUsd: 0 }, { costUsd: 0 }]);
@@ -230,40 +230,9 @@ it("counts nothing when the key is wrong", async () => {
   // As the AI SDK passes it on: without a status.
   const error = new Error("Unauthenticated request to AI Gateway.");
   error.name = "GatewayAuthenticationError";
-  useMockModels({ outline: failing(throws(error)) });
+  useMockModels({ cut_topics: failing(throws(error)) });
   expect(await tryCall([CALL])).toContain("Unauthenticated");
   expect(stored()).toMatchObject([{ costUsd: 0 }]);
-});
-
-it("offers the ids of the recorded call, in the form that the checkout asks for", async () => {
-  const model = mockTextModel("{}");
-  useMockModels({ map_part: model });
-  local.mockResolvedValue(
-    recorded("map_part", {
-      prompt: "S1 Mean",
-      outputSchema: {
-        properties: {
-          topics: {
-            description: "Of an earlier version",
-            items: {
-              properties: {
-                title: { enum: ["high", "low"] },
-                sections: { items: { type: "string", enum: ["S1", "S2"] } },
-              },
-            },
-          },
-        },
-      },
-    }),
-  );
-
-  await tryCall([CALL]);
-
-  const format = JSON.stringify(model.doStreamCalls[0]!.responseFormat);
-  expect(format).toContain('"enum":["S1","S2"]');
-  expect(format).toContain("confusedWith");
-  expect(format).not.toContain("high");
-  expect(format).not.toContain("earlier version");
 });
 
 it("goes on with a recorded conversation, without what the record can't give back", async () => {
@@ -303,22 +272,22 @@ it("goes on with a recorded conversation, without what the record can't give bac
 
 it("asks a task about the text of a file, and shows it first for free", async () => {
   const model = mockTextModel("An answer");
-  useMockModels({ outline: model });
+  useMockModels({ cut_topics: model });
   const input = path.join(dir, "..", `${path.basename(dir)}.txt`);
   writeFileSync(input, "Document: Invented\n");
 
-  const preview = await tryCall(["outline", "--input", input, "--dry"]);
+  const preview = await tryCall(["cut_topics", "--input", input, "--dry"]);
   expect(preview).toMatch(/at most \$0\.0\d+/);
   expect(preview).toContain("## Instructions");
   expect(preview).toContain("[user]\nDocument: Invented");
   expect(readdirSync(dir)).toEqual([]);
   expect(model.doStreamCalls).toHaveLength(0);
 
-  await tryCall(["outline", "--input", input]);
+  await tryCall(["cut_topics", "--input", input]);
   expect(JSON.stringify(model.doStreamCalls[0]!.prompt)).toContain("Invented");
   rmSync(input);
-  await expect(tryCall(["outline"])).rejects.toThrow("--input");
-  await expect(tryCall(["outline", "--input", input])).rejects.toThrow(
+  await expect(tryCall(["cut_topics"])).rejects.toThrow("--input");
+  await expect(tryCall(["cut_topics", "--input", input])).rejects.toThrow(
     "There is no file",
   );
 });

@@ -9,8 +9,9 @@ import { beforeEach, expect, test, vi } from "vitest";
 import type { StudyState } from "@/features/tutoring/types";
 import { Study } from "./study";
 
+const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: vi.fn() }),
+  useRouter: () => ({ refresh: vi.fn(), push }),
 }));
 const actions = vi.hoisted(() => ({
   prepareCourse: vi.fn(),
@@ -18,6 +19,7 @@ const actions = vi.hoisted(() => ({
   sendMessage: vi.fn(),
   retryReply: vi.fn(),
   confirmPlan: vi.fn(),
+  waitForFiles: vi.fn(),
 }));
 vi.mock("@/features/tutoring/server/actions", () => actions);
 
@@ -37,10 +39,11 @@ beforeEach(() => {
 });
 
 const none: StudyState = {
-  preparation: { status: "none" },
+  preparation: { status: "none", startsAt: null },
   notIncluded: [],
   hasOldExam: false,
-  topics: [],
+  sections: [],
+  uncovered: { count: 0, examShare: 0 },
   nextTopicId: null,
   plan: null,
   briefing: null,
@@ -49,16 +52,21 @@ const topic = {
   id: "t1",
   title: "Mean",
   question: "What is typical?",
-  weight: "high",
-  examShare: 0,
-  hasMaterial: true,
+  examShare: null,
   mode: null,
   step: null,
+};
+const lecture = {
+  id: "P1",
+  title: "Lecture 1",
+  file: "Script",
+  examShare: 0,
+  topics: [topic],
 };
 const ready: StudyState = {
   ...none,
   preparation: { status: "ready" },
-  topics: [topic],
+  sections: [lecture],
 };
 const plan = {
   examDate: "2027-03-01",
@@ -102,29 +110,84 @@ test("preparing says what will be missing, and what went wrong", async () => {
   expect(button("Try again")).toBeEnabled();
 });
 
-test("topics show their share of the old exams, or their weight without one", () => {
+test("the countdown can be cut short or stopped", async () => {
+  const startsAt = new Date(Date.now() + 40_000).toISOString();
+  show({ preparation: { status: "none", startsAt } });
+  expect(await screen.findByText(/starts in (40|39) seconds/)).toBeVisible();
+  fireEvent.click(button("Start now"));
+  expect(actions.prepareCourse).toHaveBeenCalledOnce();
+  await waitFor(() => expect(button("Start now")).toBeEnabled());
+
+  fireEvent.click(button("Wait, more files are coming"));
+  await waitFor(() => expect(push).toHaveBeenCalledWith("/m"));
+  expect(actions.waitForFiles).toHaveBeenCalledOnce();
+});
+
+test("topics stand under their lecture with their share of the old exams", () => {
   show({
     ...ready,
-    topics: [
-      { ...topic, examShare: 40, mode: "in depth", hasMaterial: false },
-      { ...topic, id: "t2", title: "2. The $x$ mode", mode: "left out" },
+    hasOldExam: true,
+    sections: [
+      {
+        ...lecture,
+        topics: [
+          { ...topic, examShare: 39.6, mode: "in depth" },
+          { ...topic, id: "t2", title: "2. The $x$ mode", examShare: 0 },
+        ],
+      },
+      {
+        id: "a1",
+        title: "Lecture 2",
+        file: null,
+        examShare: 12,
+        topics: [],
+      },
+      {
+        ...lecture,
+        id: "P2",
+        title: "Slides 3",
+        file: "Slides 3",
+        topics: [
+          {
+            ...topic,
+            id: "t3",
+            title: "Last",
+            examShare: 0.4,
+            mode: "left out",
+          },
+        ],
+      },
     ],
+    uncovered: { count: 2, examShare: 7 },
     notIncluded: ["Slides 9"],
   });
-  const [first, second] = within(
-    screen.getByRole("list", { name: "Topics" }),
-  ).getAllByRole("listitem");
+  const [first, second, third] = [
+    ...screen.getByRole("list", { name: "Topics" }).children,
+  ] as [HTMLElement, HTMLElement, HTMLElement];
+  expect(first).toHaveTextContent(/^Lecture 1Script/);
   expect(first).toHaveTextContent("40% of the points in your old exams");
   expect(first).not.toHaveTextContent("in depth");
-  expect(first).toHaveTextContent("no material yet");
-  expect(second).not.toHaveTextContent("no material yet");
-  expect(second).toHaveTextContent("Important for the exam");
-  expect(second).toHaveTextContent("left out");
-  expect(second).toHaveTextContent("2. The");
-  expect(second!.querySelector(".katex")).not.toBeNull();
+  expect(first).toHaveTextContent("Not asked in your old exams");
+  expect(first.querySelector(".katex")).not.toBeNull();
+  expect(second).toHaveTextContent(
+    "Lecture 2no material yet12% of the points in your old exams",
+  );
+  // The name of its file says nothing new, and the numbers go on.
+  expect(third).toHaveTextContent(/^Slides 33Last/);
+  expect(third).toHaveTextContent("Less than 1% of the points");
+  expect(third).toHaveTextContent("left out");
+  expect(screen.getByText(/not covered by your materials/)).toHaveTextContent(
+    "2 questions of your old exams are not covered by your materials (7% of the points).",
+  );
   expect(screen.getByText(/Not part of these topics yet/)).toHaveTextContent(
     "Slides 9",
   );
+});
+
+test("without an old exam nothing is said about what counts", () => {
+  show(ready);
+  expect(screen.getByText(/no old exam in your materials/)).toBeVisible();
+  expect(screen.queryByText(/of the points/)).toBeNull();
 });
 
 test("an answer is sent once, and stays in the field when it fails", async () => {
@@ -193,7 +256,7 @@ test("with a confirmed plan the next topic is offered, and each links to its pag
   const confirmed = { ...plan, confirmed: true };
   const { unmount } = show({
     ...ready,
-    topics,
+    sections: [{ ...lecture, topics }],
     plan: confirmed,
     nextTopicId: "t2",
   });
@@ -210,6 +273,10 @@ test("with a confirmed plan the next topic is offered, and each links to its pag
   expect(screen.getByText("solved")).toBeVisible();
   unmount();
 
-  show({ ...ready, topics, plan: confirmed });
+  show({
+    ...ready,
+    sections: [{ ...lecture, topics }],
+    plan: confirmed,
+  });
   expect(screen.getByText(/gone through all topics/)).toBeVisible();
 });

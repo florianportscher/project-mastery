@@ -1,4 +1,8 @@
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
+import {
+  MAP_FILE,
+  type CourseMap,
+} from "@/features/tutoring/domain/course-map";
 import type { AiTask } from "@/lib/ai/models";
 import { useMockModels } from "@/lib/ai/testing";
 import { fakeSupabase, type FakeRow } from "@/lib/supabase/testing";
@@ -145,77 +149,86 @@ export const fileOf = (db: TutoringDb, name: string) =>
   db.tables.course_files.find((row) => row.name === name)?.content as
     string | undefined;
 
-export const outlineFile = {
+const place = (document: string, number: number, from: number, to = from) => ({
+  document,
+  from: number,
+  to: number,
+  pageFrom: from,
+  pageTo: to,
+});
+
+/** A map with the script's two topics, of which the old exam asks the first. */
+export const courseMap: CourseMap = {
   documents: [
     { id: "D1", materialId: SCRIPT, name: "Script" },
     { id: "D2", materialId: EXAM, name: "Exam 2025" },
   ],
-  entries: [
+  parts: [
     {
-      id: "S1",
-      type: "section",
-      document: "D1",
-      title: "Mean",
-      pageFrom: 1,
-      pageTo: 2,
-      kind: "lecture",
-      about: "- Mean",
-      uses: "",
-      assumes: "",
-      points: null,
-      parts: [],
+      id: "P1",
+      title: "Script",
+      kind: "teaching",
+      place: { document: "D1", from: 1, to: 2, pageFrom: 1, pageTo: 30 },
+      aside: [],
+      copies: [],
+      repeats: null,
+      calls: { find_parts: ["c1"], cut_topics: ["c2"] },
     },
     {
-      id: "T1",
-      type: "task",
-      document: "D2",
-      title: "Problem 1",
-      pageFrom: 1,
-      pageTo: 1,
+      id: "P2",
+      title: "Exam 2025",
       kind: "exam",
-      about: "A SECRET STORY",
-      uses: "",
-      assumes: "",
-      points: 10,
-      parts: [],
+      place: place("D2", 1, 1),
+      aside: [],
+      copies: [],
+      repeats: null,
+      calls: { list_tasks: ["c3"], place_questions: ["c4"] },
     },
   ],
-  facts: [],
+  topics: [
+    {
+      id: "t1",
+      part: "P1",
+      title: "Mean",
+      question: "What is typical?",
+      terms: ["mean"],
+      places: [place("D1", 1, 1, 2)],
+    },
+    {
+      id: "t2",
+      part: "P1",
+      title: "Variance",
+      question: "How spread out is it?",
+      terms: ["variance"],
+      places: [place("D1", 2, 30)],
+    },
+  ],
+  questions: [
+    {
+      id: "q1",
+      part: "P2",
+      label: "Problem 1",
+      asks: "A SECRET STORY",
+      points: 10,
+      place: place("D2", 1, 1),
+      topic: "t1",
+      announced: null,
+      solutions: [],
+    },
+  ],
+  announced: [],
+  calls: { join_parts: [] },
 };
 
-export const mapFile = `# Course
-About statistics.
-
-## t1 Mean
-question: What is typical?
-ability: Computes the mean
-builds on: -
-confused with: -
-sections: S1
-tasks: T1
-weight: high
-
-## t2 Variance
-question: How spread out is it?
-ability: Computes the variance
-builds on: t1
-confused with: -
-sections: S2
-tasks: -
-weight: low`;
-
 /** Stores a prepared Course. */
-export function seedPrepared(db: TutoringDb) {
+export function seedPrepared(db: TutoringDb, map: CourseMap = courseMap) {
   const file = (name: string, content: string) => ({
     course_id: COURSE,
     owner: STUDENT,
     name,
     content,
   });
-  db.tables.course_files.push(
-    file("outline.json", JSON.stringify(outlineFile)),
-    file("toc.md", mapFile),
-  );
+  db.tables.course_files.push(file(MAP_FILE, JSON.stringify(map)));
   db.tables.preparations.push({
     course_id: COURSE,
     owner: STUDENT,
@@ -232,6 +245,11 @@ type CannedAnswer =
   | { text?: string; tool: string; input: Record<string, unknown> }
   | Error;
 
+const textOf = (content: unknown) =>
+  Array.isArray(content)
+    ? content.map((part: { text?: string }) => part.text ?? "").join("\n")
+    : String(content);
+
 const usage = {
   inputTokens: {
     total: 100,
@@ -242,13 +260,23 @@ const usage = {
   outputTokens: { total: 20, text: 20, reasoning: undefined },
 };
 
-/** A model that gives these answers in turn and keeps what it was sent. */
-export function answersModel(answers: Array<CannedAnswer | object>) {
+/**
+ * A model that gives these answers in turn, or for calls made at once the one
+ * for what it was sent, and keeps what it was sent.
+ */
+export function answersModel(
+  answers:
+    | Array<CannedAnswer | object>
+    | ((sent: string) => CannedAnswer | object | undefined),
+) {
   const prompts: string[] = [];
   const model = new MockLanguageModelV4({
     doStream: async ({ prompt }) => {
       prompts.push(JSON.stringify(prompt));
-      const answer = answers[prompts.length - 1];
+      const answer =
+        typeof answers === "function"
+          ? answers(textOf(prompt.at(-1)?.content))
+          : answers[prompts.length - 1];
       if (answer === undefined) throw new Error("No answer left.");
       if (answer instanceof Error) throw answer;
       const isTool = typeof answer === "object" && "tool" in answer;
@@ -335,8 +363,8 @@ export const handIn = (db: TutoringDb, answer: string) =>
     created_at: new Date().toISOString(),
   });
 
-/** A confirmed plan that keeps these Materials for the end. */
-export const seedPlan = (db: TutoringDb, lockedMaterialIds: string[]) =>
+/** A confirmed plan that keeps these old exams for the end. */
+export const seedPlan = (db: TutoringDb, keptParts: string[]) =>
   db.tables.course_files.push({
     course_id: COURSE,
     owner: STUDENT,
@@ -350,7 +378,8 @@ export const seedPlan = (db: TutoringDb, lockedMaterialIds: string[]) =>
       briefly: [],
       leftOut: [],
       known: [],
-      lockedMaterialIds,
+      keptParts,
+      keptSince: keptParts.length > 0 ? "2027-01-01T00:00:00Z" : null,
       confirmed: true,
     }),
   });

@@ -18,11 +18,12 @@ import {
   checkAnswerCallSettings,
   solveCallSettings,
   tryTaskCallSettings,
-  mapGapsCallSettings,
-  mapJoinCallSettings,
-  mapPartCallSettings,
-  mapTasksCallSettings,
-  outlineCallSettings,
+  cutTopicsCallSettings,
+  findPartsCallSettings,
+  joinPartsCallSettings,
+  listTasksCallSettings,
+  matchSolutionsCallSettings,
+  placeQuestionsCallSettings,
 } from "@/features/tutoring/server";
 import type { TaskDefaults } from "@/features/developer/types";
 import { AI_TASKS, type AiTask } from "@/lib/ai/models";
@@ -43,11 +44,12 @@ type CallSettings = {
  */
 export const CALL_SETTINGS: Record<AiTask, () => CallSettings> = {
   ingest: batchCallSettings,
-  outline: outlineCallSettings,
-  map_part: mapPartCallSettings,
-  map_join: mapJoinCallSettings,
-  map_tasks: mapTasksCallSettings,
-  map_gaps: mapGapsCallSettings,
+  find_parts: findPartsCallSettings,
+  cut_topics: cutTopicsCallSettings,
+  list_tasks: listTasksCallSettings,
+  join_parts: joinPartsCallSettings,
+  place_questions: placeQuestionsCallSettings,
+  match_solutions: matchSolutionsCallSettings,
   briefing: briefingCallSettings,
   try_task: tryTaskCallSettings,
   solve: solveCallSettings,

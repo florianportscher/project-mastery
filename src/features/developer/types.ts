@@ -1,9 +1,8 @@
 import type { StoredData } from "@/features/developer/domain/clearing";
 import type {
   Attempt,
+  CourseMap,
   MaterialTopics,
-  Topic,
-  TopicOrigin,
 } from "@/features/tutoring/server";
 import type { RunStory, StepText } from "@/lib/run-story";
 import type { Json } from "@/lib/supabase/database.types";
@@ -91,16 +90,13 @@ export type Run = {
   attempt: Attempt | null;
 };
 
-/** The topics of a Course's last preparation beside its Materials. */
+/** What a Course's last preparation made of its Materials. */
 export type RunTopics = {
   runId: string;
   courseName: string | null;
-  topics: Topic[];
+  map: CourseMap;
   materials: MaterialTopics[];
 };
-
-/** One topic with everything it came from. */
-export type TopicStory = RunTopics & { topic: Topic; origin: TopicOrigin };
 
 export type CallDetail = {
   call: CallRecord;
@@ -108,7 +104,7 @@ export type CallDetail = {
   contents: { request: Json; response: Json | null } | null;
   /** What a call of its task is for. */
   text: StepText | null;
-  /** What the ids in it stand for, such as S12 for a section's title. */
+  /** What the numbers in it stand for: "topic 12" for that topic's title. */
   names: Record<string, string>;
 };
 

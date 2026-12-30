@@ -4,6 +4,7 @@ import {
   briefingCallSettings,
   planToolSchema,
 } from "@/features/tutoring/ai/briefing";
+import { oldExams } from "@/features/tutoring/domain/course-map";
 import { planSchema, type Plan } from "@/features/tutoring/domain/plan";
 import { chatSchema } from "@/features/tutoring/schemas";
 import {
@@ -259,24 +260,23 @@ async function savePlan(
   if (!planSchema.shape.examDate.safeParse(examDate).success) {
     return `Not saved: exam_date "${examDate}" is no day of the calendar as YYYY-MM-DD. If the student named no exact day, ask or give "unknown". Then call \`plan\` again.`;
   }
-  const { outline, map } = await readCourseFiles(admin, session.courseId);
-  if (!outline || !map) return "Not saved: this course has no topics yet.";
+  const { map, plan: before } = await readCourseFiles(admin, session.courseId);
+  if (!map) return "Not saved: this course has no topics yet.";
   const wanted = parsed.data;
   const topicIds = map.topics.map(({ id }) => id);
+  const exams = oldExams(map).map(({ part }) => part);
   const unknown = [
     ...[wanted.briefly, wanted.leave_out, wanted.known]
       .flat()
       .filter((id) => !topicIds.includes(id)),
     ...wanted.keep_for_end.filter(
-      (id) => !outline.documents.some((document) => document.id === id),
+      (id) => !exams.some((exam) => exam.id === id),
     ),
   ];
   if (unknown.length > 0) {
-    return `Not saved: ${unknown.join(", ")} is no id of this course. Topics are ${topicIds[0]} to ${topicIds.at(-1)}, documents ${outline.documents.map(({ id }) => id).join(", ")}. Call \`plan\` again.`;
+    return `Not saved: ${unknown.join(", ")} is no id of this course. Topics are ${topicIds[0]} to ${topicIds.at(-1)}, old exams ${exams.map(({ id }) => id).join(", ") || "none"}. Call \`plan\` again.`;
   }
-  const kept = outline.documents.filter(({ id }) =>
-    wanted.keep_for_end.includes(id),
-  );
+  const kept = exams.filter(({ id }) => wanted.keep_for_end.includes(id));
   const plan: Plan = {
     examDate,
     hoursPerWeek: wanted.hours_per_week > 0 ? wanted.hours_per_week : null,
@@ -286,7 +286,12 @@ async function savePlan(
     briefly: wanted.briefly,
     leftOut: wanted.leave_out,
     known: wanted.known,
-    lockedMaterialIds: kept.map(({ materialId }) => materialId),
+    keptParts: kept.map(({ id }) => id),
+    keptSince: kept.every(({ id }) => before?.keptParts.includes(id))
+      ? kept.length > 0
+        ? before!.keptSince
+        : null
+      : new Date().toISOString(),
     confirmed: false,
   };
   await writeCourseFile(
@@ -300,5 +305,5 @@ async function savePlan(
     type: "plan_saved",
     data: plan,
   });
-  return `Saved, and the student sees it under your reply with a button to confirm. Exam date: ${plan.examDate ?? "unknown"}. Kept for the end: ${kept.map(({ name }) => name).join(", ") || "nothing"}. Now sum it up for them.`;
+  return `Saved, and the student sees it under your reply with a button to confirm. Exam date: ${plan.examDate ?? "unknown"}. Kept for the end: ${kept.map(({ title }) => title).join(", ") || "nothing"}. Now sum it up for them.`;
 }

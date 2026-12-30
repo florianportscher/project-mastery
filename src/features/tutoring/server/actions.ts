@@ -14,17 +14,21 @@ import {
   chapterPassages,
   type Mark,
 } from "@/features/tutoring/domain/chapter";
-import { hasMaterial } from "@/features/tutoring/domain/course-map";
 import type { Plan } from "@/features/tutoring/domain/plan";
 import {
+  openPassages,
+  organisation,
+} from "@/features/tutoring/domain/passages";
+import {
   isBefore,
-  preparationCutoff,
   replyCutoff,
   replyStopped,
 } from "@/features/tutoring/domain/session";
 import {
   answerTaskSchema,
   courseActionSchema,
+  waitForFilesSchema,
+  followReadingSchema,
   markPassageSchema,
   sendMessageSchema,
   startTopicSchema,
@@ -39,12 +43,19 @@ import {
   continueBriefing,
   type StartedTurn,
 } from "@/features/tutoring/server/briefing-store";
+import { loadChunks } from "@/features/tutoring/server/passages";
+import {
+  claimPreparation,
+  holdPreparation,
+  noteUploading,
+} from "@/features/tutoring/server/preparation-store";
 import { getTask } from "@/features/tutoring/server/topic";
 import {
   changedMeanwhile,
   goOnWithTopic,
   startTopicWork,
 } from "@/features/tutoring/server/topic-turn";
+import { followMaterial } from "@/features/tutoring/workflows/follow-material";
 import { prepareCourse as prepareWorkflow } from "@/features/tutoring/workflows/prepare-course";
 import { tutorTurn } from "@/features/tutoring/workflows/tutor-turn";
 import { recordEvent } from "@/features/tracking/server";
@@ -66,9 +77,9 @@ const topicNotFound = refused("This topic does not exist.");
 const tutorBusy = refused("The tutor is still replying.");
 
 /**
- * Prepares the Course from its parsed Materials, or tries again after a
- * failure. While a preparation runs, or once it is ready, it does nothing, so
- * a second press starts no second one.
+ * Prepares the Course from its parsed Materials without waiting for the
+ * countdown, or tries again after a failure. While a preparation runs, or
+ * once it is ready, it does nothing, so a second press starts no second one.
  */
 export async function prepareCourse(input: {
   courseId: string;
@@ -115,49 +126,53 @@ export async function prepareCourse(input: {
   return done;
 }
 
-/** The number of the attempt that may start now, or null when none may. */
-async function claimPreparation(
-  supabase: Supabase,
-  courseId: string,
-): Promise<number | null> {
-  const first = await supabase
-    .from("preparations")
-    .insert({ course_id: courseId });
-  if (!first.error) return 1;
-  if (first.error.code !== UNIQUE_VIOLATION) {
-    failed("Starting the preparation", first.error);
+/**
+ * Keeps the preparation from starting by itself: more files are coming. While
+ * they are being uploaded (`isUploading`), only for that long.
+ */
+export async function waitForFiles(input: {
+  courseId: string;
+  isUploading?: boolean;
+}): Promise<ActionResult> {
+  const parsed = parseActionInput(waitForFilesSchema, input);
+  if (!parsed.ok) return parsed;
+  if (!(await getUser())) return signedOut;
+  const { courseId, isUploading } = parsed.data;
+  if (!(await getCourse(courseId))) return courseNotFound;
+  const hold = isUploading ? noteUploading : holdPreparation;
+  await hold(await createClient(), courseId);
+  revalidatePath("/", "layout");
+  return done;
+}
+
+/**
+ * Prepares a Material that is being read, up to the preparation of its
+ * Course, in the background. When that can't start, the Student still has the
+ * button to prepare the Course.
+ */
+export async function followReading(
+  ...[inCourse, material]: [courseId: string, materialId: string]
+): Promise<ActionResult> {
+  const parsed = parseActionInput(followReadingSchema, {
+    courseId: inCourse,
+    materialId: material,
+  });
+  if (!parsed.ok) return parsed;
+  if (!(await getUser())) return signedOut;
+  const { courseId, materialId } = parsed.data;
+  const [course, materials] = await Promise.all([
+    getCourse(courseId),
+    getMaterialList(courseId),
+  ]);
+  if (!course || !materials.some(({ id }) => id === materialId)) {
+    return courseNotFound;
   }
-  const { data, error } = await supabase
-    .from("preparations")
-    .select("status, attempt, heartbeat_at")
-    .eq("course_id", courseId)
-    .single();
-  if (error) failed("Loading the preparation", error);
-  const died =
-    data.status === "running" &&
-    isBefore(data.heartbeat_at, preparationCutoff());
-  if (data.status === "running" && !died) return null;
-  if (data.status === "ready") {
-    // Ready, but stored by a version of the app that this one can't read.
-    const { outline, map } = await readCourseFiles(supabase, courseId);
-    if (outline && map) return null;
+  try {
+    await start(followMaterial, [courseId, materialId]);
+  } catch (error) {
+    console.error("Following a Material failed:", error);
   }
-  // Of two presses at once only one finds the attempt it read.
-  const attempt = data.attempt + 1;
-  const claimed = await supabase
-    .from("preparations")
-    .update({
-      status: "running",
-      progress: null,
-      failure: null,
-      attempt,
-      heartbeat_at: new Date().toISOString(),
-    })
-    .eq("course_id", courseId)
-    .eq("attempt", data.attempt)
-    .select("attempt");
-  if (claimed.error) failed("Starting the preparation", claimed.error);
-  return claimed.data.length > 0 ? attempt : null;
+  return done;
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -173,13 +188,14 @@ export async function openBriefing(input: {
   const course = await getCourse(courseId);
   if (!course) return courseNotFound;
   const supabase = await createClient();
-  const { outline, map, plan } = await readCourseFiles(supabase, courseId);
-  if (!outline || !map) return refused("Prepare this course first.");
+  const { map, plan } = await readCourseFiles(supabase, courseId);
+  if (!map) return refused("Prepare this course first.");
 
+  const chunks = await loadChunks(supabase, courseId);
   const opening = briefingOpening({
     courseName: course.name,
-    outline,
     map,
+    organisation: organisation(map, openPassages(map, chunks, [])),
     today: today(),
   });
   const opened = await supabase
@@ -339,13 +355,9 @@ export async function startTopic(
   if (!(await getUser())) return signedOut;
   const { courseId, topicId, with: first } = parsed.data;
   const supabase = await createClient();
-  const { outline, map, plan } = await readCourseFiles(supabase, courseId);
-  const topic = map?.topics.find(({ id }) => id === topicId);
-  if (!outline || !topic) return topicNotFound;
+  const { map, plan } = await readCourseFiles(supabase, courseId);
+  if (!map?.topics.some(({ id }) => id === topicId)) return topicNotFound;
   if (!plan?.confirmed) return refused("Confirm your plan first.");
-  if (!hasMaterial(topic, outline)) {
-    return refused("Upload the material for this topic first.");
-  }
   const opened = await supabase
     .from("sessions")
     .insert({ course_id: courseId, kind: "topic", topic: topicId, step: first })
@@ -368,8 +380,8 @@ export async function startTopic(
 
 /** The task as the Student sees it under the plan of now. */
 async function openTask(supabase: Supabase, { courseId, topicId }: TopicInput) {
-  const { plan } = await readCourseFiles(supabase, courseId);
-  return getTask(supabase, courseId, topicId, plan?.lockedMaterialIds ?? []);
+  const files = await readCourseFiles(supabase, courseId);
+  return getTask(supabase, courseId, topicId, files);
 }
 
 /** Hands in the answer to the task; the tutor checks it in the background. */
