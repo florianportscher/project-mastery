@@ -63,13 +63,7 @@ What is easy to get wrong because it is recent, measured or against intuition. I
 - **Fewer decisions per call beat a stronger model** on a narrow job: the weakest of three models in small steps scored 0.95, the strongest in one go 0.81 (weak).
 - **Read what an automatic prompt optimiser produces**: nearly half of one winning prompt was a memorised answer key.
 
-**Muse Ember 1.1**, mostly from a few users' reports on programming, so watch for these. The lab and the app use it; [muse-ember.md](notes/muse-ember.md) has what was measured.
-
-- With no effort set it reasons at the highest level. Set it in every call.
-- It can announce tool calls in ever new words without making one (one reply ran to 64,000 tokens): cap the output. It can also announce the next step and stop: check that every required part is there.
-- It names a check that is needed and doesn't run it, and a prompt line hardly helped. "I verified this" in its text is worth nothing.
-- It admits not knowing less often than 1.0. Send the source, and offer "not in the course" as an answer.
-- Meta's own worker prompts for it are very explicit: which files it may touch, one check to run, stop after three equal failures, a fixed status word first.
+How the app's model behaves, with numbers: [models/muse-ember-1.1.md](models/muse-ember-1.1.md).
 
 ## Memory about a person or a run
 

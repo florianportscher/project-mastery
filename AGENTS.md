@@ -30,7 +30,7 @@ The code and its tests win: follow what exists, and fix the document in the same
 - **Any change to the app:** the skill `build` takes it from the request to a pull request. Names come from [GLOSSARY.md](GLOSSARY.md), and [ARCHITECTURE.md](docs/ARCHITECTURE.md) says where code goes. ESLint enforces it: on an error, move the code and leave the rule.
 - **A technical decision:** its record in [docs/adr/](docs/adr/), updated or replaced in the same PR.
 - **A library:** the installed version's docs in `node_modules/ai/docs/`, `node_modules/workflow/docs/` and `node_modules/@supabase/supabase-js/AGENTS.md`. Traps already found are in `docs/agents/notes/<topic>.md`.
-- **A prompt, a model call, a tool for a model, or these instructions:** [agent-design.md](docs/agents/agent-design.md).
+- **A prompt, a model call, a tool for a model, or these instructions:** [agent-design.md](docs/agents/agent-design.md), and how the app's model behaves: [muse-ember-1.1.md](docs/agents/models/muse-ember-1.1.md).
 - **The database, a worktree, staging or a real model call:** [environment.md](docs/agents/environment.md).
 - **A branch, commit, issue or PR:** [pull-requests.md](docs/agents/pull-requests.md).
 

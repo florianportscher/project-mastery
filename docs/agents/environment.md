@@ -23,10 +23,17 @@ All checkouts share one database, which holds only test data.
 
 ## Real model calls
 
-They go through Vercel AI Gateway with the maintainer's money ([ADR 0006](../adr/0006-ai-cost.md)). `pnpm -s agent up` runs on the mock; `--live` calls real models, after a `down` if the app runs already.
+They cost the maintainer's money, through Vercel AI Gateway ([ADR 0006](../adr/0006-ai-cost.md)). One call costs $0.0005 to $0.01, a preparation of a large Course $0.15 to $0.18. So send the one step you ask about, and go in this order, from free to expensive:
 
-- Make one when the task depends on how a model behaves or a provider answers. Say before the first call how many you plan and what they cost, run one, compare, then run the rest.
-- Over $0.10 for a task, ask.
+1. **Read what the call is sent (free).** Run the step in the app on the mock, then `pnpm -s agent trace call <id>`, or `pnpm -s agent try … --dry`. Input that is wrong, missing or out of order looks like a bad model.
+2. **Look it up (free)** in [models/muse-ember-1.1.md](models/muse-ember-1.1.md). Say what you expect and how many calls you plan. Make none when the file already answers the question.
+3. **Make one call** with `pnpm -s agent try`: on the input of a recorded call, also one of a mock run or of `--staging`, or on a short text that you invent around the hard case. Every new or changed prompt gets at least this one before its PR.
+4. **Ask three times (`--times 3`)** only when the answer isn't what you expected, or the model file says that this step differs from run to run.
+5. **Do one whole run at the end,** and only if several steps changed: `pnpm -s agent up --live` with the invented course in `tools/agent/test-course` (10 pages). Reading and preparing it costs about $0.012, a first topic up to its chapter $0.03 and four minutes. Never prepare the maintainer's Course: that run is theirs.
+6. **Write down what surprised you** in the model file, in the same PR. The PR says what ran with the real model and what it cost.
+
+- **Limits:** `try` stops at $0.10 for a branch, `up --live` at $0.10 a day for each test user. For more, ask.
+- **Kept answers:** `try` pays once for the same call and keeps everything in `~/project-mastery-tries`, outside the repo, because it can hold real course material. Never quote it.
 - Read the error's body before you act on it. 401: key missing or wrong. 402: credit used up, so stop calling and say what stayed unverified. 403: the free credit does not serve this model. "Team budget exceeded", as a `GatewayInternalServerError`: the maintainer has to raise the budget in Vercel, even with credit left. 429: rate limit, wait as long as `retry-after` says. 400: malformed, or input the model doesn't take.
 - When a provider does something the mock doesn't, add it to the mock and to a note.
 

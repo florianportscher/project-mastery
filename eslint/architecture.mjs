@@ -132,7 +132,8 @@ export const architecture = [
         { type: "hooks", pattern: "src/hooks", partialMatch: false },
         { type: "lib", pattern: "src/lib", partialMatch: false },
         // Development tooling: drives the app from outside. Of its code it
-        // may use only what explains a run, which has no I/O.
+        // may use only what explains a run and the settings of its AI calls,
+        // which have no I/O.
         { type: "tools", pattern: "tools/*", partialMatch: false },
         // Root files such as proxy.ts and instrumentation.ts.
         { type: "root", pattern: "src", partialMatch: false },
@@ -205,12 +206,13 @@ export const architecture = [
               allow: {
                 to: [
                   featureEntries(
-                    "domain/{*-story,preparation-calls,topic-origin,topics-by-material,task-texts,course-map,outline}.ts",
+                    "{domain/{*-story,preparation-calls,topic-origin,topics-by-material,task-texts,course-map,outline},server/task-defaults}.ts",
                   ),
                   {
                     element: {
                       type: "lib",
-                      fileInternalPath: "{run-story,ai/recorded-call}.ts",
+                      fileInternalPath:
+                        "{run-story,ai/{recorded-call,cost,call-timeout,testing}}.ts",
                     },
                   },
                 ],

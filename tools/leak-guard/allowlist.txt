@@ -7,3 +7,7 @@ src/features/ingestion/workflows/test-files/old-exam.pdf c50e3b02745bf4fc0d230ed
 src/features/ingestion/workflows/test-files/seven-page-script.pdf ce48354f10ccbb2c0274cd7e1c92f89474c84f389c9cdcc9739594cf5aad7645
 src/features/ingestion/workflows/test-files/slides-with-blank.pdf 54035c3502b27bdf22d5f30fdb00aebd2e2e0cfdb87172ea060110b6c2ae1ac5
 src/features/ingestion/workflows/test-files/two-page-lecture.pdf 8943117c175fcbedd10f848273cf4feaa5df847ac2d5a82eca51eb9b2d0c9a25
+tools/agent/test-course/altklausur-2024.pdf 8e877d09050c470e72a50b5cb9e005c34b42df6f222261c1be36c02350b482d7
+tools/agent/test-course/altklausur-2025.pdf 5a301bea7b06caf9525146821c542c668929ccecfa899d31a4c72af1814bcb59
+tools/agent/test-course/loesungen-2025.pdf 7f6db4ed1f1e570b2d53b90b228a483f22aeff43189355bb7857a87b4a5d82a2
+tools/agent/test-course/skript-statistik.pdf 68d0a5ecece20e34ea6789d639c547b7b90803c0c12e7211eed4965ccf33b672

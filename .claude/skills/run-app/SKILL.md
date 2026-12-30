@@ -62,6 +62,7 @@ Check all four before calling a change done:
 - `sql "<query>"` runs as the superuser, which bypasses RLS. Use it only to set up or inspect data.
 - `sql "<query>" --as student|classmate|anon|<email>` runs with that user's role and JWT claims, exactly like the app's requests. To verify a policy, expect `(0 rows)`, `UPDATE 0` or `permission denied`.
 - `trace` explains recorded runs (a parse, a preparation) step by step, down to one AI call, with `--staging` also those of the real Courses ([environment.md](../../../docs/agents/environment.md#local-database)).
+- `try` sends one real AI call with the prompts of this checkout and keeps the answer. It costs money: follow [environment.md](../../../docs/agents/environment.md#real-model-calls).
 - `reset` rebuilds the database from migrations and recreates the test users. It also wipes what another running session put there. Then run `login` again.
 
 ## Seeing the page
