@@ -365,7 +365,10 @@ test("a new version read during an update waits for the next one", async () => {
   giveAnswers({
     place_questions: () => {
       if (!db.tables.materials.some(({ id }) => id === NEW)) {
-        upload(NEW, { name: "Script", replaces: SCRIPT }, ["The mean."]);
+        upload(NEW, { name: "Script", replaces: SCRIPT }, [
+          "The mean.",
+          "The variance.",
+        ]);
       }
       return usual.place_questions();
     },
