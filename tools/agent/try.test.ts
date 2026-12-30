@@ -34,37 +34,27 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true }));
 
-/** The stored calls of this branch, and a folder to put one into. */
-const stored = () => {
-  const [branch] = readdirSync(dir);
-  const folder = path.join(dir, branch!);
-  return {
-    folder,
-    tries: readdirSync(folder)
-      .toSorted()
-      .map(
-        (name) =>
-          JSON.parse(readFileSync(path.join(folder, name), "utf8")) as {
-            costUsd: number;
-            answer?: string;
-          },
-      ),
-  };
+type StoredTry = {
+  at: string;
+  branch: string;
+  costUsd: number;
+  answer?: string;
+};
+const files = () =>
+  readdirSync(dir)
+    .toSorted()
+    .map((name) => path.join(dir, name));
+const read = (file: string) =>
+  JSON.parse(readFileSync(file, "utf8")) as StoredTry;
+const stored = () => files().map(read);
+/** Changes the one stored call. */
+const change = (values: Partial<StoredTry>) => {
+  const [file] = files();
+  writeFileSync(file!, JSON.stringify({ ...read(file!), ...values }));
 };
 
-/** A model whose stream breaks with `error` after `text`. */
-const breakingModel = (text: string, error: Error) =>
-  new MockLanguageModelV4({
-    doStream: async () => ({
-      stream: simulateReadableStream({
-        chunks: [
-          { type: "text-start", id: "1" },
-          { type: "text-delta", id: "1", delta: text },
-          { type: "error", error },
-        ],
-      }),
-    }),
-  });
+/** The most that a call of `outline` can cost. */
+const MOST = 0.0084;
 
 it("sends a recorded call with the settings of the checkout, and keeps the answer", async () => {
   const model = mockTextModel('{"sections":[]}');
@@ -79,7 +69,9 @@ it("sends a recorded call with the settings of the checkout, and keeps the answe
   expect(text).toContain('{"sections":[]}');
   expect(text).toContain("20 out");
   expect(text).toContain("of $0.10.");
-  expect(stored().tries).toMatchObject([{ answer: '{"sections":[]}' }]);
+  expect(stored()).toMatchObject([{ answer: '{"sections":[]}' }]);
+  // 10 tokens in, 20 out, and Vercel's price for the tag.
+  expect(stored()[0]!.costUsd).toBeCloseTo(0.0000827, 8);
   expect(staging).not.toHaveBeenCalled();
 });
 
@@ -101,14 +93,44 @@ it("never pays twice for the same call, unless more answers are asked for", asyn
   expect(model.doStreamCalls[3]!.reasoning).toBe("low");
 });
 
-it("sends nothing that could pass the branch's limit, also counting calls that never ended", async () => {
+it("knows an answer from another branch, which has its own limit", async () => {
   const model = mockTextModel("An answer");
   useMockModels({ outline: model });
   await tryCall([CALL]);
-  writeFileSync(
-    path.join(stored().folder, "0.json"),
-    JSON.stringify({ costUsd: 0.095, failure: "It never ended." }),
-  );
+  change({ branch: "feat/another", costUsd: 0.099 });
+
+  expect(await tryCall([CALL])).toContain("nothing paid");
+  expect(model.doStreamCalls).toHaveLength(1);
+  await tryCall([CALL, "--times", "2"]);
+  expect(model.doStreamCalls).toHaveLength(2);
+});
+
+it("doesn't send a call that is still on its way, until it must have ended", async () => {
+  const model = mockTextModel("An answer");
+  useMockModels({ outline: model });
+  const [first, second] = await Promise.allSettled([
+    tryCall([CALL]),
+    tryCall([CALL]),
+  ]);
+  expect([first.status, second.status].toSorted()).toEqual([
+    "fulfilled",
+    "rejected",
+  ]);
+  expect(model.doStreamCalls).toHaveLength(1);
+
+  // As the file looks after its process was killed.
+  change({ answer: undefined, at: new Date().toISOString() });
+  await expect(tryCall([CALL])).rejects.toThrow("on its way");
+  change({ at: new Date(Date.now() - 180_000).toISOString() });
+  await tryCall([CALL]);
+  expect(model.doStreamCalls).toHaveLength(2);
+});
+
+it("sends nothing that could pass the branch's limit", async () => {
+  const model = mockTextModel("An answer");
+  useMockModels({ outline: model });
+  await tryCall([CALL]);
+  change({ costUsd: 0.095 });
 
   await expect(tryCall([CALL, "--times", "2"])).rejects.toThrow(
     /has spent \$0\.0950.*over the limit of \$0\.10/,
@@ -120,30 +142,79 @@ it("sends nothing that could pass the branch's limit, also counting calls that n
   expect(model.doStreamCalls).toHaveLength(2);
 });
 
-it("counts nothing for a refused call and asks again, but counts one that broke off", async () => {
-  const refused = Object.assign(new Error("No credit."), {
-    responseBody: "Top up your credits",
-  });
-  useMockModels({
-    outline: new MockLanguageModelV4({
-      doStream: async () => {
-        throw refused;
-      },
-    }),
-  });
-  expect(await tryCall([CALL])).toMatch(
-    /FAILED: Error: No credit\.\nTop up your credits/,
-  );
-  expect(stored().tries).toMatchObject([{ costUsd: 0 }]);
+it.each(["20", "Infinity", "0", "-1", "much"])(
+  "takes no limit of %s",
+  async (limit) => {
+    await expect(tryCall([CALL, `--limit=${limit}`])).rejects.toThrow(
+      "--limit takes up to 0.5",
+    );
+  },
+);
 
-  useMockModels({
-    outline: breakingModel("Half an answer", new Error("Gone.")),
+const failing = (start: () => ReadableStream<never> | never) =>
+  new MockLanguageModelV4({
+    doStream: async () => ({ stream: start() }),
   });
-  expect(await tryCall([CALL])).toContain("FAILED: Error: Gone.");
-  const { tries } = stored();
-  expect(tries).toHaveLength(2);
-  expect(tries.some(({ costUsd }) => costUsd > 0)).toBe(true);
-  expect(tries.every(({ answer }) => answer === undefined)).toBe(true);
+/** A stream that breaks after reasoning of which no text is shown. */
+const breaksOff = () =>
+  simulateReadableStream({
+    chunks: [
+      { type: "reasoning-start", id: "1" },
+      { type: "reasoning-delta", id: "1", delta: "" },
+      { type: "error", error: new Error("Gone.") },
+    ],
+  }) as ReadableStream<never>;
+const throws = (error: Error) => () => {
+  throw error;
+};
+const withStatus = (statusCode: number) =>
+  Object.assign(new Error("No."), { statusCode, responseBody: "Top up" });
+
+it.each([
+  ["breaks off", breaksOff, "Gone."],
+  [
+    "takes too long",
+    throws(new DOMException("Too long.", "TimeoutError")),
+    "Too long.",
+  ],
+  ["fails at the provider", throws(withStatus(500)), "No.\nTop up"],
+])(
+  "counts a call that %s with the most it can cost",
+  async (_, start, reason) => {
+    useMockModels({ outline: failing(start) });
+    expect(await tryCall([CALL])).toContain(reason);
+    const [call] = stored();
+    expect(call!.costUsd).toBeGreaterThan(MOST);
+    expect(call!.answer).toBeUndefined();
+
+    // So one that never works ends at the limit.
+    await expect(async () => {
+      for (let i = 0; i < 20; i++) await tryCall([CALL]);
+    }).rejects.toThrow("over the limit");
+    expect(stored().length).toBeLessThan(12);
+  },
+);
+
+it("counts in full a call that is refused after it has begun", async () => {
+  const error = withStatus(429);
+  const start = () =>
+    simulateReadableStream({
+      chunks: [
+        { type: "reasoning-start", id: "1" },
+        { type: "reasoning-delta", id: "1", delta: "" },
+        { type: "error", error },
+      ],
+    }) as ReadableStream<never>;
+  useMockModels({ outline: failing(start) });
+  await tryCall([CALL]);
+  expect(stored()[0]!.costUsd).toBeGreaterThan(MOST);
+});
+
+it("counts nothing for a call that the provider refused, and asks again", async () => {
+  useMockModels({ outline: failing(throws(withStatus(402))) });
+  expect(await tryCall([CALL])).toMatch(/FAILED: Error: No\.\nTop up/);
+  await tryCall([CALL]);
+  expect(stored()).toMatchObject([{ costUsd: 0 }, { costUsd: 0 }]);
 });
 
 it("offers the ids of the recorded call, in the form that the checkout asks for", async () => {
@@ -193,7 +264,9 @@ it("goes on with a recorded conversation, without what the record can't give bac
   ];
   staging.mockResolvedValue(recorded("solve", { messages }));
 
-  await tryCall([CALL, "--staging"]);
+  expect(await tryCall([CALL, "--staging"])).toContain(
+    "from staging, without the model's earlier reasoning",
+  );
 
   const sent = JSON.stringify(model.doStreamCalls[0]!.prompt);
   expect(sent).toContain("I calculate.");
@@ -227,4 +300,7 @@ it("asks a task about the text of a file, and shows it first for free", async ()
   expect(JSON.stringify(model.doStreamCalls[0]!.prompt)).toContain("Invented");
   rmSync(input);
   await expect(tryCall(["outline"])).rejects.toThrow("--input");
+  await expect(tryCall(["outline", "--input", input])).rejects.toThrow(
+    "There is no file",
+  );
 });

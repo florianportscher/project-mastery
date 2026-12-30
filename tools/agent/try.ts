@@ -1,47 +1,63 @@
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { registerHooks } from "node:module";
 import { homedir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import {
+  asSchema,
   jsonSchema,
   Output,
   streamText,
   type JSONSchema7,
   type ModelMessage,
 } from "ai";
-import { CALL_TIMEOUT_MS, isTimeoutError } from "@/lib/ai/call-timeout";
-import { costUsd, estimatedUsage, tokenUsage } from "@/lib/ai/cost";
+import { CALL_TIMEOUT_MS } from "@/lib/ai/call-timeout";
+import { costUsd, tokenUsage } from "@/lib/ai/cost";
 import { AgentError } from "./config";
 import { quotedId, readerOf, usd } from "./trace";
 
 /**
  * One real model call by itself, for an agent that changed a prompt: with the
  * settings of this checkout, on the input of a recorded call or of a file.
+ *
  * Everything the maintainer pays for is kept outside the repo, because a
- * recorded input can hold real Materials. It is also the ledger: a branch may
- * spend LIMIT_USD, and the same call is never paid for twice.
+ * recorded input can hold real Materials. These files are also the ledger: a
+ * branch may spend LIMIT_USD, and a call that was answered, on any branch, is
+ * not paid for again. When it is unclear what a call cost, it counts with the
+ * most it can have cost.
  */
 
 const LIMIT_USD = 0.1;
+/** What --limit can raise it to, so that a slip stays cheap too. */
+const MOST_LIMIT_USD = 0.5;
 const MOST_TIMES = 5;
+/** Vercel's price for the tag that names the task of a call (ADR 0006). */
+const FEE_USD = 0.000_075;
+/** Fewer than any text we send has, so that the input is never underrated. */
+const LEAST_CHARS_PER_TOKEN = 2;
 /** Reading a long answer costs an agent more than Muse Ember took for it. */
 const MOST_CHARS = 6_000;
 
 type Json = Record<string, unknown>;
 
-/** A paid call as it is stored. */
+/** A paid call as it is stored. It is on its way until it has a result. */
 type Try = {
   at: string;
+  branch: string;
   task: string;
   source: string;
   /** Of everything that was sent. */
   key: string;
   modelId: string;
   effort: string;
-  /** Until the call has ended, the most it can cost. */
   costUsd: number;
   summary?: string;
   answer?: string;
@@ -70,7 +86,9 @@ export async function tryCall(args: string[]): Promise<string> {
   if (!Number.isInteger(times) || times < 1 || times > MOST_TIMES) {
     throw new AgentError(`--times takes 1 to ${MOST_TIMES}.`);
   }
-  if (!(limit > 0)) throw new AgentError("--limit takes an amount in USD.");
+  if (!(limit > 0 && limit <= MOST_LIMIT_USD)) {
+    throw new AgentError(`--limit takes up to ${MOST_LIMIT_USD} (USD).`);
+  }
 
   const call = await callFor(positionals[0], values);
   const { model, instructions, maxOutputTokens, tools } = call.settings;
@@ -81,19 +99,30 @@ export async function tryCall(args: string[]): Promise<string> {
     maxOutputTokens,
     instructions,
     schema: call.schema,
-    tools: Object.entries(tools ?? {}).map(([name, { description }]) => ({
-      name,
-      description,
-    })),
+    tools: await Promise.all(
+      Object.entries(tools ?? {}).map(
+        async ([name, { description, inputSchema }]) => ({
+          name,
+          description,
+          input: await asSchema(inputSchema).jsonSchema,
+        }),
+      ),
+    ),
     messages: call.messages,
   };
-  const key = createHash("sha256").update(JSON.stringify(sent)).digest("hex");
-  const input = estimatedUsage({ input: JSON.stringify(sent), output: "" });
-  const most = costUsd(model, { ...input, outputTokens: maxOutputTokens });
+  const content = JSON.stringify(sent);
+  const key = createHash("sha256").update(content).digest("hex");
+  const inputTokens = Math.ceil(content.length / LEAST_CHARS_PER_TOKEN);
+  const most =
+    costUsd(model, {
+      inputTokens,
+      cachedInputTokens: 0,
+      outputTokens: maxOutputTokens,
+    }) + FEE_USD;
   const about = `${call.task} with the settings of this checkout, on ${call.source}`;
   if (values.dry) {
     return [
-      `${about}\n${model} · effort ${effort} · about ${input.inputTokens} tokens in · at most ${usd(most)}`,
+      `${about}\n${model} · effort ${effort} · up to ${inputTokens} tokens in · at most ${usd(most)}`,
       `## Instructions\n\n${instructions}`,
       ...(call.schema
         ? [`## Form of the answer\n\n${JSON.stringify(call.schema)}`]
@@ -105,11 +134,19 @@ export async function tryCall(args: string[]): Promise<string> {
   const folder = triesFolder();
   mkdirSync(folder, { recursive: true });
   const earlier = readTries(folder);
-  const kept = earlier
-    .filter((each) => each.key === key && each.answer !== undefined)
-    .slice(0, times);
+  const same = earlier.filter((each) => each.key === key);
+  const kept = same.filter(isAnswered).slice(0, times);
   const missing = times - kept.length;
-  const spent = earlier.reduce((total, each) => total + each.costUsd, 0);
+  const running = same.find(isRunning);
+  if (missing > 0 && running) {
+    throw new AgentError(
+      `Not sent: the same call is on its way since ${running.at}. Ask again when it has ended, at the latest after ${CALL_TIMEOUT_MS / 1000} seconds.`,
+    );
+  }
+  const ownBranch = branch();
+  const spent = earlier
+    .filter((each) => each.branch === ownBranch)
+    .reduce((total, each) => total + each.costUsd, 0);
   if (missing > 0 && spent + missing * most > limit) {
     throw new AgentError(
       `Not sent: this branch has spent ${usd(spent)}, and ${missing} more could cost up to ${usd(missing * most)}, over the limit of $${limit.toFixed(2)}. Say what is still open and ask the maintainer; with their yes, pass --limit <usd>.`,
@@ -125,12 +162,12 @@ export async function tryCall(args: string[]): Promise<string> {
     const save = (result: Partial<Try>) => {
       const stored: Try = {
         at,
+        branch: ownBranch,
         task: call.task,
         source: call.source,
         key,
         modelId: model,
         effort,
-        // Counts in full if this process dies before the answer.
         costUsd: most,
         ...result,
         sent,
@@ -138,8 +175,8 @@ export async function tryCall(args: string[]): Promise<string> {
       writeFileSync(file, JSON.stringify(stored, null, 1));
       return { ...stored, file };
     };
-    save({ failure: "It never ended." });
-    return save(await send(call, effort, input.inputTokens));
+    save({});
+    return save(await send(call, effort));
   };
   const made = await Promise.all(Array.from({ length: missing }, pay));
   const shown = [
@@ -155,6 +192,13 @@ export async function tryCall(args: string[]): Promise<string> {
 }
 
 type Stored = Try & { file: string };
+
+const isAnswered = ({ answer }: Try) => answer !== undefined;
+
+const isRunning = ({ at, answer, failure }: Try) =>
+  answer === undefined &&
+  failure === undefined &&
+  Date.now() - Date.parse(at) < CALL_TIMEOUT_MS;
 
 const resultText = (
   { file, summary, failure, answer, isKept }: Stored & { isKept: boolean },
@@ -180,9 +224,11 @@ async function callFor(
   const settingsOf = await taskSettings();
   if (what && Object.hasOwn(settingsOf, what)) {
     const task = what as keyof typeof settingsOf;
-    if (!input) {
+    if (!input || !existsSync(input)) {
       throw new AgentError(
-        `Give the text for ${task} with --input <file>, or the id of a recorded call.`,
+        input
+          ? `There is no file ${input}.`
+          : `Give the text for ${task} with --input <file>, or the id of a recorded call.`,
       );
     }
     const settings = settingsOf[task]();
@@ -210,15 +256,16 @@ async function callFor(
     throw new AgentError(`The app has no task "${task}" any more.`);
   }
   const settings = settingsOf[task as keyof typeof settingsOf]();
+  const { messages, lacksReasoning } = recordedMessages(row.request);
   return {
     task,
-    source: `the input of ${what}${staging ? " from staging" : ""}`,
+    source: `the input of ${what}${staging ? " from staging" : ""}${lacksReasoning ? ", without the model's earlier reasoning, which the app does send" : ""}`,
     settings,
     schema: withOfferedIds(
       await answerSchema(settings),
       row.request.outputSchema,
     ),
-    messages: recordedMessages(row.request),
+    messages,
   };
 }
 
@@ -273,43 +320,53 @@ function withOfferedIds<Schema>(schema: Schema, recorded: unknown): Schema {
   return (areIds ? { ...own, enum: offered } : own) as Schema;
 }
 
-/** The recorded messages, without what the record left out of them. */
-function recordedMessages(request: Json): ModelMessage[] {
+/**
+ * The recorded messages, as far as they can be sent again. Reasoning is
+ * recorded without the provider's copy that it would need, and the options
+ * name answers by ids that the provider has forgotten.
+ */
+function recordedMessages(request: Json) {
   const messages = [
     ...(typeof request.prompt === "string"
       ? [{ role: "user", content: request.prompt }]
       : ((request.prompt as Json[] | undefined) ?? [])),
     ...((request.messages as Json[] | undefined) ?? []),
   ];
-  return messages.map(({ role, content }) => {
-    if (!Array.isArray(content)) return { role, content };
-    if (content.some(({ type }) => type === "file" || type === "image")) {
-      throw new AgentError(
-        "The record keeps no pictures, so this call can't be sent again. Upload one page in the app with `up --live` instead.",
-      );
-    }
-    // Reasoning is recorded without the provider's copy that it would need,
-    // and the options name answers by ids that the provider has forgotten.
-    return {
+  const parts = messages.flatMap(({ content }) =>
+    Array.isArray(content) ? (content as Json[]) : [],
+  );
+  if (parts.some(({ type }) => type === "file" || type === "image")) {
+    throw new AgentError(
+      "The record keeps no pictures, so this call can't be sent again. Upload one page in the app with `up --live` instead.",
+    );
+  }
+  return {
+    lacksReasoning: parts.some(({ type }) => type === "reasoning"),
+    messages: messages.map(({ role, content }) => ({
       role,
-      content: content
-        .filter(({ type }) => type !== "reasoning")
-        .map((part) => ({ ...part, providerOptions: undefined })),
-    };
-  }) as ModelMessage[];
+      content: Array.isArray(content)
+        ? (content as Json[])
+            .filter(({ type }) => type !== "reasoning")
+            .map((part) => ({ ...part, providerOptions: undefined }))
+        : content,
+    })) as ModelMessage[],
+  };
 }
 
 const messageText = ({ role, content }: ModelMessage) =>
   `[${role}]\n${typeof content === "string" ? content : JSON.stringify(content, null, 1)}`;
 
-/** Makes the call and reads it to its end. It never throws. */
+/**
+ * Makes the call and reads it to its end. It never throws. A failure leaves
+ * the cost at the most it can be, unless the provider refused the call before
+ * it began: most of what a call costs is reasoning that we never see.
+ */
 async function send(
   { settings, schema, messages }: Awaited<ReturnType<typeof callFor>>,
   effort: string,
-  inputTokens: number,
 ): Promise<Partial<Try>> {
   const startedAt = Date.now();
-  let received = "";
+  let hasBegun = false;
   let streamError: unknown;
   try {
     const stream = streamText({
@@ -323,9 +380,8 @@ async function send(
       maxRetries: 0,
       timeout: { totalMs: CALL_TIMEOUT_MS },
       onChunk: ({ chunk }) => {
-        if (chunk.type === "text-delta" || chunk.type === "reasoning-delta") {
-          received += chunk.text;
-        }
+        // These two also come of a call that never reached the model.
+        hasBegun ||= chunk.type !== "start" && chunk.type !== "error";
       },
       onError: ({ error }) => {
         streamError ??= error;
@@ -336,7 +392,7 @@ async function send(
       throw streamError ?? new Error("No answer came.");
     }
     const usage = tokenUsage(step.usage);
-    const cost = costUsd(settings.model, usage);
+    const cost = costUsd(settings.model, usage) + FEE_USD;
     return {
       costUsd: cost,
       summary: `${((Date.now() - startedAt) / 1000).toFixed(1)} s · ${usage.inputTokens} tokens in, ${usage.outputTokens} out, ${usage.reasoningTokens} of them reasoning · ${usd(cost)} · ended with ${step.finishReason}`,
@@ -348,21 +404,21 @@ async function send(
       ]
         .filter(Boolean)
         .join("\n"),
-      failure: undefined,
     };
   } catch (caught) {
     const error = streamError ?? caught;
-    const body = isObject(error) ? error.responseBody : undefined;
-    // What the provider refused costs nothing.
-    const isBilled = received !== "" || isTimeoutError(error);
+    const { statusCode, responseBody } = isObject(error) ? error : {};
+    const isRefused =
+      !hasBegun &&
+      typeof statusCode === "number" &&
+      statusCode >= 400 &&
+      statusCode < 500;
     return {
-      costUsd: isBilled
-        ? costUsd(settings.model, {
-            ...estimatedUsage({ input: "", output: received }),
-            inputTokens,
-          })
-        : 0,
-      failure: [String(error), body].filter(Boolean).join("\n").slice(0, 1_500),
+      ...(isRefused && { costUsd: 0 }),
+      failure: [String(error), responseBody]
+        .filter(Boolean)
+        .join("\n")
+        .slice(0, 1_500),
     };
   }
 }
@@ -373,11 +429,7 @@ const branch = () =>
   }).trim();
 
 const triesFolder = () =>
-  path.join(
-    process.env.AGENT_TRIES_DIR ??
-      path.join(homedir(), "project-mastery-tries"),
-    branch().replaceAll("/", "_"),
-  );
+  process.env.AGENT_TRIES_DIR ?? path.join(homedir(), "project-mastery-tries");
 
 const readTries = (folder: string): Stored[] =>
   readdirSync(folder)

@@ -88,7 +88,8 @@ One real AI call, paid by the maintainer (docs/agents/environment.md)
                          --dry          only show what would be sent, free
                          --effort <e>   another effort
                          --times <n>    ask until there are n answers, at most 5
-                         The same call is paid once, and a branch stops at $0.10.
+                         A call can take 3 minutes: give the command that long. An
+                         answered call is not paid again, and a branch stops at $0.10.
 
 Staging (from .env.local, ADR 0025; never production)
   staging-write "<POST|PATCH|DELETE> <table>?<params>" '<json body>'

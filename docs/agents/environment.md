@@ -32,8 +32,8 @@ They cost the maintainer's money, through Vercel AI Gateway ([ADR 0006](../adr/0
 5. **Do one whole run at the end,** and only if several steps changed: `pnpm -s agent up --live` with the invented course in `tools/agent/test-course` (10 pages). Reading and preparing it costs about $0.012, a first topic up to its chapter $0.03 and four minutes. Never prepare the maintainer's Course: that run is theirs.
 6. **Write down what surprised you** in the model file, in the same PR. The PR says what ran with the real model and what it cost.
 
-- **Limits:** `try` stops at $0.10 for a branch, `up --live` at $0.10 a day for each test user. For more, ask.
-- **Kept answers:** `try` pays once for the same call and keeps everything in `~/project-mastery-tries`, outside the repo, because it can hold real course material. Never quote it.
+- **Limits:** `try` stops at $0.10 for a branch, `up --live` at about $0.10 a day for each test user. For more, ask.
+- **Kept answers:** `try` doesn't pay again for a call that was answered, on any branch, and keeps everything in `~/project-mastery-tries`, outside the repo, because it can hold real course material. Never quote it.
 - Read the error's body before you act on it. 401: key missing or wrong. 402: credit used up, so stop calling and say what stayed unverified. 403: the free credit does not serve this model. "Team budget exceeded", as a `GatewayInternalServerError`: the maintainer has to raise the budget in Vercel, even with credit left. 429: rate limit, wait as long as `retry-after` says. 400: malformed, or input the model doesn't take.
 - When a provider does something the mock doesn't, add it to the mock and to a note.
 
