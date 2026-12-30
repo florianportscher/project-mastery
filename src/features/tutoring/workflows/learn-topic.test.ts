@@ -446,25 +446,29 @@ describe("a marked passage", () => {
   test.each([
     ["changed", "Each gets 2."],
     ["kept", null],
+    ["kept and explained", "Each gets 3.\n\nCount them."],
+    ["introduced", "Count them.\n\nEach gets 3."],
   ])(
-    "that was %s has one note, also when storing it stopped midway and runs again",
+    "that was %s stays as it is when the step runs a second time",
     async (_, replacement) => {
-      const answer = { replacement, reply: "You are right." };
-      await storePassage({ sessionId: SESSION, turn: 1 }, job, answer);
-      const notes = fileOf(db, "chapters/t1-notes.json");
-      const chapter = db.tables.course_files.find(
-        ({ name }) => name === "chapters/t1.md",
-      )!;
-      const stored = chapter.content;
-      // The notes were written, the chapter and the end of the turn were not.
-      chapter.content = CHAPTER;
+      const store = () =>
+        storePassage({ sessionId: SESSION, turn: 1 }, job, {
+          replacement,
+          reply: "You are right.",
+        });
+      await store();
+      const files = structuredClone(db.tables.course_files);
+      expect(fileOf(db, "chapters/t1.md")).toBe(
+        CHAPTER.replace("Each gets 3.", replacement ?? "Each gets 3."),
+      );
+      expect(JSON.parse(fileOf(db, "chapters/t1-notes.json")!)).toHaveLength(1);
+      // It stopped before it could end the turn.
       session().working = true;
 
-      await storePassage({ sessionId: SESSION, turn: 1 }, job, answer);
+      await store();
 
-      expect(fileOf(db, "chapters/t1-notes.json")).toBe(notes);
-      expect(JSON.parse(notes!)).toHaveLength(1);
-      expect(chapter.content).toBe(stored);
+      expect(db.tables.course_files).toEqual(files);
+      expect(session().working).toBe(false);
     },
   );
 

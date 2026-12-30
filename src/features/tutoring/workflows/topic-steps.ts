@@ -47,6 +47,7 @@ import {
   readCourseFiles,
   readFiles,
   writeCourseFile,
+  writeCourseFiles,
 } from "@/features/tutoring/server/course-files";
 import { toolResults } from "@/features/tutoring/workflows/topic-tools";
 import type { Turn } from "@/features/tutoring/workflows/turn-steps";
@@ -496,11 +497,16 @@ export async function storePassage(
   ]);
   const passages = splitChapter(files[chapterName] ?? "");
   const index = passages.indexOf(passage);
-  // A step that runs twice finds the passage already changed.
-  if (index !== -1) {
-    const parts = replacement ? splitChapter(replacement) : [passage];
-    const now = parts[0] ?? passage;
-    const notes = notesSchema.parse(JSON.parse(files[notesName] ?? "[]"));
+  const parts = replacement ? splitChapter(replacement) : [passage];
+  const now = parts[0] ?? passage;
+  const notes = notesSchema.parse(JSON.parse(files[notesName] ?? "[]"));
+  // The note and the chapter are written together, so a step that runs twice
+  // finds its note once both are done.
+  const stored = notes.some(
+    (each) =>
+      each.passage === now && each.note === note && each.reply === reply,
+  );
+  if (index !== -1 && !stored) {
     const added = {
       passage: now,
       mark,
@@ -508,34 +514,19 @@ export async function storePassage(
       reply,
       changed: parts.join("\n\n") !== passage,
     };
-    // One that stopped before it changed the chapter finds its note stored.
-    const stored = notes.some(
-      (each) =>
-        each.passage === now && each.note === note && each.reply === reply,
-    );
-    if (!stored) {
-      await writeCourseFile(
-        admin,
-        courseOf(session),
-        notesName,
-        JSON.stringify(
-          [
-            ...notes.map((each) =>
-              each.passage === passage ? { ...each, passage: now } : each,
-            ),
-            added,
-          ],
-          null,
-          1,
-        ),
-      );
-    }
-    await writeCourseFile(
-      admin,
-      courseOf(session),
-      chapterName,
-      passages.toSpliced(index, 1, ...parts).join("\n\n"),
-    );
+    await writeCourseFiles(admin, courseOf(session), {
+      [notesName]: JSON.stringify(
+        [
+          ...notes.map((each) =>
+            each.passage === passage ? { ...each, passage: now } : each,
+          ),
+          added,
+        ],
+        null,
+        1,
+      ),
+      [chapterName]: passages.toSpliced(index, 1, ...parts).join("\n\n"),
+    });
   }
   await loadTopic(admin, run, done);
   await recordEvent(admin, {
