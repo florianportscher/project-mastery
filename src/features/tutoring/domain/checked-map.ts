@@ -3,8 +3,14 @@ import {
   type CourseMap,
   type Part,
 } from "@/features/tutoring/domain/course-map";
+import { withKnownAgain } from "@/features/tutoring/domain/known-course";
 import { passagesIn, placesOf } from "@/features/tutoring/domain/file-parts";
 import type { Passage } from "@/features/tutoring/domain/passages";
+import {
+  phrasesOf,
+  printsSketched,
+  sketchOf,
+} from "@/features/tutoring/domain/phrases";
 
 /**
  * What code finds out about the exams, sheets and solutions of a finished map
@@ -19,10 +25,8 @@ const HOLDS_TASKS: ReadonlyArray<Part["kind"]> = [
 
 /** The parts whose passages `checkedMap` needs. */
 export const partsToCheck = ({ parts }: Pick<CourseMap, "parts">): Part[] =>
-  parts.filter(({ kind }) => HOLDS_TASKS.includes(kind));
+  parts.filter(({ kind, gone }) => HOLDS_TASKS.includes(kind) && !gone);
 
-/** Words in a row that count as one phrase. */
-const PHRASE = 4;
 /** Fewer say nothing: every exam has "Name, number, signature". */
 const LEAST_PHRASES = 12;
 /**
@@ -32,18 +36,15 @@ const LEAST_PHRASES = 12;
 const SAME = 0.6;
 
 /** The phrases of a part's tasks, without its solutions and its cover. */
-function phrasesOf(passages: readonly Passage[]): Set<string> {
-  const words = passages
-    .filter(({ label }) => label !== "solution" && label !== "admin")
-    .flatMap(
-      ({ markdown }) => markdown.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [],
-    );
-  return new Set(
-    words
-      .slice(0, Math.max(0, words.length - PHRASE + 1))
-      .map((_, index) => words.slice(index, index + PHRASE).join(" ")),
+const taskPhrases = (passages: readonly Passage[]) =>
+  phrasesOf(
+    passages.filter(({ label }) => label !== "solution" && label !== "admin"),
   );
-}
+
+/** By its tasks, or by all it prints when it has none. */
+const sketchOfPart = (passages: readonly Passage[]) =>
+  sketchOf(taskPhrases(passages)) ||
+  sketchOf(phrasesOf(passages.filter(({ label }) => label !== "admin")));
 
 /** How much of the shorter and of the longer text the other one prints too. */
 function shared(one: Set<string>, other: Set<string>) {
@@ -59,30 +60,48 @@ function shared(one: Set<string>, other: Set<string>) {
 /**
  * The map with the parts that print the same tasks: an exam in a collection
  * of exams is closed with it, but only one that is the same as a whole counts
- * no second time. And with every passage of an exam, a sheet or a document of
+ * no second time. What came back since `before` is the same part again, and
+ * one that prints a part that is gone names it too. And with every passage of an exam, a sheet or a document of
  * solutions that nothing points to, so that a forgotten task can be seen.
  */
 export function checkedMap(
-  map: CourseMap,
+  found: CourseMap,
   passages: readonly Passage[],
+  before: CourseMap | null = null,
 ): CourseMap {
+  const printedIn = ({ place }: Part) =>
+    passagesIn(
+      passages.filter(({ document }) => document === place.document),
+      place,
+    );
+  const toCheck = partsToCheck(found);
+  const sketched = {
+    ...found,
+    parts: found.parts.map((part) =>
+      toCheck.includes(part)
+        ? { ...part, sketch: sketchOfPart(printedIn(part)) }
+        : part,
+    ),
+  };
+  const map = before ? withKnownAgain(sketched, before) : sketched;
+  const gone = (before?.parts ?? []).filter(
+    ({ id }) => !map.parts.some((part) => part.id === id),
+  );
   const own = new Map(
-    partsToCheck(map).map((part) => [
-      part.id,
-      passagesIn(
-        passages.filter(({ document }) => document === part.place.document),
-        part.place,
-      ),
-    ]),
+    partsToCheck(map).map((part) => [part.id, printedIn(part)]),
   );
   const phrases = new Map(
-    [...own].map(([id, printed]) => [id, phrasesOf(printed)]),
+    [...own].map(([id, printed]) => [id, taskPhrases(printed)]),
   );
   const compared = (id: string, other: string) =>
     shared(phrases.get(id)!, phrases.get(other)!);
   const exams: string[] = [];
   const repeats = new Map<string, string>();
-  for (const { id, kind } of partsToCheck(map)) {
+  // The one that was there first stays the one that the plan can name.
+  const inOrder = partsToCheck(map).toSorted(
+    (a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)),
+  );
+  for (const { id, kind } of inOrder) {
     if (kind !== "exam") continue;
     const same = exams.find((exam) => compared(id, exam).isSame);
     if (same) repeats.set(id, same);
@@ -108,9 +127,16 @@ export function checkedMap(
             : "no question was found here";
       return {
         ...part,
-        copies: [...own.keys()].filter(
-          (id) => id !== part.id && compared(part.id, id).isIn,
-        ),
+        copies: [
+          ...[...own.keys()].filter(
+            (id) => id !== part.id && compared(part.id, id).isIn,
+          ),
+          ...gone
+            .filter(({ sketch }) =>
+              printsSketched(phrases.get(part.id)!, sketch, SAME),
+            )
+            .map(({ id }) => id),
+        ],
         repeats: repeats.get(part.id) ?? null,
         aside: [...Map.groupBy(left, why)]
           .flatMap(([reason, some]) =>

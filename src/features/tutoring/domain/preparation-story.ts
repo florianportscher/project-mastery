@@ -41,6 +41,10 @@ export type Attempt = {
   /** Why it failed. */
   reason: string | null;
   materials: string[];
+  /** Of an update the Materials that were new; null for a first preparation. */
+  added: string[] | null;
+  /** What the Student wanted changed, when it was only for that. */
+  wish: string | null;
   /** Topics in the finished map. */
   topics: number | null;
   /** Ids of its own calls, in the order they were made. */
@@ -49,7 +53,11 @@ export type Attempt = {
   reused: string[];
 };
 
-const startedSchema = z.object({ materials: z.array(z.string()) });
+const startedSchema = z.object({
+  materials: z.array(z.string()),
+  added: z.array(z.string()).optional(),
+  wish: z.string().optional(),
+});
 const finishedSchema = z.object({ topics: z.number() });
 const failedSchema = z.object({ reason: z.string() });
 const reusedSchema = z.object({ call: z.string() });
@@ -93,6 +101,7 @@ export function attemptsOf(
       happened.find((event) => event.type === type)?.data;
     const finished = finishedSchema.safeParse(end("preparation_finished"));
     const failed = failedSchema.safeParse(end("preparation_failed"));
+    const started = startedSchema.safeParse(start.data).data;
     const ownIds = own.map(({ id }) => id);
     const used = happened
       .filter(({ type }) => type === "answer_reused")
@@ -107,7 +116,9 @@ export function attemptsOf(
           ? "failed"
           : "unfinished",
       reason: failed.data?.reason ?? null,
-      materials: startedSchema.safeParse(start.data).data?.materials ?? [],
+      materials: started?.materials ?? [],
+      added: started?.added ?? null,
+      wish: started?.wish ?? null,
       topics: finished.data?.topics ?? null,
       calls: ownIds,
       reused: [...new Set(used)].filter((id) => !ownIds.includes(id)),
@@ -209,6 +220,17 @@ const NO_CALL: Partial<Record<PreparationTask, string>> = {
   match_solutions: "no document of solutions, so no call",
 };
 
+/** The same of an update, which only looks at what is new. */
+const NOTHING_NEW = "nothing new to look at, so no call";
+
+/** What the run was for, in a sentence. */
+const purpose = ({ added, wish }: Attempt) =>
+  wish !== null
+    ? ` This one only changed the topics of one lecture, because the student asked for it: "${wish}"`
+    : added !== null
+      ? ` This one was an update. ${added.length > 0 ? `New: ${added.join(", ")}.` : "No file was new."} Everything else stayed as the stored map knew it, with its ids.`
+      : "";
+
 /**
  * One attempt, explained step by step. `calls` are its own and the reused.
  * Null for one of an earlier version of the app, which took other steps.
@@ -221,6 +243,7 @@ export function preparationStory(
     PREPARATION_TASKS.some((known) => known === task);
   if (!calls.every(isKnown)) return null;
   const { materials } = attempt;
+  const looked = attempt.added ?? materials;
   const isReady = attempt.outcome === "ready";
   const isReused = new Set(attempt.reused);
 
@@ -237,7 +260,11 @@ export function preparationStory(
     ]);
   const gave = (task: PreparationTask, own: readonly RecordedCall[]) =>
     answered(task) ??
-    (isReady ? (own.length === 0 && NO_CALL[task]) || NOT_RECORDED : null);
+    (isReady
+      ? (own.length === 0 &&
+          (attempt.added === null ? NO_CALL[task] : NOTHING_NEW)) ||
+        NOT_RECORDED
+      : null);
   const ai = (task: PreparationTask) => {
     const own = callsOf(task);
     return {
@@ -274,8 +301,7 @@ export function preparationStory(
     attempt.topics === null ? null : counted(attempt.topics, "topic");
 
   return {
-    about:
-      "A preparation turns the materials of a course into a list of topics to learn. It never changes the materials and doesn't retell them: a topic points to its passages. It first looks at each file by itself, as soon as that is read, and then takes a small step over all of them.",
+    about: `A preparation turns the materials of a course into a list of topics to learn. It never changes the materials and doesn't retell them: a topic points to its passages. It first looks at each file by itself, as soon as that is read, and then takes a small step over all of them.${purpose(attempt)}`,
     steps: [
       ai("find_parts"),
       ai("cut_topics"),
@@ -291,7 +317,10 @@ export function preparationStory(
         id: "pages",
         at: [0, 0],
         kind: "source",
-        title: `Text of ${counted(materials.length, "material")}`,
+        title:
+          attempt.wish === null
+            ? `Text of ${counted(looked.length, attempt.added ? "new material" : "material")}`
+            : "Text of the lecture",
       },
       {
         id: "map",

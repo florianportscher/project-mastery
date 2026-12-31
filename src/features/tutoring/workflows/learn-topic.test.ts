@@ -411,6 +411,7 @@ describe("a marked passage", () => {
         storePassage({ sessionId: SESSION, turn: 1 }, job, {
           replacement,
           reply: "You are right.",
+          moves: 0,
         });
       await store();
       const files = structuredClone(db.tables.course_files);
@@ -428,12 +429,24 @@ describe("a marked passage", () => {
     },
   );
 
+  test("that changed meanwhile is no silent success", async () => {
+    await expect(
+      storePassage(
+        { sessionId: SESSION, turn: 1 },
+        { ...job, passage: "Not there." },
+        { replacement: null, reply: "Yes.", moves: 0 },
+      ),
+    ).rejects.toThrow("has changed");
+    expect(fileOf(db, "chapters/t1.md")).toBe(CHAPTER);
+  });
+
   test("can be marked again in the same words, and is changed again", async () => {
     const reply = "I added a step.";
     const store = (turn: number, added: string) =>
       storePassage({ sessionId: SESSION, turn }, job, {
         replacement: `Each gets 3.\n\n${added}`,
         reply,
+        moves: 0,
       });
     await store(1, "Count them.");
     Object.assign(session(), { turn: 2, working: true });

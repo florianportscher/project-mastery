@@ -3,6 +3,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import {
   examShare,
+  goneExams,
   knowsShares,
   oldExams,
   sectionsOf,
@@ -72,21 +73,19 @@ export function briefingCallSettings() {
 }
 
 /**
- * The first message of a briefing: the Course as the tutor needs it to plan.
- * Of the old exams it says only that they exist and how much they count,
+ * The Course as the tutor needs it to plan, for the first message of a
+ * briefing and again when the topics have changed since. Of the old exams it says only that they exist and how much they count,
  * because the Student may keep any of them.
  */
-export function briefingOpening({
+export function briefingCourse({
   courseName,
   map,
   organisation,
-  today,
 }: {
   courseName: string;
   map: CourseMap;
   /** What the lectures print about the Course and its exam. */
   organisation: string;
-  today: string;
 }): string {
   const exams = oldExams(map);
   const share = (is: (question: Question) => boolean) => {
@@ -121,15 +120,36 @@ ${organisation || "nothing"}
 
 # Old exams
 
-${exams.map(({ part, points, questions }) => `${part.id} ${part.title}${points > 0 ? `, ${points} points` : ""}${questions.length > 0 ? "" : ", its questions were not found"}`).join("\n") || "none"}
+${
+  [
+    ...exams.map(
+      ({ part, points, questions }) =>
+        `${part.id} ${part.title}${points > 0 ? `, ${points} points` : ""}${questions.length > 0 ? "" : ", its questions were not found"}`,
+    ),
+    ...goneExams(map).map(
+      ({ id, title }) =>
+        `${id} ${title}: kept for the end, and the student deleted its file since. As long as it stays kept, its solutions stay closed. Ask whether they still want that.`,
+    ),
+  ].join("\n") || "none"
+}
 
 # All topics, in the order they are taught
 
 ${topics.join("\n")}
-
-${missing > 0 ? `Not covered by the materials${share(uncovered)}: ${missing} questions of old exams\n\n` : ""}[The student opens this course for the first time. Today is ${today}.]`;
+${missing > 0 ? `\nNot covered by the materials${share(uncovered)}: ${missing} questions of old exams\n` : ""}`;
 }
 
-/** What the tutor is told when the Student comes back to change the plan. */
-export const briefingReopened = (today: string) =>
-  `[The student wants to change the plan. Today is ${today}. Ask what is different now.]`;
+export const briefingOpening = (course: string, today: string) =>
+  `${course}
+[The student opens this course for the first time. Today is ${today}.]`;
+
+/**
+ * What the tutor is told when the Student comes back to change the plan, with
+ * the `course` when it isn't the one that they planned before.
+ */
+export const briefingReopened = (today: string, course: string | null) =>
+  `[The student wants to change the plan. Today is ${today}. Ask what is different now.]${
+    course
+      ? `\n[The materials and the topics have changed since you planned. This is the course now. An id still means the same topic. A new topic is taught in depth as long as the plan doesn't name it.]\n\n${course}`
+      : ""
+  }`;

@@ -74,7 +74,7 @@ describe("useMaterialUploads", () => {
       storage.outcome = outcome;
       const { result } = renderUploads();
 
-      act(() => result.current.add([pdf()]));
+      act(() => result.current.add([{ file: pdf() }]));
 
       await waitFor(() => expect(storage.removed).toEqual(storage.uploaded));
       expect(storage.uploaded).toEqual([
@@ -89,7 +89,7 @@ describe("useMaterialUploads", () => {
     Object.defineProperty(big, "size", { value: 50 * 1024 * 1024 + 1 });
     const { result } = renderUploads();
 
-    act(() => result.current.add([big]));
+    act(() => result.current.add([{ file: big }]));
 
     await waitFor(() =>
       expect(result.current.uploads).toEqual([
@@ -107,7 +107,7 @@ describe("useMaterialUploads", () => {
   test("keeps the file of a registered upload", async () => {
     const { result } = renderUploads();
 
-    act(() => result.current.add([pdf()]));
+    act(() => result.current.add([{ file: pdf() }]));
 
     await waitFor(() => expect(registered.calls).toBe(1));
     await waitFor(() => expect(result.current.uploads).toEqual([]));
@@ -119,7 +119,7 @@ describe("useMaterialUploads", () => {
     silenceLogs("error");
     const { result } = renderUploads();
 
-    act(() => result.current.add([pdf()]));
+    act(() => result.current.add([{ file: pdf() }]));
 
     await waitFor(() =>
       expect(result.current.uploads[0]?.status).toBe("failed"),
@@ -131,7 +131,7 @@ describe("useMaterialUploads", () => {
     registered.answerLost = true;
     silenceLogs("error");
     const { result } = renderUploads();
-    act(() => result.current.add([pdf()]));
+    act(() => result.current.add([{ file: pdf() }]));
     await waitFor(() =>
       expect(result.current.uploads[0]?.status).toBe("failed"),
     );
@@ -148,7 +148,7 @@ describe("useMaterialUploads", () => {
   test("uploads the file again when the server refused the registration and removed it", async () => {
     registered.refused = true;
     const { result } = renderUploads();
-    act(() => result.current.add([pdf()]));
+    act(() => result.current.add([{ file: pdf() }]));
     await waitFor(() =>
       expect(result.current.uploads[0]?.status).toBe("failed"),
     );
@@ -164,7 +164,7 @@ describe("useMaterialUploads", () => {
   test("retries an upload that never arrived under the same id and registers it once", async () => {
     storage.outcome = "failed";
     const { result } = renderUploads();
-    act(() => result.current.add([pdf()]));
+    act(() => result.current.add([{ file: pdf() }]));
     await waitFor(() =>
       expect(result.current.uploads[0]?.status).toBe("failed"),
     );
@@ -182,7 +182,7 @@ describe("useMaterialUploads", () => {
     test("refreshes once a Material is registered", async () => {
       const { result } = renderUploads();
 
-      act(() => result.current.add([pdf()]));
+      act(() => result.current.add([{ file: pdf() }]));
 
       await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
     });
@@ -197,7 +197,7 @@ describe("useMaterialUploads", () => {
         }),
       );
 
-      act(() => result.current.add([pdf()]));
+      act(() => result.current.add([{ file: pdf() }]));
       await waitFor(() => expect(registered.calls).toBe(1));
       await waitFor(() =>
         expect(result.current.uploads[0]?.materialId).toBeDefined(),

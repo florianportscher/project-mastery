@@ -29,6 +29,8 @@ It handles what stands in front of it correctly and quickly, but doesn't look be
 One call proves little here, so ask three times (`--times 3`).
 
 - **Joining topics:** the same 312 drafts became 72 topics once and 190 another time at `high`, and 214 at `medium`. Given a most number, it kept to it (80 allowed: 80, then 75 and 83 after the join).
+- **Where a lecture is cut** (`cut_topics`): the same page with two sections became two topics once and one topic another time. Titles and which question belongs where stayed the same in substance.
+- **A wish of the Student** ("split them", "page 4 is a topic of its own") was followed to the letter in the one call made, and the topic it didn't mean came back word for word.
 - **What it reasons** varies as much: 17,200 tokens and over 23,400 for the same join. A cap that fits one run can cut off the next.
 
 ## Reading and listing

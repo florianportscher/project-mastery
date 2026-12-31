@@ -16,7 +16,7 @@ On 29 December 2026 the maintainer decided to build the prototype into the app a
 | Events (`features/tracking`)          | What a Student did and the code decided. The new tutoring records everything here: task given, answer, verdict, hint, chapter read, step skipped.              |
 | AI calls (`lib/ai`, `features/usage`) | Every call has a task, a price, a full record, a daily limit and a limit per Course. The new tutoring adds its tasks here.                                     |
 
-A Course prepares itself once every Material is read, and the Student plans it with the tutor (`features/tutoring`). Materials added after that are named on the page as not included, until [the next step](#order) takes them in.
+A Course prepares itself once every Material is read, and the Student plans it with the tutor (`features/tutoring`). When Materials come, change or go after that, the topics are updated by themselves and keep what the Student did.
 
 ## What the prototype is
 
@@ -51,7 +51,7 @@ From the maintainer's first session: show a cutout of a figure, not the whole pa
 
 ## What the preparation has to do
 
-Agreed with the maintainer on 30 December 2026, after the topics of their real course were still not good. **Built**, except for what is marked _(open)_: everything about Materials that come, change or go after the first preparation.
+Agreed with the maintainer on 30 December 2026, after the topics of their real course were still not good. **Built.**
 
 It exists for the tutor and makes three things. Everything else is made when a topic is opened, or not at all:
 
@@ -62,13 +62,13 @@ It exists for the tutor and makes three things. Everything else is made when a t
 **The first rule: every step needs a good reason.** Each one adds errors and moves away from the original. It also takes time at the start, and costs money for topics that nobody may ever study.
 
 - **Point to the original, don't retell it.** Code can check a pointer (it exists, nothing is left out) but not a retelling, and a pointer is short, while output is about 80% of the cost.
-- **A topic keeps its identity.** Its answers, chapter and reviews stay with it, whatever is uploaded later. _(open: preparing again still deletes them)_
+- **A topic keeps its identity.** Its answers, chapter and reviews stay with it, whatever is uploaded later.
 - **Nothing goes missing silently.** Every passage belongs to a topic or is visibly set aside. The tutor can search its way around a wrong pointer, but nobody notices a topic that isn't there.
 - **A topic fits one session:** one question with two or three ideas, in every kind of material. Code sets no number per lecture or page, only a safety limit by the amount of material. What a chapter leaves out of its topic, it says.
 - **What the lecturer prints about the structure comes first:** a plan of the course, an agenda, goals, a table of contents. Many materials print none, so it must work without.
 - **The order of the uploads never changes the result.** Code puts the Materials in a fixed order before a model sees them. The order of the course comes from what they say: printed plans and numbers, otherwise what builds on what. A Student may sort by hand but never has to, and then that counts.
-- **What is uploaded late is treated like what came first.** The work on one Material depends on no other. Only a small last step looks at all of them, and is done again each time. A finished topic that gets new passages stays finished and is marked "new material"; what is really new becomes a topic of its own. _(open)_
-- **One error can be repaired by itself,** without preparing again. _(open)_
+- **What is uploaded late is treated like what came first.** The work on one Material depends on no other. Only a small last step looks at all of them, and is done again each time. A finished topic that gets new passages stays finished and is marked "new material"; what is really new becomes a topic of its own.
+- **One error can be repaired by itself,** without preparing again.
 - **A printed solution belongs to its question,** wherever it stands: right below, at the end of the file or in another file, and whichever was uploaded first. An exam that is kept for the end keeps its solutions with it.
 - **Any mix works:** only slides, one long script, a whole course in one file of 1,000 pages, scans, a corrected version of a file, no old exam (the weights are a guess then, and the app says so). No single call grows with the Course without a limit.
 - **It starts by itself.** Reading and preparing one Material begin with its upload. When all are read, a countdown of about a minute runs before the last step, with "Start now" and "Wait, more files are coming". A new upload starts it again.
@@ -77,7 +77,7 @@ It exists for the tutor and makes three things. Everything else is made when a t
 
 - The topics are grouped by lecture.
 - A lecture that a printed plan announces and that isn't uploaded stands in the list as "no material yet", with its exam points. No topic is invented from exam questions. Those that fit nowhere get one line: "not covered by your materials".
-- When a file with a known name is uploaded, the app asks "New version of this file?", and progress moves over to it. _(open)_
+- When a file with a known name is uploaded, the app asks "New version of this file?", and progress moves over to it.
 - The maintainer's course on staging is prepared from scratch once, which deletes its plan, answers and chapters.
 
 **Aims:** under $0.05 for a course of 650 pages, and the topics are there within a minute after the last Material is read. **The test:** the same Materials, all at once or week by week, give nearly the same topics.
@@ -89,6 +89,20 @@ The answers of the calls are kept in `course_files`, so a call is paid once for 
 1. **For each Material, as soon as it is read** (`follow-material.ts`): `find_parts` finds where each lecture, sheet, exam and document of solutions starts, from the first words of every passage. `cut_topics` divides one lecture into topics, `list_tasks` lists the questions of one sheet or exam. Code puts every passage that a call forgot into the topic before it, and cuts a very long part at its headings, so a call that reads the text gets no more than a portion.
 2. **For the whole Course, after the countdown** (`prepare-course.ts`): `join_parts` puts the lectures in order and names what is taught twice or announced, `place_questions` finds the topic of each question, `match_solutions` the question of each solution. They see one line per topic or question of the Course, and of the pages only the exam, the sheet or the solutions they are about. A question that an answer forgot is asked about again. Then code looks at the passages once more (`checked-map.ts`): which exams are printed twice, so that a kept one is kept whole, and what no question or solution points to, which the developer view shows.
 3. **The start:** the run that follows a Material sees that the Student said "Wait", and ends. Files on their way count like files being read (`preparations.progress`), so an upload that fails only starts the countdown again.
+
+### When Materials come, change or go
+
+The stored `map.json` is the truth about every Material in it. An update asks about the parts and topics of new Materials only, then does the step for the whole Course once more. It starts by itself like the first preparation, when the Materials that the topics were made from (`preparations.material_ids`) are not the ones that are there. The topics stay in use meanwhile.
+
+- **Numbers last.** A part, a topic or a document keeps its number for good, and a number that is gone is never given again (`map.last`): sessions, chapters, tasks and the plan point to them.
+- **A late file.** `join_parts` sees the known topics beside the new ones. A new one that teaches the same as a known one joins it, and its passages get the time (`added`). They are "new material" until the Student has seen them (`sessions.materials_seen_at`). Two topics that the Student already knows as two are never made one.
+- **A deleted file.** Its topics go, except those that the Student began: they stay without passages, with everything that was done, and nothing new is taught from them. The part stays as `gone`, so the same file uploaded again takes its old numbers. An exam or a sheet is known again by a sketch of its text, whatever its title, and by its title only when there is no text to compare: two exams may have the same one.
+- **A new version** (`materials.replaces_id`, `domain/new-version.ts`). The old file is used until the new one is read. Then parts and topics get the numbers of the old ones with which they share the most text, the page references in chapters and tasks move to the new pages, and the old file is deleted.
+- **An exam kept for the end stays closed.** What prints its tasks (`copies`) or its solutions (`solves`) is remembered with the part, and also which files are gone (`deleted`), because a later look can miss it and a deleted text can't be compared. What it `asked` is kept too, so solutions that come only after it was deleted are still matched to it. The Student can let it go in the briefing.
+- **Work that ends after an update.** The map records which pages moved (`moves`), and a chapter, a passage or a task that was begun before catches up when it is stored. `store_course_files` writes only when nothing it rests on has changed since it was read.
+- **A change by hand** (`changeTopics`). The Student says in their own words what should be different about one lecture's topics. `cut_topics` gets the topics so far and the wish. Only the questions of topics that changed are placed again, and no later update undoes it, unless the file itself is replaced.
+
+Not built: putting the lectures in another order by hand, moving a topic to another lecture, and writing a chapter again for new material.
 
 ### Who decides what a call sees
 
@@ -102,15 +116,12 @@ Money doesn't decide this: a round of looking something up takes about 2 seconds
 
 ## Order
 
-One session and one pull request each, or a few small ones. **Next,** before the rest of step 3 (decided on 30 December 2026):
-
-- the rest of the new preparation: Materials that come late, change or are deleted, with lasting topics, "New version of this file?" and the mark "new material", and the repair of a single topic;
-- a field on every topic's page to ask the tutor anything. Until then a Student can only try a task, read the chapter and mark passages in it.
+One session and one pull request each, or a few small ones. **Next,** before the rest of step 3 (decided on 30 December 2026): a field on every topic's page to ask the tutor anything. Until then a Student can only try a task, read the chapter and mark passages in it.
 
 1. **Developer view** (`features/developer`). **Built.** Runs, AI calls, events, both costs, and for the own account another prompt, model or effort per task from the next call on (`ai_task_settings`, applied in `meteredStream`). "Clear data" takes a course back to an earlier step (`clear_course_data`): a later step that stores something of its own adds it there. Every new task of the tutoring shows up by itself; its answers are covered as a whole until its own open labels are in `OPEN_LABELS`, a new kind of run needs its name (`RUN_TITLES`), and the task's defaults go into `task-defaults.ts`. The types demand its explanation (`task-texts.ts`); its place in a run's steps goes into that run's story (`preparation-story.ts`, `parse-story.ts`), and the story's test fails while a call has no step. Sessions and topics have no story yet, only the explanation of each call.
 2. **Daily backup of staging** (`tools/staging-backup`, [ADR 0035](adr/0035-daily-backup-of-staging.md)). **Built.** A timer copies it to the maintainer's VM every day, never to GitHub, and `restore` puts a backup back.
 3. **One topic from start to end** on the real course. Ugly is fine. Three pull requests, then a small one for photos of handwriting:
-   1. Preparation and briefing. **Built,** and the preparation built anew ([above](#how-it-works)). The briefing makes `plan.json`, which the Student confirms. It names the old exams kept for the end, as parts and not as Materials, because one file can hold a whole course: no later step may give their tasks or solutions to a model or show them.
+   1. Preparation and briefing. **Built,** and the preparation built anew ([above](#how-it-works)), also for Materials that come, change or go later. The briefing makes `plan.json`, which the Student confirms. It names the old exams kept for the end, as parts and not as Materials, because one file can hold a whole course: no later step may give their tasks or solutions to a model or show them.
    2. First try and chapter. **Built.** One session per topic (`sessions`, kind `topic`) with one workflow (`learn-topic.ts`) for everything the tutor does there; the page polls. The task is solved by another call before it is given, and the answer is judged by a third, which also writes the feedback without the solution. Where an exercise or its solution sits on a page with a figure, these three calls get the page as a picture, and the figure a task needs is shown under it, never from a page that prints a solution. A right answer finishes the topic. Otherwise the chapter is written from what went wrong: choose passages, find a case, plan and calculate with Python ([ADR 0036](adr/0036-python-in-a-closed-process.md)), write, read as the Student, write again, check the facts, correct, check again; what stays in doubt is marked. The Student marks a passage as unclear, wrong or too long, and it is rewritten or defended. Tasks and answers are in `tasks`, chapters in `course_files` under `chapters/`. Not taken from the prototype: matplotlib drawings, looking at the finished drawings as pictures, a second look at an answer.
    3. Explaining from memory, and new tasks with feedback. A topic is finished after one task solved without help. Until then a chapter that was read counts as done when the next topic is chosen (`nextTopic`).
 4. **Reviews, practice, the old exam and the calculated plan.** They never ran with real replies in the prototype.

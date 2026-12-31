@@ -20,6 +20,7 @@ const actions = vi.hoisted(() => ({
   retryTopic: vi.fn(),
   finishReading: vi.fn(),
   markPassage: vi.fn(),
+  markMaterialSeen: vi.fn(),
 }));
 vi.mock("@/features/tutoring/server/actions", () => actions);
 vi.mock("@/features/courses", () => ({
@@ -58,6 +59,8 @@ const fresh: TopicState = {
   chapter: null,
   documents: [{ materialId: "m1", name: "Script", closedPages: [] }],
   next: { id: "t4", title: "Mode" },
+  newPages: [],
+  isGone: false,
 };
 const task = {
   id: "task-1",
@@ -237,4 +240,19 @@ test("a task that needs a figure shows it under its text", () => {
 
   const card = within(screen.getByRole("region", { name: "Task" }));
   expect(card.getByRole("img", { name: "Script p. 5" })).toBeVisible();
+});
+
+test("new pages can be opened and be ticked off, and gone ones are named", () => {
+  show({
+    step: "read",
+    isGone: true,
+    newPages: [
+      { materialId: "m1", name: "Slides 9", page: 4, pages: "p. 4-6" },
+    ],
+  });
+  fireEvent.click(button("Slides 9, p. 4-6"));
+  expect(screen.getByText("Opened Slides 9 at 4")).toBeVisible();
+  fireEvent.click(button("I have seen it"));
+  expect(actions.markMaterialSeen).toHaveBeenCalledWith(topic);
+  expect(screen.getByText(/What you did here stays/)).toBeVisible();
 });

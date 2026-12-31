@@ -23,39 +23,89 @@ export async function readCourseFiles(supabase: Supabase, courseId: string) {
     courseId,
     [MAP_FILE, PLAN_FILE],
   );
-  return {
-    map: map ? (courseMapSchema.safeParse(JSON.parse(map)).data ?? null) : null,
-    plan: plan ? (planSchema.safeParse(JSON.parse(plan)).data ?? null) : null,
-  };
+  return { map: mapOf(map), plan: planOf(plan) };
 }
+
+export const mapOf = (content: string | undefined) =>
+  content
+    ? (courseMapSchema.safeParse(JSON.parse(content)).data ?? null)
+    : null;
+
+export const planOf = (content: string | undefined) =>
+  content ? (planSchema.safeParse(JSON.parse(content)).data ?? null) : null;
+
+type Files = Partial<Record<string, string>>;
+
+/** How often a writer looks again when another one was faster. */
+const MOST_WRITES = 5;
 
 /**
- * Writes files, given as name and content, for the owner, who the caller has
- * checked. It is one statement: all of them are written or none.
+ * Writes files that were made from others: from what `read` gives, `make`
+ * says what to write. When a file it read, or one in its `folder`, has
+ * changed by the time of writing, nothing is written and both run again. So
+ * a chapter and an update that end at the same moment never undo each other.
  */
-export async function writeCourseFiles(
+export async function rewriteCourseFiles(
   admin: AdminSupabase,
   course: { id: string; owner: string },
-  files: Record<string, string>,
+  { names, folder }: { names: string[]; folder?: string },
+  make: (files: Files) => Promise<Record<string, string> | null>,
 ): Promise<void> {
-  const { error } = await admin.from("course_files").upsert(
-    Object.entries(files).map(([name, content]) => ({
-      course_id: course.id,
-      owner: course.owner,
-      name,
-      content,
-    })),
-    { onConflict: "course_id,name" },
-  );
-  if (error) failed(`Writing ${Object.keys(files).join(" and ")}`, error);
+  for (let write = 1; write <= MOST_WRITES; write++) {
+    const [named, inFolder] = await Promise.all([
+      readFiles(admin, course.id, names),
+      folder ? readFolder(admin, course.id, folder) : {},
+    ]);
+    const files: Files = { ...named, ...inFolder };
+    const made = await make(files);
+    if (made === null) return;
+    const seen = Object.fromEntries(
+      [...names, ...Object.keys(files)].map((name) => [
+        name,
+        files[name] ?? null,
+      ]),
+    );
+    const { data, error } = await admin.rpc("store_course_files", {
+      course: course.id,
+      files: made,
+      seen,
+      folder,
+    });
+    if (error) failed(`Writing ${Object.keys(made).join(" and ")}`, error);
+    if (data) return;
+  }
+  throw new Error("The files of the Course changed again and again.");
 }
 
-export const writeCourseFile = (
+async function readFolder(
+  supabase: Supabase,
+  courseId: string,
+  folder: string,
+): Promise<Files> {
+  const { data, error } = await supabase
+    .from("course_files")
+    .select("name, content")
+    .eq("course_id", courseId)
+    .like("name", `${folder}%`);
+  if (error) failed(`Loading ${folder}`, error);
+  return Object.fromEntries(data.map(({ name, content }) => [name, content]));
+}
+
+/** Writes a file for the owner, who the caller has checked. */
+export async function writeCourseFile(
   admin: AdminSupabase,
   course: { id: string; owner: string },
   name: string,
   content: string,
-) => writeCourseFiles(admin, course, { [name]: content });
+): Promise<void> {
+  const { error } = await admin
+    .from("course_files")
+    .upsert(
+      { course_id: course.id, owner: course.owner, name, content },
+      { onConflict: "course_id,name" },
+    );
+  if (error) failed(`Writing ${name}`, error);
+}
 
 /** Answers of a preparation, so that a later one asks only for what is new. */
 const ANSWERS = "answers/";

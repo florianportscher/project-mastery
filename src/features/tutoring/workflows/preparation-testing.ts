@@ -1,5 +1,12 @@
 import {
+  courseMapSchema,
+  type CourseMap,
+} from "@/features/tutoring/domain/course-map";
+import {
   answersModel,
+  COURSE,
+  fileOf,
+  STUDENT,
   type TutoringDb,
 } from "@/features/tutoring/workflows/tutoring-testing";
 import { useMockModels as answerWith } from "@/lib/ai/testing";
@@ -129,4 +136,101 @@ export function giveAnswers(
     match_solutions: models.match_solutions.model,
   });
   return models;
+}
+
+/** The id of a file that comes late. */
+export const NEW = "aaaaaaaa-0000-4000-8000-000000000009";
+export const MEAN =
+  "The mean is the sum of all values divided by how many of them there are, and one very large value moves it a lot.";
+export const VARIANCE =
+  "The variance is the average of the squared distances of all values to their mean, so it is never below zero.";
+export const MEDIAN =
+  "Added later: the median is the value in the middle of the sorted list, and one very large value hardly moves it at all.";
+
+/** What a Student does with their files, on the database a test has now. */
+export function lateFiles(current: () => TutoringDb) {
+  const own = { course_id: COURSE, owner: STUDENT };
+  const attempt = async (work: (attempt: number) => Promise<void>) => {
+    const { preparations } = current().tables;
+    const [row] = preparations;
+    const running = {
+      status: "running",
+      attempt: Number(row?.attempt ?? 0) + 1,
+      heartbeat_at: new Date().toISOString(),
+    };
+    if (row) Object.assign(row, running);
+    else preparations.push({ ...own, failure: null, ...running });
+    await work(running.attempt);
+  };
+  const map = (): CourseMap =>
+    courseMapSchema.parse(JSON.parse(fileOf(current(), "map.json")!));
+  return {
+    attempt,
+    /** An attempt that ends well. */
+    run: async (work: (attempt: number) => Promise<void>) => {
+      await attempt(work);
+      const [row] = current().tables.preparations;
+      if (row!.status !== "ready" || row!.failure) {
+        throw new Error(`Not ready: ${row!.status}, ${row!.failure}`);
+      }
+    },
+    map,
+    topicOf: (title: string) =>
+      map().topics.find((topic) => topic.title === title),
+    material: (id: string) =>
+      current().tables.materials.find((row) => row.id === id)!,
+    remove: (id: string) => {
+      const { tables } = current();
+      const isOther = (row: { id?: unknown; material_id?: unknown }) =>
+        row.id !== id && row.material_id !== id;
+      tables.materials = tables.materials.filter(isOther);
+      tables.chunks = tables.chunks.filter(isOther);
+    },
+    /** The Student has read the chapter of a topic. */
+    study: (topic: string, chapter = "# A chapter") => {
+      const { tables } = current();
+      tables.sessions.push({
+        ...own,
+        id: `session-${topic}`,
+        kind: "topic",
+        topic,
+        step: "read",
+        materials_seen_at: new Date().toISOString(),
+      });
+      tables.course_files.push({
+        ...own,
+        name: `chapters/${topic}.md`,
+        content: chapter,
+      });
+    },
+    /** Another file with these pages of text, one passage each. */
+    upload: (
+      id: string,
+      { name, replaces = null }: { name: string; replaces?: string | null },
+      pages: string[],
+      label = "content",
+    ) => {
+      const { tables } = current();
+      tables.materials.push({
+        ...tables.materials[0]!,
+        id,
+        name,
+        replaces_id: replaces,
+        storage_path: `${STUDENT}/${COURSE}/${id}`,
+      });
+      pages.forEach((markdown, position) =>
+        tables.chunks.push({
+          ...tables.chunks[0]!,
+          id: `${id}-${position}`,
+          material_id: id,
+          position,
+          page_from: position + 1,
+          page_to: position + 1,
+          heading: null,
+          label,
+          markdown,
+        }),
+      );
+    },
+  };
 }

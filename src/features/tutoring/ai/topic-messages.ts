@@ -166,6 +166,8 @@ export type ChapterSources = {
   pages: string;
   exercises: string;
   missing: string;
+  /** How many moves the map had made when they were taken. */
+  moves: number;
 };
 
 const readerText = ({ student, brief }: TopicTexts) =>

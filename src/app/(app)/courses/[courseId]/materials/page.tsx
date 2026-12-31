@@ -4,6 +4,7 @@ import { Materials, materialsPath } from "@/features/courses";
 import { getCourse, getMaterialList } from "@/features/courses/server";
 import { getProfile } from "@/features/auth/server";
 import {
+  followDeletion,
   followReading,
   PreparationNotice,
   waitForFiles,
@@ -40,6 +41,7 @@ export default async function MaterialsPage({
         isUploading: true,
       })}
       onReading={followReading.bind(null, course.id)}
+      onDeleted={followDeletion.bind(null, { courseId: course.id })}
     />
   );
 }

@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(14);
+select plan(19);
 
 -- Two Students, each with a Course and a Material. The signup trigger
 -- creates their profiles.
@@ -62,6 +62,42 @@ select lives_ok(
     values ('aaaaaaaa-1111-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000001', 'Script', 'image/webp', 52428800,
       '11111111-1111-1111-1111-111111111111/aaaaaaaa-0000-0000-0000-000000000001/aaaaaaaa-1111-0000-0000-000000000002')$$,
   'a Student adds a material of exactly 50 MB to their own course, owned by them'
+);
+
+select lives_ok(
+  $$insert into public.materials (id, course_id, name, media_type, size_bytes, storage_path, replaces_id)
+    values ('aaaaaaaa-1111-0000-0000-000000000006', 'aaaaaaaa-0000-0000-0000-000000000001', 'Lecture 1', 'application/pdf', 10,
+      '11111111-1111-1111-1111-111111111111/aaaaaaaa-0000-0000-0000-000000000001/aaaaaaaa-1111-0000-0000-000000000006',
+      'aaaaaaaa-1111-0000-0000-000000000001')$$,
+  'a Student adds a new version of their own material'
+);
+select throws_ok(
+  $$insert into public.materials (id, course_id, name, media_type, size_bytes, storage_path, replaces_id)
+    values ('aaaaaaaa-1111-0000-0000-000000000009', 'aaaaaaaa-0000-0000-0000-000000000001', 'Lecture 1', 'application/pdf', 10,
+      '11111111-1111-1111-1111-111111111111/aaaaaaaa-0000-0000-0000-000000000001/aaaaaaaa-1111-0000-0000-000000000009',
+      'aaaaaaaa-1111-0000-0000-000000000001')$$,
+  '23505', null, 'a material has one new version at most'
+);
+select throws_ok(
+  $$update public.materials set replaces_id = null$$,
+  '42501', null, 'what a material replaces is final'
+);
+select throws_ok(
+  $$insert into public.materials (id, course_id, name, media_type, size_bytes, storage_path, replaces_id)
+    values ('aaaaaaaa-1111-0000-0000-000000000007', 'aaaaaaaa-0000-0000-0000-000000000001', 'Exam 2024', 'application/pdf', 10,
+      '11111111-1111-1111-1111-111111111111/aaaaaaaa-0000-0000-0000-000000000001/aaaaaaaa-1111-0000-0000-000000000007',
+      'bbbbbbbb-1111-0000-0000-000000000001')$$,
+  '23503', null, 'a Student cannot replace another Student''s material'
+);
+delete from public.materials where id = 'aaaaaaaa-1111-0000-0000-000000000006';
+insert into public.materials (id, course_id, name, media_type, size_bytes, storage_path, replaces_id)
+  values ('aaaaaaaa-1111-0000-0000-000000000008', 'aaaaaaaa-0000-0000-0000-000000000001', 'Script', 'application/pdf', 10,
+    '11111111-1111-1111-1111-111111111111/aaaaaaaa-0000-0000-0000-000000000001/aaaaaaaa-1111-0000-0000-000000000008',
+    'aaaaaaaa-1111-0000-0000-000000000002');
+delete from public.materials where id = 'aaaaaaaa-1111-0000-0000-000000000002';
+select results_eq(
+  $$delete from public.materials where id = 'aaaaaaaa-1111-0000-0000-000000000008' returning replaces_id$$,
+  $$values (null::uuid)$$, 'a new version stays when the old one is deleted'
 );
 
 select throws_ok(

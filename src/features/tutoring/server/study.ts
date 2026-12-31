@@ -1,8 +1,10 @@
 import "server-only";
 import { getMaterialList } from "@/features/courses/server";
+import { isParseRunning } from "@/features/ingestion/server";
 import {
   examShare,
   knowsShares,
+  newPlaces,
   oldExams,
   sectionsOf,
   uncovered,
@@ -22,7 +24,7 @@ import {
 import { chatSchema } from "@/features/tutoring/schemas";
 import { readCourseFiles } from "@/features/tutoring/server/course-files";
 import { getPreparation } from "@/features/tutoring/server/preparation-store";
-import { getTopicSteps } from "@/features/tutoring/server/topic";
+import { getTopicsBegun } from "@/features/tutoring/server/topic";
 import type {
   PreparationState,
   StudyState,
@@ -32,13 +34,15 @@ import type {
 import { failed } from "@/lib/supabase/failed";
 import { createClient } from "@/lib/supabase/server";
 
+const FAILURE_SHOWN_MS = 10 * 60 * 1000;
+
 /**
  * Where the signed-in Student is in a Course: its preparation, topics and
  * plan. Row Level Security scopes every read.
  */
 export async function getStudyState(courseId: string): Promise<StudyState> {
   const supabase = await createClient();
-  const [{ map, plan }, materials, preparation, session, steps] =
+  const [{ map, plan }, materials, preparation, session, { steps, seen }] =
     await Promise.all([
       readCourseFiles(supabase, courseId),
       getMaterialList(courseId),
@@ -49,18 +53,22 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
         .eq("course_id", courseId)
         .eq("kind", "briefing")
         .maybeSingle(),
-      getTopicSteps(supabase, courseId),
+      getTopicsBegun(supabase, courseId),
     ]);
   if (session.error) failed("Loading the briefing", session.error);
 
   const state = toPreparationState(preparation);
-  if (state.status !== "ready" || !map) {
+  if (!map) {
     return {
       preparation:
         state.status === "ready"
-          ? { status: "failed", failure: preparationOutdated }
-          : state,
-      notIncluded: [],
+          ? {
+              status: "failed",
+              failure: preparationOutdated,
+              hasTopics: false,
+            }
+          : { ...state, hasTopics: false },
+      changes: { added: [], deleted: [], unreadable: [] },
       hasOldExam: false,
       sections: [],
       uncovered: { count: 0, examShare: 0 },
@@ -71,12 +79,25 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
   }
 
   const included = new Set(map.documents.map((each) => each.materialId));
+  const missing = materials.filter(({ id }) => !included.has(id));
+  const canBeUsed = (parse: (typeof materials)[number]["parse"]) =>
+    parse.status === "parsed" || isParseRunning(parse);
+  const nameOf = ({ name, versionsBefore }: (typeof materials)[number]) =>
+    versionsBefore.length > 0 ? `${name} (new version)` : name;
+  // An old version is not listed, but still used.
+  const here = new Set(
+    materials.flatMap(({ id, versionsBefore }) => [id, ...versionsBefore]),
+  );
   const exams = oldExams(map);
   return {
     preparation: state,
-    notIncluded: materials
-      .filter(({ id }) => !included.has(id))
-      .map(({ name }) => name),
+    changes: {
+      added: missing.filter(({ parse }) => canBeUsed(parse)).map(nameOf),
+      unreadable: missing.filter(({ parse }) => !canBeUsed(parse)).map(nameOf),
+      deleted: map.documents
+        .filter(({ materialId }) => !here.has(materialId))
+        .map(({ name }) => name),
+    },
     hasOldExam: exams.length > 0,
     sections: toSections(map, (topic) => ({
       id: topic.id,
@@ -87,6 +108,7 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
         : null,
       mode: plan && modeOf(plan, topic),
       step: steps.get(topic.id) ?? null,
+      hasNewMaterial: newPlaces(topic, seen.get(topic.id)).length > 0,
     })),
     uncovered: {
       count: exams.flatMap(({ questions }) => questions).filter(uncovered)
@@ -103,7 +125,7 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
       confirmed: plan.confirmed,
       kept: map.parts
         .filter(({ id }) => plan.keptParts.includes(id))
-        .map(({ title }) => title),
+        .map(({ title, gone }) => (gone ? `${title} (file deleted)` : title)),
     },
     briefing: session.data && toBriefing(session.data),
   };
@@ -127,7 +149,7 @@ const toSections = (
       ? {
           id: section.announced.id,
           title: section.announced.title,
-          file: null,
+          file: "announced" as const,
           examShare: examShare(
             map,
             ({ announced }) => announced === section.announced.id,
@@ -138,8 +160,9 @@ const toSections = (
           id: section.part.id,
           title: section.part.title,
           file:
-            map.documents.find(({ id }) => id === section.part.place.document)
-              ?.name ?? null,
+            map.documents.find(
+              ({ id }) => id === section.part.place.document,
+            ) ?? ("deleted" as const),
           examShare: 0,
           topics: map.topics
             .filter(({ part }) => part === section.part.id)
@@ -150,24 +173,41 @@ const toSections = (
 function toPreparationState({
   preparation: row,
   start,
+  isPrepared: hasTopics,
 }: Awaited<ReturnType<typeof getPreparation>>): PreparationState {
   if (typeof start === "object" && !isBefore(start.at, startCutoff())) {
-    return { status: "none", startsAt: start.at };
+    return { status: "none", startsAt: start.at, hasTopics };
   }
-  if (!row || row.status === "cleared") {
+  // New files that are read while there are topics are taken in after that.
+  const isHeld = !row || row.status === "cleared";
+  if (isHeld || (row.status === "ready" && start === "reading")) {
     return {
       status: "none",
       startsAt: null,
+      hasTopics,
       ...(start === "reading" && { isWaiting: true }),
     };
   }
-  if (row.status === "ready") return { status: "ready" };
-  if (row.status === "failed") {
-    return { status: "failed", failure: row.failure ?? preparationStopped };
+  if (row.status === "ready") {
+    return {
+      status: "ready",
+      hasTopics,
+      // Why a change came to nothing. Later nobody waits for it any more.
+      ...(row.failure &&
+        Date.now() - Date.parse(row.heartbeat_at) < FAILURE_SHOWN_MS && {
+          failure: row.failure,
+        }),
+    };
   }
-  return isBefore(row.heartbeat_at, preparationCutoff())
-    ? { status: "failed", failure: preparationStopped }
-    : { status: "running", progress: row.progress };
+  const isStopped =
+    row.status === "running" && isBefore(row.heartbeat_at, preparationCutoff());
+  return row.status === "running" && !isStopped
+    ? { status: "running", progress: row.progress, hasTopics }
+    : {
+        status: "failed",
+        failure: (!isStopped && row.failure) || preparationStopped,
+        hasTopics,
+      };
 }
 
 function toBriefing(row: {

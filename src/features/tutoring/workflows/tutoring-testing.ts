@@ -46,6 +46,8 @@ export function createTutoringDb({ owner }: { owner?: string } = {}) {
     position,
     parse_status: "parsed",
     heartbeat_at: now(),
+    replaces_id: null as string | null,
+    storage_path: `${STUDENT}/${COURSE}/${id}`,
   });
   const chunk = (materialId: string, position: number, over: FakeRow) => ({
     id: `${materialId}-${position}`,
@@ -98,6 +100,38 @@ export function createTutoringDb({ owner }: { owner?: string } = {}) {
       profiles: [],
       events: [],
     },
+    functions: {
+      store_course_files: ({ course, files, seen, folder }, tables) => {
+        const known = seen as Record<string, string | null>;
+        const rows = () =>
+          tables.course_files.filter((row) => row.course_id === course);
+        const isChanged =
+          Object.entries(known).some(
+            ([name, content]) =>
+              (rows().find((row) => row.name === name)?.content ?? null) !==
+              content,
+          ) ||
+          rows().some(
+            ({ name }) =>
+              folder &&
+              String(name).startsWith(String(folder)) &&
+              !(String(name) in known),
+          );
+        if (isChanged) return false;
+        for (const [name, content] of Object.entries(files as object)) {
+          const row = rows().find((each) => each.name === name);
+          if (row) row.content = content;
+          else
+            tables.course_files.push({
+              course_id: course,
+              owner: STUDENT,
+              name,
+              content,
+            });
+        }
+        return true;
+      },
+    },
     foreignKeys: { ai_task_settings: { owner: "profiles" } },
     primaryKeys: {
       course_files: ["course_id", "name"],
@@ -115,6 +149,7 @@ export function createTutoringDb({ owner }: { owner?: string } = {}) {
         failure: null,
         attempt: 1,
         heartbeat_at: now(),
+        material_ids: null,
       }),
       sessions: () => ({
         ...own,
@@ -127,6 +162,7 @@ export function createTutoringDb({ owner }: { owner?: string } = {}) {
         step: null,
         progress: null,
         failure: null,
+        materials_seen_at: now(),
       }),
       tasks: () => ({
         ...own,
@@ -170,6 +206,9 @@ export const courseMap: CourseMap = {
       kind: "teaching",
       place: { document: "D1", from: 1, to: 2, pageFrom: 1, pageTo: 30 },
       aside: [],
+      printed: "",
+      plan: "",
+      gone: false,
       copies: [],
       repeats: null,
       calls: { find_parts: ["c1"], cut_topics: ["c2"] },
@@ -180,6 +219,9 @@ export const courseMap: CourseMap = {
       kind: "exam",
       place: place("D2", 1, 1),
       aside: [],
+      printed: "",
+      plan: "",
+      gone: false,
       copies: [],
       repeats: null,
       calls: { list_tasks: ["c3"], place_questions: ["c4"] },
@@ -237,6 +279,7 @@ export function seedPrepared(db: TutoringDb, map: CourseMap = courseMap) {
     failure: null,
     attempt: 1,
     heartbeat_at: new Date().toISOString(),
+    material_ids: map.documents.map(({ materialId }) => materialId),
   });
 }
 

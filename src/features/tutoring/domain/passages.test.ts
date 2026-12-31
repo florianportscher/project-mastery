@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { CourseMap } from "./course-map";
+import { closedPages, type CourseMap } from "./course-map";
 import {
   chosenPassages,
   contents,
@@ -11,7 +11,7 @@ import {
   searchPassages,
   sheet,
   type SourceChunk,
-  withoutParts,
+  withoutPages,
 } from "./passages";
 
 const documents = [
@@ -48,6 +48,9 @@ const map: CourseMap = {
       kind: "teaching",
       place: at("D1", 1, 4, [1, 5]),
       aside: [{ place: at("D1", 1, 1), why: "organisation" }],
+      printed: "",
+      plan: "",
+      gone: false,
       copies: [],
       repeats: null,
       calls: {},
@@ -58,6 +61,9 @@ const map: CourseMap = {
       kind: "exam",
       place: at("D2", 1, 1),
       aside: [],
+      printed: "",
+      plan: "",
+      gone: false,
       copies: [],
       repeats: null,
       calls: {},
@@ -210,8 +216,8 @@ test("a sheet loses what it holds of an exam that is kept for the end", () => {
   const text =
     "[Script p. 1]\n\nA.\n\n[Exam 2025 p. 1-2]\n\nSecret.\n\nMore.\n\nFROM EARLIER TOPICS\n[Script p. 4]\n\nB.";
 
-  expect(withoutParts(text, map, [map.parts[1]!])).toBe(
+  expect(withoutPages(text, closedPages(map, [map.parts[1]!.id]))).toBe(
     "[Script p. 1]\n\nA.\n\nFROM EARLIER TOPICS\n[Script p. 4]\n\nB.",
   );
-  expect(withoutParts(text, map, [])).toBe(text);
+  expect(withoutPages(text, [])).toBe(text);
 });

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
-  closedParts,
-  materialIdsOf,
+  closedPages,
+  isTaught,
   type CourseMap,
   type Topic,
 } from "@/features/tutoring/domain/course-map";
@@ -51,19 +51,16 @@ export function isWithheld(
 ): boolean {
   if (keptSince === null || Date.parse(task.created_at) > Date.parse(keptSince))
     return false;
-  return closedParts(map, keptParts).some(({ place }) => {
-    const [materialId] = materialIdsOf(map, [place.document]);
-    return (
-      materialId !== undefined &&
-      (task.material_ids.includes(materialId) ||
-        task.figures.some(
-          (figure) =>
-            figure.materialId === materialId &&
-            figure.page >= place.pageFrom &&
-            figure.page <= place.pageTo,
-        ))
-    );
-  });
+  return closedPages(map, keptParts).some(
+    ({ materialId, pageFrom, pageTo }) =>
+      task.material_ids.includes(materialId) ||
+      task.figures.some(
+        (figure) =>
+          figure.materialId === materialId &&
+          figure.page >= pageFrom &&
+          figure.page <= pageTo,
+      ),
+  );
 }
 
 export type TopicMode = "in depth" | "briefly" | "known" | "left out";
@@ -88,6 +85,8 @@ export function nextTopic(
   const open = topics.filter(
     (topic) =>
       topic.id !== except &&
+      // Of the others only what the Student did in them is left.
+      isTaught(topic) &&
       modeOf(plan, topic) !== "left out" &&
       !["read", "solved"].includes(steps.get(topic.id) ?? ""),
   );

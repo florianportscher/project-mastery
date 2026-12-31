@@ -12,17 +12,21 @@ The words the product, the code and the agents use. The rebuild adds its own wor
 
 **Chunk**: a passage of a parsed Material as Markdown, with the pages it came from and a label: heading, content, exercise, solution or admin (information about the course or the exam).
 
+**New version**: a Material that takes the place of an earlier one of the same Course. The earlier one is used until the new one is read, and then deleted. _Avoid_: duplicate, replacement.
+
 **Old exam**: a past exam among the Materials. The best evidence for what the next one asks.
 
 **Part**: a piece of a Material that a lecturer would hand out or teach as one, such as a lecture, a chapter, an exercise sheet, an old exam or its solutions. One Material can hold many. The app says "lecture" for the ones that teach.
 
-**Preparation**: finding the topics of a Course and the questions that test them. It looks at each Material by itself as soon as that is read, and then at all of them together. It starts by itself a minute after the last Material is read, and the Student can start it earlier or stop it.
+**Preparation**: finding the topics of a Course and the questions that test them. It looks at each Material by itself as soon as that is read, and then at all of them together. It starts by itself a minute after the last Material is read, and the Student can start it earlier or stop it. When Materials come, change or go later, it updates the topics, which keep their numbers and what the Student did.
 
 **Topic**: one question a Course answers, small enough to learn in one sitting. It points to its passages in the Materials, and the questions of exercises and old exams that test it point to it. _Avoid_: concept, node, knowledge point.
 
 **Tutor**: the AI in conversation with the Student.
 
 **Briefing**: the conversation in which Student and tutor plan the Course. Only code and docs say it; the app says "planning".
+
+**New material**: passages that a later Material added to a topic the Student has begun. The topic shows it until the Student says that they have seen it, and stays finished.
 
 **Plan**: what comes out of the briefing and the Student confirms: exam date, time, goal, which topics are taught in depth, briefly or not at all, and which old exams are kept for the end.
 

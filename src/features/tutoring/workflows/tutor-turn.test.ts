@@ -140,6 +140,34 @@ test("keeping no exam and not knowing the date are both possible", async () => {
   });
 });
 
+test("a kept exam whose file was deleted stays kept until the Student lets it go", async () => {
+  useAnswers([plan(), "Done."]);
+  await tutorTurn(SESSION, 1);
+  const file = db.tables.course_files.find(({ name }) => name === "map.json")!;
+  const map = JSON.parse(String(file.content)) as {
+    parts: Array<{ id: string }>;
+  };
+  file.content = JSON.stringify({
+    ...map,
+    parts: map.parts.map((part) =>
+      part.id === "P2" ? { ...part, gone: true, asked: [] } : part,
+    ),
+  });
+  const keptParts = () =>
+    (JSON.parse(fileOf(db, "plan.json")!) as { keptParts: string[] }).keptParts;
+
+  useAnswers([plan({ goal: "Top grade" }), "Done."]);
+  Object.assign(session(), { working: true });
+  await tutorTurn(SESSION, 1);
+  expect(keptParts()).toEqual(["P2"]);
+
+  const prompts = useAnswers([plan({ keep_for_end: [] }), "Done."]);
+  Object.assign(session(), { working: true });
+  await tutorTurn(SESSION, 1);
+  expect(keptParts()).toEqual([]);
+  expect(prompts[1]).toContain("No longer kept");
+});
+
 test("a plan with a made-up topic or exam is refused and can be corrected", async () => {
   const prompts = useAnswers([
     plan({ briefly: ["t9"], keep_for_end: ["P1"] }),

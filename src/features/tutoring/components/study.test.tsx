@@ -20,11 +20,14 @@ const actions = vi.hoisted(() => ({
   retryReply: vi.fn(),
   confirmPlan: vi.fn(),
   waitForFiles: vi.fn(),
+  changeTopics: vi.fn(),
 }));
 vi.mock("@/features/tutoring/server/actions", () => actions);
 
 // The page takes only its paths, not the viewer that opens a Material.
 vi.mock("@/features/courses", () => ({
+  coursePath: (courseId: string) => `/courses/${courseId}`,
+  materialsPath: (courseId: string) => `/courses/${courseId}/materials`,
   topicPath: (courseId: string, topicId: string) =>
     `/courses/${courseId}/topics/${topicId}`,
 }));
@@ -39,8 +42,8 @@ beforeEach(() => {
 });
 
 const none: StudyState = {
-  preparation: { status: "none", startsAt: null },
-  notIncluded: [],
+  preparation: { status: "none", startsAt: null, hasTopics: false },
+  changes: { added: [], deleted: [], unreadable: [] },
   hasOldExam: false,
   sections: [],
   uncovered: { count: 0, examShare: 0 },
@@ -55,17 +58,18 @@ const topic = {
   examShare: null,
   mode: null,
   step: null,
+  hasNewMaterial: false,
 };
 const lecture = {
   id: "P1",
   title: "Lecture 1",
-  file: "Script",
+  file: { name: "Script" },
   examShare: 0,
   topics: [topic],
 };
 const ready: StudyState = {
   ...none,
-  preparation: { status: "ready" },
+  preparation: { status: "ready", hasTopics: true },
   sections: [lecture],
 };
 const plan = {
@@ -105,14 +109,20 @@ test("preparing says what will be missing, and what went wrong", async () => {
   fireEvent.click(button("Prepare"));
   expect(await screen.findByRole("alert")).toHaveTextContent("Not now.");
   unmount();
-  show({ preparation: { status: "failed", failure: "The limit is reached." } });
+  show({
+    preparation: {
+      status: "failed",
+      failure: "The limit is reached.",
+      hasTopics: false,
+    },
+  });
   expect(screen.getByText(/The limit is reached/)).toBeVisible();
   expect(button("Try again")).toBeEnabled();
 });
 
 test("the countdown can be cut short or stopped", async () => {
   const startsAt = new Date(Date.now() + 40_000).toISOString();
-  show({ preparation: { status: "none", startsAt } });
+  show({ preparation: { status: "none", startsAt, hasTopics: false } });
   expect(await screen.findByText(/starts in (40|39) seconds/)).toBeVisible();
   fireEvent.click(button("Start now"));
   expect(actions.prepareCourse).toHaveBeenCalledOnce();
@@ -138,7 +148,7 @@ test("topics stand under their lecture with their share of the old exams", () =>
       {
         id: "a1",
         title: "Lecture 2",
-        file: null,
+        file: "announced",
         examShare: 12,
         topics: [],
       },
@@ -146,7 +156,7 @@ test("topics stand under their lecture with their share of the old exams", () =>
         ...lecture,
         id: "P2",
         title: "Slides 3",
-        file: "Slides 3",
+        file: { name: "Slides 3" },
         topics: [
           {
             ...topic,
@@ -159,7 +169,7 @@ test("topics stand under their lecture with their share of the old exams", () =>
       },
     ],
     uncovered: { count: 2, examShare: 7 },
-    notIncluded: ["Slides 9"],
+    changes: { added: ["Slides 9"], deleted: [], unreadable: [] },
   });
   const [first, second, third] = [
     ...screen.getByRole("list", { name: "Topics" }).children,
@@ -179,7 +189,7 @@ test("topics stand under their lecture with their share of the old exams", () =>
   expect(screen.getByText(/not covered by your materials/)).toHaveTextContent(
     "2 questions of your old exams are not covered by your materials (7% of the points).",
   );
-  expect(screen.getByText(/Not part of these topics yet/)).toHaveTextContent(
+  expect(screen.getByText(/Not in these topics yet/)).toHaveTextContent(
     "Slides 9",
   );
 });
@@ -279,4 +289,81 @@ test("with a confirmed plan the next topic is offered, and each links to its pag
     plan: confirmed,
   });
   expect(screen.getByText(/gone through all topics/)).toBeVisible();
+});
+
+test("the topics stay in use while they are updated, and can't be changed then", () => {
+  const { unmount } = show({
+    ...ready,
+    preparation: { status: "running", progress: null, hasTopics: true },
+  });
+  expect(screen.getByText(/You can go on meanwhile/)).toBeVisible();
+  expect(screen.getByRole("link", { name: "Mean" })).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: /Change the topics/ }),
+  ).toBeNull();
+  unmount();
+
+  show({
+    ...ready,
+    preparation: {
+      status: "failed",
+      failure: "The limit is reached.",
+      hasTopics: true,
+    },
+    changes: { added: [], deleted: ["Script"], unreadable: [] },
+  });
+  expect(screen.getByRole("alert")).toHaveTextContent("The limit is reached.");
+  expect(screen.getByText(/still in these topics: Script/)).toBeVisible();
+  fireEvent.click(button("Try again"));
+  expect(actions.prepareCourse).toHaveBeenCalledWith({ courseId: "c1" });
+});
+
+test("a file that could not be read leads to the materials, not to an update", () => {
+  show({
+    ...ready,
+    changes: { added: [], deleted: [], unreadable: ["Solutions"] },
+  });
+  expect(
+    screen.getByText("Could not be read, so not in these topics: Solutions."),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: "See the materials" }),
+  ).toHaveAttribute("href", "/courses/c1/materials");
+  expect(
+    screen.queryByRole("button", { name: "Update the topics" }),
+  ).toBeNull();
+});
+
+test("a wish changes the topics of one lecture", async () => {
+  show(ready);
+  fireEvent.click(button("Change the topics of Lecture 1"));
+  const dialog = within(screen.getByRole("dialog"));
+  const send = dialog.getByRole("button", { name: "Change them" });
+  expect(send).toBeDisabled();
+  fireEvent.change(dialog.getByRole("textbox"), {
+    target: { value: "Split the first" },
+  });
+  fireEvent.click(send);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(actions.changeTopics).toHaveBeenCalledExactlyOnceWith({
+    courseId: "c1",
+    partId: "P1",
+    wish: "Split the first",
+  });
+});
+
+test("the list says what is new and what is gone", () => {
+  show({
+    ...ready,
+    sections: [
+      { ...lecture, topics: [{ ...topic, hasNewMaterial: true }] },
+      { ...lecture, id: "P2", file: "deleted" },
+    ],
+  });
+  const [first, second] = [
+    ...screen.getByRole("list", { name: "Topics" }).children,
+  ];
+  expect(first).toHaveTextContent("new material");
+  expect(second).toHaveTextContent("file deleted");
+  expect(screen.getAllByRole("button", { name: /Change the/ })).toHaveLength(1);
 });

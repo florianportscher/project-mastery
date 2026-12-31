@@ -168,6 +168,34 @@ describe("registerMaterial", () => {
     expect(db.files.paths(BUCKET)).toContain(path);
   });
 
+  test("a new version points to the Material it replaces, if that is there", async () => {
+    for (const replaces of [materialId, randomUUID()]) {
+      const { id, input } = upload();
+      const result = await actions.registerMaterial({ ...input, replaces });
+      expect(result).toEqual({ ok: true, data: { id } });
+      expect(db.tables.materials.at(-1)).toMatchObject({
+        id,
+        replaces_id: replaces === materialId ? replaces : null,
+      });
+    }
+  });
+
+  test("a second new version of a file replaces the first one", async () => {
+    const [first, second] = [upload(), upload()];
+    for (const { id, input } of [first, second, first]) {
+      expect(
+        await actions.registerMaterial({ ...input, replaces: materialId }),
+      ).toEqual({ ok: true, data: { id } });
+    }
+    expect(
+      db.tables.materials.map(({ id, replaces_id }) => [id, replaces_id]),
+    ).toEqual([
+      [materialId, undefined],
+      [first.id, materialId],
+      [second.id, first.id],
+    ]);
+  });
+
   test("reports a refused insert as a missing Course, and removes the upload", async () => {
     const { id, path, input } = upload();
     materialsDenied = true;

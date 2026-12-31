@@ -1,5 +1,6 @@
 import "server-only";
 import { courseFolder } from "@/features/courses/domain/material-storage";
+import { versionsBefore } from "@/features/courses/domain/material-versions";
 import type {
   MaterialListItem,
   StoredMaterial,
@@ -12,7 +13,7 @@ import {
   UNIQUE_VIOLATION,
 } from "@/lib/supabase/error-codes";
 import { failed } from "@/lib/supabase/failed";
-import type { Supabase } from "@/lib/supabase/types";
+import type { AdminSupabase, Supabase } from "@/lib/supabase/types";
 
 /**
  * Reads and writes Materials and their files as the signed-in Student, so
@@ -123,14 +124,15 @@ export async function removeCourseFiles(
 
 /**
  * Stores a Material owned by the signed-in Student. Returns "duplicate" when
- * a Material with this id already exists, and "denied" when the Course is not
- * theirs.
+ * a Material with this id already exists, "replaced" when the one it replaces
+ * has a new version already, and "denied" when the Course is not theirs.
  */
 export async function insertMaterial(
   supabase: Supabase,
-  material: StoredMaterial,
-): Promise<"ok" | "duplicate" | "denied"> {
+  material: StoredMaterial & { replaces: string | null },
+): Promise<"ok" | "duplicate" | "replaced" | "denied"> {
   const { error } = await supabase.from("materials").insert({
+    replaces_id: material.replaces,
     id: material.id,
     course_id: material.courseId,
     name: material.name,
@@ -139,9 +141,30 @@ export async function insertMaterial(
     storage_path: material.storagePath,
   });
   if (!error) return "ok";
-  if (error.code === UNIQUE_VIOLATION) return "duplicate";
+  if (error.code === UNIQUE_VIOLATION) {
+    return error.message.includes("replaces_id") ? "replaced" : "duplicate";
+  }
   if (error.code === INSUFFICIENT_PRIVILEGE) return "denied";
   failed("Registering the Material", error);
+}
+
+/** The newest version of a Material: itself, or what replaces it by now. */
+export async function newestVersion(
+  supabase: Supabase,
+  courseId: string,
+  materialId: string,
+): Promise<string> {
+  const { data, error } = await supabase
+    .from("materials")
+    .select("id, replaces_id")
+    .eq("course_id", courseId);
+  if (error) failed("Loading the versions of a Material", error);
+  let newest = materialId;
+  for (;;) {
+    const next = data.find(({ replaces_id }) => replaces_id === newest);
+    if (!next) return newest;
+    newest = next.id;
+  }
 }
 
 /**
@@ -216,6 +239,29 @@ export async function removeMaterial(
 }
 
 /**
+ * Deletes these Materials of one Student with their files. One whose files
+ * can't be removed now stays.
+ */
+export async function deleteMaterialsOf(
+  admin: AdminSupabase,
+  owner: string,
+  materialIds: string[],
+): Promise<void> {
+  if (materialIds.length === 0) return;
+  const { data, error } = await admin
+    .from("materials")
+    .select("id, storage_path")
+    .eq("owner", owner)
+    .in("id", materialIds);
+  if (error) failed("Loading the Materials to delete", error);
+  for (const { id, storage_path } of data) {
+    if (await removeMaterialFiles(admin, storage_path)) {
+      await removeMaterial(admin, id);
+    }
+  }
+}
+
+/**
  * A link to one of the Student's Material files that works for
  * `expiresInSeconds`, or null when the file is missing or not theirs.
  */
@@ -234,6 +280,10 @@ export async function signFileUrl(
   return data.signedUrl;
 }
 
+/**
+ * A Course's Materials in their order. One that a new version replaces is left
+ * out: it is only kept until the topics have moved over.
+ */
 export async function listMaterials(
   supabase: Supabase,
   courseId: string,
@@ -241,7 +291,7 @@ export async function listMaterials(
   const { data, error } = await supabase
     .from("materials")
     .select(
-      "id, name, media_type, size_bytes, created_at, parse_status, pages_done, pages_total, parse_failure, parse_start_failed, heartbeat_at",
+      "id, replaces_id, name, media_type, size_bytes, created_at, parse_status, pages_done, pages_total, parse_failure, parse_start_failed, heartbeat_at",
     )
     .eq("course_id", courseId)
     .order("position");
@@ -261,22 +311,29 @@ export async function listMaterials(
     unreadable.data
       .filter((page) => page.material_id === materialId)
       .map((page) => page.page_number);
-  return data.map((row) => ({
+  const versions = data.map((row) => ({
     id: row.id,
-    name: row.name,
-    mediaType: row.media_type,
-    sizeBytes: row.size_bytes,
-    createdAt: row.created_at,
-    parse: withLease(
-      {
-        status: row.parse_status as ParseStatus,
-        pagesDone: row.pages_done,
-        pagesTotal: row.pages_total,
-        failure: row.parse_failure,
-        startFailed: row.parse_start_failed,
-        unreadablePages: unreadablePages(row.id),
-      },
-      row.heartbeat_at,
-    ),
+    replaces: row.replaces_id,
   }));
+  return data
+    .filter((row) => !versions.some(({ replaces }) => replaces === row.id))
+    .map((row) => ({
+      id: row.id,
+      name: row.name,
+      mediaType: row.media_type,
+      sizeBytes: row.size_bytes,
+      createdAt: row.created_at,
+      versionsBefore: versionsBefore(versions, row.id),
+      parse: withLease(
+        {
+          status: row.parse_status as ParseStatus,
+          pagesDone: row.pages_done,
+          pagesTotal: row.pages_total,
+          failure: row.parse_failure,
+          startFailed: row.parse_start_failed,
+          unreadablePages: unreadablePages(row.id),
+        },
+        row.heartbeat_at,
+      ),
+    }));
 }

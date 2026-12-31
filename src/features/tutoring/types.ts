@@ -12,15 +12,21 @@ export type ChatEntry = {
   text: string;
 };
 
-export type PreparationState =
+export type PreparationState = {
+  /** Whether there are topics, also while they are being updated. */
+  hasTopics: boolean;
+} &
   /**
    * `startsAt` is when it starts by itself, or null when it doesn't, or not
    * yet, because files are still coming (`isWaiting`).
    */
-  | { status: "none"; startsAt: string | null; isWaiting?: boolean }
-  | { status: "running"; progress: string | null }
-  | { status: "failed"; failure: string }
-  | { status: "ready" };
+  (
+    | { status: "none"; startsAt: string | null; isWaiting?: boolean }
+    | { status: "running"; progress: string | null }
+    | { status: "failed"; failure: string }
+    /** With the reason when the last change of the topics didn't work. */
+    | { status: "ready"; failure?: string }
+  );
 
 /** A topic as the Student sees it, without what the exam asks about it. */
 export type TopicItem = {
@@ -32,14 +38,19 @@ export type TopicItem = {
   mode: string | null;
   /** How far the Student is; null for a topic they have not begun. */
   step: TopicStep | null;
+  /** Whether a later file brought something to it since they began it. */
+  hasNewMaterial: boolean;
 };
 
 /** A lecture with its topics, or one that is announced and has none yet. */
 export type TopicSection = {
   id: string;
   title: string;
-  /** The Material it stands in; null when it is only announced. */
-  file: string | null;
+  /**
+   * The Material it stands in, "deleted" when that is gone, or "announced"
+   * when it isn't there yet.
+   */
+  file: { name: string } | "deleted" | "announced";
   /** Percent of the old exams that ask about it, by points. */
   examShare: number;
   topics: TopicItem[];
@@ -55,8 +66,15 @@ export type PlanView = Pick<
 
 export type StudyState = {
   preparation: PreparationState;
-  /** Names of Materials read after the Course was prepared. */
-  notIncluded: string[];
+  /** What changed in the Materials since the topics were made. */
+  changes: {
+    /** Names of Materials that are not in them yet. */
+    added: string[];
+    /** Names of Materials that are not in them because reading them failed. */
+    unreadable: string[];
+    /** Names of Materials in them that were deleted. */
+    deleted: string[];
+  };
   /** Whether the prepared Materials hold an old exam. */
   hasOldExam: boolean;
   /** In the order to learn them. */
@@ -117,4 +135,13 @@ export type TopicState = {
     closedPages: Array<{ pageFrom: number; pageTo: number }>;
   }>;
   next: { id: string; title: string } | null;
+  /** Pages that a later file brought to it since the Student began it. */
+  newPages: Array<{
+    materialId: string;
+    name: string;
+    page: number;
+    pages: string;
+  }>;
+  /** Whether its pages are gone, and only what the Student did is left. */
+  isGone: boolean;
 };

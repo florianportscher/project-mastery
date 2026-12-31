@@ -52,8 +52,10 @@ export async function nextStart(
   const waitMs = Date.parse(start.at) - Date.now();
   if (waitMs > 0) return { waitMs };
   const attempt = await claimPreparation(admin, courseId, {
-    owner: data.owner,
-    seen: preparation?.heartbeat_at ?? null,
+    byItself: {
+      owner: data.owner,
+      seen: preparation?.heartbeat_at ?? null,
+    },
   });
   // Something happened in between, so it looks again at what that was.
   return attempt === null ? { waitMs: LOOK_AGAIN_MS } : { attempt };

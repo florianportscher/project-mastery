@@ -71,6 +71,7 @@ export const uploadIdsSchema = z.object({
 export const registerMaterialSchema = uploadIdsSchema.extend({
   ...materialFileSchema.shape,
   name: materialNameSchema,
+  replaces: z.uuid().optional(),
 });
 
 export const materialIdSchema = z.object({ materialId: z.uuid() });

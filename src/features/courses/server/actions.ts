@@ -25,6 +25,7 @@ import {
   findMaterials,
   findStoredFile,
   insertMaterial,
+  newestVersion,
   moveMaterialPosition,
   removeCourseFiles,
   removeMaterial,
@@ -101,6 +102,8 @@ export async function registerMaterial(input: {
   name: string;
   mediaType: string;
   sizeBytes: number;
+  /** The Material of which it is a new version. */
+  replaces?: string;
 }): Promise<ActionResult<{ id: string }>> {
   const user = await getUser();
   if (!user) return signedOut;
@@ -142,14 +145,33 @@ export async function registerMaterial(input: {
     return uploadIncomplete;
   }
 
-  const inserted = await insertMaterial(supabase, {
-    id: material.materialId,
-    courseId: material.courseId,
-    name: material.name,
-    mediaType: material.mediaType,
-    sizeBytes: material.sizeBytes,
-    storagePath: path,
-  });
+  // One that was deleted meanwhile has nothing left to replace.
+  const [replaced] = await findMaterials(
+    supabase,
+    material.replaces ? [material.replaces] : [],
+  );
+  let replaces: string | null;
+  let inserted: Awaited<ReturnType<typeof insertMaterial>>;
+  do {
+    // Of two new versions of one file, the later one replaces the first.
+    replaces =
+      replaced?.courseId === material.courseId
+        ? await newestVersion(supabase, material.courseId, replaced.id)
+        : null;
+    // A second registration of the same upload.
+    if (replaces === material.materialId) {
+      return { ok: true, data: { id: material.materialId } };
+    }
+    inserted = await insertMaterial(supabase, {
+      id: material.materialId,
+      courseId: material.courseId,
+      name: material.name,
+      mediaType: material.mediaType,
+      sizeBytes: material.sizeBytes,
+      storagePath: path,
+      replaces,
+    });
+  } while (inserted === "replaced");
   // A second registration of the same upload keeps the first one's file.
   if (inserted === "duplicate")
     return { ok: true, data: { id: material.materialId } };
@@ -166,6 +188,7 @@ export async function registerMaterial(input: {
       name: material.name,
       mediaType: material.mediaType,
       sizeBytes: material.sizeBytes,
+      ...(replaces && { replaces }),
     },
   });
   // A new Material starts `queued` (the column default); its parse runs in

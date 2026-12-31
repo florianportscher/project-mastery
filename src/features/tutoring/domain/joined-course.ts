@@ -12,6 +12,7 @@ import {
   placesOf,
   plain,
   type FilePart,
+  type FileTopic,
 } from "@/features/tutoring/domain/file-parts";
 import type { Passage } from "@/features/tutoring/domain/passages";
 import type {
@@ -41,26 +42,41 @@ export const inFixedOrder = <Material extends { id: string; name: string }>(
   );
 };
 
-const isTaught = ({ topics }: FilePart) => topics.length > 0;
+const hasTopics = ({ topics }: FilePart) => topics.length > 0;
+
+/** The parts that a join is asked about, first those that are there. */
+const partsToJoin = (
+  files: readonly FilePart[],
+  missing: readonly FilePart[],
+) => [...files, ...missing].filter(hasTopics);
 
 /**
  * What the join is sent: the parts that teach, and all topics numbered
- * through. Null when there is nothing to put in order and no printed plan.
+ * through. Of the `missing` ones, whose file was deleted, one may be there
+ * again in another file. Null when there is nothing to put in order and no
+ * printed plan.
  */
-export function joinText(files: readonly FilePart[]): string | null {
-  const taught = files.filter(isTaught);
+export function joinText(
+  files: readonly FilePart[],
+  missing: readonly FilePart[] = [],
+): string | null {
+  const taught = partsToJoin(files, missing);
   if (taught.length < 2 && taught.every(({ plan }) => !plan)) return null;
   const documents = [...new Set(taught.map(({ place }) => place.document))];
   let number = 0;
   return taught
-    .map(({ title, place, printed, plan, topics }, index) =>
-      [
-        `MATERIAL ${index + 1} (file ${documents.indexOf(place.document) + 1}): ${title}`,
+    .map((part, index) => {
+      const { title, place, printed, plan, topics } = part;
+      const file = missing.includes(part)
+        ? "its file was deleted"
+        : `file ${documents.indexOf(place.document) + 1}`;
+      return [
+        `MATERIAL ${index + 1} (${file}): ${title}`,
         `Place: ${printed || "nothing printed"}`,
         ...(plan ? [`Printed plan:\n${plan}`] : []),
         `Topics:\n${topics.map((topic) => `${++number}. ${topic.title}: ${topic.question}`).join("\n")}`,
-      ].join("\n"),
-    )
+      ].join("\n");
+    })
     .join("\n\n");
 }
 
@@ -83,60 +99,114 @@ function wholeOrder(
   return whole;
 }
 
-/** The Course with its topics, still without the questions of old exams. */
+export type Numbers = NonNullable<CourseMap["last"]>;
+
+type Draft = { part: FilePart; topic: FileTopic };
+
+/**
+ * The topics that are one, in groups: by the pairs of the answer and by their
+ * ids. Two of the same part stay apart, however the answer names them, and so
+ * do two that a Student already knows as two.
+ */
+function groupsOf(drafts: Draft[], same: Joined["same"]): Draft[][] {
+  const groups = new Map(drafts.map((draft) => [draft, [draft]]));
+  const join = (one: Draft | undefined, two: Draft | undefined) => {
+    if (!one || !two || groups.get(one) === groups.get(two)) return;
+    const all = [...groups.get(one)!, ...groups.get(two)!];
+    const ids = all.flatMap(({ topic }) => topic.id ?? []);
+    const isApart =
+      new Set(all.map(({ part }) => part)).size < all.length ||
+      new Set(ids).size > 1;
+    if (!isApart) for (const draft of all) groups.set(draft, all);
+  };
+  for (const draft of drafts) {
+    const { id } = draft.topic;
+    if (id)
+      join(
+        drafts.find(({ topic }) => topic.id === id),
+        draft,
+      );
+  }
+  for (const { topic, again } of same) {
+    join(drafts[topic - 1], drafts[again - 1]);
+  }
+  return [...new Set(groups.values())];
+}
+
+/**
+ * The Course with its topics, still without the questions of old exams. What
+ * was there `before` keeps its id, and what is new gets the next number.
+ */
 export function joinedCourse(
   documents: SourceDocument[],
   files: readonly FilePart[],
   { order, same, announced }: Joined,
-  calls: string[],
+  {
+    before = null,
+    missing = [],
+    calls,
+    now,
+  }: {
+    before?: { last?: Numbers } | null;
+    missing?: readonly FilePart[];
+    calls: string[];
+    /** When passages come to a topic that was there before. */
+    now: string;
+  },
 ): CourseMap {
-  const taught = files.filter(isTaught);
-  const inOrder = wholeOrder(order, taught).map(
-    (number) => taught[number - 1]!,
-  );
-  const others = files.filter((part) => !isTaught(part));
-  const parts = [...inOrder, ...others].map((part, index) => ({
+  const last = {
+    documents: before?.last?.documents ?? 0,
+    parts: before?.last?.parts ?? 0,
+    topics: before?.last?.topics ?? 0,
+  };
+  const asked = partsToJoin(files, missing);
+  const inOrder = wholeOrder(order, asked)
+    .map((number) => asked[number - 1]!)
+    .filter((part) => files.includes(part));
+  const taught = files.filter(hasTopics);
+  const others = files.filter((part) => !hasTopics(part));
+  const parts = [...inOrder, ...others].map((part) => ({
     part,
-    id: `P${index + 1}`,
+    id: part.id ?? `P${++last.parts}`,
   }));
   const idOf = (wanted: FilePart) =>
-    parts.find(({ part }) => part === wanted)!.id;
+    parts.find(({ part }) => part === wanted)?.id ?? null;
 
   // Numbered as in `joinText`.
-  const numbered = taught.flatMap((part) =>
+  const drafts = asked.flatMap((part) =>
     part.topics.map((topic) => ({ part, topic })),
   );
-  type Draft = (typeof numbered)[number];
   const position = ({ part }: Draft) => inOrder.indexOf(part);
-  const firstOf = new Map<Draft, Draft>();
-  const root = (draft: Draft): Draft => {
-    const first = firstOf.get(draft);
-    return first ? root(first) : draft;
-  };
-  for (const { topic, again } of same) {
-    const [one, two] = [numbered[topic - 1], numbered[again - 1]];
-    if (!one || !two || one.part === two.part) continue;
-    const [first, second] = [root(one), root(two)].toSorted(
-      (a, b) => position(a) - position(b),
-    ) as [Draft, Draft];
-    if (first.part !== second.part) firstOf.set(second, first);
-  }
-  const topics = numbered
-    .filter((draft) => !firstOf.has(draft))
-    .toSorted((a, b) => position(a) - position(b))
-    .map((draft, index) => {
-      const again = numbered.filter(
-        (other) => other !== draft && root(other) === draft,
+  const topics = groupsOf(drafts, same)
+    .map((group) => ({
+      id: group.find(({ topic }) => topic.id)?.topic.id,
+      taught: group
+        .filter(({ part }) => files.includes(part))
+        .toSorted((a, b) => position(a) - position(b)),
+    }))
+    .filter(({ taught }) => taught.length > 0)
+    .toSorted((a, b) => {
+      const [one, other] = [a.taught[0]!, b.taught[0]!];
+      return (
+        position(one) - position(other) ||
+        one.part.topics.indexOf(one.topic) -
+          other.part.topics.indexOf(other.topic)
       );
+    })
+    .map(({ id, taught }) => {
+      // Under the name that the Student knows.
+      const named = taught.find(({ topic }) => topic.id) ?? taught[0]!;
       return {
-        id: `t${index + 1}`,
-        part: idOf(draft.part),
-        title: draft.topic.title,
-        question: draft.topic.question,
-        terms: [
-          ...new Set([draft, ...again].flatMap(({ topic }) => topic.terms)),
-        ],
-        places: [draft, ...again].flatMap(({ topic }) => topic.places),
+        id: id ?? `t${++last.topics}`,
+        part: idOf(taught[0]!.part)!,
+        title: named.topic.title,
+        question: named.topic.question,
+        terms: [...new Set(taught.flatMap(({ topic }) => topic.terms))],
+        places: taught.flatMap(({ topic }) =>
+          id && !topic.id
+            ? topic.places.map((place) => ({ ...place, added: now }))
+            : topic.places,
+        ),
       };
     });
 
@@ -156,11 +226,21 @@ export function joinedCourse(
   let question = 0;
   return {
     documents,
+    last: {
+      ...last,
+      documents: Math.max(
+        last.documents,
+        ...documents.map(({ id }) => Number(id.slice(1))),
+      ),
+    },
     parts: parts.map(({ part, id }) => ({
       id,
       title: part.title,
       kind: part.kind,
       place: part.place,
+      printed: part.printed,
+      plan: part.plan,
+      gone: false,
       aside: part.aside,
       copies: [],
       repeats: null,
@@ -188,19 +268,32 @@ export function joinedCourse(
     announced: expected.map(({ title, after }, index) => ({
       id: `a${index + 1}`,
       title: title.trim(),
-      after: after && taught[after - 1] ? idOf(taught[after - 1]!) : null,
+      after: after && asked[after - 1] ? idOf(asked[after - 1]!) : null,
     })),
     calls: { join_parts: calls },
   };
 }
 
-/** The parts whose questions still need a topic: exams and exercise sheets. */
-export const partsToPlace = ({ parts, questions, topics }: CourseMap): Part[] =>
-  parts.filter(
-    ({ id }) =>
-      questions.some(({ part }) => part === id) &&
-      !topics.some(({ part }) => part === id),
-  );
+/**
+ * The parts with questions that still need a topic, and which these are: all
+ * of an exam or a sheet, and of a lecture those that stand in none of its
+ * topics, such as a self-test at its end.
+ */
+export const questionsToPlace = ({
+  parts,
+  questions,
+}: Pick<CourseMap, "parts" | "questions">): Array<{
+  part: Part;
+  questions: string[];
+}> =>
+  parts
+    .map((part) => ({
+      part,
+      questions: questions
+        .filter(({ part: id, topic }) => id === part.id && topic === null)
+        .map(({ id }) => id),
+    }))
+    .filter((each) => each.questions.length > 0);
 
 const questionLine = ({ label, asks }: Question, index: number) =>
   `${index + 1}. ${label}: ${asks}`;
@@ -298,10 +391,24 @@ export function connected(
     ...map,
     parts: map.parts.map((part) => ({
       ...part,
+      // An exam whose file is gone has no questions here (`withGoneExams`).
+      solves: [
+        ...new Set([
+          ...(part.solves ?? []),
+          ...solved
+            .filter((each) => each.part === part.id)
+            .flatMap((each) => each.solutions.map(({ question }) => question))
+            .filter((id) => !map.questions.some((each) => each.id === id)),
+        ]),
+      ],
       calls: {
         ...part.calls,
-        place_questions: callsOf(part.id, placed),
-        match_solutions: callsOf(part.id, solved),
+        ...(placed.some((each) => each.part === part.id) && {
+          place_questions: callsOf(part.id, placed),
+        }),
+        ...(solved.some((each) => each.part === part.id) && {
+          match_solutions: callsOf(part.id, solved),
+        }),
       },
     })),
     questions: map.questions.map((question) => ({

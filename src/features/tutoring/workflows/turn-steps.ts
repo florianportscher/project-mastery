@@ -4,7 +4,7 @@ import {
   briefingCallSettings,
   planToolSchema,
 } from "@/features/tutoring/ai/briefing";
-import { oldExams } from "@/features/tutoring/domain/course-map";
+import { goneExams, oldExams } from "@/features/tutoring/domain/course-map";
 import { planSchema, type Plan } from "@/features/tutoring/domain/plan";
 import { chatSchema } from "@/features/tutoring/schemas";
 import {
@@ -264,19 +264,26 @@ async function savePlan(
   if (!map) return "Not saved: this course has no topics yet.";
   const wanted = parsed.data;
   const topicIds = map.topics.map(({ id }) => id);
-  const exams = oldExams(map).map(({ part }) => part);
+  const exams = [...oldExams(map).map(({ part }) => part), ...goneExams(map)];
   const unknown = [
     ...[wanted.briefly, wanted.leave_out, wanted.known]
       .flat()
       .filter((id) => !topicIds.includes(id)),
     ...wanted.keep_for_end.filter(
-      (id) => !exams.some((exam) => exam.id === id),
+      (id) =>
+        !exams.some((exam) => exam.id === id) &&
+        !before?.keptParts.includes(id),
     ),
   ];
   if (unknown.length > 0) {
     return `Not saved: ${unknown.join(", ")} is no id of this course. Topics are ${topicIds[0]} to ${topicIds.at(-1)}, old exams ${exams.map(({ id }) => id).join(", ") || "none"}. Call \`plan\` again.`;
   }
-  const kept = exams.filter(({ id }) => wanted.keep_for_end.includes(id));
+  const kept = map.parts.filter(
+    ({ id }) =>
+      wanted.keep_for_end.includes(id) ||
+      // One that the tutor wasn't told about is no choice.
+      (before?.keptParts.includes(id) && !exams.some((exam) => exam.id === id)),
+  );
   const plan: Plan = {
     examDate,
     hoursPerWeek: wanted.hours_per_week > 0 ? wanted.hours_per_week : null,
@@ -294,6 +301,9 @@ async function savePlan(
       : new Date().toISOString(),
     confirmed: false,
   };
+  const released = map.parts.filter(
+    ({ id }) => before?.keptParts.includes(id) && !plan.keptParts.includes(id),
+  );
   await writeCourseFile(
     admin,
     { id: session.courseId, owner: session.owner },
@@ -305,5 +315,5 @@ async function savePlan(
     type: "plan_saved",
     data: plan,
   });
-  return `Saved, and the student sees it under your reply with a button to confirm. Exam date: ${plan.examDate ?? "unknown"}. Kept for the end: ${kept.map(({ title }) => title).join(", ") || "nothing"}. Now sum it up for them.`;
+  return `Saved, and the student sees it under your reply with a button to confirm. Exam date: ${plan.examDate ?? "unknown"}. Kept for the end: ${kept.map(({ title }) => title).join(", ") || "nothing"}. ${released.length > 0 ? `No longer kept, so its tasks and solutions are open now: ${released.map(({ title }) => title).join(", ")}. If the student didn't ask for that, call \`plan\` again. ` : ""}Now sum it up for them.`;
 }

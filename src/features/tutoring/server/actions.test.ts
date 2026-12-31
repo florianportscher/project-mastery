@@ -23,7 +23,9 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db }));
 vi.mock("workflow/api", () => ({ start: startWorkflow }));
 
 const {
+  changeTopics,
   confirmPlan,
+  followDeletion,
   followReading,
   openBriefing,
   prepareCourse,
@@ -53,6 +55,9 @@ test("nothing works signed out or for another Student's Course", async () => {
     retryReply,
     confirmPlan,
     waitForFiles,
+    followDeletion,
+    ({ courseId: id }: { courseId: string }) =>
+      changeTopics({ courseId: id, partId: "P1", wish: "Split it" }),
     ({ courseId }: { courseId: string }) => followReading(courseId, SCRIPT),
   ];
   for (const action of actions) {
@@ -141,6 +146,7 @@ describe("the start by itself", () => {
       status: "none",
       startsAt: null,
       isWaiting: true,
+      hasTopics: false,
     });
     const read = new Date().toISOString();
     Object.assign(script!, { heartbeat_at: LONG_AGO });
@@ -148,15 +154,24 @@ describe("the start by itself", () => {
     expect(await preparationOf()).toEqual({
       status: "none",
       startsAt: new Date(Date.parse(read) + 60_000).toISOString(),
+      hasTopics: false,
     });
     // Nothing started it, such as in a Course from before: then it is a button.
     exam!.heartbeat_at = LONG_AGO;
-    expect(await preparationOf()).toEqual({ status: "none", startsAt: null });
+    expect(await preparationOf()).toEqual({
+      status: "none",
+      startsAt: null,
+      hasTopics: false,
+    });
   });
 
   test("waits when more files are coming, until one of them is read", async () => {
     expect(await waitForFiles(input)).toMatchObject({ ok: true });
-    expect(await preparationOf()).toEqual({ status: "none", startsAt: null });
+    expect(await preparationOf()).toEqual({
+      status: "none",
+      startsAt: null,
+      hasTopics: false,
+    });
     await waitForFiles(input);
     expect(db.tables.preparations).toHaveLength(1);
 
@@ -180,6 +195,7 @@ describe("the start by itself", () => {
       status: "none",
       startsAt: null,
       isWaiting: true,
+      hasTopics: false,
     });
     // The page said nothing any more: the upload has failed or broken off.
     const last = new Date(Date.now() - 50_000).toISOString();
@@ -188,6 +204,7 @@ describe("the start by itself", () => {
     expect(await preparationOf()).toEqual({
       status: "none",
       startsAt: new Date(Date.parse(last) + 105_000).toISOString(),
+      hasTopics: false,
     });
   });
 
@@ -195,7 +212,8 @@ describe("the start by itself", () => {
     await prepareCourse(input);
     await waitForFiles(input);
     expect(await preparationOf()).toMatchObject({ status: "running" });
-    db.tables.preparations[0]!.status = "ready";
+    db.tables.preparations = [];
+    seedPrepared(db);
     await waitForFiles(input);
     expect(db.tables.preparations[0]!.status).toBe("ready");
   });
@@ -374,6 +392,140 @@ describe("the briefing", () => {
       id: "new",
       name: "Slides 9",
     });
-    expect((await getStudyState(COURSE)).notIncluded).toEqual(["Slides 9"]);
+    expect((await getStudyState(COURSE)).changes).toEqual({
+      added: ["Slides 9"],
+      deleted: [],
+      unreadable: [],
+    });
+  });
+});
+
+describe("topics that are there", () => {
+  const change = { ...input, partId: "P1", wish: " Split it " };
+  const late = (over: object = {}) =>
+    db.tables.materials.push({
+      ...db.tables.materials[0]!,
+      id: "new",
+      name: "Slides 9",
+      heartbeat_at: new Date().toISOString(),
+      ...over,
+    });
+  beforeEach(() => seedPrepared(db));
+
+  test("can be used while a late file is taken in", async () => {
+    late({ parse_status: "queued" });
+    expect(await getStudyState(COURSE)).toMatchObject({
+      preparation: { status: "none", isWaiting: true, hasTopics: true },
+      sections: [{ topics: [{ id: "t1" }, { id: "t2" }] }],
+    });
+    db.tables.materials.at(-1)!.parse_status = "parsed";
+    expect((await getStudyState(COURSE)).preparation).toMatchObject({
+      startsAt: expect.any(String),
+      hasTopics: true,
+    });
+    await prepareCourse(input);
+    expect(started()).toEqual([[COURSE, 2]]);
+    expect(await getStudyState(COURSE)).toMatchObject({
+      preparation: { status: "running", hasTopics: true },
+      sections: [{ topics: [{ id: "t1" }, { id: "t2" }] }],
+    });
+  });
+
+  test("wait with the late file when the Student says so", async () => {
+    late();
+    await waitForFiles(input);
+    expect(await getStudyState(COURSE)).toMatchObject({
+      preparation: { status: "none", startsAt: null, hasTopics: true },
+      changes: { added: ["Slides 9"], deleted: [], unreadable: [] },
+    });
+  });
+
+  test("are updated after a file was deleted", async () => {
+    db.tables.preparations[0]!.heartbeat_at = LONG_AGO;
+    db.tables.materials.pop();
+    expect(await followDeletion(input)).toMatchObject({ ok: true });
+    expect(started()).toEqual([[COURSE, null]]);
+    const { preparation, changes } = await getStudyState(COURSE);
+    expect(changes).toEqual({
+      added: [],
+      deleted: ["Exam 2025"],
+      unreadable: [],
+    });
+    expect(preparation).toMatchObject({ startsAt: expect.any(String) });
+  });
+
+  test("don't wait for a file that could not be read", async () => {
+    late({ parse_status: "failed" });
+    expect(await getStudyState(COURSE)).toMatchObject({
+      preparation: { status: "ready" },
+      changes: { added: [], deleted: [], unreadable: ["Slides 9"] },
+    });
+    await prepareCourse(input);
+    expect(startWorkflow).not.toHaveBeenCalled();
+  });
+
+  test("an old version counts as there until the new one is used", async () => {
+    late({ replaces_id: SCRIPT, name: "Script", parse_status: "queued" });
+    expect((await getStudyState(COURSE)).changes).toEqual({
+      added: ["Script (new version)"],
+      deleted: [],
+      unreadable: [],
+    });
+  });
+
+  test("change as the Student wishes, once at a time", async () => {
+    expect(await changeTopics({ ...change, wish: " " })).toMatchObject({
+      ok: false,
+      message: "Say what should change.",
+    });
+    expect(await changeTopics({ ...change, partId: "P7" })).toMatchObject({
+      ok: false,
+    });
+    const [first, second] = await Promise.all([
+      changeTopics(change),
+      changeTopics(change),
+    ]);
+    expect([first.ok, second.ok].toSorted()).toEqual([false, true]);
+    expect(started()).toEqual([[COURSE, 2, { part: "P1", wish: "Split it" }]]);
+    expect(db.tables.events).toEqual([
+      expect.objectContaining({
+        type: "topics_change_requested",
+        data: { part: "P1", wish: "Split it" },
+      }),
+    ]);
+  });
+
+  test("a change that can't start leaves them as they are", async () => {
+    startWorkflow.mockRejectedValue(new Error("down"));
+    await changeTopics(change);
+    expect((await getStudyState(COURSE)).preparation).toEqual({
+      status: "ready",
+      hasTopics: true,
+      failure: "The topics could not be changed. Try again.",
+    });
+    db.tables.preparations[0]!.heartbeat_at = LONG_AGO;
+    expect((await getStudyState(COURSE)).preparation).toEqual({
+      status: "ready",
+      hasTopics: true,
+    });
+  });
+
+  test("the tutor hears of changed topics when the plan is changed", async () => {
+    await openBriefing(input);
+    Object.assign(session(), { working: false });
+    await openBriefing(input);
+    const last = () =>
+      String(
+        (session().messages as Array<{ content: string }>).at(-1)!.content,
+      );
+    expect(last()).not.toContain("t2 Variance");
+
+    const file = db.tables.course_files.find(
+      ({ name }) => name === "map.json",
+    )!;
+    file.content = String(file.content).replace('"Variance"', '"Spread"');
+    Object.assign(session(), { working: false });
+    await openBriefing(input);
+    expect(last()).toContain("t2 Spread");
   });
 });

@@ -1,6 +1,8 @@
 import { CheckIcon } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { topicPath } from "@/features/courses";
+import { ChangeTopics } from "@/features/tutoring/components/change-topics";
 import { Line } from "@/features/tutoring/components/line";
 import type { StudyState, TopicItem } from "@/features/tutoring/types";
 import { cn } from "@/lib/utils";
@@ -14,12 +16,15 @@ const STEP_TEXT = {
 
 /** The topics by lecture, in the order they are taught, with their plan. */
 export function TopicList({
+  courseId,
+  canChange,
   sections,
   uncovered,
   hasOldExam,
-  hrefOf,
 }: Pick<StudyState, "sections" | "uncovered" | "hasOldExam"> & {
-  hrefOf: (topicId: string) => string;
+  courseId: string;
+  /** Whether nothing else changes the topics right now. */
+  canChange: boolean;
 }) {
   const topics = sections.flatMap((section) => section.topics);
   return (
@@ -42,7 +47,7 @@ export function TopicList({
               <h3 className="min-w-0">
                 <Line className="text-sm font-medium">{title}</Line>
               </h3>
-              {file === null ? (
+              {file === "announced" && (
                 <>
                   <Badge variant="outline">no material yet</Badge>
                   {examShare > 0 && (
@@ -51,12 +56,21 @@ export function TopicList({
                     </span>
                   )}
                 </>
-              ) : (
-                file !== title && (
-                  <span className="min-w-0 text-xs break-words text-muted-foreground">
-                    {file}
-                  </span>
-                )
+              )}
+              {file === "deleted" && (
+                <Badge variant="outline">file deleted</Badge>
+              )}
+              {typeof file === "object" && (
+                <>
+                  {file.name !== title && (
+                    <span className="min-w-0 text-xs break-words text-muted-foreground">
+                      {file.name}
+                    </span>
+                  )}
+                  {canChange && (
+                    <ChangeTopics courseId={courseId} section={{ id, title }} />
+                  )}
+                </>
               )}
             </div>
             {own.length > 0 && (
@@ -66,7 +80,7 @@ export function TopicList({
                     key={topic.id}
                     topic={topic}
                     number={topics.indexOf(topic) + 1}
-                    href={hrefOf(topic.id)}
+                    href={topicPath(courseId, topic.id)}
                   />
                 ))}
               </ol>
@@ -127,15 +141,20 @@ function TopicEntry({
           </span>
         )}
       </div>
-      {topic.step && (
-        <Badge variant={STEP_TEXT[topic.step].isDone ? "default" : "outline"}>
-          {STEP_TEXT[topic.step].isDone && <CheckIcon />}
-          {STEP_TEXT[topic.step].text}
-        </Badge>
-      )}
-      {topic.mode && topic.mode !== "in depth" && (
-        <Badge variant="secondary">{topic.mode}</Badge>
-      )}
+      <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-start sm:gap-3">
+        {topic.hasNewMaterial && (
+          <Badge variant="secondary">new material</Badge>
+        )}
+        {topic.step && (
+          <Badge variant={STEP_TEXT[topic.step].isDone ? "default" : "outline"}>
+            {STEP_TEXT[topic.step].isDone && <CheckIcon />}
+            {STEP_TEXT[topic.step].text}
+          </Badge>
+        )}
+        {topic.mode && topic.mode !== "in depth" && (
+          <Badge variant="secondary">{topic.mode}</Badge>
+        )}
+      </div>
     </li>
   );
 }

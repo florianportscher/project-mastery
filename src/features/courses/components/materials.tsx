@@ -28,10 +28,13 @@ import { NameDialog } from "@/components/name-dialog";
 import { DeleteMaterialDialog } from "@/features/courses/components/delete-material-dialog";
 import { MaterialTypeIcon } from "@/features/courses/components/material-type-icon";
 import { MaterialViewer } from "@/features/courses/components/material-viewer";
+import { NewVersionDialog } from "@/features/courses/components/new-version-dialog";
 import { materialChunksPath } from "@/features/courses/domain/course-paths";
+import { materialNameFromFilename } from "@/features/courses/domain/material-name";
 import { materialTypeLabel } from "@/features/courses/domain/material-format";
 import {
   type MaterialUpload,
+  type PickedFile,
   useMaterialUploads,
 } from "@/features/courses/hooks/use-material-uploads";
 import {
@@ -69,6 +72,8 @@ type MaterialsProps = {
   onUploading?: () => Promise<unknown>;
   /** Called when a Material begins to be read. */
   onReading?: (materialId: string) => Promise<unknown>;
+  /** Called when a Material was deleted. */
+  onDeleted?: () => Promise<unknown>;
 };
 
 /** Often enough that nobody takes the uploads for done. */
@@ -87,6 +92,7 @@ export function Materials({
   notice,
   onUploading,
   onReading,
+  onDeleted,
 }: MaterialsProps) {
   const listedIds = useMemo(
     () => new Set(materials.map((material) => material.id)),
@@ -109,14 +115,30 @@ export function Materials({
     return () => clearInterval(timer);
   }, [isUploading]);
   const [opened, setOpened] = useState<MaterialListItem | null>(null);
+  // Files with the name of a Material, until the Student says what they are.
+  const [known, setKnown] = useState<Required<PickedFile>[]>([]);
   const [dragging, setDragging] = useState(false);
   useRefreshWhile(materials.some((material) => isParseRunning(material.parse)));
   const input = useRef<HTMLInputElement>(null);
 
+  function pick(files: Iterable<File>) {
+    const fresh: PickedFile[] = [];
+    const again: Required<PickedFile>[] = [];
+    for (const file of files) {
+      const replaces = materials.find(
+        ({ name }) => name === materialNameFromFilename(file.name),
+      );
+      if (replaces) again.push({ file, replaces });
+      else fresh.push({ file });
+    }
+    setKnown((waiting) => [...waiting, ...again]);
+    add(fresh);
+  }
+
   function handleDrop(event: DragEvent) {
     event.preventDefault();
     setDragging(false);
-    add(event.dataTransfer.files);
+    pick(event.dataTransfer.files);
   }
 
   return (
@@ -155,7 +177,7 @@ export function Materials({
               // Opened by the buttons on this page.
               hidden
               onChange={(event) => {
-                if (event.target.files) add(event.target.files);
+                if (event.target.files) pick(event.target.files);
                 event.target.value = "";
               }}
             />
@@ -202,11 +224,18 @@ export function Materials({
                 canMoveDown={index < materials.length - 1}
                 onOpen={() => setOpened(material)}
                 onReading={onReading}
+                onDeleted={onDeleted}
               />
             ))}
           </ul>
         )}
 
+        <NewVersionDialog
+          names={known.map(({ replaces }) => replaces.name)}
+          onReplace={() => add(known)}
+          onKeepBoth={() => add(known.map(({ file }) => ({ file })))}
+          onClose={() => setKnown([])}
+        />
         <MaterialViewer material={opened} onClose={() => setOpened(null)} />
       </PageFrame>
     </div>
@@ -410,6 +439,7 @@ function MaterialEntry({
   canMoveDown,
   onOpen,
   onReading,
+  onDeleted,
 }: {
   courseId: string;
   developer: boolean;
@@ -418,6 +448,7 @@ function MaterialEntry({
   canMoveDown: boolean;
   onOpen: () => void;
   onReading: MaterialsProps["onReading"];
+  onDeleted: MaterialsProps["onDeleted"];
 }) {
   const [dialog, setDialog] = useState<"rename" | "delete" | null>(null);
   const [moving, startMove] = useTransition();
@@ -450,6 +481,12 @@ function MaterialEntry({
             {dateFormat.format(new Date(material.createdAt))}
           </time>
         </span>
+        {material.versionsBefore.length > 0 && (
+          <span className="text-sm text-muted-foreground">
+            New version. The one before is used until your topics have moved to
+            this one.
+          </span>
+        )}
         <ParseStateLine
           courseId={courseId}
           material={material}
@@ -494,6 +531,7 @@ function MaterialEntry({
         material={material}
         open={dialog === "delete"}
         onOpenChange={(open) => setDialog(open ? "delete" : null)}
+        onDeleted={onDeleted}
       />
     </li>
   );
