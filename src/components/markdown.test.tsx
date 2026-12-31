@@ -60,6 +60,23 @@ describe("Markdown", () => {
     );
   });
 
+  test.each([
+    ["begins and ends beside its dollars", "$$a=\\frac{8}{4}\n=2$$"],
+    ["only ends beside them", "$$\na=\\frac{8}{4}\n=2$$"],
+    ["stands between them", "$$\na=\\frac{8}{4}\n=2\n$$"],
+  ])("renders a formula over two lines that %s", (_, formula) => {
+    const { container } = render(
+      <Markdown>{`Mean:\n${formula}\n\nThe $n$ is 4.`}</Markdown>,
+    );
+
+    expect(container.querySelectorAll(".katex")).toHaveLength(2);
+    expect(container.querySelector("annotation")?.textContent).toMatch(
+      /^a=\\frac\{8\}\{4\}\s=2$/,
+    );
+    expect(container.textContent).toContain("is 4.");
+    expect(container.textContent).not.toContain("$");
+  });
+
   test("renders math with the KaTeX version whose stylesheet the app loads", () => {
     // KaTeX renames its CSS classes between versions: with two copies,
     // formulas lose their sizes, overlines and accents. The root layout loads

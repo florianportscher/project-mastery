@@ -2,6 +2,17 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, makeDeveloper, test } from "./fixtures";
 
+// Chromium's fake microphone beeps, which the mock AI takes for speech.
+test.use({
+  permissions: ["microphone"],
+  launchOptions: {
+    args: [
+      "--use-fake-device-for-media-stream",
+      "--use-fake-ui-for-media-stream",
+    ],
+  },
+});
+
 /** The mock AI takes a file for a lecture or an exam by its name. */
 const pdf = (name: string) => ({
   name: `${name}.pdf`,
@@ -151,7 +162,7 @@ test("a Student prepares a Course, plans it with the tutor and confirms the plan
   await expect(card).toBeHidden();
 });
 
-test("a Student tries a task, reads the chapter written after it and has a passage changed", async ({
+test("a Student tries a task, reads its chapter, explains it and solves a new task", async ({
   page,
   course,
   student,
@@ -195,7 +206,10 @@ test("a Student tries a task, reads the chapter written after it and has a passa
     .getByRole("link", { name: "Start" })
     .click();
   await page.getByRole("button", { name: "Give me a task" }).dblclick();
-  const task = page.getByRole("region", { name: "Task" });
+  const task = page.getByRole("region", {
+    name: "Task",
+    exact: true,
+  });
   await expect(task).toContainText("Mock task", { timeout: 30_000 });
   // A question while it is open goes to the tutor and is noted as help.
   const tutor = page.getByRole("complementary", { name: "Ask your tutor" });
@@ -233,10 +247,52 @@ test("a Student tries a task, reads the chapter written after it and has a passa
   });
   await expect(chapter).toContainText("You: Unclear. Who is Ana?");
 
-  await page.getByRole("button", { name: "I have read it" }).click();
-  await page.getByRole("link", { name: "Back to your plan" }).click();
+  // Then they explain it, without the chapter, by speaking.
+  await page.getByRole("button", { name: "I have read it" }).dblclick();
+  const explain = page.getByRole("region", { name: "Explain it from memory" });
+  const words = explain.getByRole("textbox", { name: "Your answer" });
+  await expect(words).toBeVisible();
+  await expect(chapter).toBeHidden();
+  await words.fill("One adds.");
+  await explain.getByRole("button", { name: "That's my explanation" }).click();
+  await expect(explain).toContainText("and when is it used?", {
+    timeout: 30_000,
+  });
+  await words.fill("Well:");
+  await explain.getByRole("button", { name: "Speak instead" }).click();
+  const stop = explain.getByRole("button", { name: "Stop and write it down" });
+  await expect(stop).toContainText("0:01");
+  await expect(explain.getByRole("button", { name: "Answer" })).toBeDisabled();
+  await stop.click();
+  await expect(words).toHaveValue("Well: Mock speech: the sum is right.");
+  await explain.getByRole("button", { name: "Answer" }).click();
+  await expect(explain).toContainText("that is the core", { timeout: 30_000 });
+
+  // A new task that they needed help with doesn't finish the topic.
+  const fresh = page.getByRole("region", { name: "New task" });
+  await expect(fresh).toContainText("Mock next task 1", { timeout: 30_000 });
+  const answer = fresh.getByRole("textbox", { name: "Your answer" });
+  const check = fresh.getByRole("button", { name: "Check my answer" });
+  await answer.fill("7");
+  await check.click();
+  await expect(fresh).toContainText("Not solved", { timeout: 30_000 });
+  await answer.fill("6 is right");
+  await check.click();
+  await expect(fresh).toContainText("Solved with help", { timeout: 30_000 });
+  await page.getByRole("button", { name: "Give me another task" }).dblclick();
+  await expect(fresh).toContainText("Mock next task 2", { timeout: 30_000 });
+  await answer.fill("6 is right");
+  await check.click();
+  await expect(page.getByRole("region", { name: "Solved" })).toContainText(
+    "this topic is finished",
+    { timeout: 30_000 },
+  );
+  await page
+    .getByRole("link", { name: /Next topic|Back to your plan/ })
+    .click();
+  await page.goto(`/courses/${course.id}`);
   const topics = page.getByRole("list", { name: "Topics" });
-  await expect(topics).toContainText("read");
+  await expect(topics).toContainText("solved");
 
   // The plan of the chapter was calculated with real Python, which only a
   // developer sees.

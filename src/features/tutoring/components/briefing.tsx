@@ -24,6 +24,7 @@ export function Briefing({
         onRetry={() => run(() => retryReply({ courseId }))}
       />
       <MessageForm
+        courseId={courseId}
         label="Your answer"
         busy={busy}
         onSend={(text, sent) =>

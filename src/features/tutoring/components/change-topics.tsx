@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
+import { SpokenTextarea } from "@/features/dictation";
 import { Failure } from "@/features/tutoring/components/failure";
 import { useAction } from "@/features/tutoring/hooks/use-action";
 import { MAX_NOTE_LENGTH } from "@/features/tutoring/schemas";
@@ -28,6 +28,7 @@ export function ChangeTopics({
 }) {
   const [isOpen, setOpen] = useState(false);
   const [wish, setWish] = useState("");
+  const [isSpeaking, setSpeaking] = useState(false);
   const { run, pending, error } = useAction();
   return (
     <>
@@ -50,18 +51,20 @@ export function ChangeTopics({
               in less than a minute, and what you did in them stays.
             </DialogDescription>
           </DialogHeader>
-          <Textarea
+          <SpokenTextarea
+            courseId={courseId}
             aria-label="What should change?"
             placeholder="Split the second topic. Or: join the last two. Or: page 12 belongs to the topic before."
             rows={3}
             value={wish}
             maxLength={MAX_NOTE_LENGTH}
-            onChange={(event) => setWish(event.target.value)}
+            onText={setWish}
+            onBusyChange={setSpeaking}
           />
           <Failure message={error} />
           <DialogFooter>
             <Button
-              disabled={pending || wish.trim() === ""}
+              disabled={pending || isSpeaking || wish.trim() === ""}
               onClick={() =>
                 run(
                   () => changeTopics({ courseId, partId: id, wish }),

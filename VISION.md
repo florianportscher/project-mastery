@@ -37,7 +37,7 @@ Goal 1 is a condition: no other goal may be reached by breaking it. Goals 2 and 
 
 - **Planning and motivation:** reminders, study times, readiness scores, a plan the student edits, points and streaks.
 - **Reach:** open sign-up, payments, minors, teachers, sharing, note-taking, other interface languages. The app is free for the users we invite, with a daily limit for each.
-- **Removed in December 2026, and back only if studying with the app asks for it:** the concept graph, the mock exam, dictation.
+- **Removed in December 2026, and back only if studying with the app asks for it:** the concept graph, the mock exam.
 
 **Never:** a solver whose purpose is to skip the learning, or a promised grade.
 

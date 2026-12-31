@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Markdown } from "@/components/markdown";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
+import { SpokenTextarea } from "@/features/dictation";
 import { MAX_MESSAGE_LENGTH } from "@/features/tutoring/schemas";
 import type { ChatEntry } from "@/features/tutoring/types";
 
@@ -72,11 +72,13 @@ export function Messages({
 
 /** The field for the next message. Enter sends, Shift and Enter breaks. */
 export function MessageForm({
+  courseId,
   label,
   isShort = false,
   busy,
   onSend,
 }: {
+  courseId: string;
   label: string;
   /** One line until more is typed. */
   isShort?: boolean;
@@ -85,8 +87,10 @@ export function MessageForm({
   onSend: (text: string, sent: () => void) => void;
 }) {
   const [text, setText] = useState("");
+  const [isSpeaking, setSpeaking] = useState(false);
+  const canSend = !busy && !isSpeaking && text.trim() !== "";
   function send() {
-    if (!busy && text.trim()) onSend(text, () => setText(""));
+    if (canSend) onSend(text, () => setText(""));
   }
   return (
     <form
@@ -96,14 +100,16 @@ export function MessageForm({
         send();
       }}
     >
-      <Textarea
+      <SpokenTextarea
+        courseId={courseId}
         aria-label={label}
         placeholder={label}
         rows={isShort ? 1 : undefined}
         className={isShort ? "max-h-40 min-h-10" : undefined}
         value={text}
         maxLength={MAX_MESSAGE_LENGTH}
-        onChange={(event) => setText(event.target.value)}
+        onText={setText}
+        onBusyChange={setSpeaking}
         onKeyDown={(event) => {
           if (event.key !== "Enter" || event.shiftKey) return;
           if (event.nativeEvent.isComposing) return;
@@ -111,7 +117,7 @@ export function MessageForm({
           send();
         }}
       />
-      <Button type="submit" disabled={busy || !text.trim()}>
+      <Button type="submit" disabled={!canSend}>
         Send
       </Button>
     </form>

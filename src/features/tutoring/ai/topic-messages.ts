@@ -15,6 +15,8 @@ import {
 import { block } from "@/features/tutoring/domain/marked-text";
 import { modeOf, type Plan } from "@/features/tutoring/domain/plan";
 import { askedIn } from "@/features/tutoring/domain/relevance";
+import { MAX_EXPLANATIONS } from "@/features/tutoring/domain/session";
+import type { EarlierAnswer } from "@/features/tutoring/types";
 
 /** What the calls about one topic are sent. */
 
@@ -31,10 +33,13 @@ export type TopicTexts = {
   /** Printed solutions, only for who solves or judges a task. */
   solutions: string;
   contents: string;
+  /** What the Student did in the topic so far, for who makes a new task. */
+  done: string;
+  chapter: string;
   brief: boolean;
 };
 
-/** A task the Student tried before the chapter. */
+/** A task the Student tried before the chapter is written. */
 export type TriedTask = {
   text: string;
   answer: string | null;
@@ -95,7 +100,7 @@ export function studentText(
       : []),
     ...(tried
       ? [
-          `They tried this task before the chapter:\n${tried.text}`,
+          `They tried this task:\n${tried.text}`,
           tried.answer
             ? `Their answer:\n${tried.answer}\n\nWhat was wrong with it: ${orNone(tried.mistake ?? "")}\nThe chapter clears this up without taking the task as its example.`
             : "They didn't know how to begin.",
@@ -103,6 +108,105 @@ export function studentText(
       : []),
   ].join("\n\n");
 }
+
+/** A task as the calls after it are told about it. */
+type DoneTask = {
+  kind: "try" | "explain" | "practise";
+  text: string;
+  answer: string | null;
+  verdict: string | null;
+  mistake: string | null;
+  helped: boolean;
+  earlier: readonly EarlierAnswer[];
+  given_up_at: string | null;
+};
+
+/** What they did in the topic, in order, with what each thing showed. */
+export function doneText(tasks: readonly DoneTask[]): string {
+  return tasks
+    .map((task) => {
+      const { kind, text, answer, verdict, mistake, helped, earlier } = task;
+      const answers = [
+        ...earlier.map((each) => each.answer),
+        ...(answer ? [answer] : []),
+      ];
+      const showed = mistake ? `\nWhat it showed: ${mistake}` : "";
+      if (kind === "explain") {
+        return answers.length === 0
+          ? "THEY SKIPPED EXPLAINING THE TOPIC FROM MEMORY"
+          : `THEY EXPLAINED THE TOPIC FROM MEMORY\n${answers.join("\n\n")}${verdict === "correct" ? "\nThe core was there and right." : showed}`;
+      }
+      const how =
+        verdict === "correct"
+          ? helped
+            ? "solved with help"
+            : "solved without help"
+          : "not solved";
+      return `A TASK ${kind === "try" ? "BEFORE THE CHAPTER" : "AFTER THE CHAPTER"}, ${how}
+${text}${answers.length > 0 ? `\nTheir answers:\n${answers.join("\n\n")}` : ""}${verdict === "correct" && earlier.length === 0 ? "" : showed}`;
+    })
+    .join("\n\n---\n\n");
+}
+
+const flawText = (flaw: string) =>
+  flaw
+    ? `
+
+AN EARLIER TASK COULD NOT BE USED
+${flaw}
+Give another one.`
+    : "";
+
+export const nextTaskMessage = (texts: TopicTexts, flaw: string) =>
+  `THE TOPIC
+${texts.topic}
+
+THE STUDENT
+${texts.student}
+
+PASSAGES
+${orNone(texts.lecture)}
+
+EXERCISES THAT TEST IT
+${orNone(texts.exercises)}
+
+THE CHAPTER THEY READ
+${orNone(texts.chapter)}
+
+WHAT THEY DID IN THIS TOPIC SO FAR, IN ORDER
+${orNone(texts.done)}${flawText(flaw)}`;
+
+const earlierAnswers = (earlier: readonly EarlierAnswer[]) =>
+  earlier
+    .map(
+      ({ answer, feedback }) =>
+        `The student: ${answer}\n\nWhat they were told: ${feedback}`,
+    )
+    .join("\n\n");
+
+export const explanationMessage = (
+  texts: TopicTexts,
+  { answer, earlier }: { answer: string; earlier: readonly EarlierAnswer[] },
+) => `THE TOPIC
+${texts.topic}
+
+PAGES
+${orNone(texts.lecture)}
+
+THE CHAPTER THEY READ
+${orNone(texts.chapter)}
+
+WHAT WAS SAID BEFORE
+${orNone(earlierAnswers(earlier))}
+
+${
+  earlier.length + 1 < MAX_EXPLANATIONS
+    ? "THEY CAN ANSWER YOU ONCE MORE."
+    : "THIS WAS THEIR LAST ANSWER. Don't ask anything."
+}
+
+WHAT THE STUDENT SAYS NOW
+${answer}`;
 
 export const tryMessage = (texts: TopicTexts, flaw: string) =>
   `THE TOPIC
@@ -115,15 +219,7 @@ PASSAGES
 ${orNone(texts.lecture)}
 
 EXERCISES THAT TEST IT
-${orNone(texts.exercises)}${
-    flaw
-      ? `
-
-AN EARLIER TASK COULD NOT BE USED
-${flaw}
-Give another one.`
-      : ""
-  }`;
+${orNone(texts.exercises)}${flawText(flaw)}`;
 
 const pagesText = (texts: TopicTexts) =>
   `PAGES
@@ -144,14 +240,27 @@ export const checkMessage = (
     text,
     solution,
     answer,
-  }: { text: string; solution: string; answer: string },
+    earlier,
+  }: {
+    text: string;
+    solution: string;
+    answer: string;
+    earlier: readonly EarlierAnswer[];
+  },
 ) => `${pagesText(texts)}
 
 TASK
 ${text}
 
 PREPARED SOLUTION
-${solution}
+${solution}${
+  earlier.length > 0
+    ? `
+
+THEIR EARLIER ANSWERS TO THIS TASK
+${earlierAnswers(earlier)}`
+    : ""
+}
 
 THE STUDENT'S ANSWER
 ${answer}`;

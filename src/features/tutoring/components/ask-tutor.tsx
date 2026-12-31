@@ -85,6 +85,7 @@ export function AskTutor({
         </p>
       )}
       <MessageForm
+        courseId={courseId}
         label="Your question"
         isShort
         busy={busy}

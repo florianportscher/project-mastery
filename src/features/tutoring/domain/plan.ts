@@ -112,8 +112,8 @@ export function modeOf(plan: Plan, { id }: Pick<Topic, "id">): TopicMode {
 
 /**
  * The topic to go on with: the first one in order that the plan teaches and
- * the Student has neither read nor solved, with help or without. One they have begun comes before a
- * new one.
+ * the Student has neither solved, with help or without, nor left after its
+ * chapter. One they have begun comes before a new one.
  */
 export function nextTopic(
   topics: readonly Topic[],

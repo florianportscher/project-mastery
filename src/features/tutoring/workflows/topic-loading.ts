@@ -17,6 +17,7 @@ import {
   relevantMap,
   setAsideParts,
 } from "@/features/tutoring/domain/relevance";
+import { earlierSchema } from "@/features/tutoring/schemas";
 import { readCourseFiles } from "@/features/tutoring/server/course-files";
 import { loadChunks } from "@/features/tutoring/server/passages";
 import type { Turn } from "@/features/tutoring/workflows/turn-steps";
@@ -39,7 +40,7 @@ export type TopicSession = {
 };
 
 export type Values = {
-  step?: "chapter" | "helped" | "solved";
+  step?: "chapter" | "practise" | "helped" | "solved";
   working?: boolean;
   progress?: string | null;
   failure?: string | null;
@@ -126,49 +127,89 @@ export async function loadCourse(admin: AdminSupabase, session: TopicSession) {
   };
 }
 
-/**
- * Whether the Student has a first task to solve alone, also while it is still
- * being looked for or waits for its verdict.
- */
-export async function isTaskOpen(
+/** Every task of the topic, oldest first. */
+async function allTasks(
   admin: AdminSupabase,
   { courseId, owner, topic }: TopicSession,
-  task: { verdict: string | null } | null,
-): Promise<boolean> {
+) {
+  const { data, error } = await admin
+    .from("tasks")
+    .select(
+      "id, kind, text, solution, answer, verdict, mistake, feedback, helped, earlier, given_up_at, material_ids, created_at, figures",
+    )
+    .eq("course_id", courseId)
+    .eq("owner", owner)
+    .eq("topic", topic)
+    .order("created_at");
+  if (error) failed("Loading the tasks", error);
+  return data.map((task) => ({
+    ...task,
+    kind: task.kind as "try" | "explain" | "practise",
+    earlier: earlierSchema.parse(task.earlier),
+    figures: figuresSchema.parse(task.figures),
+  }));
+}
+
+export type TopicTaskRow = Awaited<ReturnType<typeof allTasks>>[number];
+
+/**
+ * The tasks of the topic, without those made from an exam that the Student
+ * keeps for the end since then.
+ */
+export const topicTasks = async (
+  admin: AdminSupabase,
+  session: TopicSession,
+  { map, plan }: { map: CourseMap; plan: Plan },
+): Promise<TopicTaskRow[]> =>
+  (await allTasks(admin, session)).filter(
+    (task) => !isWithheld(task, map, plan),
+  );
+
+/** The task given last, or none when that one is withheld. */
+export async function lastTask(
+  admin: AdminSupabase,
+  session: TopicSession,
+  course?: { map: CourseMap; plan: Plan },
+): Promise<TopicTaskRow | null> {
+  const task = (await allTasks(admin, session)).at(-1);
+  if (!task) return null;
+  return course && isWithheld(task, course.map, course.plan) ? null : task;
+}
+
+/** Whether nothing the Student does can change how the task went. */
+const isClosed = (task: {
+  verdict: string | null;
+  given_up_at: string | null;
+}) => task.verdict !== null || task.given_up_at !== null;
+
+/**
+ * Whether the Student has something to solve or explain alone right now: the
+ * task given last, also while its answer waits for the verdict, or one that is
+ * still being looked for.
+ */
+export async function openTask(
+  admin: AdminSupabase,
+  { courseId, owner, topic }: TopicSession,
+  last: Pick<TopicTaskRow, "kind" | "verdict" | "given_up_at"> | null,
+): Promise<"given" | "looked for" | null> {
   const { data, error } = await admin
     .from("sessions")
-    .select("step")
+    .select("step, working")
     .eq("course_id", courseId)
     .eq("owner", owner)
     .eq("kind", "topic")
     .eq("topic", topic)
     .maybeSingle();
   if (error) failed("Loading the topic's session", error);
-  return data?.step === "try" && (task?.verdict ?? null) === null;
+  const step = data?.step ?? "";
+  // A Student who left a new task open still has it before them.
+  if (last?.kind === "practise" && !isClosed(last)) {
+    return "given";
+  }
+  if (!["try", "explain", "practise"].includes(step)) return null;
+  if (last?.kind === step && !isClosed(last)) return "given";
+  // After a first try or an explanation the tutor goes on to something else.
+  const isComing =
+    step === "practise" ? data?.working : step === "try" && last === null;
+  return isComing ? "looked for" : null;
 }
-
-/**
- * The task given last. One made from an exam that the Student keeps for the
- * end since then counts as none.
- */
-export const lastTask = async (
-  admin: AdminSupabase,
-  session: TopicSession,
-  course?: { map: CourseMap; plan: Plan },
-) => {
-  const { data, error } = await admin
-    .from("tasks")
-    .select(
-      "id, text, solution, answer, verdict, mistake, feedback, helped, material_ids, created_at, figures",
-    )
-    .eq("course_id", session.courseId)
-    .eq("owner", session.owner)
-    .eq("topic", session.topic)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (error) failed("Loading the task", error);
-  if (!data) return null;
-  const task = { ...data, figures: figuresSchema.parse(data.figures) };
-  return course && isWithheld(task, course.map, course.plan) ? null : task;
-};

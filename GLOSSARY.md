@@ -36,7 +36,15 @@ The words the product, the code and the agents use. The rebuild adds its own wor
 
 **Not relevant**: of an old exam or an exercise sheet, that the Student said it tells nothing about their exam. It counts for no topic, and no task comes from it, but the tutor still answers questions about it. Every other one counts. _Avoid_: ignored, excluded.
 
-**First try**: the task a Student may try before the chapter on a topic. Who solves it without help has finished the topic. Any question to the tutor on the topic's page while the task is open counts as help.
+**First try**: the task a Student may try before the chapter on a topic. Who solves it without help has finished the topic.
+
+**Explanation**: what a Student says about a topic from memory after its chapter: which question it answers, why the idea works, when one uses it. The tutor asks back at most twice. It can be skipped, and it never finishes or blocks the topic; what is missing shapes the next task.
+
+**New task**: a task after the chapter that looks different from what the Student has seen there. It stays open until they solve it or give it up, and more can follow. Solving one without help finishes the topic. In the code `practise`.
+
+**Help**: with an open task, any question to the tutor, opening the chapter, or having read what was wrong about an earlier answer. A task solved with help doesn't finish the topic.
+
+**Dictation**: speaking into a text field. The words appear as text that the Student can correct, and the recording is never stored.
 
 **Task**: something to solve that the tutor gives, from an exercise of the Materials or new. It is solved by the AI before the Student sees it, and that solution stays hidden while the task is open. _Avoid_: question, exercise (an exercise is printed in a Material).
 

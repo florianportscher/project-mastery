@@ -32,6 +32,7 @@ import {
   markPassageSchema,
   sendMessageSchema,
   startTopicSchema,
+  taskActionSchema,
   topicActionSchema,
 } from "@/features/tutoring/schemas";
 import {
@@ -47,15 +48,25 @@ import {
   noteDeleted,
   noteUploading,
 } from "@/features/tutoring/server/preparation-store";
+import { noteHelp } from "@/features/tutoring/server/question-store";
 import { goOnWithQuestion } from "@/features/tutoring/server/question-turn";
 import { startPreparing } from "@/features/tutoring/server/start-preparing";
-import { getTask } from "@/features/tutoring/server/topic";
+import {
+  explain,
+  giveUp,
+  goToChapter,
+  handInAnswer,
+  nextTask,
+  retryWork,
+} from "@/features/tutoring/server/topic-tasks";
 import {
   changedMeanwhile,
   goOnWithTopic,
   noteInTopic,
   nothingToTeach,
   startTopicWork,
+  topicNotFound,
+  type TopicInput,
 } from "@/features/tutoring/server/topic-turn";
 import {
   followCourse,
@@ -66,7 +77,6 @@ import { getUser } from "@/lib/auth/user";
 import { UNIQUE_VIOLATION } from "@/lib/supabase/error-codes";
 import { failed } from "@/lib/supabase/failed";
 import { createClient } from "@/lib/supabase/server";
-import type { Supabase } from "@/lib/supabase/types";
 import {
   parseActionInput,
   signedOut,
@@ -76,7 +86,6 @@ import {
 const done = { ok: true, data: undefined } as const;
 const refused = (message: string) => ({ ok: false, message }) as const;
 const courseNotFound = refused("This course does not exist.");
-const topicNotFound = refused("This topic does not exist.");
 const tutorBusy = refused("The tutor is still replying.");
 
 /**
@@ -359,8 +368,6 @@ export async function confirmPlan(input: {
   return done;
 }
 
-type TopicInput = { courseId: string; topicId: string };
-
 /** Begins a topic: with a task to try, or with its chapter at once. */
 export async function startTopic(
   input: TopicInput & { with: "try" | "chapter" },
@@ -395,13 +402,10 @@ export async function startTopic(
   return done;
 }
 
-/** The task as the Student sees it under the plan of now. */
-async function openTask(supabase: Supabase, { courseId, topicId }: TopicInput) {
-  const files = await readCourseFiles(supabase, courseId);
-  return getTask(supabase, courseId, topicId, files);
-}
-
-/** Hands in the answer to the task; the tutor checks it in the background. */
+/**
+ * Hands in the answer to the task, or what the Student explains; the tutor
+ * judges it in the background.
+ */
 export async function answerTask(
   input: TopicInput & { taskId: string; answer: string },
 ): Promise<ActionResult> {
@@ -411,27 +415,7 @@ export async function answerTask(
   }
   if (!(await getUser())) return signedOut;
   const { taskId, answer, ...topic } = parsed.data;
-  const supabase = await createClient();
-  return goOnWithTopic(supabase, topic, async ({ step }) => {
-    const task = await openTask(supabase, topic);
-    if (step !== "try" || task?.id !== taskId || task.answer !== null) {
-      return changedMeanwhile;
-    }
-    return {
-      job: { kind: "answer" },
-      event: { type: "task_answered", data: { answer } },
-      store: async () => {
-        const { data, error } = await supabase
-          .from("tasks")
-          .update({ answer, answered_at: new Date().toISOString() })
-          .eq("id", taskId)
-          .is("answer", null)
-          .select("id");
-        if (error) failed("Storing the answer", error);
-        return data.length > 0;
-      },
-    };
-  });
+  return handInAnswer(await createClient(), topic, { taskId, answer });
 }
 
 /** Goes to the chapter without solving a task, or after having solved one. */
@@ -439,19 +423,7 @@ export async function requestChapter(input: TopicInput): Promise<ActionResult> {
   const parsed = parseActionInput(topicActionSchema, input);
   if (!parsed.ok) return parsed;
   if (!(await getUser())) return signedOut;
-  const { courseId, topicId } = parsed.data;
-  const supabase = await createClient();
-  return goOnWithTopic(supabase, parsed.data, async ({ step }) => {
-    const name = chapterFile(topicId);
-    const { [name]: chapter } = await readFiles(supabase, courseId, [name]);
-    if (chapter !== undefined) return changedMeanwhile;
-    return {
-      job: { kind: "chapter" },
-      // A topic that is solved stays so.
-      step: step === "solved" ? undefined : "chapter",
-      event: { type: step === "try" ? "try_skipped" : "chapter_requested" },
-    };
-  });
+  return goToChapter(await createClient(), parsed.data);
 }
 
 /** Says that a passage of the chapter is unclear, wrong or too long. */
@@ -484,33 +456,82 @@ export async function retryTopic(input: TopicInput): Promise<ActionResult> {
   const parsed = parseActionInput(topicActionSchema, input);
   if (!parsed.ok) return parsed;
   if (!(await getUser())) return signedOut;
-  const { courseId, topicId } = parsed.data;
-  const supabase = await createClient();
-  return goOnWithTopic(supabase, parsed.data, async ({ step }) => {
-    const event = { type: "topic_retried" } as const;
-    if (step === "try") {
-      const task = await openTask(supabase, { courseId, topicId });
-      if (!task) return { job: { kind: "task" }, event };
-      if (!task.answer) return done;
-      return { job: { kind: "answer" }, event };
-    }
-    const name = chapterFile(topicId);
-    const { [name]: chapter } = await readFiles(supabase, courseId, [name]);
-    return chapter === undefined ? { job: { kind: "chapter" }, event } : done;
-  });
+  return retryWork(await createClient(), parsed.data);
 }
 
-/** The Student has read the chapter to its end. */
-export async function finishReading(input: TopicInput): Promise<ActionResult> {
+/**
+ * Lets the Student explain the topic from memory: after they read its chapter,
+ * or later. Its question needs no model, so nobody waits for it.
+ */
+export async function beginExplaining(
+  input: TopicInput,
+): Promise<ActionResult> {
+  const parsed = parseActionInput(topicActionSchema, input);
+  if (!parsed.ok) return parsed;
+  if (!(await getUser())) return signedOut;
+  return explain(await createClient(), parsed.data);
+}
+
+/** Goes back to the chapter instead of explaining it. */
+export async function readAgain(input: TopicInput): Promise<ActionResult> {
+  const parsed = parseActionInput(topicActionSchema, input);
+  if (!parsed.ok) return parsed;
+  if (!(await getUser())) return signedOut;
+  await noteInTopic(
+    await createClient(),
+    parsed.data,
+    { step: "chapter" },
+    { type: "chapter_reopened", from: ["explain"] },
+  );
+  return done;
+}
+
+/**
+ * Asks for a new task: instead of explaining, after one that was solved with
+ * help or given up, or in a topic that was left. One that is still open is
+ * gone on with.
+ */
+export async function requestTask(input: TopicInput): Promise<ActionResult> {
+  const parsed = parseActionInput(topicActionSchema, input);
+  if (!parsed.ok) return parsed;
+  if (!(await getUser())) return signedOut;
+  return nextTask(await createClient(), parsed.data);
+}
+
+/** Ends a task that the Student can't solve, and shows them its solution. */
+export async function giveUpTask(
+  input: TopicInput & { taskId: string },
+): Promise<ActionResult> {
+  const parsed = parseActionInput(taskActionSchema, input);
+  if (!parsed.ok) return parsed;
+  if (!(await getUser())) return signedOut;
+  const { taskId, ...topic } = parsed.data;
+  return giveUp(await createClient(), topic, taskId);
+}
+
+/** Notes that the Student opened the chapter: help with an open task. */
+export async function noteChapterOpened(
+  input: TopicInput,
+): Promise<ActionResult> {
   const parsed = parseActionInput(topicActionSchema, input);
   if (!parsed.ok) return parsed;
   if (!(await getUser())) return signedOut;
   const supabase = await createClient();
+  await noteHelp(supabase, parsed.data);
+  await noteInTopic(supabase, parsed.data, null, { type: "chapter_reopened" });
+  return done;
+}
+
+/** Leaves a topic before it is finished. The Student can come back to it. */
+export async function leaveTopic(input: TopicInput): Promise<ActionResult> {
+  const parsed = parseActionInput(topicActionSchema, input);
+  if (!parsed.ok) return parsed;
+  if (!(await getUser())) return signedOut;
   await noteInTopic(
-    supabase,
+    await createClient(),
     parsed.data,
     { step: "read" },
-    { type: "chapter_read", from: "chapter" },
+    { type: "topic_left", from: ["chapter", "explain", "practise"] },
   );
   return done;
 }

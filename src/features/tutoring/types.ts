@@ -98,16 +98,30 @@ export type StudyState = {
   briefing: Conversation | null;
 };
 
+/** An answer that didn't solve its task, which stayed open. */
+export type EarlierAnswer = {
+  answer: string;
+  verdict: "correct" | "wrong" | "unclear";
+  feedback: string;
+};
+
 /** A task as the Student may see it. */
 export type TaskView = {
   id: string;
+  /** Before the chapter, the question to explain from memory, or after it. */
+  kind: "try" | "explain" | "practise";
   text: string;
   source: string | null;
   answer: string | null;
   verdict: "correct" | "wrong" | "unclear" | null;
   feedback: string | null;
-  /** Whether the Student asked the tutor while it was open. */
+  /** Oldest first. */
+  earlier: EarlierAnswer[];
+  /** Whether the Student had help with it (`tasks.helped`). */
   helped: boolean;
+  isGivenUp: boolean;
+  /** Only of a task that was given up. */
+  solution: string | null;
   /** The figures the task needs, shown under it. */
   figures: Figure[];
 };
@@ -135,7 +149,8 @@ export type TopicState = {
   /** What the tutor does now. */
   progress: string | null;
   failure: string | null;
-  task: TaskView | null;
+  /** Every task of the topic, oldest first; the last one is what counts now. */
+  tasks: TaskView[];
   /** What the Student asked about the topic. */
   questions: Conversation;
   chapter: {

@@ -21,7 +21,7 @@ import type { ActionResult } from "@/lib/validation/action";
 
 /** How the Server Actions of a topic hand work to the tutor. */
 
-type TopicInput = { courseId: string; topicId: string };
+export type TopicInput = { courseId: string; topicId: string };
 type StudentEvent = {
   type: Parameters<typeof recordEvent>[1]["type"];
   data?: { [key: string]: Json };
@@ -37,6 +37,11 @@ type Move = {
 export const changedMeanwhile = {
   ok: false,
   message: "This page has changed meanwhile. Look at it again.",
+} as const;
+
+export const topicNotFound = {
+  ok: false,
+  message: "This topic does not exist.",
 } as const;
 
 export const nothingToTeach =
@@ -64,7 +69,7 @@ export async function goOnWithTopic(
     .eq("topic", topicId)
     .maybeSingle();
   if (error) failed("Loading the topic", error);
-  if (!data) return { ok: false, message: "This topic does not exist." };
+  if (!data) return topicNotFound;
   if (data.working && !isBefore(data.heartbeat_at, replyCutoff())) {
     return {
       ok: false,
@@ -174,27 +179,38 @@ export async function startTopicWork(
 }
 
 /**
- * Notes something about a topic that needs no work of the tutor; false when
- * the topic isn't begun or, with `from`, is at another step.
+ * Notes something about a topic that needs no work of the tutor, and changes
+ * `values` with it, after `before`; false when the topic isn't begun or, with
+ * `from`, is at none of these steps.
  */
 export async function noteInTopic(
   supabase: Supabase,
   { courseId, topicId }: TopicInput,
-  values: { step: TopicStep } | { materials_seen_at: string },
-  { type, from }: { type: StudentEvent["type"]; from?: TopicStep },
+  values: { step: TopicStep } | { materials_seen_at: string } | null,
+  { type, from }: { type: StudentEvent["type"]; from?: TopicStep[] },
+  before?: () => Promise<void>,
 ): Promise<boolean> {
-  const update = supabase
+  const found = await supabase
     .from("sessions")
-    .update(values)
+    .select("id, step")
     .eq("course_id", courseId)
     .eq("kind", "topic")
-    .eq("topic", topicId);
-  const { data, error } = await (
-    from ? update.eq("step", from) : update
-  ).select("id");
-  if (error) failed("Noting it in the topic", error);
-  const [session] = data;
-  if (session) {
+    .eq("topic", topicId)
+    .maybeSingle();
+  if (found.error) failed("Loading the topic", found.error);
+  const session = found.data;
+  const isThere =
+    session !== null && (!from || from.includes(session.step as TopicStep));
+  if (isThere) {
+    await before?.();
+    if (values) {
+      const { error } = await supabase
+        .from("sessions")
+        // What failed at one step says nothing about the next.
+        .update({ ...values, ...("step" in values && { failure: null }) })
+        .eq("id", session.id);
+      if (error) failed("Noting it in the topic", error);
+    }
     await recordEvent(supabase, {
       type,
       courseId,
@@ -203,5 +219,5 @@ export async function noteInTopic(
     });
   }
   revalidatePath("/", "layout");
-  return session !== undefined;
+  return isThere;
 }

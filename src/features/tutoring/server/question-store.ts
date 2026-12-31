@@ -72,8 +72,9 @@ export async function nextQuestion(
 }
 
 /**
- * Notes that the Student asked while a task of the topic was open. Every
- * question counts, so that no model has to judge what was help.
+ * Notes that the Student asked, or opened the chapter, while a task of the
+ * topic was open. Every question counts, so that no model has to judge what
+ * was help.
  */
 export async function noteHelp(
   supabase: Supabase,
@@ -84,6 +85,7 @@ export async function noteHelp(
     .update({ helped: true })
     .eq("course_id", courseId)
     .eq("topic", topicId)
-    .is("answer", null);
+    .is("answer", null)
+    .is("given_up_at", null);
   if (error) failed("Noting the help", error);
 }

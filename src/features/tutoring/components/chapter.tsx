@@ -5,8 +5,8 @@ import { useState } from "react";
 import { Markdown } from "@/components/markdown";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
 import { MaterialPicture } from "@/features/courses";
+import { SpokenTextarea } from "@/features/dictation";
 import { DrawingFigure } from "@/features/tutoring/components/drawing";
 import { Failure } from "@/features/tutoring/components/failure";
 import {
@@ -100,6 +100,7 @@ export function Chapter({
           </div>
           {open === index && (
             <MarkForm
+              courseId={courseId}
               pending={pending || working}
               onSend={(mark, note) =>
                 run(
@@ -140,26 +141,31 @@ const MARK_TEXT: Record<Mark, string> = {
 };
 
 function MarkForm({
+  courseId,
   pending,
   onSend,
 }: {
+  courseId: string;
   pending: boolean;
   onSend: (mark: Mark, note: string) => void;
 }) {
   const [note, setNote] = useState("");
+  const [isSpeaking, setSpeaking] = useState(false);
   return (
     <div
       role="group"
       aria-label="What is off here"
       className="flex flex-col gap-2 rounded-xl border bg-card p-3"
     >
-      <Textarea
+      <SpokenTextarea
+        courseId={courseId}
         aria-label="Note"
         placeholder="What do you stumble over? You can leave this empty."
         rows={2}
         value={note}
         maxLength={MAX_NOTE_LENGTH}
-        onChange={(event) => setNote(event.target.value)}
+        onText={setNote}
+        onBusyChange={setSpeaking}
       />
       <div className="flex flex-wrap items-center gap-2">
         {MARKS.map((mark) => (
@@ -167,7 +173,7 @@ function MarkForm({
             key={mark}
             variant="outline"
             size="sm"
-            disabled={pending}
+            disabled={pending || isSpeaking}
             onClick={() => onSend(mark, note)}
           >
             {MARK_TEXT[mark]}

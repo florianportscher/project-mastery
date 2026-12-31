@@ -1,6 +1,10 @@
 // Public API of the tutoring feature for server code only.
 import "server-only";
 
+export {
+  checkExplanationCallSettings,
+  nextTaskCallSettings,
+} from "./ai/after-chapter";
 export { answerQuestionCallSettings } from "./ai/question";
 export { briefingCallSettings } from "./ai/briefing";
 export {

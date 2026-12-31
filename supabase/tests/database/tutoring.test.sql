@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(43);
+select plan(54);
 
 insert into auth.users (id, email)
 values
@@ -118,6 +118,46 @@ select throws_ok(
   $$insert into public.tasks (course_id, owner, topic, kind, text, solution)
     values ('aaaaaaaa-0000-4000-8000-000000000001', '11111111-1111-1111-1111-111111111111', 't1', 'try', 'x', 'x')$$,
   '42501', null, 'a Student cannot add tasks');
+select throws_ok(
+  $$insert into public.tasks (course_id, topic, kind, text)
+    values ('aaaaaaaa-0000-4000-8000-000000000001', 't2', 'practise', 'Easy')$$,
+  '42501', null, 'nor one to practise with');
+select lives_ok(
+  $$insert into public.tasks (course_id, topic, kind, text)
+    values ('aaaaaaaa-0000-4000-8000-000000000001', 't2', 'explain', 'What is it?')$$,
+  'a Student begins to explain a topic');
+select throws_ok(
+  $$insert into public.tasks (course_id, topic, kind, text)
+    values ('aaaaaaaa-0000-4000-8000-000000000001', 't2', 'explain', 'What is it?')$$,
+  '23505', null, 'once at a time');
+select throws_ok(
+  $$insert into public.tasks (course_id, topic, kind, text)
+    values ('bbbbbbbb-0000-4000-8000-000000000001', 't2', 'explain', 'What is it?')$$,
+  '42501', null, 'and only in their own Course');
+select throws_ok(
+  $$update public.tasks set earlier = '[]'$$,
+  '42501', null, 'a Student cannot change what they answered before');
+select is_empty(
+  $$update public.tasks set given_up_at = now() where topic = 't1' returning text$$,
+  'an answered task cannot be given up');
+select is(
+  public.given_up_solution('aaaaaaaa-1111-4000-8000-000000000001'),
+  null, 'the solution of a task that is not given up stays closed');
+select results_eq(
+  $$update public.tasks set given_up_at = now() where topic = 't2' returning text$$,
+  $$values ('What is it?')$$, 'an open one can');
+select is_empty(
+  $$update public.tasks set answer = 'x', answered_at = now() where topic = 't2' returning text$$,
+  'and is answered no more');
+reset role;
+update public.tasks set answer = null, answered_at = null, given_up_at = now() where solution = 'secret';
+set local role authenticated;
+select is(
+  public.given_up_solution('aaaaaaaa-1111-4000-8000-000000000001'),
+  'secret', 'a Student reads the solution of a task they gave up');
+select is(
+  public.given_up_solution('bbbbbbbb-1111-4000-8000-000000000001'),
+  null, 'but not of another''s');
 
 -- Late Materials: the Student says what they have seen, the code what is in.
 select lives_ok(

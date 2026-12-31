@@ -1,5 +1,5 @@
 import type { LanguageModelUsage } from "ai";
-import { MODEL_PRICES } from "./prices";
+import { AUDIO_PRICES, MODEL_PRICES } from "./prices";
 
 /** Token counts of one AI call, as recorded and priced (ADR 0006). */
 export type TokenUsage = {
@@ -44,6 +44,17 @@ export function costUsd(
       usage.outputTokens * price.output) /
     1_000_000
   );
+}
+
+/** What writing down so many seconds of speech costs. */
+export function audioCostUsd(modelId: string, seconds: number): number {
+  const price = AUDIO_PRICES[modelId];
+  if (price === undefined) {
+    throw new Error(
+      `No price for model "${modelId}". Add it to AUDIO_PRICES in src/lib/ai/prices.ts.`,
+    );
+  }
+  return (seconds / 3600) * price;
 }
 
 /** "$0.0012", or "<$0.0001" for a tiny cost. */

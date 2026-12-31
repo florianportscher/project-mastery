@@ -25,10 +25,10 @@ import type { ChatEntry } from "@/features/tutoring/types";
 import {
   done,
   eventOf,
-  isTaskOpen,
   lastTask,
   loadCourse,
   loadTopic,
+  openTask,
   type TopicSession,
 } from "@/features/tutoring/workflows/topic-loading";
 import type { Turn } from "@/features/tutoring/workflows/turn-steps";
@@ -109,11 +109,16 @@ export async function openQuestion(run: Turn): Promise<{
     readFiles(admin, session.courseId, [name]),
   ]);
   if (conversation.chat.at(-1)?.from !== "student") return null;
-  const isOpen = await isTaskOpen(admin, session, task);
+  const open = await openTask(admin, session, task);
   const asked: AskedTask | null =
-    task || isOpen
-      ? { text: task?.text ?? null, closed: isOpen ? null : task }
-      : null;
+    open === "looked for"
+      ? { isExplanation: false, text: null, earlier: [], closed: null }
+      : task && {
+          isExplanation: task.kind === "explain",
+          text: task.text,
+          earlier: task.earlier,
+          closed: open ? null : task,
+        };
   const own = passagesFor(topic, relevant, passages);
   const start = questionStart({
     topic: topicText(relevant, topic),
@@ -130,7 +135,7 @@ export async function openQuestion(run: Turn): Promise<{
   });
   return {
     messages: messagesFor(start, conversation, plan.keptSince),
-    figures: isOpen && task ? task.figures : [],
+    figures: open === "given" && task ? task.figures : [],
   };
 }
 

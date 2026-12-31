@@ -4,6 +4,7 @@ import {
   batchCallSettings,
   INGEST_TASK_TEXT,
 } from "@/features/ingestion/server";
+import { DICTATION_TASK_TEXT } from "@/features/dictation/server";
 import {
   TUTORING_TASK_TEXTS,
   answerQuestionCallSettings,
@@ -17,6 +18,8 @@ import {
   chapterSourcesCallSettings,
   chapterWriteCallSettings,
   checkAnswerCallSettings,
+  checkExplanationCallSettings,
+  nextTaskCallSettings,
   solveCallSettings,
   tryTaskCallSettings,
   cutTopicsCallSettings,
@@ -64,12 +67,15 @@ export const CALL_SETTINGS: Record<AiTask, () => CallSettings> = {
   chapter_correct: chapterCorrectCallSettings,
   chapter_passage: chapterPassageCallSettings,
   answer_question: answerQuestionCallSettings,
+  check_explanation: checkExplanationCallSettings,
+  next_task: nextTaskCallSettings,
 };
 
 /** What the calls of each task are for. A new task adds its own. */
-export const TASK_TEXTS: Record<AiTask, StepText> = {
+export const TASK_TEXTS: Record<AiTask | "transcribe", StepText> = {
   ingest: INGEST_TASK_TEXT,
   ...TUTORING_TASK_TEXTS,
+  transcribe: DICTATION_TASK_TEXT,
 };
 
 /** What the app uses for each task when a developer changed nothing. */

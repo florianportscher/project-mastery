@@ -128,6 +128,30 @@ right: none
 === TO THE STUDENT ===
 Mock feedback: the sum does not hold.`;
   },
+  // Complete with the word "right" in what the Student says last.
+  check_explanation: (sent) =>
+    /\bright\b/i.test(sent.split("WHAT THE STUDENT SAYS NOW").at(-1)!)
+      ? `=== VERDICT ===
+verdict: complete
+place: -
+mistake: -
+=== TO THE STUDENT ===
+Mock feedback: that is the core.`
+      : `=== VERDICT ===
+verdict: gap
+place: -
+mistake: Mock gap: when it is used.
+=== TO THE STUDENT ===
+Mock feedback: and when is it used?`,
+  // Another one each time, by the number of tasks before it.
+  next_task: (sent) => `=== SHOWS ===
+that they can add
+=== TASK ===
+Mock next task ${sent.split("A TASK AFTER THE CHAPTER").length}: what is $3 + 3$?
+=== SOURCE ===
+none
+=== FIGURE ===
+none`,
   chapter_sources: () => `=== USE ===
 D1.1 | core | what it is
 === MISSING ===

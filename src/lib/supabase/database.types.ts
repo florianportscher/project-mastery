@@ -684,8 +684,10 @@ export type Database = {
           answered_at: string | null;
           course_id: string;
           created_at: string;
+          earlier: NonNullable<Json>;
           feedback: string | null;
           figures: NonNullable<Json>;
+          given_up_at: string | null;
           helped: boolean;
           id: string;
           kind: string;
@@ -704,15 +706,17 @@ export type Database = {
           answered_at?: string | null;
           course_id: string;
           created_at?: string;
+          earlier?: NonNullable<Json>;
           feedback?: string | null;
           figures?: NonNullable<Json>;
+          given_up_at?: string | null;
           helped?: boolean;
           id?: string;
           kind: string;
           material_ids?: string[];
           mistake?: string | null;
-          owner: string;
-          solution: string;
+          owner?: string;
+          solution?: string;
           source?: string | null;
           text: string;
           topic: string;
@@ -723,8 +727,10 @@ export type Database = {
           answered_at?: string | null;
           course_id?: string;
           created_at?: string;
+          earlier?: NonNullable<Json>;
           feedback?: string | null;
           figures?: NonNullable<Json>;
+          given_up_at?: string | null;
           helped?: boolean;
           id?: string;
           kind?: string;
@@ -759,10 +765,29 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      begin_dictation: {
+        Args: {
+          cost_usd: number;
+          course_id?: string;
+          model_id: string;
+          request: Json;
+        };
+        Returns: string;
+      };
       clear_course_data: {
         Args: { course_id: string; what: string };
         Returns: string;
       };
+      finish_dictation: {
+        Args: {
+          call_id: string;
+          failure?: string;
+          gateway_cost_usd?: number;
+          response: Json;
+        };
+        Returns: undefined;
+      };
+      given_up_solution: { Args: { task_id: string }; Returns: string };
       move_material: {
         Args: { p_direction: string; p_material_id: string };
         Returns: boolean;

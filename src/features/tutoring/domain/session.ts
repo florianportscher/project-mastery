@@ -1,4 +1,4 @@
-import type { ChatEntry } from "@/features/tutoring/types";
+import type { ChatEntry, TaskView } from "@/features/tutoring/types";
 
 /** How long a preparation may go without a sign of life. */
 const PREPARATION_LEASE_MS = 15 * 60_000;
@@ -93,11 +93,24 @@ export const withoutFailure = (chat: ChatEntry[]): ChatEntry[] =>
 
 /**
  * Where the Student is in a topic: trying a task before the chapter, reading
- * it, having read it, having solved a task after asking the tutor while it was
- * open, or having solved one without help.
+ * it, explaining it from memory, or solving new tasks. A topic is finished once
+ * they solved a task without help (`solved`). They can leave it before that,
+ * after the chapter (`read`) or a task solved with help (`helped`), and go on
+ * whenever they like.
  */
-export type TopicStep = "try" | "chapter" | "read" | "helped" | "solved";
+export type TopicStep =
+  "try" | "chapter" | "explain" | "practise" | "read" | "helped" | "solved";
+
+/** The first explanation, and an answer to each time the tutor asks back. */
+export const MAX_EXPLANATIONS = 3;
+
+/** Whether the Student can still answer it. */
+export const isOpenTask = ({
+  answer,
+  isGivenUp,
+}: Pick<TaskView, "answer" | "isGivenUp">) => answer === null && !isGivenUp;
+
 export const topicStopped = "Your tutor stopped working. Try again.";
-/** Of a first try whose task is withheld: see `tasks.material_ids`. */
+/** Of a step whose task is withheld: see `tasks.material_ids`. */
 export const taskWithheld =
   "This task may come from an exam that you now keep for the end. Try again for another one.";
