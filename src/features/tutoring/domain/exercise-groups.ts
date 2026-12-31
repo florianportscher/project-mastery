@@ -47,6 +47,8 @@ export const taskOf = ({
 export const taskCount = (questions: readonly Question[]): number =>
   new Set(questions.map(taskOf)).size;
 
+type Decisions = Pick<Plan, "groupWeights" | "wholeGroups">;
+
 /** A whole task that stands on a sheet or in a lecture. */
 export type Exercise = { part: Part; questions: Question[] };
 
@@ -230,29 +232,33 @@ const mostCommon = (weights: readonly Weight[]): Weight =>
       weights.filter((each) => each === a).length,
   )[0]!;
 
-/** The groups with these new names, the largest first until it is enough. */
-function withNewGroups(
-  map: CourseMap,
-  grouped: readonly Grouped[],
-): ExerciseGroup[] {
+/**
+ * All groups, and the ones that may hold exercises now: those in use, and of
+ * the others, new or empty by now, the largest until it is enough.
+ */
+function withNewGroups(map: CourseMap, grouped: readonly Grouped[]) {
   const known = map.groups ?? [];
-  const sizes = Map.groupBy(
-    grouped.filter(({ group }) => !known.some(isNamed(group))),
-    ({ group }) => plain(group),
-  );
-  const room = Math.max(0, MOST_GROUPS - byUse(map).used.length);
+  const { used } = byUse(map);
   const last = Math.max(0, ...known.map(({ id }) => Number(id.slice(1))));
-  return [
-    ...known,
-    ...[...sizes.values()]
-      .toSorted((a, b) => b.length - a.length)
-      .slice(0, room)
-      .map(([first], index) => ({
-        id: `G${last + 1 + index}`,
-        name: first!.group,
-        weight: "full" as const,
-      })),
-  ];
+  const joined = [
+    ...Map.groupBy(
+      grouped.filter(({ group }) => !used.some(isNamed(group))),
+      ({ group }) => plain(group),
+    ).values(),
+  ]
+    .toSorted((a, b) => b.length - a.length)
+    .slice(0, Math.max(0, MOST_GROUPS - used.length))
+    .map(
+      ([first], index): ExerciseGroup =>
+        known.find(isNamed(first!.group)) ?? {
+          id: `G${last + 1 + index}`,
+          name: first!.group,
+        },
+    );
+  return {
+    groups: [...known, ...joined.filter((group) => !known.includes(group))],
+    open: [...used, ...joined],
+  };
 }
 
 /**
@@ -267,7 +273,7 @@ export function withGroups(
   grouped: readonly Grouped[],
   graded: readonly Graded[],
 ): CourseMap {
-  const groups = withNewGroups(map, grouped);
+  const { groups, open } = withNewGroups(map, grouped);
   if (groups.length === 0 && graded.length === 0) return map;
   const wanted = new Map(
     grouped.flatMap(({ questions, group }) =>
@@ -284,7 +290,7 @@ export function withGroups(
     const name = wanted.get(first!.id);
     return (
       first!.group ??
-      (name === undefined ? undefined : groups.find(isNamed(name))?.id)
+      (name === undefined ? undefined : open.find(isNamed(name))?.id)
     );
   });
   const nearest = (index: number) =>
@@ -324,36 +330,31 @@ export function withGroups(
   };
 }
 
+/** Whether there is nothing to solve in any exercise of a group. */
+export const isWithoutTasks = (map: CourseMap, group: string): boolean =>
+  map.questions
+    .filter((question) => question.group === group)
+    .every((question) => weightOf(map, question) === "none");
+
 /**
  * The map with what the Student decided about the groups. A decision is about
  * every exercise of the group, also when it is what was suggested. Only one
  * in which there is nothing to solve doesn't become a task by it, unless the
- * whole group is like that and the Student wants it all the same.
+ * whole group was like that when the Student decided (`wholeGroups`).
  */
 export function withDecisions(
   map: CourseMap,
-  { groupWeights }: Pick<Plan, "groupWeights">,
+  { groupWeights, wholeGroups }: Decisions,
 ): CourseMap {
-  const isNothing = (question: Question) => weightOf(map, question) === "none";
-  /** What each decision does to the exercises with nothing to solve. */
-  const decided = new Map(
-    Object.entries(groupWeights).map(([id, weight]) => [
-      id,
-      {
-        weight,
-        isForAll: map.questions
-          .filter(({ group }) => group === id)
-          .every(isNothing),
-      },
-    ]),
-  );
-  if (decided.size === 0) return map;
+  if (Object.keys(groupWeights).length === 0) return map;
   return {
     ...map,
     questions: map.questions.map((question) => {
-      const decision = decided.get(question.group ?? "");
-      return decision && (decision.isForAll || !isNothing(question))
-        ? { ...question, weight: decision.weight }
+      const { group = "" } = question;
+      const weight = groupWeights[group];
+      return weight &&
+        (wholeGroups.includes(group) || weightOf(map, question) !== "none")
+        ? { ...question, weight }
         : question;
     }),
   };
@@ -387,7 +388,7 @@ export function groupViews(
             ...group,
             weight,
             exercises,
-            others: WEIGHTS.filter((other) => other !== weight)
+            others: WEIGHTS.filter((other) => weight && other !== weight)
               .map((other) => ({ weight: other, count: count(other) }))
               .filter((other) => other.count > 0),
           },
@@ -399,7 +400,7 @@ export function groupViews(
 /** The groups about which the Student decided something of their own. */
 export const decidedGroups = (
   map: CourseMap,
-  plan: Pick<Plan, "groupWeights"> | null,
+  plan: Decisions | null,
 ): GroupView[] =>
   plan
     ? groupViews(withDecisions(map, plan), plan.groupWeights).filter(
@@ -414,9 +415,13 @@ const COUNTS: Record<Weight, string> = {
 };
 
 /** Such as "a little, but 2 of them fully and 3 not at all". */
-export const groupText = ({ weight, others }: GroupView): string =>
-  `${COUNTS[weight]}${
-    others.length > 0
+export function groupText({ weight, others, exercises }: GroupView): string {
+  if (!weight) return "fully for now, not measured yet";
+  const [first] = others;
+  if (first?.count === exercises.length) return COUNTS[first.weight];
+  return `${COUNTS[weight]}${
+    first
       ? `, but ${others.map((other, index) => `${other.count}${index === 0 ? " of them" : ""} ${COUNTS[other.weight]}`).join(" and ")}`
       : ""
   }`;
+}

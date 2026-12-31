@@ -101,6 +101,7 @@ test("a plan is saved unconfirmed with what the Student keeps, and summed up", a
     keptParts: ["P2"],
     notRelevant: [],
     groupWeights: {},
+    wholeGroups: [],
     keptSince: expect.any(String),
     confirmed: false,
   });
@@ -287,6 +288,35 @@ test("a decision about a group holds until the Student takes it back", async () 
   ]);
   await tutorTurn(SESSION, 1);
   expect(weights()).toEqual({ G2: "none" });
+});
+
+test("whether a decision is about exercises with nothing to solve is kept as it was made", async () => {
+  const [exam] = courseMap.questions;
+  const idea = { ...exam, part: "P1", group: "G1", weight: "none" };
+  const seedMap = (others: object[]) =>
+    changeFile(db, "map.json", {
+      groups: [{ id: "G1", name: "Ideas", weight: "none" }],
+      questions: [exam, { ...idea, id: "q2", label: "Idea 1" }, ...others],
+    });
+  const decision = (counts: string) => [
+    plan({ exercise_groups: [{ id: "G1", counts }] }),
+    "Done.",
+  ];
+  const saved = async () => {
+    Object.assign(session(), { working: true });
+    await tutorTurn(SESSION, 1);
+    return JSON.parse(fileOf(db, "plan.json")!).wholeGroups;
+  };
+  seedMap([]);
+  useAnswers(decision("little"));
+  expect(await saved()).toEqual(["G1"]);
+  // A real one joins, and the tutor sends the same decision once more.
+  seedMap([{ ...idea, id: "q3", label: "Check 1", weight: "little" }]);
+  useAnswers(decision("little"));
+  expect(await saved()).toEqual(["G1"]);
+  // Another decision is about what is there now.
+  useAnswers(decision("full"));
+  expect(await saved()).toEqual([]);
 });
 
 test("a plan with a made-up topic or exam is refused and can be corrected", async () => {

@@ -15,6 +15,7 @@ import {
   EXAM,
   seedPlan,
 } from "@/features/tutoring/workflows/tutoring-testing";
+import { groupViews } from "@/features/tutoring/domain/exercise-groups";
 import { silenceLogs } from "@/lib/log-testing";
 import { markAdminClient, type Supabase } from "@/lib/supabase/types";
 
@@ -158,6 +159,36 @@ test("a kept exam measures nothing in an update, also when it comes back", async
   await prepare();
   expect(map().parts.filter(({ kind }) => kind === "exam")).toHaveLength(1);
   expect(models.grade_exercises.prompts).toHaveLength(0);
+  expect(graded()).toEqual(["G1 little"]);
+});
+
+test("a sheet that prints a kept exam is sorted only when it is open again", async () => {
+  const PROBLEM =
+    "Problem 1. A factory fills bottles with a mean of one litre and the inspector draws a sample of forty bottles to decide whether the machine must be stopped today.";
+  const kinds = {
+    find_parts: (sent: string) =>
+      sent.includes("MATERIAL: Sheet")
+        ? { parts: [{ title: "Sheet", kind: "exercises", from: 1 }] }
+        : usual.find_parts(sent),
+  };
+  remove(EXAM);
+  upload(EXAM, { name: "Exam 2025" }, [PROBLEM], "exercise");
+  giveAnswers();
+  await prepare();
+  seedPlan(db, [examPart()!]);
+
+  upload(NEW, { name: "Sheet" }, [PROBLEM], "exercise");
+  let models = giveAnswers({ ...checks("little"), ...kinds });
+  await prepare();
+  expect(models.group_exercises.prompts).toHaveLength(0);
+  expect(models.grade_exercises.prompts).toHaveLength(0);
+  expect(groupViews(map())).toEqual([]);
+
+  seedPlan(db, []);
+  addLectureAndSolutions(db);
+  models = giveAnswers({ ...checks("little"), ...kinds });
+  await prepare();
+  expect(models.group_exercises.prompts).toHaveLength(1);
   expect(graded()).toEqual(["G1 little"]);
 });
 

@@ -38,6 +38,11 @@ export const planSchema = z.object({
    * about one. Every other one counts as the map suggests.
    */
   groupWeights: z.record(z.string(), z.enum(WEIGHTS)).default({}),
+  /**
+   * The groups in which nothing was to solve when the Student decided about
+   * them: there the decision is also about such exercises.
+   */
+  wholeGroups: z.array(z.string()).default([]),
   /** When the last kept one was added, or null when none is kept. */
   keptSince: z.iso.datetime().nullable(),
   confirmed: z.boolean(),
@@ -69,6 +74,7 @@ export function planForQuestions(
     known: [],
     notRelevant: [],
     groupWeights: {},
+    wholeGroups: [],
     keptSince: null,
     confirmed: false,
     ...plan,

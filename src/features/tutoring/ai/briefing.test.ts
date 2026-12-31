@@ -87,16 +87,21 @@ test("the groups of exercises are told with their size and what is suggested", (
     groups: [
       { id: "G1", name: "Sheets", weight: "full" },
       { id: "G2", name: "Checks", weight: "little" },
+      { id: "G3", name: "Programs" },
     ],
     questions: [
       own("1", "P3", { group: "G1" }),
       own("2", "P1", { group: "G2" }),
       own("3", "P1", { group: "G2", weight: "full" }),
       own("4", "P1", { group: "G2", weight: "none" }),
+      own("5", "P3", { group: "G3", topic: null }),
     ],
   });
   expect(text).toContain(
     "G1 Sheets: 1 exercise in P3. Suggested: counts fully\nG2 Checks: 3 exercises in lectures. Suggested: counts a little, but 1 of them fully and 1 not at all",
+  );
+  expect(text).toMatch(
+    /^G3 Programs: 1 exercise in P3\. Nothing is suggested/m,
   );
   // Where there is nothing to solve, nothing is asked.
   expect(text).toMatch(

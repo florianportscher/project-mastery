@@ -95,8 +95,8 @@ const groupSchema = z.object({
   /** G1, G2, … The Student's decision is stored under it. */
   id: z.string(),
   name: z.string(),
-  /** What is suggested to the Student. */
-  weight: z.enum(WEIGHTS),
+  /** What is suggested to the Student; nothing before it was measured. */
+  weight: z.enum(WEIGHTS).optional(),
 });
 export type ExerciseGroup = z.infer<typeof groupSchema>;
 
@@ -117,7 +117,7 @@ const questionSchema = z.object({
   /** Its printed solutions, wherever they stand. */
   solutions: z.array(placeSchema),
   /**
-   * The group of an exercise, for good, and what it counts itself, as it was
+   * The group of an exercise, which it keeps, and what it counts itself, as it was
    * measured last. An exam's question has none, nor has any in a map from
    * before there were groups.
    */

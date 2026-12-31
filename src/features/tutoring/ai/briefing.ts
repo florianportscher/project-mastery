@@ -96,7 +96,7 @@ const tasksByGroup = (map: CourseMap, questions: readonly Question[]) =>
       const group = map.groups?.find(({ id }) => id === question.group);
       const weight = weightOf(map, question);
       return group
-        ? ` of ${group.id}${weight === group.weight ? "" : ` (counting ${weight === "full" ? "fully" : "a little"})`}`
+        ? ` of ${group.id}${!group.weight || weight === group.weight ? "" : ` (counting ${weight === "full" ? "fully" : "a little"})`}`
         : "";
     }),
   ]
@@ -112,7 +112,7 @@ const groupLine = (group: GroupView) => {
     ...(sheets.length < parts.length ? ["lectures"] : []),
   ];
   const count = group.exercises.length;
-  return `${group.id} ${group.name}: ${count === 1 ? "1 exercise" : `${count} exercises`} in ${places.join(", ")}. Suggested: counts ${groupText(group)}`;
+  return `${group.id} ${group.name}: ${count === 1 ? "1 exercise" : `${count} exercises`} in ${places.join(", ")}. ${group.weight ? `Suggested: counts ${groupText(group)}` : "Nothing is suggested, because its exercises aren't measured yet; they count fully for now"}`;
 };
 
 /** Without `execute`: the workflow runs it, so that it is saved in one place. */

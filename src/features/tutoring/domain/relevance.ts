@@ -58,7 +58,7 @@ export function setAsideParts(
  */
 export function relevantMap(
   whole: CourseMap,
-  plan: Pick<Plan, "notRelevant" | "groupWeights"> | null,
+  plan: Pick<Plan, "notRelevant" | "groupWeights" | "wholeGroups"> | null,
 ): CourseMap {
   if (!plan) return whole;
   const map = withDecisions(whole, plan);

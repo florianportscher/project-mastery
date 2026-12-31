@@ -51,7 +51,7 @@ export const TUTORING_TASK_TEXTS: Record<
     does: "Sorts all exercises of the sheets and lectures into a few groups that the student knows, such as the quick checks on the slides.",
     gets: "One line for each exercise that has no group yet, up to 100 at a time, and the groups so far. Nothing of an old exam, because the student reads the names.",
     gives: "The names of new groups, and the group of each exercise.",
-    then: "The student sees the groups in the briefing and says what they should count. An exercise keeps its group for good, so that this holds. There are at most eight groups: an exercise of one too many joins the group of the nearest one.",
+    then: "The student sees the groups in the briefing and says what they should count. An exercise keeps its group in later updates, so that this holds. A sheet that prints an exam the student keeps for the end is left out until it is open. At most eight groups hold exercises: one of a group too many joins the group of the nearest one.",
   },
   grade_exercises: {
     title: "Grade the exercises",

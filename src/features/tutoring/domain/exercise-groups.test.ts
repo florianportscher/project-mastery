@@ -5,6 +5,9 @@ import {
   exercisesOf,
   gradesOf,
   gradingText,
+  groupText,
+  groupViews,
+  isWithoutTasks,
   groupingText,
   groupNames,
   groupsOf,
@@ -140,7 +143,7 @@ test("an answer uses the groups so far and adds its own by letter", () => {
   ).toEqual([graded("q2", "little")]);
 });
 
-test("an exercise keeps its group for good, and only its worth is measured anew", () => {
+test("an exercise keeps its group, and only its worth is measured anew", () => {
   const first = withGroups(
     mapOf([question("q1", "P1"), question("q2", "P1"), question("q3", "P1")]),
     [grouped("q1", "Checks"), grouped("q2", "Checks"), grouped("q3", "checks")],
@@ -201,13 +204,33 @@ test("empty groups take no place, and what is one too many joins its neighbour",
   // All eight are in use, and q8 is the nearest in the same lecture.
   expect(placed(old)).toEqual(["G8", "full", 8]);
   expect(placed(old.slice(0, 7))).toEqual(["G9", "full", 9]);
+
+  // One that is empty by now takes a place too when it is used again.
+  const six = mapOf([...old.slice(0, 6), question("q9", "P2")], groups);
+  const more = ["q10", "q11", "q12"].map((id) => question(id, "P2"));
+  const again = withGroups(
+    { ...six, questions: [...six.questions, ...more] },
+    [
+      grouped("q9", "Sort 7"),
+      grouped("q10", "Sort 8"),
+      grouped("q11", "Programs"),
+      grouped("q12", "Programs"),
+    ],
+    [],
+  );
+  expect(new Set(again.questions.map(({ group }) => group)).size).toBe(8);
 });
 
 test("a decision is about the whole group, but nothing to solve becomes no task", () => {
   const ofGroup = (id: string, weight: Weight) =>
     question(id, "P1", { group: "G1", weight });
-  const weights = (questions: Question[], decided?: Weight) =>
+  const weights = (
+    questions: Question[],
+    decided?: Weight,
+    wholeGroups: string[] = [],
+  ) =>
     withDecisions(mapOf(questions, [ideas]), {
+      wholeGroups,
       groupWeights: decided ? { G1: decided } : {},
     }).questions.map(({ weight }) => weight);
   const mixed = [ofGroup("q1", "none"), ofGroup("q2", "none")];
@@ -218,5 +241,31 @@ test("a decision is about the whole group, but nothing to solve becomes no task"
   // Also when the decision is the same as the suggestion.
   expect(weights(withOne, "none")).toEqual(["none", "none", "none"]);
   // The Student has the last word where the whole group is like that.
-  expect(weights(mixed, "little")).toEqual(["little", "little"]);
+  expect(isWithoutTasks(mapOf(mixed, [ideas]), "G1")).toBe(true);
+  expect(isWithoutTasks(mapOf(withOne, [ideas]), "G1")).toBe(false);
+  expect(weights(mixed, "little", ["G1"])).toEqual(["little", "little"]);
+  // It holds as it was made, whatever joins or leaves the group since.
+  expect(weights(withOne, "little", ["G1"])).toEqual([
+    "little",
+    "little",
+    "little",
+  ]);
+  expect(weights(mixed, "little")).toEqual(["none", "none"]);
+});
+
+test("a group that nobody measured is suggested nothing", () => {
+  const map = withGroups(
+    mapOf([question("q1", "P1"), question("q2", "P1")]),
+    [grouped("q1", "Checks"), grouped("q2", "Checks")],
+    [],
+  );
+  expect(map.groups).toEqual([{ id: "G1", name: "Checks" }]);
+  expect(groupViews(map).map(groupText)).toEqual([
+    "fully for now, not measured yet",
+  ]);
+  // What the Student decides about it needs no measure.
+  expect(groupViews(map, { G1: "none" })[0]!.weight).toBe("none");
+  expect(withGroups(map, [], [graded("q1", "little")]).groups![0]!.weight).toBe(
+    "little",
+  );
 });

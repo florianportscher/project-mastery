@@ -34,6 +34,10 @@ import {
   pagesNow,
   withTopicIds,
 } from "@/features/tutoring/domain/new-version";
+import {
+  exercisesOf,
+  type Exercise,
+} from "@/features/tutoring/domain/exercise-groups";
 import { withTwins } from "@/features/tutoring/domain/relevance";
 import {
   deleteAnswers,
@@ -235,40 +239,51 @@ export async function continueTopics(
 }
 
 /**
- * The questions of old exams that the exercises are measured by, and whether
- * that is another measure than the last one. An exam that the Student keeps
- * for the end or called not relevant is none, also when it came back in
- * another file.
+ * The exercises to sort, the questions of old exams that they are measured
+ * by, and whether that is another measure than the last one. An exam that the
+ * Student keeps for the end or called not relevant is none, also when it came
+ * back in another file. A sheet that prints a kept one is left out: its
+ * exercises are sorted with the first update after it is open.
  */
-export async function examsToCompare(
+export async function exercisesToSort(
   run: Preparation,
   found: CourseMap,
-): Promise<{ exams: Question[]; gradeAgain: boolean } | null> {
+): Promise<{
+  exercises: Exercise[];
+  exams: Question[];
+  gradeAgain: boolean;
+} | null> {
   "use step";
   const admin = createAdminClient();
   const course = await openCourse(admin, run);
   if (!course) return null;
   const { map: before, plan } = await readCourseFiles(admin, course.id);
+  // Without a map from before, a plan names other parts.
+  const { keptParts: kept = [], notRelevant = [] } = (before && plan) ?? {};
   let map = found;
-  if (before && plan && plan.keptParts.length + plan.notRelevant.length > 0) {
+  if (before && kept.length + notRelevant.length > 0) {
     const checked = checkedMap(
       found,
       await loadToCheck(admin, course, found),
       before,
     );
-    map = withWork(checked, before, { begun: new Set(), kept: plan.keptParts });
+    map = withWork(checked, before, { begun: new Set(), kept });
   }
-  const aside = [
-    ...closedParts(map, plan?.keptParts ?? []),
-    ...withTwins(map, [
-      ...(plan?.keptParts ?? []),
-      ...(plan?.notRelevant ?? []),
-    ]),
-  ];
+  const closed = closedParts(map, kept);
+  const aside = [...closed, ...withTwins(map, [...kept, ...notRelevant])];
   const exams = map.parts.filter(
     (part) => part.kind === "exam" && !part.gone && !aside.includes(part),
   );
   return {
+    // By its place, because a part that came back has another id here.
+    exercises: exercisesOf(found).filter(
+      ({ part }) =>
+        !closed.some(
+          ({ place }) =>
+            place.document === part.place.document &&
+            place.from === part.place.from,
+        ),
+    ),
     exams: map.questions.filter(({ part }) =>
       exams.some(({ id }) => id === part),
     ),

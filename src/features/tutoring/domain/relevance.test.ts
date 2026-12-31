@@ -127,7 +127,11 @@ test("an exercise counts as its group does, and nothing to solve counts nowhere"
     ],
   };
   const count = (groupWeights: Record<string, Weight>) => {
-    const relevant = relevantMap(graded, { notRelevant: [], groupWeights });
+    const relevant = relevantMap(graded, {
+      notRelevant: [],
+      groupWeights,
+      wholeGroups: [],
+    });
     const { exercises, small } = askedIn(relevant, () => true);
     return [exercises, small];
   };
@@ -143,6 +147,7 @@ test("what isn't relevant counts nowhere, nor does the same exam once more", () 
   const relevant = relevantMap(map, {
     notRelevant: ["P3", "P4"],
     groupWeights: {},
+    wholeGroups: [],
   });
   expect(askedIn(relevant, () => true)).toEqual({
     exams: 1,

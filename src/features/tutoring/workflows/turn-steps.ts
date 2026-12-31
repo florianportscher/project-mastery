@@ -10,10 +10,12 @@ import {
   goneExams,
   oldExams,
   type Part,
+  type CourseMap,
 } from "@/features/tutoring/domain/course-map";
 import {
   groupText,
   groupViews,
+  isWithoutTasks,
 } from "@/features/tutoring/domain/exercise-groups";
 import { planSchema, type Plan } from "@/features/tutoring/domain/plan";
 import {
@@ -265,19 +267,30 @@ const named = (parts: readonly Part[]) =>
 
 /**
  * What the Student decided about the groups of exercises, with what they say
- * now. It holds until they change it, also for a group that is empty by now.
+ * now. It holds until they change it, also for a group that is empty by now,
+ * and saying the same again is no new decision.
  */
-const decisionsNow = (
-  before: Plan["groupWeights"],
+function decisionsNow(
+  map: CourseMap,
+  before: Pick<Plan, "groupWeights" | "wholeGroups"> | null,
   wanted: z.infer<typeof planToolSchema>["exercise_groups"],
-): Plan["groupWeights"] => {
-  const decided = new Map(Object.entries(before));
+): Pick<Plan, "groupWeights" | "wholeGroups"> {
+  const decided = new Map(Object.entries(before?.groupWeights ?? {}));
+  const whole = new Set(before?.wholeGroups);
   for (const { id, counts } of wanted) {
+    if (counts === decided.get(id)) continue;
+    whole.delete(id);
     if (counts === AS_SUGGESTED) decided.delete(id);
-    else decided.set(id, counts);
+    else {
+      decided.set(id, counts);
+      if (isWithoutTasks(map, id)) whole.add(id);
+    }
   }
-  return Object.fromEntries(decided);
-};
+  return {
+    groupWeights: Object.fromEntries(decided),
+    wholeGroups: [...whole],
+  };
+}
 
 /** The tool `plan`: stores the plan and tells the model what was saved. */
 async function savePlan(
@@ -347,10 +360,7 @@ async function savePlan(
     known: wanted.known,
     keptParts: kept.map(({ id }) => id),
     notRelevant: notRelevant.map(({ id }) => id),
-    groupWeights: decisionsNow(
-      before?.groupWeights ?? {},
-      wanted.exercise_groups,
-    ),
+    ...decisionsNow(map, before, wanted.exercise_groups),
     keptSince: kept.every(({ id }) => before?.keptParts.includes(id))
       ? kept.length > 0
         ? before!.keptSince

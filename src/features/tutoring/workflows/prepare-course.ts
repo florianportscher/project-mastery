@@ -22,7 +22,7 @@ import type { Answer } from "@/features/tutoring/workflows/ask-preparation";
 import {
   continueParts,
   continueTopics,
-  examsToCompare,
+  exercisesToSort,
   failPreparation,
   finishPreparation,
   openPart,
@@ -272,9 +272,12 @@ async function sortExercises(
   run: Preparation,
   course: CourseMap,
 ): Promise<(map: CourseMap) => CourseMap> {
-  const all = exercisesOf(course);
-  if (all.length === 0) return (map) => map;
-  const { exams, gradeAgain } = here(await examsToCompare(run, course));
+  if (exercisesOf(course).length === 0) return (map) => map;
+  const {
+    exercises: all,
+    exams,
+    gradeAgain,
+  } = here(await exercisesToSort(run, course));
   const isUngraded = ({ questions }: Exercise) =>
     questions.some(({ weight }) => !weight);
   const toGrade = gradeAgain ? all : all.filter(isUngraded);
