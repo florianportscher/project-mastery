@@ -3,6 +3,7 @@ import {
   cutTopicsCallSettings,
   findPartsCallSettings,
   gradeExercisesCallSettings,
+  groupExercisesCallSettings,
   joinPartsCallSettings,
   listTasksCallSettings,
   matchSolutionsCallSettings,
@@ -43,6 +44,7 @@ const CALLS = {
   list_tasks: { settings: listTasksCallSettings, about: "material" },
   join_parts: { settings: joinPartsCallSettings, about: "course" },
   place_questions: { settings: placeQuestionsCallSettings, about: "course" },
+  group_exercises: { settings: groupExercisesCallSettings, about: "course" },
   grade_exercises: { settings: gradeExercisesCallSettings, about: "course" },
   match_solutions: { settings: matchSolutionsCallSettings, about: "course" },
 } as const satisfies Record<PreparationTask, object>;

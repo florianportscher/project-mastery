@@ -4,6 +4,7 @@ import {
   type CourseMap,
   type Part,
   type Place,
+  type Question,
   type SourceDocument,
 } from "@/features/tutoring/domain/course-map";
 import {
@@ -39,16 +40,19 @@ import {
 } from "@/features/tutoring/domain/known-course";
 import {
   gradesOf,
-  gradeText,
+  gradingText,
+  groupingText,
+  groupsOf,
   type Exercise,
-  type Grade,
+  type Graded,
+  type Grouped,
 } from "@/features/tutoring/domain/exercise-groups";
-import { withTwins } from "@/features/tutoring/domain/relevance";
 import type { Passage } from "@/features/tutoring/domain/passages";
 import {
   cutTopicsSchema,
   foundPartsSchema,
   gradeExercisesSchema,
+  groupExercisesSchema,
   joinPartsSchema,
   listTasksSchema,
   matchSolutionsSchema,
@@ -338,42 +342,54 @@ export async function placeQuestions(
 }
 placeQuestions.maxRetries = RATE_LIMITED_STEP_RETRIES;
 
-/**
- * What these exercises are worth, and the group of each (task
- * `grade_exercises`), measured by the old exams that the Student hasn't
- * called not relevant.
- */
-export async function gradeExercises(
+/** The group of each of these exercises (task `group_exercises`). */
+export async function groupExercises(
   run: Preparation,
-  { parts, questions }: Pick<CourseMap, "parts" | "questions">,
   exercises: Exercise[],
   /** The names of the groups so far. */
   groups: string[],
-): Promise<Answer<{ grades: Grade[]; calls: string[] }>> {
+): Promise<Answer<{ found: Grouped[]; call: string }>> {
   "use step";
   const admin = createAdminClient();
   const course = await openCourse(admin, run);
   if (!course) return { kind: "gone" };
-  const { plan } = await readCourseFiles(admin, course.id);
-  const aside = withTwins({ parts }, plan?.notRelevant ?? []);
-  const exams = questions.filter(({ part: id }) =>
-    parts.some(
-      (part) => part.id === id && part.kind === "exam" && !aside.includes(part),
-    ),
+  return ask(
+    admin,
+    course,
+    "group_exercises",
+    groupingText(groups, exercises),
+    (output, call) => {
+      const answer = groupExercisesSchema.parse(output);
+      const found = groupsOf(answer, groups, exercises);
+      if (found.length === 0) throw new UnusableAnswer("It sorts nothing.");
+      return { found, call };
+    },
   );
+}
+groupExercises.maxRetries = RATE_LIMITED_STEP_RETRIES;
+
+/**
+ * What these exercises are worth (task `grade_exercises`), measured by these
+ * questions of old exams.
+ */
+export async function gradeExercises(
+  run: Preparation,
+  exercises: Exercise[],
+  exams: Question[],
+): Promise<Answer<{ found: Graded[]; call: string }>> {
+  "use step";
+  const admin = createAdminClient();
+  const course = await openCourse(admin, run);
+  if (!course) return { kind: "gone" };
   return ask(
     admin,
     course,
     "grade_exercises",
-    gradeText(groups, exercises, exams),
+    gradingText(exercises, exams),
     (output, call) => {
-      const grades = gradesOf(
-        gradeExercisesSchema.parse(output),
-        groups,
-        exercises,
-      );
-      if (grades.length === 0) throw new UnusableAnswer("It grades nothing.");
-      return { grades, calls: [call] };
+      const found = gradesOf(gradeExercisesSchema.parse(output), exercises);
+      if (found.length === 0) throw new UnusableAnswer("It grades nothing.");
+      return { found, call };
     },
   );
 }

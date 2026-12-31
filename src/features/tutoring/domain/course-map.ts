@@ -117,9 +117,9 @@ const questionSchema = z.object({
   /** Its printed solutions, wherever they stand. */
   solutions: z.array(placeSchema),
   /**
-   * The group of an exercise, and what it counts itself where that differs.
-   * Both stay with it in later maps. An exam's question has none, nor has any
-   * in a map from before there were groups.
+   * The group of an exercise, for good, and what it counts itself, as it was
+   * measured last. An exam's question has none, nor has any in a map from
+   * before there were groups.
    */
   group: z.string().optional(),
   weight: z.enum(WEIGHTS).optional(),
@@ -168,6 +168,11 @@ export const courseMapSchema = z.object({
   announced: z.array(announcedSchema),
   /** The exercises by their sort. One stays also when it is empty by now. */
   groups: z.array(groupSchema).optional(),
+  /**
+   * A new old exam is there, and not all exercises could be measured by it:
+   * the next update tries again.
+   */
+  gradeAgain: z.boolean().optional(),
   /**
    * The highest numbers given so far. An id is never given again, also when
    * what it named is gone, because a plan or a chapter may still name it.

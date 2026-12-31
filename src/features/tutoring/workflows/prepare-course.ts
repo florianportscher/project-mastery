@@ -7,8 +7,10 @@ import {
   exercisePortions,
   exercisesOf,
   groupNames,
-  withGrades,
-  type Grade,
+  withGroups,
+  type Exercise,
+  type Graded,
+  type Grouped,
 } from "@/features/tutoring/domain/exercise-groups";
 import type { FilePart } from "@/features/tutoring/domain/file-parts";
 import {
@@ -20,6 +22,7 @@ import type { Answer } from "@/features/tutoring/workflows/ask-preparation";
 import {
   continueParts,
   continueTopics,
+  examsToCompare,
   failPreparation,
   finishPreparation,
   openPart,
@@ -31,6 +34,7 @@ import {
   cutTopics,
   findParts,
   gradeExercises,
+  groupExercises,
   joinParts,
   listTasks,
   matchSolutions,
@@ -74,26 +78,15 @@ export async function prepareCourse(
       );
     }
     const course = await askTwice(() => joinParts(run, documents, parts));
-    // Another old exam is another measure for all exercises.
-    const isNewMeasure = found
-      .flat()
-      .some(({ kind, id }) => kind === "exam" && id === undefined);
-    const [placed, graded, solved] = await Promise.all([
+    const [placed, sorted, solved] = await Promise.all([
       placeAll(run, course, questionsToPlace(course)),
-      gradeAll(run, course, { again: isNewMeasure }),
+      sortExercises(run, course),
       atOnce(
         course.parts.filter(({ kind }) => kind === "solutions"),
         (part) => askTwice(() => matchSolutions(run, course, part)),
       ),
     ]);
-    await finishPreparation(
-      run,
-      withGrades(
-        connected(course, placed, solved),
-        graded.grades,
-        graded.calls,
-      ),
-    );
+    await finishPreparation(run, sorted(connected(course, placed, solved)));
   });
 }
 
@@ -131,7 +124,7 @@ export async function changeTopics(
       aside: cuts.flatMap(({ aside }) => aside),
       calls: { ...known.calls, cut_topics: cuts.map(({ call }) => call) },
     });
-    const [placed, graded] = await Promise.all([
+    const [placed, sorted] = await Promise.all([
       placeAll(
         run,
         course,
@@ -141,12 +134,9 @@ export async function changeTopics(
         })),
       ),
       // Those of a map from before there were groups.
-      gradeAll(run, course),
+      sortExercises(run, course),
     ]);
-    await finishPreparation(
-      run,
-      withGrades(connected(course, placed, []), graded.grades, graded.calls),
-    );
+    await finishPreparation(run, sorted(connected(course, placed, [])));
   });
 }
 
@@ -238,43 +228,77 @@ const placeAll = (
     },
   );
 
+/** The exercises in portions, and once more what the answers forgot. */
+async function askPortions<Found extends { questions: string[] }>(
+  wanted: Exercise[],
+  askOne: (
+    portion: Exercise[],
+    soFar: readonly Found[],
+  ) => Promise<Answer<{ found: Found[]; call: string }>>,
+  /** The first call by itself, so that the others know what it found. */
+  { firstAlone = false } = {},
+): Promise<{ found: Found[]; calls: string[] }> {
+  const found: Found[] = [];
+  const calls: string[] = [];
+  const askEach = async (portions: Exercise[][]) => {
+    const soFar = [...found];
+    const answers = await atOnce(portions, (portion) =>
+      askTwice(() => askOne(portion, soFar), { otherwise: null }),
+    );
+    for (const answer of answers) {
+      if (!answer) continue;
+      found.push(...answer.found);
+      calls.push(answer.call);
+    }
+  };
+  const portions = exercisePortions(wanted);
+  if (firstAlone) await askEach(portions.splice(0, 1));
+  if (!firstAlone || found.length > 0) await askEach(portions);
+  if (found.length > 0) {
+    const isOpen = ({ questions }: Exercise) =>
+      !found.some((each) => each.questions.includes(questions[0]!.id));
+    await askEach(exercisePortions(wanted.filter(isOpen)));
+  }
+  return { found, calls };
+}
+
 /**
- * The group and the worth of the exercises that have none, or of all
- * `again`. The first call finds the groups, so that the others share them,
- * and what an answer forgot is asked again. An exercise that stays without an
- * answer counts like one that nobody graded: the topics are worth more than
- * this, so nothing fails for it.
+ * Finds the group of the exercises that have none, and what each new one is
+ * worth, or all of them when they are measured anew. An exercise without an
+ * answer counts as before, and the next update asks again: the topics are
+ * worth more than this, so nothing fails for it.
  */
-async function gradeAll(
+async function sortExercises(
   run: Preparation,
   course: CourseMap,
-  { again = false } = {},
-): Promise<{ grades: Grade[]; calls: string[] }> {
-  const wanted = exercisesOf(course).filter(
-    ({ questions }) => again || questions.some(({ group }) => !group),
-  );
-  const known = (course.groups ?? []).map(({ name }) => name);
-  const grades: Grade[] = [];
-  const calls: string[] = [];
-  const gradeEach = async (portions: Array<typeof wanted>) => {
-    const names = groupNames(known, grades);
-    const found = await atOnce(portions, (portion) =>
-      askTwice(() => gradeExercises(run, course, portion, names), {
-        otherwise: { grades: [], calls: [] },
-      }),
-    );
-    grades.push(...found.flatMap((each) => each.grades));
-    calls.push(...found.flatMap((each) => each.calls));
-  };
-  const isOpen = ({ questions }: (typeof wanted)[number]) =>
-    !grades.some((grade) => grade.questions.includes(questions[0]!.id));
-  const [first, ...others] = exercisePortions(wanted);
-  if (first) await gradeEach([first]);
-  if (grades.length > 0) {
-    await gradeEach(others);
-    await gradeEach(exercisePortions(wanted.filter(isOpen)));
-  }
-  return { grades, calls };
+): Promise<(map: CourseMap) => CourseMap> {
+  const all = exercisesOf(course);
+  if (all.length === 0) return (map) => map;
+  const { exams, gradeAgain } = here(await examsToCompare(run, course));
+  const isUngraded = ({ questions }: Exercise) =>
+    questions.some(({ weight }) => !weight);
+  const toGrade = gradeAgain ? all : all.filter(isUngraded);
+  const [grouped, graded] = await Promise.all([
+    askPortions<Grouped>(
+      all.filter(({ questions }) => questions.some(({ group }) => !group)),
+      (portion, soFar) =>
+        groupExercises(run, portion, groupNames(course, soFar)),
+      { firstAlone: true },
+    ),
+    askPortions<Graded>(toGrade, (portion) =>
+      gradeExercises(run, portion, exams),
+    ),
+  ]);
+  const isMissing = gradeAgain && graded.found.length < toGrade.length;
+  return (map) => ({
+    ...withGroups(map, grouped.found, graded.found),
+    gradeAgain: isMissing || undefined,
+    calls: {
+      ...map.calls,
+      group_exercises: grouped.calls,
+      grade_exercises: graded.calls,
+    },
+  });
 }
 
 /**

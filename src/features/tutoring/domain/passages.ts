@@ -125,8 +125,19 @@ export function passagesFor(
     return first === -1 ? 1 : first;
   };
   const isAnswer = within(tasks.flatMap(({ solutions }) => solutions));
+  // An exercise reaches from its first to its last passage, and what a slide
+  // explains in between goes on being taught when nothing is to solve.
+  const isExplained = (passage: Passage) =>
+    rank(passage) === 2 &&
+    isTaught(passage) &&
+    !isExercise(passage) &&
+    !tasks.some(
+      ({ place }) =>
+        place.document === passage.document && place.from === passage.number,
+    );
   const isOwnTask = (passage: Passage) =>
-    isAsked(passage) || (isTaught(passage) && isExercise(passage));
+    (isAsked(passage) && !isExplained(passage)) ||
+    (isTaught(passage) && isExercise(passage));
   const own = passages
     .filter((each) => isOwnTask(each) && !isSolution(each))
     .toSorted((a, b) => rank(a) - rank(b));

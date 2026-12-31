@@ -1,13 +1,15 @@
 import { expect, test } from "vitest";
-import type { CourseMap, Part, Question } from "./course-map";
+import type { CourseMap, Part, Question, Weight } from "./course-map";
 import {
   exercisePortions,
   exercisesOf,
   gradesOf,
-  gradeText,
+  gradingText,
+  groupingText,
   groupNames,
+  groupsOf,
   withDecisions,
-  withGrades,
+  withGroups,
 } from "./exercise-groups";
 
 const place = (from: number) => ({
@@ -51,15 +53,9 @@ const mapOf = (questions: Question[], groups?: CourseMap["groups"]) => ({
   calls: {},
   ...(groups && { groups }),
 });
-const grade = (
-  id: string,
-  group: string,
-  weight: "full" | "little" | "none",
-) => ({
-  questions: [id],
-  group,
-  weight,
-});
+const grouped = (id: string, group: string) => ({ questions: [id], group });
+const graded = (id: string, weight: Weight) => ({ questions: [id], weight });
+const ideas = { id: "G1", name: "Discussions", weight: "none" as const };
 
 test("a call gets whole tasks, and some of the exams to compare with", () => {
   const map = mapOf([
@@ -71,11 +67,17 @@ test("a call gets whole tasks, and some of the exams to compare with", () => {
     ),
   ]);
   const exams = map.questions.filter((each) => each.part === "P3");
-  const text = gradeText(["Sheets"], exercisesOf(map), exams);
-  expect(text).toContain("GROUPS SO FAR\nA. Sheets");
+  const text = gradingText(exercisesOf(map), exams);
   expect(text).toContain("Title P1 (lecture)\n1. Task 1: asks q1; asks q2");
   expect(text).toContain("Title P2 (exercise sheet)\n2. Task 3: asks q3");
   expect(text.match(/^- .* \(2 points\)$/gm)).toHaveLength(50);
+  expect(gradingText(exercisesOf(map), [])).toContain("There is no old exam");
+
+  // The Student reads the names, so nothing of an exam is sent for them.
+  const forNames = groupingText(["Sheets"], exercisesOf(map));
+  expect(forNames).toContain("GROUPS SO FAR\nA. Sheets");
+  expect(forNames).toContain("2. Task 3: asks q3");
+  expect(forNames).not.toMatch(/asks q[1-9]\d|exam/i);
 });
 
 test("no call gets more than a portion, and each gets some of everywhere", () => {
@@ -96,84 +98,125 @@ test("no call gets more than a portion, and each gets some of everywhere", () =>
 });
 
 test("an answer uses the groups so far and adds its own by letter", () => {
-  const all = exercisesOf(
-    mapOf([question("q1", "P1"), question("q2", "P1"), question("q3", "P2")]),
-  );
-  const grades = gradesOf(
+  const map = mapOf([
+    question("q1", "P1"),
+    question("q2", "P1"),
+    question("q3", "P2"),
+  ]);
+  const found = groupsOf(
     {
       groups: [
         // One that is there already keeps its name.
         { group: "A", name: "Something else" },
         { group: "B", name: "Quick checks" },
       ],
-      graded: [
-        { exercise: 1, group: "b", minutes: 1, counts: "little" },
-        { exercise: 3, group: "A", minutes: 9, counts: "full" },
+      sorted: [
+        { exercise: 1, group: "b" },
+        { exercise: 3, group: "A" },
         // Neither the group nor the exercise is there.
-        { exercise: 2, group: "F", minutes: 1, counts: "full" },
-        { exercise: 9, group: "A", minutes: 1, counts: "full" },
+        { exercise: 2, group: "F" },
+        { exercise: 9, group: "A" },
       ],
     },
     ["Sheets"],
-    all,
+    exercisesOf(map),
   );
-  expect(grades).toEqual([
-    grade("q1", "Quick checks", "little"),
-    grade("q3", "Sheets", "full"),
+  expect(found).toEqual([
+    grouped("q1", "Quick checks"),
+    grouped("q3", "Sheets"),
   ]);
-  expect(groupNames(["Sheets"], grades)).toEqual(["Sheets", "Quick checks"]);
+  expect(groupNames(map, found)).toEqual(["Quick checks", "Sheets"]);
+  expect(
+    gradesOf(
+      {
+        graded: [
+          { exercise: 2, minutes: 1, counts: "little" },
+          { exercise: 2, minutes: 9, counts: "full" },
+          { exercise: 9, minutes: 1, counts: "full" },
+        ],
+      },
+      exercisesOf(map),
+    ),
+  ).toEqual([graded("q2", "little")]);
 });
 
-test("a group is suggested what most of its exercises count, and keeps it", () => {
-  const first = withGrades(
+test("an exercise keeps its group for good, and only its worth is measured anew", () => {
+  const first = withGroups(
     mapOf([question("q1", "P1"), question("q2", "P1"), question("q3", "P1")]),
-    [
-      grade("q1", "Checks", "little"),
-      grade("q2", "Checks", "little"),
-      grade("q3", "checks", "full"),
-    ],
-    ["c1"],
+    [grouped("q1", "Checks"), grouped("q2", "Checks"), grouped("q3", "checks")],
+    [graded("q1", "little"), graded("q2", "little"), graded("q3", "full")],
   );
   expect(first.groups).toEqual([
     { id: "G1", name: "Checks", weight: "little" },
   ]);
-  expect(first.questions.map(({ group, weight }) => [group, weight])).toEqual([
-    ["G1", undefined],
-    ["G1", undefined],
+  const inWords = (map: CourseMap) =>
+    map.questions.map(({ group, weight }) => [group, weight]);
+  expect(inWords(first)).toEqual([
+    ["G1", "little"],
+    ["G1", "little"],
     ["G1", "full"],
   ]);
 
-  // Later ones join it and change nothing about it.
-  const more = ["q4", "q5", "q6"];
-  const later = withGrades(
+  // Later ones may change what is suggested, but not what these count.
+  const more = ["q4", "q5"];
+  const later = withGroups(
     {
       ...first,
       questions: [...first.questions, ...more.map((id) => question(id, "P2"))],
     },
-    [...more.map((id) => grade(id, "Checks", "full"))],
-    ["c2"],
+    // Not even an answer about a known one moves it.
+    [grouped("q1", "Others"), ...more.map((id) => grouped(id, "Checks"))],
+    more.map((id) => graded(id, "full")),
   );
-  expect(later.groups).toEqual(first.groups);
-  expect(later.questions.at(-1)).toMatchObject({ group: "G1", weight: "full" });
+  expect(later.groups![0]).toEqual({
+    id: "G1",
+    name: "Checks",
+    weight: "full",
+  });
+  expect(inWords(later).slice(0, 3)).toEqual(inWords(first));
 
-  // Only when all are graded again is it suggested anew, under the same id.
-  const again = withGrades(
-    first,
-    ["q1", "q2", "q3"].map((id) => grade(id, "Checks", "full")),
-    ["c3"],
-  );
-  expect(again.groups).toEqual([{ id: "G1", name: "Checks", weight: "full" }]);
-  expect(again.questions[2]!.weight).toBeUndefined();
-  expect(withGrades(first, [], [])).toBe(first);
+  const again = withGroups(first, [], [graded("q1", "none")]);
+  expect(inWords(again)[0]).toEqual(["G1", "none"]);
+  expect(withGroups(first, [], []).questions).toEqual(first.questions);
 });
 
-test("the Student has the last word about a group in which nothing is to solve", () => {
-  const map = mapOf(
-    [question("q1", "P1", { group: "G1" })],
-    [{ id: "G1", name: "Discussions", weight: "none" }],
+test("empty groups take no place, and what is one too many joins its neighbour", () => {
+  const groups = Array.from({ length: 8 }, (_, index) => ({
+    id: `G${index + 1}`,
+    name: `Sort ${index + 1}`,
+    weight: "little" as const,
+  }));
+  const old = groups.map(({ id }, index) =>
+    question(`q${index + 1}`, "P1", { group: id, weight: "little" }),
   );
-  const weight = (groupWeights = {}) =>
-    withDecisions(map, { groupWeights }).questions[0]!.weight;
-  expect(weight()).toBeUndefined();
-  expect(weight({ G1: "little" })).toBe("little");
+  const placed = (known: Question[]) => {
+    const map = withGroups(
+      mapOf([...known, question("q9", "P2"), question("q10", "P1")], groups),
+      [grouped("q9", "Programs"), grouped("q10", "Programs")],
+      [graded("q10", "full")],
+    );
+    const last = map.questions.at(-1)!;
+    return [last.group, last.weight, map.groups!.length];
+  };
+  // All eight are in use, and q8 is the nearest in the same lecture.
+  expect(placed(old)).toEqual(["G8", "full", 8]);
+  expect(placed(old.slice(0, 7))).toEqual(["G9", "full", 9]);
+});
+
+test("a decision is about the whole group, but nothing to solve becomes no task", () => {
+  const ofGroup = (id: string, weight: Weight) =>
+    question(id, "P1", { group: "G1", weight });
+  const weights = (questions: Question[], decided?: Weight) =>
+    withDecisions(mapOf(questions, [ideas]), {
+      groupWeights: decided ? { G1: decided } : {},
+    }).questions.map(({ weight }) => weight);
+  const mixed = [ofGroup("q1", "none"), ofGroup("q2", "none")];
+  const withOne = [...mixed, ofGroup("q3", "little")];
+  expect(weights(withOne)).toEqual(["none", "none", "little"]);
+  // Raised although "none" is what was suggested for it.
+  expect(weights(withOne, "full")).toEqual(["none", "none", "full"]);
+  // Also when the decision is the same as the suggestion.
+  expect(weights(withOne, "none")).toEqual(["none", "none", "none"]);
+  // The Student has the last word where the whole group is like that.
+  expect(weights(mixed, "little")).toEqual(["little", "little"]);
 });

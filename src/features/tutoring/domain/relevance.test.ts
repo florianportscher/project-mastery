@@ -100,6 +100,19 @@ test("an exam counts once and an exercise as a whole task", () => {
     labels("Now you: a round by hand 1.", "Now you: a round by hand 2."),
   ).toBe(1);
   expect(labels("Übung Nr. 3 a)", "Übung Nr. 4")).toBe(2);
+  expect(
+    labels("Quick check: Which one? 1.", "Quick check: Which one? 2."),
+  ).toBe(1);
+  for (const two of [
+    ["Exercise #1", "Exercise #2"],
+    ["Task (1)", "Task (2)"],
+    ["Check your knowledge 1", "Check your knowledge 2"],
+    ["Multiple choice question 1", "Multiple choice question 2"],
+    ["Task: 1", "Task: 2"],
+  ]) {
+    expect(labels(...two)).toBe(2);
+  }
+  expect(labels("Task (1) a", "Task 1 b")).toBe(1);
 });
 
 test("an exercise counts as its group does, and nothing to solve counts nowhere", () => {
@@ -119,7 +132,8 @@ test("an exercise counts as its group does, and nothing to solve counts nowhere"
     return [exercises, small];
   };
   expect(count({})).toEqual([2, 1]);
-  expect(count({ G1: "little" })).toEqual([2, 1]);
+  // Also the one that counted fully, when the Student says what was suggested.
+  expect(count({ G1: "little" })).toEqual([1, 2]);
   // The Student decides about all of them, but ideas become no task.
   expect(count({ G1: "full" })).toEqual([3, 0]);
   expect(count({ G1: "none" })).toEqual([1, 0]);

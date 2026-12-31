@@ -124,6 +124,7 @@ test("tells what each step of a preparation gave, and about what", async () => {
     join_parts:
       "2 lectures in order, no topics taught twice, 2 lectures announced",
     place_questions: "2 questions, 1 without a topic",
+    group_exercises: "no exercises outside the old exams, so no call",
     grade_exercises: "no exercises outside the old exams, so no call",
     match_solutions: "1 solution, 0 without a question",
     save: "3 topics",

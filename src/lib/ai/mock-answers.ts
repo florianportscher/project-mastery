@@ -20,6 +20,18 @@ const kindOf = (name: string) =>
 const passagesIn = (sent: string) =>
   [...sent.matchAll(/^\[(\d+)\] p\. /gm)].map(([, number]) => Number(number));
 
+/** The exercises a call was sent, and whether each stands on a sheet. */
+function exercisesIn(sent: string) {
+  const [, exercises = ""] = sent.split(/^(?:EXERCISES|WHAT THE OLD.*)$/m);
+  let isSheet = false;
+  return exercises.split("\n").flatMap((line) => {
+    const [, number] = /^(\d+)\. /.exec(line) ?? [];
+    if (number) return [{ exercise: Number(number), isSheet }];
+    if (line) isSheet = line.endsWith("(exercise sheet)");
+    return [];
+  });
+}
+
 /**
  * What the mock answers for tasks whose answers point to what they were sent,
  * or have marked parts, which code reads. The answer to a task that a test
@@ -83,29 +95,23 @@ const ANSWERS: Partial<Record<AiTask, (sent: string) => string>> = {
     ],
   })),
   // What stands on a sheet counts fully, and in a lecture a little.
-  grade_exercises: json((sent) => {
-    const [, exercises = ""] = sent.split(/^(?:EXERCISES|WHAT THE OLD.*)$/m);
-    const graded: object[] = [];
-    let isSheet = false;
-    for (const line of exercises.split("\n")) {
-      const [, number] = /^(\d+)\. /.exec(line) ?? [];
-      if (number) {
-        graded.push({
-          exercise: Number(number),
-          group: isSheet ? "A" : "B",
-          minutes: isSheet ? 10 : 1,
-          counts: isSheet ? "full" : "little",
-        });
-      } else if (line) isSheet = line.endsWith("(exercise sheet)");
-    }
-    return {
-      groups: [
-        { group: "A", name: "Mock exercise sheets" },
-        { group: "B", name: "Mock quick checks" },
-      ],
-      graded,
-    };
-  }),
+  group_exercises: json((sent) => ({
+    groups: [
+      { group: "A", name: "Mock exercise sheets" },
+      { group: "B", name: "Mock quick checks" },
+    ],
+    sorted: exercisesIn(sent).map(({ exercise, isSheet }) => ({
+      exercise,
+      group: isSheet ? "A" : "B",
+    })),
+  })),
+  grade_exercises: json((sent) => ({
+    graded: exercisesIn(sent).map(({ exercise, isSheet }) => ({
+      exercise,
+      minutes: isSheet ? 10 : 1,
+      counts: isSheet ? "full" : "little",
+    })),
+  })),
   match_solutions: json((sent) => {
     const [first = 1] = passagesIn(sent);
     return {

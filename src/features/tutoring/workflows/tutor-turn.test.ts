@@ -7,6 +7,7 @@ import {
   courseMap,
   createTutoringDb,
   fileOf,
+  seedPlan,
   seedPrepared,
   SESSION,
   STUDENT,
@@ -236,7 +237,10 @@ test("the same exam once more is not relevant either, and nothing says that a ke
 test("what the Student decides about a group of exercises is kept with the plan", async () => {
   const [exam] = courseMap.questions;
   changeFile(db, "map.json", {
-    groups: [{ id: "G1", name: "Quick checks", weight: "little" }],
+    groups: [
+      { id: "G1", name: "Quick checks", weight: "little" },
+      { id: "G2", name: "Empty by now", weight: "little" },
+    ],
     questions: [
       exam,
       { ...exam, id: "q2", part: "P1", label: "Check", group: "G1" },
@@ -254,6 +258,35 @@ test("what the Student decides about a group of exercises is kept with the plan"
   expect(JSON.parse(fileOf(db, "plan.json")!)).toMatchObject({
     groupWeights: { G1: "none" },
   });
+});
+
+test("a decision about a group holds until the Student takes it back", async () => {
+  const [exam] = courseMap.questions;
+  changeFile(db, "map.json", {
+    groups: [
+      { id: "G1", name: "Quick checks", weight: "little" },
+      { id: "G2", name: "Empty by now", weight: "little" },
+    ],
+    questions: [
+      exam,
+      { ...exam, id: "q2", part: "P1", label: "Check", group: "G1" },
+    ],
+  });
+  seedPlan(db, []);
+  changeFile(db, "plan.json", { groupWeights: { G1: "full", G2: "none" } });
+  const weights = () => JSON.parse(fileOf(db, "plan.json")!).groupWeights;
+  // The tutor names none of them, and can't know the second one.
+  useAnswers([plan(), "Done."]);
+  await tutorTurn(SESSION, 1);
+  expect(weights()).toEqual({ G1: "full", G2: "none" });
+
+  Object.assign(session(), { working: true });
+  useAnswers([
+    plan({ exercise_groups: [{ id: "G1", counts: "as_suggested" }] }),
+    "Done.",
+  ]);
+  await tutorTurn(SESSION, 1);
+  expect(weights()).toEqual({ G2: "none" });
 });
 
 test("a plan with a made-up topic or exam is refused and can be corrected", async () => {

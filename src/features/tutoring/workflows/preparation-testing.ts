@@ -115,11 +115,16 @@ export const usual = {
       { question: 2, topic: null },
     ],
   }),
-  grade_exercises: (sent: string) => ({
+  group_exercises: (sent: string) => ({
     groups: [{ group: "A", name: "Exercises" }],
-    graded: [...sent.matchAll(/^(\d+)\. /gm)].map(([, number]) => ({
+    sorted: [...sent.matchAll(/^(\d+)\. /gm)].map(([, number]) => ({
       exercise: Number(number),
       group: "A",
+    })),
+  }),
+  grade_exercises: (sent: string) => ({
+    graded: [...sent.matchAll(/^(\d+)\. /gm)].map(([, number]) => ({
+      exercise: Number(number),
       minutes: 5,
       counts: "full",
     })),
@@ -139,6 +144,7 @@ export function giveAnswers(
     list_tasks: answersModel(answers.list_tasks),
     join_parts: answersModel(answers.join_parts),
     place_questions: answersModel(answers.place_questions),
+    group_exercises: answersModel(answers.group_exercises),
     grade_exercises: answersModel(answers.grade_exercises),
     match_solutions: answersModel(answers.match_solutions),
   };
@@ -148,6 +154,7 @@ export function giveAnswers(
     list_tasks: models.list_tasks.model,
     join_parts: models.join_parts.model,
     place_questions: models.place_questions.model,
+    group_exercises: models.group_exercises.model,
     grade_exercises: models.grade_exercises.model,
     match_solutions: models.match_solutions.model,
   });

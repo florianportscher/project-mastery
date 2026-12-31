@@ -10,7 +10,10 @@ import {
 } from "@/features/tutoring/domain/course-map";
 import { plain } from "@/features/tutoring/domain/file-parts";
 import type { Plan } from "@/features/tutoring/domain/plan";
-import type { gradeExercisesSchema } from "@/features/tutoring/domain/preparation-calls";
+import type {
+  gradeExercisesSchema,
+  groupExercisesSchema,
+} from "@/features/tutoring/domain/preparation-calls";
 
 /**
  * The exercises of a Course in a few groups, such as its sheets and the quick
@@ -21,15 +24,22 @@ import type { gradeExercisesSchema } from "@/features/tutoring/domain/preparatio
 
 /**
  * "Problem 2" of "Problem 2 (a)", or nothing when it has no number. In "Now
- * you: one round by hand 1." the number is that of a question.
+ * you: one round by hand 1." the number is that of a question, because a
+ * title stands before it.
  */
 const taskNumber = (label: string) =>
-  /^[^\p{L}\d]*(?:[\p{L}.-]+\s+){0,2}\p{L}*\d+(?:\.\d+)*/u
+  /^[^\d:?!]*(?::\s*)?[#(]?\d+(?:\.\d+)*/u
     .exec(label)?.[0]
+    // Of "Task (1)" the bracket was cut.
+    .replace(/\((?=[\d.]+$)/, "")
     .trim() ?? "";
 
 /** The same for all questions of a task: 2a, 2b and 2c are one. */
-const taskOf = ({ part, place, label }: Question) =>
+export const taskOf = ({
+  part = "",
+  place,
+  label,
+}: Pick<Question, "place" | "label"> & { part?: string }) =>
   // Two short tasks can stand in one passage.
   [part, place.document, place.from, taskNumber(label)].join("|");
 
@@ -49,12 +59,12 @@ export const exercisesOf = ({
     return part && part.kind !== "exam" ? [{ part, questions: own }] : [];
   });
 
-/** How many exercises one call grades. */
+/** How many exercises one call gets. */
 const MOST_IN_CALL = 100;
 
 /**
  * The exercises for each call. Each gets some of everywhere, because the
- * first one also finds the groups for the others.
+ * first one finds the groups for the others.
  */
 export function exercisePortions(exercises: readonly Exercise[]): Exercise[][] {
   const count = Math.ceil(exercises.length / MOST_IN_CALL);
@@ -71,17 +81,10 @@ const clipped = (text: string) =>
 
 const letterOf = (index: number) => String.fromCharCode(65 + index);
 
-/**
- * What the call that grades is sent: the names of the groups so far, one line
- * for each exercise, and some questions of these old exams.
- */
-export function gradeText(
-  groups: readonly string[],
-  exercises: readonly Exercise[],
-  exams: readonly Question[],
-): string {
+/** One line for each exercise, under the sheet or the lecture it stands in. */
+function exerciseLines(exercises: readonly Exercise[]): string[] {
   let before = "";
-  const lines = exercises.flatMap(({ part, questions }, index) => {
+  return exercises.flatMap(({ part, questions }, index) => {
     const isNew = part.id !== before;
     before = part.id;
     const label = taskNumber(questions[0]!.label) || questions[0]!.label;
@@ -95,6 +98,30 @@ export function gradeText(
       `${index + 1}. ${label}: ${asks}`,
     ];
   });
+}
+
+/**
+ * What the call that finds the groups is sent. The Student reads the names it
+ * gives, so it gets nothing of an old exam.
+ */
+export const groupingText = (
+  groups: readonly string[],
+  exercises: readonly Exercise[],
+): string =>
+  [
+    "GROUPS SO FAR",
+    ...(groups.length > 0
+      ? groups.map((name, index) => `${letterOf(index)}. ${name}`)
+      : ["none"]),
+    "\nEXERCISES",
+    ...exerciseLines(exercises),
+  ].join("\n");
+
+/** What the call that grades is sent, with some questions of these exams. */
+export function gradingText(
+  exercises: readonly Exercise[],
+  exams: readonly Question[],
+): string {
   // Some of every exam, however many there are.
   const step = Math.ceil(exams.length / MOST_EXAM_QUESTIONS);
   const asked = exams
@@ -104,72 +131,96 @@ export function gradeText(
         `- ${clipped(asks)}${points ? ` (${Math.round(points * 10) / 10} points)` : ""}`,
     );
   return [
-    "GROUPS SO FAR",
-    ...(groups.length > 0
-      ? groups.map((name, index) => `${letterOf(index)}. ${name}`)
-      : ["none"]),
-    "\nEXERCISES",
-    ...lines,
+    "EXERCISES",
+    ...exerciseLines(exercises),
     "\nWHAT THE OLD EXAMS ASK",
-    ...(asked.length > 0 ? asked : ["There is no old exam."]),
+    ...(asked.length > 0 ? asked : ["There is no old exam to compare with."]),
   ].join("\n");
 }
 
-/** What was said about one exercise. */
-export type Grade = {
-  /** The ids of its questions. */
-  questions: string[];
-  /** The name of its group. */
-  group: string;
-  weight: Weight;
-};
+/** The name of the group of one exercise, given by the ids of its questions. */
+export type Grouped = { questions: string[]; group: string };
+/** What one exercise counts. */
+export type Graded = { questions: string[]; weight: Weight };
 
 /** More would be no overview any more. */
 const MOST_GROUPS = 8;
+/** So many are sent, so that new ones find a letter too. */
+const MOST_SENT = 16;
 
-/** The names of the groups so far, with those that these grades add. */
-export const groupNames = (
-  groups: readonly string[],
-  grades: readonly Grade[],
-): string[] =>
-  grades.reduce<string[]>(
-    (names, { group }) =>
-      names.some((name) => plain(name) === plain(group))
-        ? names
-        : [...names, group],
-    [...groups],
+const isNamed = (name: string) => (other: { name: string }) =>
+  plain(other.name) === plain(name);
+
+/** The groups that have exercises, and the ones that are empty by now. */
+const byUse = ({
+  groups = [],
+  questions,
+}: Pick<CourseMap, "groups" | "questions">) => {
+  const isUsed = ({ id }: ExerciseGroup) =>
+    questions.some(({ group }) => group === id);
+  return {
+    used: groups.filter(isUsed),
+    empty: groups.filter((group) => !isUsed(group)),
+  };
+};
+
+/** The names for the next call: of the map, and what was found since. */
+export function groupNames(
+  map: Pick<CourseMap, "groups" | "questions">,
+  grouped: readonly Grouped[],
+): string[] {
+  const { used, empty } = byUse(map);
+  const names = [
+    ...used.map(({ name }) => name),
+    ...grouped.map(({ group }) => group),
+    ...empty.map(({ name }) => name),
+  ];
+  return [...new Map(names.map((name) => [plain(name), name])).values()].slice(
+    0,
+    MOST_SENT,
+  );
+}
+
+const exerciseNumbered = (exercises: readonly Exercise[], number: number) =>
+  exercises[number - 1]?.questions.map(({ id }) => id);
+
+/** Only the first answer about an exercise counts. */
+const once = <Item extends { exercise: number }>(items: readonly Item[]) =>
+  items.filter(
+    ({ exercise }, index) =>
+      items.findIndex((other) => other.exercise === exercise) === index,
   );
 
-/**
- * The answer about these exercises. One that it forgot, or put in a group
- * that isn't there, is left out.
- */
-export function gradesOf(
-  { groups: added, graded }: z.infer<typeof gradeExercisesSchema>,
+/** The groups in an answer. What it forgot or gave no name is left out. */
+export function groupsOf(
+  { groups: added, sorted }: z.infer<typeof groupExercisesSchema>,
   groups: readonly string[],
   exercises: readonly Exercise[],
-): Grade[] {
+): Grouped[] {
   const letter = (text: string) => text.trim().charAt(0).toUpperCase();
   const names = new Map(groups.map((name, index) => [letterOf(index), name]));
   for (const { group, name } of added) {
-    if (names.size < MOST_GROUPS && !names.has(letter(group)) && name.trim()) {
+    // One that is there already keeps its name.
+    if (!names.has(letter(group)) && name.trim()) {
       names.set(letter(group), name.trim());
     }
   }
-  return exercises.flatMap(({ questions }, index) => {
-    const answer = graded.find(({ exercise }) => exercise === index + 1);
-    const group = answer && names.get(letter(answer.group));
-    return group
-      ? [
-          {
-            questions: questions.map(({ id }) => id),
-            group,
-            weight: answer.counts,
-          },
-        ]
-      : [];
+  return once(sorted).flatMap(({ exercise, group }) => {
+    const questions = exerciseNumbered(exercises, exercise);
+    const name = names.get(letter(group));
+    return questions && name ? [{ questions, group: name }] : [];
   });
 }
+
+/** What the exercises in an answer count. */
+export const gradesOf = (
+  { graded }: z.infer<typeof gradeExercisesSchema>,
+  exercises: readonly Exercise[],
+): Graded[] =>
+  once(graded).flatMap(({ exercise, counts }) => {
+    const questions = exerciseNumbered(exercises, exercise);
+    return questions ? [{ questions, weight: counts }] : [];
+  });
 
 /** The weight that most of these have; of two, the one that counts more. */
 const mostCommon = (weights: readonly Weight[]): Weight =>
@@ -179,85 +230,132 @@ const mostCommon = (weights: readonly Weight[]): Weight =>
       weights.filter((each) => each === a).length,
   )[0]!;
 
-/**
- * The map with these grades. A group keeps its id and its name, because the
- * Student's decision hangs on it, and also its weight as long as one of its
- * exercises was not graded again. An exercise remembers its own weight only
- * where that is another one than its group's.
- */
-export function withGrades(
+/** The groups with these new names, the largest first until it is enough. */
+function withNewGroups(
   map: CourseMap,
-  grades: readonly Grade[],
-  calls: string[],
+  grouped: readonly Grouped[],
+): ExerciseGroup[] {
+  const known = map.groups ?? [];
+  const sizes = Map.groupBy(
+    grouped.filter(({ group }) => !known.some(isNamed(group))),
+    ({ group }) => plain(group),
+  );
+  const room = Math.max(0, MOST_GROUPS - byUse(map).used.length);
+  const last = Math.max(0, ...known.map(({ id }) => Number(id.slice(1))));
+  return [
+    ...known,
+    ...[...sizes.values()]
+      .toSorted((a, b) => b.length - a.length)
+      .slice(0, room)
+      .map(([first], index) => ({
+        id: `G${last + 1 + index}`,
+        name: first!.group,
+        weight: "full" as const,
+      })),
+  ];
+}
+
+/**
+ * The map with these groups and grades. An exercise that has a group keeps
+ * it, and a group its id and its name, because the Student's decision hangs
+ * on them. One whose group was too many joins the nearest exercise that has
+ * one. Each exercise remembers what it counts itself, so that later ones in
+ * its group change nothing about it.
+ */
+export function withGroups(
+  map: CourseMap,
+  grouped: readonly Grouped[],
+  graded: readonly Graded[],
 ): CourseMap {
-  if (grades.length === 0) return map;
-  const before = map.groups ?? [];
-  const last = Math.max(0, ...before.map(({ id }) => Number(id.slice(1))));
-  const names = groupNames(
-    before.map(({ name }) => name),
-    grades,
+  const groups = withNewGroups(map, grouped);
+  if (groups.length === 0 && graded.length === 0) return map;
+  const wanted = new Map(
+    grouped.flatMap(({ questions, group }) =>
+      questions.map((id) => [id, group]),
+    ),
   );
-  const gradeOf = new Map(
-    grades.flatMap((grade) => grade.questions.map((id) => [id, grade])),
+  const weights = new Map(
+    graded.flatMap(({ questions, weight }) =>
+      questions.map((id) => [id, weight]),
+    ),
   );
-  const groups = names.map((name, index): ExerciseGroup => {
-    const known = before[index];
-    const own = grades.filter(({ group }) => plain(group) === plain(name));
-    const isKept =
-      known &&
-      (own.length === 0 ||
-        map.questions.some(
-          ({ id, group }) => group === known.id && !gradeOf.has(id),
-        ));
-    return isKept
-      ? known
-      : {
-          id: known?.id ?? `G${last + 1 + index - before.length}`,
-          name,
-          weight: mostCommon(own.map(({ weight }) => weight)),
-        };
+  const all = exercisesOf(map);
+  const placed = all.map(({ questions: [first] }) => {
+    const name = wanted.get(first!.id);
+    return (
+      first!.group ??
+      (name === undefined ? undefined : groups.find(isNamed(name))?.id)
+    );
+  });
+  const nearest = (index: number) =>
+    all
+      .map(({ part }, other) => ({
+        group: placed[other],
+        // Any in the same sheet or lecture is nearer than one elsewhere.
+        far:
+          Math.abs(other - index) +
+          (part === all[index]!.part ? 0 : all.length),
+      }))
+      .filter(({ group }) => group !== undefined)
+      .toSorted((a, b) => a.far - b.far)[0]?.group;
+  const groupOf = new Map(
+    all.flatMap(({ questions }, index) => {
+      const group =
+        placed[index] ??
+        (wanted.has(questions[0]!.id) ? nearest(index) : undefined);
+      return questions.map(({ id }) => [id, group]);
+    }),
+  );
+  const questions = map.questions.map((question) => {
+    const group = groupOf.get(question.id);
+    const weight = weights.get(question.id) ?? question.weight;
+    return { ...question, ...(group && { group }), ...(weight && { weight }) };
   });
   return {
     ...map,
-    groups,
-    questions: map.questions.map((question) => {
-      const grade = gradeOf.get(question.id);
-      if (!grade) return question;
-      const group = groups.find(
-        ({ name }) => plain(name) === plain(grade.group),
-      )!;
-      return {
-        ...question,
-        group: group.id,
-        weight: grade.weight === group.weight ? undefined : grade.weight,
-      };
+    questions,
+    groups: groups.map((group) => {
+      const own = exercisesOf({ ...map, questions }).flatMap(
+        ({ questions: [first] }) =>
+          first!.group === group.id && first!.weight ? [first!.weight] : [],
+      );
+      return own.length > 0 ? { ...group, weight: mostCommon(own) } : group;
     }),
-    calls: { ...map.calls, grade_exercises: calls },
   };
 }
 
 /**
  * The map with what the Student decided about the groups. A decision is about
- * all exercises of the group, but one in which there is nothing to solve
- * doesn't become a task by it, unless the whole group is like that and the
- * Student wants it all the same.
+ * every exercise of the group, also when it is what was suggested. Only one
+ * in which there is nothing to solve doesn't become a task by it, unless the
+ * whole group is like that and the Student wants it all the same.
  */
 export function withDecisions(
   map: CourseMap,
   { groupWeights }: Pick<Plan, "groupWeights">,
 ): CourseMap {
-  const decided = (map.groups ?? []).filter(
-    ({ id, weight }) => (groupWeights[id] ?? weight) !== weight,
+  const isNothing = (question: Question) => weightOf(map, question) === "none";
+  /** What each decision does to the exercises with nothing to solve. */
+  const decided = new Map(
+    Object.entries(groupWeights).map(([id, weight]) => [
+      id,
+      {
+        weight,
+        isForAll: map.questions
+          .filter(({ group }) => group === id)
+          .every(isNothing),
+      },
+    ]),
   );
-  if (decided.length === 0) return map;
+  if (decided.size === 0) return map;
   return {
     ...map,
-    questions: map.questions.map((question) =>
-      question.weight !== "none" &&
-      decided.some(({ id }) => id === question.group)
-        ? { ...question, weight: groupWeights[question.group!] }
-        : question,
-    ),
+    questions: map.questions.map((question) => {
+      const decision = decided.get(question.group ?? "");
+      return decision && (decision.isForAll || !isNothing(question))
+        ? { ...question, weight: decision.weight }
+        : question;
+    }),
   };
 }
 

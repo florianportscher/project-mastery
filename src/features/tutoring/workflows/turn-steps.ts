@@ -1,6 +1,8 @@
 import "server-only";
 import type { ModelMessage, StepResult, ToolSet } from "ai";
+import type { z } from "zod";
 import {
+  AS_SUGGESTED,
   briefingCallSettings,
   planToolSchema,
 } from "@/features/tutoring/ai/briefing";
@@ -261,6 +263,22 @@ async function toolResults(
 const named = (parts: readonly Part[]) =>
   parts.map(({ id, title }) => `${id} ${title}`).join(", ") || "nothing";
 
+/**
+ * What the Student decided about the groups of exercises, with what they say
+ * now. It holds until they change it, also for a group that is empty by now.
+ */
+const decisionsNow = (
+  before: Plan["groupWeights"],
+  wanted: z.infer<typeof planToolSchema>["exercise_groups"],
+): Plan["groupWeights"] => {
+  const decided = new Map(Object.entries(before));
+  for (const { id, counts } of wanted) {
+    if (counts === AS_SUGGESTED) decided.delete(id);
+    else decided.set(id, counts);
+  }
+  return Object.fromEntries(decided);
+};
+
 /** The tool `plan`: stores the plan and tells the model what was saved. */
 async function savePlan(
   admin: AdminSupabase,
@@ -329,8 +347,9 @@ async function savePlan(
     known: wanted.known,
     keptParts: kept.map(({ id }) => id),
     notRelevant: notRelevant.map(({ id }) => id),
-    groupWeights: Object.fromEntries(
-      wanted.exercise_groups.map(({ id, counts }) => [id, counts]),
+    groupWeights: decisionsNow(
+      before?.groupWeights ?? {},
+      wanted.exercise_groups,
     ),
     keptSince: kept.every(({ id }) => before?.keptParts.includes(id))
       ? kept.length > 0

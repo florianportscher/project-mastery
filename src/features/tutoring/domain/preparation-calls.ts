@@ -177,7 +177,7 @@ export const matchSolutionsSchema = z.object({
   ),
 });
 
-export const gradeExercisesSchema = z.object({
+export const groupExercisesSchema = z.object({
   groups: z
     .array(
       z.object({
@@ -190,11 +190,22 @@ export const gradeExercisesSchema = z.object({
       }),
     )
     .describe("The groups that are not among the groups so far."),
-  graded: z
+  sorted: z
     .array(
       z.object({
         exercise: z.number().int(),
         group: z.string().describe("The letter of its group."),
+      }),
+    )
+    .describe("Every exercise once, in their order."),
+});
+
+/** No free text: the call sees old exams that the Student may still keep. */
+export const gradeExercisesSchema = z.object({
+  graded: z
+    .array(
+      z.object({
+        exercise: z.number().int(),
         minutes: z
           .number()
           .int()
@@ -212,6 +223,7 @@ export const PREPARATION_TASKS = [
   "list_tasks",
   "join_parts",
   "place_questions",
+  "group_exercises",
   "grade_exercises",
   "match_solutions",
 ] as const;
@@ -248,6 +260,7 @@ export function namesSent({
     ![
       "join_parts",
       "place_questions",
+      "group_exercises",
       "grade_exercises",
       "match_solutions",
     ].includes(task)

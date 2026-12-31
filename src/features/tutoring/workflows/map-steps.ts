@@ -10,10 +10,12 @@ import {
   partsToCheck,
 } from "@/features/tutoring/domain/checked-map";
 import {
+  closedParts,
   MAP_FILE,
   uncovered,
   type CourseMap,
   type Move,
+  type Question,
   type SourceDocument,
 } from "@/features/tutoring/domain/course-map";
 import {
@@ -32,6 +34,7 @@ import {
   pagesNow,
   withTopicIds,
 } from "@/features/tutoring/domain/new-version";
+import { withTwins } from "@/features/tutoring/domain/relevance";
 import {
   deleteAnswers,
   deleteCourseAnswers,
@@ -231,6 +234,66 @@ export async function continueTopics(
   );
 }
 
+/**
+ * The questions of old exams that the exercises are measured by, and whether
+ * that is another measure than the last one. An exam that the Student keeps
+ * for the end or called not relevant is none, also when it came back in
+ * another file.
+ */
+export async function examsToCompare(
+  run: Preparation,
+  found: CourseMap,
+): Promise<{ exams: Question[]; gradeAgain: boolean } | null> {
+  "use step";
+  const admin = createAdminClient();
+  const course = await openCourse(admin, run);
+  if (!course) return null;
+  const { map: before, plan } = await readCourseFiles(admin, course.id);
+  let map = found;
+  if (before && plan && plan.keptParts.length + plan.notRelevant.length > 0) {
+    const checked = checkedMap(
+      found,
+      await loadToCheck(admin, course, found),
+      before,
+    );
+    map = withWork(checked, before, { begun: new Set(), kept: plan.keptParts });
+  }
+  const aside = [
+    ...closedParts(map, plan?.keptParts ?? []),
+    ...withTwins(map, [
+      ...(plan?.keptParts ?? []),
+      ...(plan?.notRelevant ?? []),
+    ]),
+  ];
+  const exams = map.parts.filter(
+    (part) => part.kind === "exam" && !part.gone && !aside.includes(part),
+  );
+  return {
+    exams: map.questions.filter(({ part }) =>
+      exams.some(({ id }) => id === part),
+    ),
+    gradeAgain:
+      before !== null &&
+      (before.gradeAgain === true ||
+        exams.some(({ id }) => !before.parts.some((part) => part.id === id))),
+  };
+}
+
+/** The passages that `checkedMap` compares. */
+async function loadToCheck(
+  admin: AdminSupabase,
+  course: Course,
+  found: CourseMap,
+) {
+  const wanted = partsToCheck(found).map(({ place }) => place.document);
+  const passages = await Promise.all(
+    found.documents
+      .filter(({ id }) => wanted.includes(id))
+      .map((document) => loadDocument(admin, course, document)),
+  );
+  return passages.flat();
+}
+
 /** Stores the map with all that must not get lost, and ends the work. */
 export async function finishPreparation(
   run: Preparation,
@@ -240,13 +303,8 @@ export async function finishPreparation(
   const admin = createAdminClient();
   const course = await openCourse(admin, run);
   if (!course) return;
-  const wanted = partsToCheck(found).map(({ place }) => place.document);
   const [passages, { map: before }, materials] = await Promise.all([
-    Promise.all(
-      found.documents
-        .filter(({ id }) => wanted.includes(id))
-        .map((document) => loadDocument(admin, course, document)),
-    ),
+    loadToCheck(admin, course, found),
     readCourseFiles(admin, course.id),
     loadMaterials(admin, course),
   ]);
@@ -260,7 +318,7 @@ export async function finishPreparation(
     ...(before ? await newMoves(admin, course, before, found, materials) : []),
   ];
   const checked = {
-    ...checkedMap(found, passages.flat(), before),
+    ...checkedMap(found, passages, before),
     moves,
   };
   let map: CourseMap = checked;
