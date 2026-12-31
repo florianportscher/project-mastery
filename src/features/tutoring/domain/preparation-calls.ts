@@ -110,7 +110,7 @@ export const joinPartsSchema = z.object({
   order: z
     .array(z.number().int())
     .describe(
-      "The numbers of all materials in the order a student learns them.",
+      "The numbers of all materials (MATERIAL 1, 2, …), not of topics, in the order a student learns them.",
     ),
   same: z
     .array(z.object({ topic: z.number().int(), again: z.number().int() }))

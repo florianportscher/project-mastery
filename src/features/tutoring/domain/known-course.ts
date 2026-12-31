@@ -3,6 +3,7 @@ import {
   isInPlace,
   isWithin,
   kindNow,
+  neededOf,
   solvedParts,
   type CourseMap,
   type Part,
@@ -299,11 +300,12 @@ export function withChangedPart(
     { before, calls: [], now: "" },
   );
   // What builds on what is asked again with the next update of the Course.
-  const topics = now.topics.map((topic) => ({
+  const all = now.topics.map(({ id }) => id);
+  const needsOf = (id: string) =>
+    before.topics.find((topic) => topic.id === id)?.needs ?? [];
+  const topics = now.topics.map((topic, index) => ({
     ...topic,
-    needs: (
-      before.topics.find(({ id }) => id === topic.id)?.needs ?? []
-    ).filter((needed) => now.topics.some(({ id }) => id === needed)),
+    needs: neededOf(topic.id, needsOf, { before: all.slice(0, index), all }),
   }));
   const isSame = (id: string) => {
     const [one, other] = [before.topics, topics].map((all) =>

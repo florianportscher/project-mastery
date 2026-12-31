@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import {
   isInPlace,
+  neededOf,
   type CourseMap,
   type Part,
   type Place,
@@ -213,20 +214,20 @@ export function joinedCourse(
         ),
       };
     });
-  const idOfTopic = (number: number) => idOfDraft.get(drafts[number - 1]!);
-  const topics = joined.map((topic, index) => {
-    const named = needs
-      .filter((each) => idOfTopic(each.topic) === topic.id)
-      .flatMap((each) => each.needs.map(idOfTopic));
-    return {
-      ...topic,
-      // Only what is taught before it, so that no topic waits for a later one.
-      needs: joined
-        .slice(0, index)
-        .map(({ id }) => id)
-        .filter((id) => named.includes(id)),
-    };
-  });
+  const idOfTopic = (number: number) => {
+    const draft = drafts[number - 1];
+    // Of a deleted file, only the topic that it was has an id.
+    return draft && (idOfDraft.get(draft) ?? draft.topic.id);
+  };
+  const needsOf = (id: string) =>
+    needs
+      .filter((each) => idOfTopic(each.topic) === id)
+      .flatMap((each) => each.needs.flatMap((one) => idOfTopic(one) ?? []));
+  const all = joined.map(({ id }) => id);
+  const topics = joined.map((topic, index) => ({
+    ...topic,
+    needs: neededOf(topic.id, needsOf, { before: all.slice(0, index), all }),
+  }));
 
   const printed = plain(
     taught.map((part) => `${part.printed} ${part.plan}`).join(" "),

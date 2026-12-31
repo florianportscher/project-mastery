@@ -198,6 +198,27 @@ export const placePages = ({
 export const isTaught = ({ places }: Pick<Topic, "places">) =>
   places.length > 0;
 
+/**
+ * What a topic builds on, of the topics taught `before` it. One that is gone
+ * passes on what it built on itself, so that no chain breaks in the middle.
+ */
+export function neededOf(
+  id: string,
+  needsOf: (id: string) => readonly string[],
+  { before, all }: { before: readonly string[]; all: readonly string[] },
+): string[] {
+  const seen = new Set<string>();
+  const add = (topic: string) => {
+    for (const needed of needsOf(topic)) {
+      if (seen.has(needed)) continue;
+      seen.add(needed);
+      if (!all.includes(needed)) add(needed);
+    }
+  };
+  add(id);
+  return before.filter((topic) => seen.has(topic));
+}
+
 /** The topics that build on this one, directly or through others. */
 export function dependents(
   topics: ReadonlyArray<Pick<Topic, "id" | "needs">>,

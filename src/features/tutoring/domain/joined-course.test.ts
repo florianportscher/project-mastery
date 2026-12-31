@@ -242,3 +242,27 @@ test("a topic builds only on others that are taught before it", () => {
     ["t2", "b", ["t1"]],
   ]);
 });
+
+test("a foundation stays one when the topic between was deleted", () => {
+  const known = (title: string, id: string, document: string) => {
+    const whole = part(title, document, [title]);
+    return { ...whole, topics: whole.topics.map((each) => ({ ...each, id })) };
+  };
+  const { topics } = joinedCourse(
+    documents,
+    [known("a", "t1", "D1"), known("c", "t3", "D2")],
+    // Sent as 1, 2 and, of the deleted file, 3.
+    {
+      ...nothing,
+      needs: [
+        { topic: 2, needs: [3] },
+        { topic: 3, needs: [1] },
+      ],
+    },
+    { ...first, missing: [known("b", "t2", "D3")] },
+  );
+  expect(topics.map(({ id, needs }) => [id, needs])).toEqual([
+    ["t1", []],
+    ["t3", ["t1"]],
+  ]);
+});
