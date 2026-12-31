@@ -304,6 +304,10 @@ test("the plan shows its facts, is confirmed, and can be changed later", async (
   expect(card).toHaveTextContent("6 hours a week");
   expect(card).toHaveTextContent("Kept for the endExam 2025");
   expect(card).toHaveTextContent("Not relevantSheet 1");
+  expect(card).toHaveTextContent("Sheets (4)fully");
+  expect(card).toHaveTextContent(
+    "Quick checks (9)a little, but 1 of them fully",
+  );
   fireEvent.click(button("Confirm this plan"));
   expect(actions.confirmPlan).toHaveBeenCalledOnce();
   unmount();

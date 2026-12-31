@@ -53,11 +53,12 @@ From the maintainer's first session: show a cutout of a figure, not the whole pa
 
 Agreed with the maintainer on 30 December 2026, after the topics of their real course were still not good. **Built.**
 
-It exists for the tutor and makes four things. Everything else is made when a topic is opened, or not at all:
+It exists for the tutor and makes five things. Everything else is made when a topic is opened, or not at all:
 
 - **the topics** in the order to learn them, each pointing to its passages;
 - **the tasks:** one line for each question of the exercises and old exams, with its points and its place;
 - **what each topic directly builds on** (added on 31 December 2026), because a foundation that no exam asks for by itself looked unimportant to the plan;
+- **what each exercise is worth,** in a few groups (added on 31 December 2026), because most exercises on slides are quick checks, and some are as good as an exam task;
 - **the topic of each exam question,** because the plan has to know what the exam asks most. The exercises for a topic the tutor picks from the list itself.
 
 **The first rule: every step needs a good reason.** Each one adds errors and moves away from the original. It also takes time at the start, and costs money for topics that nobody may ever study.
@@ -76,7 +77,8 @@ It exists for the tutor and makes four things. Everything else is made when a to
 
 **What the Student sees** (decided on the same day):
 
-- How often a topic is asked is shown only once the plan is confirmed, because the Student first says which old exams and exercise sheets are relevant (31 December 2026). It is a count, "In 3 of 4 old exams · 5 exercises", and no share of points, which many exams and most sheets don't print. Only the tutor sees points.
+- How often a topic is asked is shown only once the plan is confirmed, because the Student first says which old exams and exercise sheets are relevant (31 December 2026). It is a count, "In 3 of 4 old exams · 5 exercises · 2 small ones", and no share of points, which many exams and most sheets don't print. Only the tutor sees points.
+- What an exercise is worth depends on the exercise and not on where it stands. The Student sees the groups in the briefing, with their size and what is suggested, and can change what each counts (31 December 2026).
 - The topics are grouped by lecture.
 - A lecture that a printed plan announces and that isn't uploaded stands in the list as "no material yet", with how often it is asked. No topic is invented from exam questions. Those that fit nowhere get one line: "not covered by your materials".
 - When a file with a known name is uploaded, the app asks "New version of this file?", and progress moves over to it.
@@ -89,7 +91,7 @@ It exists for the tutor and makes four things. Everything else is made when a to
 The answers of the calls are kept in `course_files`, so a call is paid once for the same text and the same prompt, unless a second one starts while the first is on its way. The result is `map.json` (`domain/course-map.ts`).
 
 1. **For each Material, as soon as it is read** (`follow-material.ts`): `find_parts` finds where each lecture, sheet, exam and document of solutions starts, from the first words of every passage. `cut_topics` divides one lecture into topics, `list_tasks` lists the questions of one sheet or exam. Code puts every passage that a call forgot into the topic before it, and cuts a very long part at its headings, so a call that reads the text gets no more than a portion.
-2. **For the whole Course, after the countdown** (`prepare-course.ts`): `join_parts` puts the lectures in order and names what is taught twice or announced and which topics build on which (`needs`), `place_questions` finds the topic of each question, `match_solutions` the question of each solution. They see one line per topic or question of the Course, and of the pages only the exam, the sheet or the solutions they are about. A question that an answer forgot is asked about again. Then code looks at the passages once more (`checked-map.ts`): which exams are printed twice, so that a kept one is kept whole, and what no question or solution points to, which the developer view shows.
+2. **For the whole Course, after the countdown** (`prepare-course.ts`): `join_parts` puts the lectures in order and names what is taught twice or announced and which topics build on which (`needs`), `place_questions` finds the topic of each question, `grade_exercises` the group of each exercise and what it counts, `match_solutions` the question of each solution. They see one line per topic or question of the Course, and of the pages only the exam, the sheet or the solutions they are about. A question that an answer forgot is asked about again. `grade_exercises` gets at most 100 exercises and 60 questions of the old exams, one line each, and its first call finds the groups for the others. When it gives nothing usable, the exercises count as if nobody graded them. Then code looks at the passages once more (`checked-map.ts`): which exams are printed twice, so that a kept one is kept whole, and what no question or solution points to, which the developer view shows.
 3. **The start:** the run that follows a Material sees that the Student said "Wait", and ends. Files on their way count like files being read (`preparations.progress`), so an upload that fails only starts the countdown again.
 
 ### When Materials come, change or go
@@ -99,6 +101,7 @@ The stored `map.json` is the truth about every Material in it. An update asks ab
 - **Numbers last.** A part, a topic or a document keeps its number for good, and a number that is gone is never given again (`map.last`): sessions, chapters, tasks and the plan point to them.
 - **A late file.** `join_parts` sees the known topics beside the new ones. A new one that teaches the same as a known one joins it, and its passages get the time (`added`). They are "new material" until the Student has seen them (`sessions.materials_seen_at`). Two topics that the Student already knows as two are never made one.
 - **A deleted file.** Its topics go, except those that the Student began: they stay without passages, with everything that was done, and nothing new is taught from them. The part stays as `gone`, so the same file uploaded again takes its old numbers. An exam or a sheet is known again by a sketch of its text, whatever its title, and by its title only when there is no text to compare: two exams may have the same one.
+- **The groups of exercises** (`domain/exercise-groups.ts`) keep their ids, and `plan.json` holds what the Student decided under them (`groupWeights`), because questions are numbered anew each time. An exercise keeps its group and its worth. Only new ones are graded, or all when an old exam is new, because it is another measure.
 - **A new version** (`materials.replaces_id`, `domain/new-version.ts`). The old file is used until the new one is read. Then parts and topics get the numbers of the old ones with which they share the most text, the page references in chapters and tasks move to the new pages, and the old file is deleted.
 - **An exam kept for the end stays closed.** What prints its tasks (`copies`) or its solutions (`solves`) is remembered with the part, and also which files are gone (`deleted`), because a later look can miss it and a deleted text can't be compared. What it `asked` is kept too, so solutions that come only after it was deleted are still matched to it. The Student can let it go in the briefing.
 - **Work that ends after an update.** The map records which pages moved (`moves`), and a chapter, a passage or a task that was begun before catches up when it is stored. `store_course_files` writes only when nothing it rests on has changed since it was read.
@@ -112,6 +115,8 @@ Known limits:
 - Not tried with the real model yet: a new version of a file, and an update of a large course.
 - A deleted exam that comes back as a new file isn't recognised when it has hardly any text, when a new scan reads very differently, or when it was deleted before the first update that stored sketches. "Replace the old one" works for the first two.
 - Solutions that `match_solutions` once connected to a kept exam by mistake stay closed until the Student lets the exam go.
+- When the Student calls an old exam not relevant, the exercises that were measured by it are graded anew only with the next new exam.
+- A map from before there were exercise groups gets them with its next update or change of topics. Until then every exercise counts fully.
 - A renamed Material keeps its old name on the Study page and in page links, because chapters name pages by it.
 - When a file is replaced, an earlier wish for the topics of its lecture has to be repeated.
 
