@@ -6,24 +6,25 @@ import { Markdown } from "@/components/markdown";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { MaterialPicture, MaterialViewer } from "@/features/courses";
+import { MaterialPicture } from "@/features/courses";
 import { DrawingFigure } from "@/features/tutoring/components/drawing";
 import { Failure } from "@/features/tutoring/components/failure";
 import {
+  PlacedText,
+  PlaceLink,
+  usePlaces,
+  type OpenPlace,
+} from "@/features/tutoring/components/places";
+import {
   MARKS,
-  placeOf,
-  replacePlaces,
   type ChapterNote,
   type ChapterPassage,
   type Mark,
 } from "@/features/tutoring/domain/chapter";
-import { isOpenPage } from "@/features/tutoring/domain/course-map";
 import { useAction } from "@/features/tutoring/hooks/use-action";
 import { MAX_NOTE_LENGTH } from "@/features/tutoring/schemas";
 import { markPassage } from "@/features/tutoring/server/actions";
 import type { TopicState } from "@/features/tutoring/types";
-
-type Place = { id: string; name: string; page: number };
 
 /** The chapter, passage by passage, each of which the Student can mark. */
 export function Chapter({
@@ -44,7 +45,7 @@ export function Chapter({
   progress: string | null;
   failure: string | null;
 }) {
-  const [place, setPlace] = useState<Place | null>(null);
+  const { openPlace, viewer } = usePlaces(documents);
   // Which passage the form is open at, and which one was sent last.
   const [open, setOpen] = useState<number | null>(null);
   const [sent, setSent] = useState<string | null>(null);
@@ -61,19 +62,6 @@ export function Chapter({
   ) : (
     failure && <Failure message={`Your note was not answered. ${failure}`} />
   );
-  const openPlace = (text: string) => {
-    const found = placeOf(text);
-    const document = documents.find(({ name }) => name === found?.document);
-    if (!found || !document || !isOpenPage(document, found.page)) {
-      return undefined;
-    }
-    return () =>
-      setPlace({
-        id: document.materialId,
-        name: document.name,
-        page: found.page,
-      });
-  };
 
   return (
     <article
@@ -140,11 +128,7 @@ export function Chapter({
             ))}
         </section>
       ))}
-      <MaterialViewer
-        material={place}
-        page={place?.page}
-        onClose={() => setPlace(null)}
-      />
+      {viewer}
     </article>
   );
 }
@@ -218,23 +202,23 @@ function Passage({
 }) {
   switch (part.kind) {
     case "text":
-      return <Text openPlace={openPlace}>{part.text}</Text>;
+      return <PlacedText openPlace={openPlace}>{part.text}</PlacedText>;
     case "key":
       return (
         <div className="border-l-2 border-brand pl-4 font-medium">
-          <Text openPlace={openPlace}>{part.text}</Text>
+          <PlacedText openPlace={openPlace}>{part.text}</PlacedText>
         </div>
       );
     case "question":
       return (
         <div className="flex flex-col gap-3 rounded-xl border bg-card p-4">
-          <Text openPlace={openPlace}>{part.question}</Text>
+          <PlacedText openPlace={openPlace}>{part.question}</PlacedText>
           <details>
             <summary className="cursor-pointer text-sm font-medium text-brand">
               Think first, then see the answer
             </summary>
             <div className="pt-3">
-              <Text openPlace={openPlace}>{part.answer}</Text>
+              <PlacedText openPlace={openPlace}>{part.answer}</PlacedText>
             </div>
           </details>
         </div>
@@ -257,49 +241,4 @@ function Passage({
       );
     }
   }
-}
-
-/** What opens a place such as "Script p. 5"; undefined for an unknown one. */
-type OpenPlace = (text: string) => (() => void) | undefined;
-
-function PlaceLink({ text, onOpen }: { text: string; onOpen?: () => void }) {
-  if (!onOpen) {
-    return <span className="text-xs text-muted-foreground">{text}</span>;
-  }
-  return (
-    <button
-      type="button"
-      className="rounded-sm text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
-      onClick={onOpen}
-    >
-      {text}
-    </button>
-  );
-}
-
-const PLACE_TAG = { place: ["at"] };
-
-/** Text of the chapter, with its places in the Materials as links. */
-function Text({
-  children,
-  openPlace,
-}: {
-  children: string;
-  openPlace: OpenPlace;
-}) {
-  return (
-    <Markdown
-      allowedTags={PLACE_TAG}
-      components={{
-        place: ({ at }) => (
-          <PlaceLink text={String(at)} onOpen={openPlace(String(at))} />
-        ),
-      }}
-    >
-      {replacePlaces(
-        children,
-        (place) => `<place at="${place.replaceAll('"', "&quot;")}">.</place>`,
-      )}
-    </Markdown>
-  );
 }

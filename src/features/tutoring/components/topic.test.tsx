@@ -19,6 +19,8 @@ const actions = vi.hoisted(() => ({
   requestChapter: vi.fn(),
   retryTopic: vi.fn(),
   finishReading: vi.fn(),
+  askTutor: vi.fn(),
+  retryQuestion: vi.fn(),
   markPassage: vi.fn(),
   markMaterialSeen: vi.fn(),
 }));
@@ -56,6 +58,7 @@ const fresh: TopicState = {
   progress: null,
   failure: null,
   task: null,
+  questions: { working: false, chat: [] },
   chapter: null,
   documents: [{ materialId: "m1", name: "Script", closedPages: [] }],
   next: { id: "t4", title: "Mode" },
@@ -70,6 +73,7 @@ const task = {
   verdict: null,
   figures: [],
   feedback: null,
+  helped: false,
 };
 const show = (state: Partial<TopicState>) =>
   render(<Topic courseId="c1" topicId="t3" state={{ ...fresh, ...state }} />);
@@ -151,7 +155,7 @@ test("shows the feedback while the chapter is written", () => {
   expect(screen.getByText("Not solved")).toBeVisible();
   expect(screen.getByText("Not the sum.")).toBeVisible();
   expect(screen.getByText(/Planning and calculating/)).toBeVisible();
-  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.queryByRole("textbox", { name: "Your answer" })).toBeNull();
 });
 
 test("a solved topic leads on, and its chapter can still be read", () => {
@@ -255,4 +259,74 @@ test("new pages can be opened and be ticked off, and gone ones are named", () =>
   fireEvent.click(button("I have seen it"));
   expect(actions.markMaterialSeen).toHaveBeenCalledWith(topic);
   expect(screen.getByText(/What you did here stays/)).toBeVisible();
+});
+
+const reply = { from: "tutor" as const, text: "Add them. [[Script p. 5]]" };
+
+test("a question goes to the tutor, whose reply opens the pages it names", async () => {
+  Element.prototype.scrollIntoView = vi.fn();
+  const { rerender } = show({});
+  const field = screen.getByRole("textbox", { name: "Your question" });
+  fireEvent.change(field, { target: { value: "Why?" } });
+  fireEvent.keyDown(field, { key: "Enter" });
+  await waitFor(() => expect(field).toHaveValue(""));
+  expect(actions.askTutor).toHaveBeenCalledExactlyOnceWith({
+    ...topic,
+    text: "Why?",
+  });
+  const chat = [{ from: "student" as const, text: "Why?" }, reply];
+  rerender(
+    <Topic
+      {...topic}
+      state={{ ...fresh, questions: { working: false, chat } }}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Script p. 5" }));
+  expect(screen.getByText("Opened Script at 5")).toBeVisible();
+});
+
+test("a reply that failed can be asked for again", async () => {
+  Element.prototype.scrollIntoView = vi.fn();
+  show({
+    questions: {
+      working: false,
+      chat: [
+        { from: "student", text: "Why?" },
+        { from: "app", text: "The reply did not arrive." },
+      ],
+    },
+  });
+  fireEvent.click(button("Try again"));
+  await waitFor(() =>
+    expect(actions.retryQuestion).toHaveBeenCalledWith(topic),
+  );
+});
+
+test("says before the first question that it makes the task one with help", () => {
+  const warning = /solving it counts as solved with help/;
+  const { unmount } = show({ step: "try", task });
+  expect(screen.getByText(warning)).toBeVisible();
+  unmount();
+  show({ step: "try", task: { ...task, helped: true } });
+  expect(screen.queryByText(warning)).toBeNull();
+});
+
+test("a task solved with help doesn't finish the topic", async () => {
+  show({
+    step: "helped",
+    task: { ...task, answer: "2", verdict: "correct", helped: true },
+  });
+  expect(screen.getByText("Solved with help")).toBeVisible();
+  expect(screen.getByText(/this topic isn't finished yet/)).toBeVisible();
+  expect(screen.getByRole("link", { name: "Next topic" })).toBeVisible();
+  fireEvent.click(button("Read the chapter"));
+  await waitFor(() =>
+    expect(actions.requestChapter).toHaveBeenCalledWith(topic),
+  );
+});
+
+test("a topic without pages can be asked about but not begun", () => {
+  show({ isGone: true });
+  expect(screen.queryByRole("button", { name: "Give me a task" })).toBeNull();
+  expect(screen.getByRole("textbox", { name: "Your question" })).toBeVisible();
 });

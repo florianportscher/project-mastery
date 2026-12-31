@@ -34,6 +34,34 @@ export const planSchema = z.object({
 export type Plan = z.infer<typeof planSchema>;
 
 /**
+ * The plan that counts when the Student asks something. Until they confirm
+ * one, every old exam is closed, because they may still keep any of them.
+ */
+export function planForQuestions(
+  { parts }: Pick<CourseMap, "parts">,
+  plan: Plan | null,
+): Plan {
+  if (plan?.confirmed) return plan;
+  const exams = parts.filter(({ kind }) => kind === "exam");
+  return {
+    examDate: null,
+    hoursPerWeek: null,
+    goal: "",
+    background: "",
+    wishes: "",
+    briefly: [],
+    leftOut: [],
+    known: [],
+    keptSince: null,
+    confirmed: false,
+    ...plan,
+    keptParts: [
+      ...new Set([...(plan?.keptParts ?? []), ...exams.map(({ id }) => id)]),
+    ],
+  };
+}
+
+/**
  * Whether a task may come from an exam that the Student kept for the end only
  * after it was made: it was made from a Material with something kept in it.
  * One made since then can't, because nothing kept is sent. A task is withheld
@@ -73,7 +101,7 @@ export function modeOf(plan: Plan, { id }: Pick<Topic, "id">): TopicMode {
 
 /**
  * The topic to go on with: the first one in order that the plan teaches and
- * the Student has neither read nor solved. One they have begun comes before a
+ * the Student has neither read nor solved, with help or without. One they have begun comes before a
  * new one.
  */
 export function nextTopic(
@@ -88,7 +116,7 @@ export function nextTopic(
       // Of the others only what the Student did in them is left.
       isTaught(topic) &&
       modeOf(plan, topic) !== "left out" &&
-      !["read", "solved"].includes(steps.get(topic.id) ?? ""),
+      !["read", "helped", "solved"].includes(steps.get(topic.id) ?? ""),
   );
   return open.find(({ id }) => steps.has(id)) ?? open[0] ?? null;
 }

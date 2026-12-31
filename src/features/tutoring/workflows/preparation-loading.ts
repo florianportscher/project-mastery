@@ -85,7 +85,7 @@ export async function loadMaterials(
   }));
 }
 
-/** The ids of the topics that the Student has begun. */
+/** The ids of the topics that the Student has begun or asked about. */
 export async function loadBegun(
   admin: AdminSupabase,
   { id, owner }: Course,
@@ -95,7 +95,7 @@ export async function loadBegun(
     .select("topic")
     .eq("course_id", id)
     .eq("owner", owner)
-    .eq("kind", "topic");
+    .in("kind", ["topic", "question"]);
   if (error) failed("Loading the topics begun", error);
   return new Set(data.flatMap(({ topic }) => topic ?? []));
 }

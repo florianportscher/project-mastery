@@ -17,6 +17,7 @@ import {
   type ChapterSources,
   type TopicTexts,
 } from "@/features/tutoring/ai/topic-messages";
+import { answerQuestionCallSettings } from "@/features/tutoring/ai/question";
 import {
   checkAnswerCallSettings,
   solveCallSettings,
@@ -161,6 +162,7 @@ const CALLS = {
   chapter_facts: chapterFactsCallSettings,
   chapter_correct: chapterCorrectCallSettings,
   chapter_passage: chapterPassageCallSettings,
+  answer_question: answerQuestionCallSettings,
 };
 export type TopicTask = keyof typeof CALLS;
 
@@ -172,7 +174,13 @@ export async function callStep(
   {
     progress,
     pictures = [],
-  }: { progress?: string; pictures?: PagePicture[] } = {},
+    withSolutions,
+  }: {
+    progress?: string;
+    pictures?: PagePicture[];
+    /** Whether the tool `open` shows printed solutions too. */
+    withSolutions?: boolean;
+  } = {},
 ): Promise<CallResult> {
   "use step";
   const startedAt = Date.now();
@@ -187,7 +195,7 @@ export async function callStep(
         studentId: session.owner,
         task,
         courseId: session.courseId,
-        run: { kind: "topic", id: session.id },
+        run: eventOf(session).run,
         callFailed: (error) => {
           throw new CallFailed(String(error), { cause: error });
         },
@@ -213,6 +221,7 @@ export async function callStep(
     reply,
     async () => (await loadCourse(admin, session))?.passages ?? [],
     startedAt,
+    { withSolutions },
   );
   return {
     kind: "tools",
@@ -299,7 +308,8 @@ export type Verdict = {
 };
 
 /**
- * Stores the verdict. A right answer finishes the topic; otherwise the same
+ * Stores the verdict. A right answer finishes the topic, unless the Student
+ * asked the tutor while the task was open; after any other answer the same
  * turn goes on with the chapter. An answer that could not be judged for sure
  * counts as not solved.
  */
@@ -312,22 +322,26 @@ export async function storeVerdict(
   const admin = createAdminClient();
   const session = await loadTopic(admin, run);
   if (!session) return;
-  const { error } = await admin
+  const { data, error } = await admin
     .from("tasks")
     .update({ verdict, mistake: mistake || null, feedback })
     .eq("id", taskId)
-    .eq("owner", session.owner);
+    .eq("owner", session.owner)
+    .select("helped")
+    .maybeSingle();
   if (error) failed("Storing the verdict", error);
   await loadTopic(
     admin,
     run,
-    verdict === "correct" ? { ...done, step: "solved" } : { step: "chapter" },
+    verdict === "correct"
+      ? { ...done, step: data?.helped ? "helped" : "solved" }
+      : { step: "chapter" },
   );
   await recordEvent(admin, {
     ...eventOf(session),
     type: "answer_checked",
     // Nor the mistake, which can give it away.
-    data: { topic: session.topic, verdict, feedback },
+    data: { topic: session.topic, verdict, feedback, helped: data?.helped },
   });
 }
 

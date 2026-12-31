@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(38);
+select plan(43);
 
 insert into auth.users (id, email)
 values
@@ -83,6 +83,19 @@ select lives_ok(
 select throws_ok(
   $$insert into public.sessions (course_id, kind, topic, step) values ('aaaaaaaa-0000-4000-8000-000000000001', 'topic', 't1', 'try')$$,
   '23505', null, 'a topic has one session');
+select lives_ok(
+  $$insert into public.sessions (course_id, kind, topic, chat) values
+    ('aaaaaaaa-0000-4000-8000-000000000001', 'question', 't1', '[{"from": "student", "text": "Why?"}]')$$,
+  'a Student asks about a topic they work on');
+select throws_ok(
+  $$insert into public.sessions (course_id, kind, topic) values ('aaaaaaaa-0000-4000-8000-000000000001', 'question', 't1')$$,
+  '23505', null, 'a topic has one conversation');
+select throws_ok(
+  $$insert into public.sessions (course_id, kind) values ('aaaaaaaa-0000-4000-8000-000000000001', 'question')$$,
+  '23514', null, 'a question is about a topic');
+select throws_ok(
+  $$insert into public.sessions (course_id, kind, topic, step) values ('aaaaaaaa-0000-4000-8000-000000000001', 'question', 't3', 'solved')$$,
+  '23514', null, 'and finishes none');
 select throws_ok('delete from public.sessions', '42501', null, 'a Student cannot delete sessions');
 
 -- Tasks: read their own without the solution, answer each once.
@@ -92,6 +105,9 @@ select results_eq('select figures from public.tasks', $$values ('[]'::jsonb)$$, 
 select throws_ok(
   $$update public.tasks set answer = 'x', answered_at = now(), verdict = 'correct'$$,
   '42501', null, 'a Student cannot judge their own answer');
+select results_eq(
+  $$update public.tasks set helped = true returning text$$,
+  $$values ('Hers')$$, 'a Student asked for help with only their own task');
 select results_eq(
   $$update public.tasks set answer = 'My answer', answered_at = now() returning text$$,
   $$values ('Hers')$$, 'a Student answers only their own task');

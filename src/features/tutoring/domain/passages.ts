@@ -214,10 +214,11 @@ const isWithinPart = (place: Place, part: CourseMap["parts"][number]) =>
 
 const MOST_PAGES = 8;
 
-/** What the tool `open` answers. Printed solutions stay closed. */
+/** What the tool `open` answers. Printed solutions stay closed unless asked for. */
 export function openPages(
   passages: readonly Passage[],
   { document, from, to }: { document: string; from: number; to: number },
+  { withSolutions = false } = {},
 ): string {
   const last = Math.min(Math.max(from, to), from + MOST_PAGES - 1);
   const found = passages.filter(
@@ -229,7 +230,7 @@ export function openPages(
   if (found.length === 0) {
     return `Nothing on ${document} p. ${from}-${last}. Take a document and pages from the list of contents.`;
   }
-  const open = found.filter((passage) => !isSolution(passage));
+  const open = found.filter((passage) => withSolutions || !isSolution(passage));
   return [
     sheet(open, { ids: true }),
     ...(open.length < found.length

@@ -12,6 +12,9 @@ export type ChatEntry = {
   text: string;
 };
 
+/** A conversation with the tutor. */
+export type Conversation = { working: boolean; chat: ChatEntry[] };
+
 export type PreparationState = {
   /** Whether there are topics, also while they are being updated. */
   hasTopics: boolean;
@@ -84,7 +87,7 @@ export type StudyState = {
   /** The id of the topic to go on with, once the plan is confirmed. */
   nextTopicId: string | null;
   plan: PlanView | null;
-  briefing: { working: boolean; chat: ChatEntry[] } | null;
+  briefing: Conversation | null;
 };
 
 /** A task as the Student may see it. */
@@ -95,6 +98,8 @@ export type TaskView = {
   answer: string | null;
   verdict: "correct" | "wrong" | "unclear" | null;
   feedback: string | null;
+  /** Whether the Student asked the tutor while it was open. */
+  helped: boolean;
   /** The figures the task needs, shown under it. */
   figures: Figure[];
 };
@@ -123,6 +128,8 @@ export type TopicState = {
   progress: string | null;
   failure: string | null;
   task: TaskView | null;
+  /** What the Student asked about the topic. */
+  questions: Conversation;
   chapter: {
     passages: ChapterPassage[];
     notes: ChapterNote[];

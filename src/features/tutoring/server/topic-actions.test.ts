@@ -25,10 +25,12 @@ vi.mock("workflow/api", () => ({ start: startWorkflow }));
 
 const {
   answerTask,
+  askTutor,
   finishReading,
   markMaterialSeen,
   markPassage,
   requestChapter,
+  retryQuestion,
   retryTopic,
   startTopic,
 } = await import("./actions");
@@ -107,6 +109,8 @@ test("nothing works signed out or for another Student's Course", async () => {
       answerTask({ ...input, taskId: TASK, answer: "2" }),
       requestChapter(input),
       markPassage({ ...input, passage: "x", mark: "wrong", note: "" }),
+      askTutor({ ...input, text: "Why?" }),
+      retryQuestion(input),
       retryTopic(input),
     ]);
   signedIn = null;
@@ -437,4 +441,89 @@ test("a topic whose pages are gone keeps what was done, and teaches nothing new"
   }
   expect(startWorkflow).not.toHaveBeenCalled();
   expect((await getStudyState(COURSE)).nextTopicId).toBeNull();
+});
+
+const conversation = () =>
+  db.tables.sessions.find(({ kind }) => kind === "question")!;
+
+test("a question opens one conversation and leaves the topic unbegun", async () => {
+  expect(await askTutor({ ...input, text: " Why? " })).toMatchObject({
+    ok: true,
+  });
+  expect(conversation()).toMatchObject({
+    topic: "t1",
+    working: true,
+    chat: [{ from: "student", text: "Why?" }],
+  });
+  expect(startWorkflow).toHaveBeenCalledExactlyOnceWith(expect.any(Function), [
+    conversation().id,
+    1,
+  ]);
+  expect(await askTutor({ ...input, text: "And?" })).toMatchObject({
+    ok: false,
+    message: "Your tutor is still replying.",
+  });
+  expect(await getTopicState(COURSE, "t1")).toMatchObject({
+    step: null,
+    questions: { working: true },
+  });
+});
+
+test("a question goes on beside the work on the topic", async () => {
+  await startTopic({ ...input, with: "chapter" });
+  expect(await askTutor({ ...input, text: "Why?" })).toMatchObject({
+    ok: true,
+  });
+  expect(db.tables.sessions).toHaveLength(2);
+});
+
+test("only a question asked while the task is open counts as help", async () => {
+  giveTask();
+  const task = db.tables.tasks[0]!;
+  Object.assign(task, { answer: "2", helped: false });
+  await askTutor({ ...input, text: "Why?" });
+  expect(task.helped).toBe(false);
+  Object.assign(task, { answer: null });
+  Object.assign(conversation(), { working: false });
+  await askTutor({ ...input, text: "How?" });
+  expect(task.helped).toBe(true);
+  expect(conversation().turn).toBe(2);
+});
+
+test("a failed reply is asked for again without the question twice", async () => {
+  startWorkflow.mockRejectedValueOnce(new Error("down"));
+  await askTutor({ ...input, text: "Why?" });
+  expect(conversation()).toMatchObject({
+    working: false,
+    chat: [{ from: "student" }, { from: "app" }],
+  });
+  await retryQuestion(input);
+  expect(conversation()).toMatchObject({
+    working: true,
+    turn: 2,
+    chat: [{ from: "student", text: "Why?" }],
+  });
+});
+
+test("after a task solved with help the chapter can be read", async () => {
+  await startTopic({ ...input, with: "try" });
+  rest({ step: "helped" });
+  await requestChapter(input);
+  expect(session().step).toBe("chapter");
+  expect((await getStudyState(COURSE)).nextTopicId).toBe("t1");
+  rest({ step: "helped" });
+  expect((await getStudyState(COURSE)).nextTopicId).toBe("t2");
+});
+
+test("a topic whose pages are gone is not begun", async () => {
+  db.tables.course_files = [];
+  seedPrepared(db, {
+    ...courseMap,
+    topics: courseMap.topics.map((topic) => ({ ...topic, places: [] })),
+  });
+  savePlan();
+  expect(await startTopic({ ...input, with: "try" })).toMatchObject({
+    ok: false,
+  });
+  expect(db.tables.sessions).toHaveLength(0);
 });

@@ -49,6 +49,8 @@ export const AI_TASKS = [
   "chapter_correct",
   /** The passage a Student marked, changed or defended. */
   "chapter_passage",
+  /** One reply to what a Student asks about a topic. */
+  "answer_question",
 ] as const;
 
 export type AiTask = (typeof AI_TASKS)[number];

@@ -15,6 +15,7 @@ import {
   chapterPassages,
   type Mark,
 } from "@/features/tutoring/domain/chapter";
+import { isTaught } from "@/features/tutoring/domain/course-map";
 import {
   openPassages,
   organisation,
@@ -22,6 +23,7 @@ import {
 import { isBefore, replyCutoff } from "@/features/tutoring/domain/session";
 import {
   answerTaskSchema,
+  askTutorSchema,
   changeTopicsSchema,
   courseActionSchema,
   waitForFilesSchema,
@@ -44,11 +46,14 @@ import {
   noteDeleted,
   noteUploading,
 } from "@/features/tutoring/server/preparation-store";
+import { goOnWithQuestion } from "@/features/tutoring/server/question-turn";
 import { startPreparing } from "@/features/tutoring/server/start-preparing";
 import { getTask } from "@/features/tutoring/server/topic";
 import {
   changedMeanwhile,
   goOnWithTopic,
+  noteInTopic,
+  nothingToTeach,
   startTopicWork,
 } from "@/features/tutoring/server/topic-turn";
 import {
@@ -361,7 +366,9 @@ export async function startTopic(
   const { courseId, topicId, with: first } = parsed.data;
   const supabase = await createClient();
   const { map, plan } = await readCourseFiles(supabase, courseId);
-  if (!map?.topics.some(({ id }) => id === topicId)) return topicNotFound;
+  const topic = map?.topics.find(({ id }) => id === topicId);
+  if (!topic) return topicNotFound;
+  if (!isTaught(topic)) return refused(nothingToTeach);
   if (!plan?.confirmed) return refused("Confirm your plan first.");
   const opened = await supabase
     .from("sessions")
@@ -436,7 +443,7 @@ export async function requestChapter(input: TopicInput): Promise<ActionResult> {
     return {
       job: { kind: "chapter" },
       // A topic that is solved stays so.
-      step: step === "try" ? "chapter" : undefined,
+      step: step === "solved" ? undefined : "chapter",
       event: { type: step === "try" ? "try_skipped" : "chapter_requested" },
     };
   });
@@ -493,27 +500,13 @@ export async function finishReading(input: TopicInput): Promise<ActionResult> {
   const parsed = parseActionInput(topicActionSchema, input);
   if (!parsed.ok) return parsed;
   if (!(await getUser())) return signedOut;
-  const { courseId, topicId } = parsed.data;
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("sessions")
-    .update({ step: "read" })
-    .eq("course_id", courseId)
-    .eq("kind", "topic")
-    .eq("topic", topicId)
-    .eq("step", "chapter")
-    .select("id");
-  if (error) failed("Finishing the chapter", error);
-  const [session] = data;
-  if (session) {
-    await recordEvent(supabase, {
-      type: "chapter_read",
-      courseId,
-      run: { kind: "topic", id: session.id },
-      data: { topic: topicId },
-    });
-  }
-  revalidatePath("/", "layout");
+  await noteInTopic(
+    supabase,
+    parsed.data,
+    { step: "read" },
+    { type: "chapter_read", from: "chapter" },
+  );
   return done;
 }
 
@@ -524,24 +517,33 @@ export async function markMaterialSeen(
   const parsed = parseActionInput(topicActionSchema, input);
   if (!parsed.ok) return parsed;
   if (!(await getUser())) return signedOut;
-  const { courseId, topicId } = parsed.data;
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("sessions")
-    .update({ materials_seen_at: new Date().toISOString() })
-    .eq("course_id", courseId)
-    .eq("kind", "topic")
-    .eq("topic", topicId)
-    .select("id");
-  if (error) failed("Noting the new material as seen", error);
-  const [session] = data;
-  if (!session) return topicNotFound;
-  await recordEvent(supabase, {
-    type: "new_material_seen",
-    courseId,
-    run: { kind: "topic", id: session.id },
-    data: { topic: topicId },
-  });
-  revalidatePath("/", "layout");
-  return done;
+  const isThere = await noteInTopic(
+    supabase,
+    parsed.data,
+    { materials_seen_at: new Date().toISOString() },
+    { type: "new_material_seen" },
+  );
+  return isThere ? done : topicNotFound;
+}
+
+/** Asks the tutor anything about a topic; the reply comes in the background. */
+export async function askTutor(
+  input: TopicInput & { text: string },
+): Promise<ActionResult> {
+  const parsed = parseActionInput(askTutorSchema, input);
+  if (!parsed.ok) {
+    return refused(parsed.fieldErrors?.text?.[0] ?? parsed.message);
+  }
+  if (!(await getUser())) return signedOut;
+  const { text, ...topic } = parsed.data;
+  return goOnWithQuestion(await createClient(), topic, text);
+}
+
+/** Asks for the reply to the last question again after it failed. */
+export async function retryQuestion(input: TopicInput): Promise<ActionResult> {
+  const parsed = parseActionInput(topicActionSchema, input);
+  if (!parsed.ok) return parsed;
+  if (!(await getUser())) return signedOut;
+  return goOnWithQuestion(await createClient(), parsed.data);
 }
