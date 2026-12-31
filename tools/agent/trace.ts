@@ -15,15 +15,25 @@ import {
   type Attempt,
 } from "@/features/tutoring/domain/preparation-story";
 import { namesSent } from "@/features/tutoring/domain/preparation-calls";
-import { TUTORING_TASK_TEXTS } from "@/features/tutoring/domain/task-texts";
+import { tutoringStory } from "@/features/tutoring/domain/session-story";
+import { tutoringTaskText } from "@/features/tutoring/domain/topic-story";
 import { topicsByMaterial } from "@/features/tutoring/domain/topics-by-material";
+import { conversationsOf } from "@/lib/ai/conversations";
 import {
   answerParts,
   recordedCall,
   requestSettings,
+  sentMessages,
   type ContentPart,
 } from "@/lib/ai/recorded-call";
-import { diagramText, type RunStory, type StepText } from "@/lib/run-story";
+import {
+  diagramText,
+  spanText,
+  waitText,
+  type RunStory,
+  type StepText,
+  type StoryMoment,
+} from "@/lib/run-story";
 import { AgentError } from "./config";
 import { readStaging } from "./staging";
 import { runSql } from "./supabase";
@@ -31,7 +41,7 @@ import { runSql } from "./supabase";
 /**
  * What the developer view shows of a run, as text for an agent. Both read the
  * same record and explain it with the same code (`preparation-story.ts`,
- * `parse-story.ts`), so neither can tell something else than the other.
+ * `parse-story.ts`, `topic-story.ts`, `session-story.ts`), so neither can tell something else than the other.
  */
 
 type Row = Record<string, unknown>;
@@ -121,6 +131,8 @@ async function loadRun(read: Read, run: string, wanted?: string) {
     task: String(call.task),
     at: at(call.created_at),
     failure: call.failure === null ? null : String(call.failure),
+    startedAt: at(call.created_at),
+    finishedAt: call.finished_at === null ? null : at(call.finished_at),
   }));
   const attempts = kind === "prepare" ? attemptsOf(moments, events) : [];
   const attempt = wanted
@@ -138,17 +150,22 @@ async function loadRun(read: Read, run: string, wanted?: string) {
       : await read(
           `select call_id, request, response from public.ai_call_contents where call_id in (${ids.map(quotedId).join(", ")})`,
         );
-  const recorded = moments
-    .filter((call) => ids.includes(call.id))
-    .map((call) =>
-      recordedCall(
-        call,
-        contents.find(({ call_id }) => call_id === call.id) as Parameters<
-          typeof recordedCall
-        >[1],
-      ),
-    );
-  return { kind, calls, events, attempts, attempt, recorded };
+  const byCall = new Map(
+    contents.map((row) => [
+      String(row.call_id),
+      row as NonNullable<Parameters<typeof recordedCall>[1]>,
+    ]),
+  );
+  const told = moments.filter((call) => ids.includes(call.id));
+  const recorded = told.map((call) => ({
+    ...recordedCall(call, byCall.get(call.id)),
+    startedAt: call.startedAt,
+    finishedAt: call.finishedAt,
+  }));
+  const conversations = conversationsOf(
+    told.map((call) => ({ ...call, contents: byCall.get(call.id) ?? null })),
+  ).map((conversation) => conversation.map(({ id }) => id));
+  return { kind, calls, events, attempts, attempt, recorded, conversations };
 }
 
 const explained = ({ does, gets, gives, then }: StepText) => [
@@ -165,9 +182,12 @@ function showRun({
   attempts,
   attempt,
   recorded,
+  conversations,
 }: Loaded): string {
   const costOf = (callId: string) =>
     Number(calls.find((call) => call.id === callId)?.cost_usd ?? 0);
+  const taskOf = (callId: string) =>
+    recorded.find(({ id }) => id === callId)?.task ?? "";
   const failure = (callId: string) => {
     const text = calls.find((call) => call.id === callId)?.failure;
     return text ? ` · FAILED: ${String(text).slice(0, 200)}` : "";
@@ -176,9 +196,9 @@ function showRun({
     ? preparationStory(attempt, recorded)
     : kind === "parse"
       ? parseStory(events, recorded)
-      : null;
+      : tutoringStory(kind, events, recorded);
   if (!story) {
-    // Nothing explains the steps of these runs, only their calls.
+    // Of an earlier version of the app: only the calls are left to show.
     return recorded
       .map((call) => `${call.id}  ${call.task}${failure(call.id)}`)
       .join("\n");
@@ -187,29 +207,71 @@ function showRun({
     story.about,
     ...attempts.map((each) => attemptLine(each, each === attempt)),
     diagramText(story),
-    ...steps(story, costOf, failure),
+    ...(story.moments?.length ? [momentsText(story.moments)] : []),
+    ...steps(story, conversations, { costOf, failure, taskOf }),
   ].join("\n\n");
 }
 
 const attemptLine = (attempt: Attempt, isShown: boolean) =>
   `${isShown ? "→" : " "} attempt ${attempt.number}, ${minute(attempt.startedAt)}: ${attempt.outcome}${attempt.topics === null ? "" : `, ${attempt.topics} topics`}${attempt.reason ? `, ${attempt.reason}` : ""} · ${attempt.calls.length} calls, ${attempt.reused.length} answers used again`;
 
+const momentsText = (moments: readonly StoryMoment[]) =>
+  [
+    `## ${waitText(moments)}`,
+    ...moments.flatMap(({ did, after, wait, meanwhile }) => [
+      `- ${did}${after === null ? "" : ` after ${spanText(after)}`}${wait ? ` · waited ${spanText(wait.seconds)}${wait.ended ? "" : ", and the record doesn't say how it ended"}` : ""}`,
+      ...(meanwhile.length > 0
+        ? [`    meanwhile, with nobody waiting: ${meanwhile.join(", ")}`]
+        : []),
+      ...(wait?.parts ?? []).map(
+        ({ title, seconds }) => `    ${spanText(seconds)} ${title}`,
+      ),
+      ...(wait?.got ?? []).map(
+        ({ what, after: seconds }) =>
+          `    got ${what} after ${spanText(seconds)}`,
+      ),
+    ]),
+  ].join("\n");
+
 const steps = (
   story: RunStory,
-  costOf: (id: string) => number,
-  failure: (id: string) => string,
+  conversations: string[][],
+  {
+    costOf,
+    failure,
+    taskOf,
+  }: {
+    costOf: (id: string) => number;
+    failure: (id: string) => string;
+    taskOf: (id: string) => string;
+  },
 ) =>
-  story.steps.map((step, index) =>
-    [
-      `## ${index + 1}. ${step.title} (${step.by === "ai" ? step.id : "our code"})`,
+  story.steps.map((step, index) => {
+    const byId = new Map(step.calls.map((call) => [call.id, call]));
+    // In the order of the step, each with the calls that go on from it.
+    const seen = new Set<string>();
+    const lines = step.calls.flatMap(({ id }) => {
+      if (seen.has(id)) return [];
+      const own = (
+        conversations.find((conversation) => conversation.includes(id)) ?? [id]
+      ).flatMap((each) => byId.get(each) ?? []);
+      own.forEach((call) => seen.add(call.id));
+      const last = own.at(-1)!;
+      const cost = own.reduce((sum, call) => sum + costOf(call.id), 0);
+      return `- ${own.map((call) => call.id).join(" + ")}  ${own[0]!.about} → ${last.gave} · ${own.every(({ reused }) => reused) ? "used again" : usd(cost)}${own.map((call) => failure(call.id)).join("")}`;
+    });
+    const task = step.calls[0] ? taskOf(step.calls[0].id) : step.id;
+    const who = { ai: task, code: "our code", student: "the student" };
+    return [
+      `## ${index + 1}. ${step.title} (${step.part ? `${step.part}, ` : ""}${who[step.by]})`,
       ...explained(step),
       `in this run: ${step.gave ?? "didn't get that far, or had nothing to do"}`,
-      ...step.calls.map(
-        (call) =>
-          `- ${call.id}  ${call.about} → ${call.gave} · ${call.reused ? "used again" : usd(costOf(call.id))}${failure(call.id)}`,
-      ),
-    ].join("\n"),
-  );
+      ...(step.waited === undefined
+        ? []
+        : [`the student waited: ${spanText(step.waited)}`]),
+      ...lines,
+    ].join("\n");
+  });
 
 async function showCall(read: Read, callId: string | undefined) {
   const [call] = await read(
@@ -223,11 +285,8 @@ async function showCall(read: Read, callId: string | undefined) {
     { id: String(call.id), task: String(call.task), failure: null },
     contents,
   );
-  const texts: Partial<Record<string, StepText>> = {
-    ...TUTORING_TASK_TEXTS,
-    ingest: INGEST_TASK_TEXT,
-  };
-  const text = texts[own.task];
+  const text =
+    own.task === "ingest" ? INGEST_TASK_TEXT : tutoringTaskText(own.task);
   const names = Object.entries(namesSent({ ...own, sent }));
   return [
     `# ${text?.title ?? own.task} (${own.task})`,
@@ -237,7 +296,11 @@ async function showCall(read: Read, callId: string | undefined) {
     "\n## Instructions\n",
     (contents && requestSettings(contents.request).instructions) ?? "(gone)",
     "\n## What went in\n",
-    sent || "(gone)",
+    ...(contents
+      ? sentMessages(contents.request).map(
+          ({ role, parts }) => `[${role}]\n${parts.map(partText).join("\n\n")}`,
+        )
+      : ["(gone)"]),
     "\n## What came out\n",
     ...(contents
       ? answerParts(contents.response, requestSettings(contents.request)).map(
@@ -253,14 +316,32 @@ async function showCall(read: Read, callId: string | undefined) {
   ].join("\n");
 }
 
-/** A part of an answer: also what broke off, and tools with their results. */
+/** A part of what a call was sent or answered, also of its tools. */
 function partText(part: ContentPart): string {
   if (part.kind === "reasoning") return `(reasoning) ${part.text}\n`;
   if (part.kind === "broken")
     return `(broke off or is no valid JSON) ${part.text}`;
   if (part.kind === "text") return part.text;
   if (part.kind === "file") return `(file, ${part.mediaType})`;
+  if (part.kind === "tool-call") {
+    return `(asks the tool ${part.name}) ${toolText(part.input)}`;
+  }
+  if (part.kind === "tool-result") {
+    return `(${part.name} gave back) ${toolText(part.output)}`;
+  }
   return JSON.stringify(part.value, null, 1);
+}
+
+/** Code and text as they are, not as JSON with its escapes. */
+function toolText(
+  value: (ContentPart & { kind: "tool-call" })["input"],
+): string {
+  if (typeof value === "string") return value;
+  const code =
+    value !== null && typeof value === "object" && "code" in value
+      ? value.code
+      : null;
+  return typeof code === "string" ? code : JSON.stringify(value);
 }
 
 /** The stored map, which is always that of the last finished preparation. */

@@ -1,10 +1,12 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import type { CallDetail } from "@/features/developer/types";
+import type { CallDetail, Conversation } from "@/features/developer/types";
+import type { Json } from "@/lib/supabase/database.types";
 
 // It starts workflows, which do not load in jsdom.
 vi.mock("@/features/ingestion/server/actions", () => ({}));
-const { CallView } = await import("./call-view");
+const { ConversationView } = await import("./conversation-view");
+const { CallRecordView } = await import("./call-record-view");
 
 const call: CallDetail["call"] = {
   id: "c1",
@@ -50,22 +52,36 @@ const answered = (text: string) => ({
   steps: [{ finishReason: "stop", content: [{ type: "text", text }] }],
 });
 
+const showAll = (
+  calls: Conversation["calls"],
+  names: Record<string, string> = {},
+) => render(<ConversationView conversation={{ calls, text: null, names }} />);
 const show = (
   contents: CallDetail["contents"],
   failure: string | null = null,
   names: Record<string, string> = {},
 ) =>
-  render(
-    <CallView
-      detail={{ call: { ...call, failure }, contents, text: null, names }}
-    />,
+  showAll(
+    [
+      {
+        call: { ...call, failure },
+        contents,
+        after: null,
+        again: false,
+        known: 0,
+      },
+    ],
+    names,
   );
 
-/** The closed covers an element is under: none when a reader sees it. */
+/** The closed cover an element is under: none when a reader sees it. */
 const cover = (text: RegExp) =>
-  screen
-    .getAllByText(text)
-    .map((element) => element.closest("details")?.textContent ?? null);
+  screen.getAllByText(text).map((element) => {
+    let at = element.closest("details");
+    while (at && !at.querySelector("summary")!.textContent.match(/is covered/))
+      at = at.parentElement!.closest("details");
+    return at?.textContent ?? null;
+  });
 
 test("an answer shows teaching content and covers everything else", () => {
   show({
@@ -86,7 +102,6 @@ test("an answer shows teaching content and covers everything else", () => {
     ),
   });
 
-  // The first match is the readable answer, the last the raw record.
   expect(cover(/A definition/)[0]).toBeNull();
   expect(cover(/Chapter one/)[0]).toBeNull();
   expect(cover(/Exam task 3/)[0]).toContain("Heading is covered.");
@@ -96,9 +111,6 @@ test("an answer shows teaching content and covers everything else", () => {
   }
   expect(cover(/A task/)[0]).toContain("Exercise is covered.");
   expect(cover(/The result/)[0]).toContain("Solution is covered.");
-  for (const text of [/A definition/, /The result/]) {
-    expect(cover(text).at(-1)).toContain("The raw record");
-  }
 });
 
 test("what was sent is covered, the instructions are not marked as such", () => {
@@ -106,7 +118,7 @@ test("what was sent is covered, the instructions are not marked as such", () => 
 
   expect(cover(/Sent page text/)[0]).toContain("The course content");
   expect(screen.getByText("File: image/jpeg, 2 KB")).toBeInTheDocument();
-  expect(cover(/Transcribe the pages/)[0]).not.toContain("is covered");
+  expect(cover(/Transcribe the pages/)[0]).toBeNull();
 });
 
 test("a cut-off or invalid answer is covered as a whole", () => {
@@ -131,14 +143,20 @@ test("plain text and tool calls are covered", () => {
         {
           content: [
             { type: "text", text: "It is 42" },
-            { type: "tool-call", input: { answer: "It is 43" } },
+            {
+              type: "tool-call",
+              toolCallId: "t",
+              toolName: "plan",
+              input: { answer: "It is 43" },
+            },
           ],
         },
       ],
     },
   });
-  expect(cover(/It is 42/)[0]).toContain("Its answer is covered.");
-  expect(cover(/It is 43/)[0]).toContain("Its answer is covered.");
+  for (const text of [/It is 42/, /It is 43/]) {
+    expect(cover(text)[0]).toContain("Its answer, which asks for plan, is");
+  }
 });
 
 test("what a broken-off call had received is covered too", () => {
@@ -188,4 +206,122 @@ test("one press uncovers everything, and another covers it again", () => {
     screen.getByRole("button", { name: "Cover solutions again" }),
   );
   expect(cover(/Sent page text/)[0]).toContain("is covered");
+});
+
+const python = { toolCallId: "t1", toolName: "python" };
+const asked = [
+  { type: "reasoning", text: "I count." },
+  { type: "text", text: "Let me count" },
+  { type: "tool-call", ...python, input: { code: "print(\n2 + 2)" } },
+];
+const start = { role: "user", content: "THE TOPIC\nMean of all" };
+const later = [
+  start,
+  { role: "assistant", content: asked },
+  {
+    role: "tool",
+    content: [
+      {
+        type: "tool-result",
+        ...python,
+        output: { type: "text", value: "PRINTED 4" },
+      },
+    ],
+  },
+];
+const turn = (
+  id: string,
+  messages: Json[],
+  content: Json[] | null,
+  place: Partial<Conversation["calls"][number]> = {},
+): Conversation["calls"][number] => ({
+  call: { ...call, id },
+  contents: {
+    request: { instructions: "Teach.", messages },
+    response: content && { steps: [{ content }] },
+  },
+  after: null,
+  again: false,
+  known: 0,
+  ...place,
+});
+
+test("a conversation shows each message, tool and result once, in order", () => {
+  const second = turn("c2", later, [{ type: "text", text: "It is 4" }], {
+    after: "c1",
+    known: 2,
+  });
+  second.call = { ...second.call, inputTokens: 180 };
+  showAll([
+    turn("c1", [start], asked),
+    second,
+    turn(
+      "c3",
+      [
+        ...later,
+        { role: "assistant", content: [{ type: "text", text: "It is 4" }] },
+        { role: "user", content: "Say it shorter" },
+      ],
+      [{ type: "text", text: "Four" }],
+      { after: "c2", known: 4 },
+    ),
+  ]);
+
+  for (const text of [
+    /Mean of all/,
+    /Let me count/,
+    /PRINTED 4/,
+    /It is 4/,
+    /Say it shorter/,
+    /I count/,
+    /^Teach/,
+  ]) {
+    expect(screen.getAllByText(text)).toHaveLength(1);
+    if (String(text) !== "/^Teach/") {
+      expect(cover(text)[0]).toContain("is covered");
+    }
+  }
+  // The result stands with the call that asked for it, the code as it is.
+  const first = screen.getByRole("listitem", { name: "Call 1" });
+  expect(first).toHaveTextContent("PRINTED 4");
+  expect(first.querySelector("pre + div, pre")).toBeInTheDocument();
+  expect(first).toHaveTextContent("print( 2 + 2)");
+  const next = screen.getByRole("listitem", { name: "Call 2" });
+  expect(next).toHaveTextContent("80 new, 180 in, none cached");
+  expect(next).toHaveTextContent("$0.0100");
+  expect(screen.getByRole("listitem", { name: "Call 3" })).toHaveTextContent(
+    "Then it was told",
+  );
+  const facts = screen.getByLabelText("Facts");
+  expect(facts).toHaveTextContent("3 calls");
+  expect(facts).toHaveTextContent("$0.0300");
+});
+
+test("a second try says why, and a result that nobody was sent is missed", () => {
+  const failed = turn("c1", [start], null);
+  failed.call = { ...failed.call, failure: "Timeout" };
+  const cutOff = turn("c2", [start], asked, {
+    after: "c1",
+    again: true,
+    known: 1,
+  });
+  cutOff.call = { ...cutOff.call, promptVersion: "def" };
+  cutOff.contents!.request = { instructions: "Be kind.", messages: [start] };
+  showAll([failed, cutOff]);
+
+  expect(screen.getByRole("alert")).toHaveTextContent("Timeout");
+  const again = screen.getByRole("listitem", { name: "Call 2" });
+  expect(again).toHaveTextContent("the same as call 1 once more, which failed");
+  expect(again).toHaveTextContent("prompt version def");
+  expect(again).toHaveTextContent("Its instructions are different now");
+  expect(again).toHaveTextContent("The record holds no result");
+  expect(screen.getAllByText(/Mean of all/)).toHaveLength(1);
+});
+
+test("the raw record of a call is covered, and says when it is gone", () => {
+  const detail = { call, contents: { request, response: null } };
+  const { rerender } = render(<CallRecordView detail={detail} />);
+  expect(cover(/Sent page text/)[0]).toContain("The raw record");
+  rerender(<CallRecordView detail={{ call, contents: null }} />);
+  expect(screen.getByText(/It is gone/)).toBeInTheDocument();
 });

@@ -4,6 +4,7 @@ import type {
   CourseMap,
   MaterialTopics,
 } from "@/features/tutoring/server";
+import type { ConversationCall } from "@/lib/ai/conversations";
 import type { RunStory, StepText } from "@/lib/run-story";
 import type { Json } from "@/lib/supabase/database.types";
 
@@ -70,6 +71,14 @@ export type TimelineEntry =
   | { kind: "event"; at: string; event: EventRecord }
   | { kind: "call"; at: string; call: CallRecord };
 
+/** Calls of which each was sent the earlier ones and something new. */
+type RunConversation = {
+  /** Their ids, the first call's first. */
+  calls: string[];
+  /** The tools they asked for, one entry each time. */
+  tools: string[];
+};
+
 export type Run = {
   id: string;
   kind: string;
@@ -83,6 +92,8 @@ export type Run = {
   story: RunStory | null;
   /** The calls the story names, by id, also those of earlier attempts. */
   calls: Record<string, CallRecord>;
+  /** Which of them were one conversation, by the call each began with. */
+  conversations: RunConversation[];
   /** The preparations of a Course, and which of them this is. */
   attempts: Attempt[];
   /** Whether the topics of the last preparation are stored and readable. */
@@ -102,6 +113,11 @@ export type CallDetail = {
   call: CallRecord;
   /** Null when its Material or Course was deleted, or storing it failed. */
   contents: { request: Json; response: Json | null } | null;
+};
+
+/** The calls of a conversation in order, each with what it was sent. */
+export type Conversation = {
+  calls: Array<CallDetail & Omit<ConversationCall, "id">>;
   /** What a call of its task is for. */
   text: StepText | null;
   /** What the numbers in it stand for: "topic 12" for that topic's title. */

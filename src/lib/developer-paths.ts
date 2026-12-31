@@ -27,6 +27,22 @@ export function topicStoryPath(runId: string, topicId: string): string {
   return `${runTopicsPath(runId)}/${topicId}`;
 }
 
+/** The conversation of an AI call; it leads to the call's place in it. */
 export function callPath(callId: string): string {
   return `${DEVELOPER_PATH}/calls/${callId}`;
+}
+
+/** One AI call as it was stored. */
+export function callRecordPath(callId: string): string {
+  return `${callPath(callId)}/record`;
+}
+
+/** Marks a call on the page of its conversation. */
+export const callAnchor = (callId: string) => `call-${callId}`;
+
+/** A call's place on the page of the conversation that `first` began. */
+export function conversationPath(first: string, callId = first): string {
+  return callId === first
+    ? callPath(first)
+    : `${callPath(first)}#${callAnchor(callId)}`;
 }

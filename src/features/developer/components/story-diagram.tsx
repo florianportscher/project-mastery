@@ -8,10 +8,13 @@ const GAP = { x: 114, y: 76 };
 const LOOKS = {
   ai: "border-violet-500 bg-violet-500/10",
   code: "border-foreground/30 bg-muted",
+  student: "border-orange-500 bg-orange-500/10",
   source: "rounded-3xl border-sky-500 bg-sky-500/10",
   stored: "rounded-3xl border-emerald-500 bg-emerald-500/10",
   dropped: "rounded-3xl border-dashed border-amber-500 bg-amber-500/10",
 };
+
+const WHO = { code: "our code", student: "the student" };
 
 type Box = {
   id: string;
@@ -40,7 +43,7 @@ export function StoryDiagram({
             {index + 1}. {title}
           </span>
           <span className="block text-xs text-muted-foreground">
-            {by === "code" ? "our code" : counted(calls.length, "AI call")}
+            {by === "ai" ? counted(calls.length, "AI call") : WHO[by]}
           </span>
         </a>
       ),
