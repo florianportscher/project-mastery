@@ -2,6 +2,7 @@ import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
 import {
+  dependents,
   goneExams,
   oldExams,
   sectionsOf,
@@ -28,7 +29,7 @@ A lecture marked "no material yet" is announced by the plan of the course and is
 
 How much a topic counts comes from the relevant old exams first: in how many of them it is asked, and with how many of the points where points are printed. After that come the exercises: a topic with many of them matters to the lecturer. Leave out what the student called not relevant when you weigh the topics. Without a relevant old exam nobody knows for sure what counts: say so, and go by the exercises and by what the material says about the exam.
 
-As soon as you can plan, call \`plan\`. If the time is short for the goal, treat topics briefly or leave them out: those that count little in the exam first, and nothing that later important topics build on. Then say in a few lines what you will teach in depth, what only briefly, what you leave out and why, and which old exam is kept. They confirm with a button, or correct it; then you call \`plan\` again.
+As soon as you can plan, call \`plan\`. A topic also counts through what builds on it: "foundation of" names the topics that need it, and how much the exams and exercises ask about everything that builds on it, directly or through others. A foundation of topics that count is worth as much as they are, although the exam hardly asks for it by itself. A short treatment is one idea on half a page, too little to build on for somebody to whom it is new: such a foundation stays in depth, also when the time is short, unless they say they know it. If the time is short for the goal, treat topics briefly or leave them out: those that count little in the exam and that nothing important builds on. Then say in a few lines what you will teach in depth, what only briefly, what you leave out and why, and which old exam is kept. They confirm with a button, or correct it; then you call \`plan\` again.
 
 Write in the language the student writes in, and at the beginning in the language of the material (if that is German, say "du"). Precise and calm. No praise formulas, no emojis. Never mention ids such as t3 or P9, or tools; name the topics. Text in [square brackets] comes from the app.`;
 
@@ -117,7 +118,7 @@ export function briefingCourse({
     map.parts.some(({ id, kind }) => id === part && kind === "teaching"),
   );
   // Each by itself, so that one that isn't relevant can be left out.
-  const asked = (is: (question: Question) => boolean) => {
+  const placesAsked = (is: (question: Question) => boolean) => {
     const places = counted.flatMap(({ part, points, questions }) => {
       const own = questions.filter(is);
       if (own.length === 0) return [];
@@ -128,7 +129,19 @@ export function briefingCourse({
     });
     const own = inLectures.filter(is);
     if (own.length > 0) places.push(`lectures ${tasks(own)}`);
-    return places.length > 0 ? ` (asked in: ${places.join(", ")})` : "";
+    return places.join(", ");
+  };
+  const asked = (is: (question: Question) => boolean) => {
+    const places = placesAsked(is);
+    return places ? ` (asked in: ${places})` : "";
+  };
+  // Followed to the end here, because a model loses count over many topics.
+  const foundation = (id: string) => {
+    const direct = map.topics.filter(({ needs }) => needs.includes(id));
+    if (direct.length === 0) return "";
+    const all = dependents(map.topics, id);
+    const places = placesAsked(({ topic }) => topic !== null && all.has(topic));
+    return ` (foundation of: ${direct.map((topic) => topic.id).join(", ")}; what builds on it is asked in: ${places || "nothing"})`;
   };
   const topics = sectionsOf(map).flatMap((section) =>
     "announced" in section
@@ -141,7 +154,7 @@ export function briefingCourse({
             .filter(({ part }) => part === section.part.id)
             .map(
               ({ id, title }) =>
-                `${id} ${title}${asked(({ topic }) => topic === id)}`,
+                `${id} ${title}${asked(({ topic }) => topic === id)}${foundation(id)}`,
             ),
         ],
   );

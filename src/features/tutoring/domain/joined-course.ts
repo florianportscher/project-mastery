@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import {
   isInPlace,
+  neededOf,
   type CourseMap,
   type Part,
   type Place,
@@ -140,7 +141,7 @@ function groupsOf(drafts: Draft[], same: Joined["same"]): Draft[][] {
 export function joinedCourse(
   documents: SourceDocument[],
   files: readonly FilePart[],
-  { order, same, announced }: Joined,
+  { order, same, announced, needs }: Joined,
   {
     before = null,
     missing = [],
@@ -177,8 +178,10 @@ export function joinedCourse(
     part.topics.map((topic) => ({ part, topic })),
   );
   const position = ({ part }: Draft) => inOrder.indexOf(part);
-  const topics = groupsOf(drafts, same)
+  const idOfDraft = new Map<Draft, string>();
+  const joined = groupsOf(drafts, same)
     .map((group) => ({
+      group,
       id: group.find(({ topic }) => topic.id)?.topic.id,
       taught: group
         .filter(({ part }) => files.includes(part))
@@ -193,22 +196,38 @@ export function joinedCourse(
           other.part.topics.indexOf(other.topic)
       );
     })
-    .map(({ id, taught }) => {
+    .map(({ group, id: known, taught }) => {
       // Under the name that the Student knows.
       const named = taught.find(({ topic }) => topic.id) ?? taught[0]!;
+      const id = known ?? `t${++last.topics}`;
+      for (const draft of group) idOfDraft.set(draft, id);
       return {
-        id: id ?? `t${++last.topics}`,
+        id,
         part: idOf(taught[0]!.part)!,
         title: named.topic.title,
         question: named.topic.question,
         terms: [...new Set(taught.flatMap(({ topic }) => topic.terms))],
         places: taught.flatMap(({ topic }) =>
-          id && !topic.id
+          known && !topic.id
             ? topic.places.map((place) => ({ ...place, added: now }))
             : topic.places,
         ),
       };
     });
+  const idOfTopic = (number: number) => {
+    const draft = drafts[number - 1];
+    // Of a deleted file, only the topic that it was has an id.
+    return draft && (idOfDraft.get(draft) ?? draft.topic.id);
+  };
+  const needsOf = (id: string) =>
+    needs
+      .filter((each) => idOfTopic(each.topic) === id)
+      .flatMap((each) => each.needs.flatMap((one) => idOfTopic(one) ?? []));
+  const all = joined.map(({ id }) => id);
+  const topics = joined.map((topic, index) => ({
+    ...topic,
+    needs: neededOf(topic.id, needsOf, { before: all.slice(0, index), all }),
+  }));
 
   const printed = plain(
     taught.map((part) => `${part.printed} ${part.plan}`).join(" "),

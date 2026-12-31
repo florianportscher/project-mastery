@@ -26,6 +26,8 @@ The words the product, the code and the agents use. The rebuild adds its own wor
 
 **Briefing**: the conversation in which Student and tutor plan the Course. Only code and docs say it; the app says "planning".
 
+**Foundation**: a topic that later topics directly build on: without it a Student can't follow them or solve their tasks. In the plan it counts as much as what builds on it. _Avoid_: prerequisite, dependency.
+
 **New material**: passages that a later Material added to a topic the Student has begun. The topic shows it until the Student says that they have seen it, and stays finished.
 
 **Plan**: what comes out of the briefing and the Student confirms: exam date, time, goal, which topics are taught in depth, briefly or not at all, which old exams and exercise sheets are not relevant, and which old exams are kept for the end.

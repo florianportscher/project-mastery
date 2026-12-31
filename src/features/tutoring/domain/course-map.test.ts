@@ -1,9 +1,11 @@
 import { expect, test } from "vitest";
 import {
   closedParts,
+  dependents,
   examShare,
   isOpenPage,
   knowsShares,
+  neededOf,
   oldExams,
   openDocuments,
   sectionsOf,
@@ -77,6 +79,7 @@ const map: CourseMap = {
       question: "",
       terms: [],
       places: [at("D1", 1)],
+      needs: [],
     },
   ],
   questions: [
@@ -182,4 +185,27 @@ test("the pages of a kept exam are closed in a document that is open", () => {
     false,
     true,
   ]);
+});
+
+test("a topic knows all that builds on it, also through others", () => {
+  const topics = [
+    { id: "t1", needs: [] },
+    { id: "t2", needs: ["t1"] },
+    { id: "t3", needs: ["t2", "t1"] },
+    { id: "t4", needs: [] },
+  ];
+  expect([...dependents(topics, "t1")]).toEqual(["t2", "t3"]);
+  expect([...dependents(topics, "t3")]).toEqual([]);
+});
+
+test("a topic that is gone passes on what it built on", () => {
+  const needs: Record<string, string[]> = { t3: ["t2"], t2: ["t1", "t3"] };
+  const needsOf = (id: string) => needs[id] ?? [];
+  expect(
+    neededOf("t3", needsOf, { before: ["t1"], all: ["t1", "t3"] }),
+  ).toEqual(["t1"]);
+  // One that is there only comes later: it is left out with all behind it.
+  expect(
+    neededOf("t3", needsOf, { before: ["t1"], all: ["t1", "t3", "t2"] }),
+  ).toEqual([]);
 });

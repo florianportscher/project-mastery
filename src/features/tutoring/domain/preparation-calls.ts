@@ -110,7 +110,7 @@ export const joinPartsSchema = z.object({
   order: z
     .array(z.number().int())
     .describe(
-      "The numbers of all materials in the order a student learns them.",
+      "The numbers of all materials (MATERIAL 1, 2, …), not of topics, in the order a student learns them.",
     ),
   same: z
     .array(z.object({ topic: z.number().int(), again: z.number().int() }))
@@ -131,6 +131,16 @@ export const joinPartsSchema = z.object({
     .describe(
       "Parts of the course that a printed plan announces and no material here teaches.",
     ),
+  needs: z
+    .array(
+      z.object({
+        topic: z.number().int(),
+        needs: z
+          .array(z.number().int())
+          .describe("The topics it directly builds on, at most three."),
+      }),
+    )
+    .describe("Every topic that builds on others, once."),
 });
 
 export const placeQuestionsSchema = z.object({

@@ -37,6 +37,7 @@ const topic = (id: string, title: string, place: ReturnType<typeof at>) => ({
   question: "",
   terms: [],
   places: [place],
+  needs: [],
 });
 /** A script with an exercise and its solution, and an exam. */
 const map: CourseMap = {

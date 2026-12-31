@@ -235,6 +235,7 @@ export const courseMap: CourseMap = {
       question: "What is typical?",
       terms: ["mean"],
       places: [place("D1", 1, 1, 2)],
+      needs: [],
     },
     {
       id: "t2",
@@ -243,6 +244,7 @@ export const courseMap: CourseMap = {
       question: "How spread out is it?",
       terms: ["variance"],
       places: [place("D1", 2, 30)],
+      needs: ["t1"],
     },
   ],
   questions: [

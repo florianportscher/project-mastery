@@ -91,7 +91,12 @@ test("a late file is taken in without losing anything", async () => {
   expect(models.cut_topics.prompts).toHaveLength(1);
   expect(models.list_tasks.prompts).toHaveLength(0);
   const now = map();
-  expect(now.topics.slice(0, 2)).toEqual(before.topics);
+  // One lecture alone was not asked what builds on what.
+  const [mean, variance] = before.topics;
+  expect(now.topics.slice(0, 2)).toEqual([
+    mean,
+    { ...variance, needs: ["t1"] },
+  ]);
   expect(now.topics.map(({ id }) => id)).toEqual(["t1", "t2", "t3"]);
   for (const part of before.parts) {
     expect(now.parts).toContainEqual(
@@ -123,6 +128,7 @@ test("a topic that a later file teaches again gets its pages as new", async () =
         { topic: 2, again: 3 },
       ],
       announced: [],
+      needs: [],
     }),
   });
   await prepare();
@@ -177,6 +183,7 @@ test("a deleted file takes its topics along, but not what the Student did", asyn
         // "Another lecture" has the first topic, the new script two.
         same: [{ topic: 4, again: 3 }],
         announced: [],
+        needs: [],
       };
     },
   });
@@ -369,6 +376,8 @@ test("the topics of one lecture change as the Student wishes, the rest stays", a
     ["t2", "Mean and variance"],
     ["t3", "Test"],
   ]);
+  // What is gone is no foundation any more, and the rest still is.
+  expect(now.topics.map(({ needs }) => needs)).toEqual([[], ["t2"]]);
   expect(now.announced).toEqual(before.announced);
   expect(now.parts.map(({ id }) => id)).toEqual(
     before.parts.map(({ id }) => id),
@@ -507,6 +516,7 @@ test("a topic of two lectures stays one topic in a new version", async () => {
       order: [1, 2],
       same: [{ topic: 1, again: 2 }],
       announced: [],
+      needs: [],
     }),
     place_questions: () => ({
       placed: [1, 2].map((question) => ({ question, topic: 1 })),
