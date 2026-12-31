@@ -104,6 +104,14 @@ The stored `map.json` is the truth about every Material in it. An update asks ab
 
 Not built: putting the lectures in another order by hand, moving a topic to another lecture, and writing a chapter again for new material.
 
+Known limits:
+
+- Not tried with the real model yet: a new version of a file, and an update of a large course.
+- A deleted exam that comes back as a new file isn't recognised when it has hardly any text, when a new scan reads very differently, or when it was deleted before the first update that stored sketches. "Replace the old one" works for the first two.
+- Solutions that `match_solutions` once connected to a kept exam by mistake stay closed until the Student lets the exam go.
+- A renamed Material keeps its old name on the Study page and in page links, because chapters name pages by it.
+- When a file is replaced, an earlier wish for the topics of its lecture has to be repeated.
+
 ### Who decides what a call sees
 
 | Kind of call                    | Context                                                                                                                                                                                          |
