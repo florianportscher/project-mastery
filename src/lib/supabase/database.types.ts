@@ -69,6 +69,7 @@ export type Database = {
       ai_task_settings: {
         Row: {
           effort: string | null;
+          enabled: boolean | null;
           instructions: string | null;
           model_id: string | null;
           owner: string;
@@ -78,6 +79,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           effort?: string | null;
+          enabled?: boolean | null;
           instructions?: string | null;
           model_id?: string | null;
           owner?: string;
@@ -86,6 +88,7 @@ export type Database = {
         };
         Update: {
           effort?: string | null;
+          enabled?: boolean | null;
           instructions?: string | null;
           model_id?: string | null;
           owner?: string;

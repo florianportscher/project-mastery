@@ -46,20 +46,30 @@ export type Values = {
   failure?: string | null;
 };
 
-/** The session, if it still waits for this turn; notes what it does now. */
+/**
+ * The session, if it still waits for this turn; notes what it does now. Work
+ * ahead of a turn finds it at any time, and notes nothing.
+ */
 export async function loadTopic(
   admin: AdminSupabase,
-  { sessionId, turn }: Turn,
+  { sessionId, turn, isAhead }: Turn,
   values: Values = {},
 ): Promise<TopicSession | null> {
-  const { data, error } = await admin
-    .from("sessions")
-    .update({ ...values, heartbeat_at: new Date().toISOString() })
-    .eq("id", sessionId)
-    .eq("turn", turn)
-    .eq("working", true)
-    .select("id, owner, course_id, kind, topic, step")
-    .maybeSingle();
+  const columns = "id, owner, course_id, kind, topic, step";
+  const { data, error } = isAhead
+    ? await admin
+        .from("sessions")
+        .select(columns)
+        .eq("id", sessionId)
+        .maybeSingle()
+    : await admin
+        .from("sessions")
+        .update({ ...values, heartbeat_at: new Date().toISOString() })
+        .eq("id", sessionId)
+        .eq("turn", turn)
+        .eq("working", true)
+        .select(columns)
+        .maybeSingle();
   if (error) failed("Loading the topic's session", error);
   if (!data?.topic) return null;
   return {

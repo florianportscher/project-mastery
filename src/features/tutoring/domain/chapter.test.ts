@@ -67,6 +67,19 @@ test("a question that was closed before its answer is put right", () => {
   );
 });
 
+test("a table without its header row gets one, so that it is shown", () => {
+  const rows = "| Mail | in or out |\n| Picture | $|x|$ |";
+  const shown = "|  |  |\n|---|---|\n" + rows;
+  expect(tidyChapter(`Look:\n\n${rows}\n\nDone.`)).toBe(
+    `Look:\n\n${shown}\n\nDone.`,
+  );
+  expect(tidyChapter(`|---|---|\n${rows}`)).toBe(shown);
+  expect(tidyChapter(shown)).toBe(shown);
+  expect(tidyChapter(CHAPTER)).toBe(CHAPTER);
+  const code = `\`\`\`draw tree\n${rows}\n\`\`\``;
+  expect(tidyChapter(code)).toBe(code);
+});
+
 test("counts what is read, not drawings, places and long formulas", () => {
   expect(
     wordCount(

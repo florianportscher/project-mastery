@@ -26,8 +26,11 @@ export type TopicTexts = {
   /** All topics of the Course in their order, with this one marked. */
   around: string;
   student: string;
-  /** The topic's own passages, with and without their ids. */
+  /** The same without what they tried, for who works ahead of it. */
+  studentBefore: string;
+  /** The topic's own passages and exercises, with and without their ids. */
   numbered: string;
+  numberedExercises: string;
   lecture: string;
   exercises: string;
   /** Printed solutions, only for who solves or judges a task. */
@@ -102,7 +105,7 @@ export function studentText(
       ? [
           `They tried this task:\n${tried.text}`,
           tried.answer
-            ? `Their answer:\n${tried.answer}\n\nWhat was wrong with it: ${orNone(tried.mistake ?? "")}\nThe chapter clears this up without taking the task as its example.`
+            ? `Their answer:\n${tried.answer}\n\nWhat was wrong with it: ${orNone(tried.mistake ?? "")}\nThe chapter clears this up in the place where it belongs, without taking the task as its example.`
             : "They didn't know how to begin.",
         ]
       : []),
@@ -270,10 +273,13 @@ export const sourcesMessage = (texts: TopicTexts) =>
 ${texts.topic}
 
 THE STUDENT
-${texts.student}
+${texts.studentBefore}
 
 PASSAGES THAT THE MAP NAMES
 ${orNone(texts.numbered)}
+
+EXERCISES THAT TEST IT
+${orNone(texts.numberedExercises)}
 
 WHAT ELSE THE MATERIAL CONTAINS
 ${texts.contents}`;
@@ -289,37 +295,13 @@ export type ChapterSources = {
 
 const readerText = ({ student, brief }: TopicTexts) =>
   `THE STUDENT
-${student}${brief ? "\n\nThis topic is only treated briefly: one idea, one part, 250 to 400 words, no derivation." : ""}`;
+${student}${brief ? "\n\nThis topic is treated briefly: all of its ideas, each in a few whole sentences. An example, a derivation or more room only for what the student got wrong and for what the exercises ask. Altogether about 500 to 800 words." : ""}`;
 
-export const caseMessage = (texts: TopicTexts, sources: ChapterSources) =>
-  `THE TOPIC
-${texts.topic}
-
-PASSAGES
-${sources.pages}
-
-EXERCISES THAT TEST IT, NOT TO BE USED UP
-${orNone(sources.exercises)}
-
-${readerText(texts)}`;
-
-/** Of the three cases that were tried only the chosen one goes on. */
-const chosenCase = (text: string) =>
-  ["WRONG THOUGHT", "RULE IN FULL", "CASE"]
-    .map((name) => `=== ${name} ===\n${block(text, name)}`)
-    .join("\n");
-
-export const planMessage = (
-  texts: TopicTexts,
-  sources: ChapterSources,
-  idea: string,
-) => `${texts.around}
+export const planMessage = (texts: TopicTexts, sources: ChapterSources) =>
+  `${texts.around}
 
 THE TOPIC
 ${texts.topic}
-
-THE CASE OF THE CHAPTER
-${chosenCase(idea)}
 
 PASSAGES
 ${sources.pages}
@@ -335,10 +317,10 @@ ${readerText(texts)}`;
 export const writeMessage = (
   texts: TopicTexts,
   sources: ChapterSources,
-  idea: string,
   plan: string,
-) => `PLAN
-${chosenCase(idea)}
+) => `${texts.around}
+
+PLAN
 ${plan}
 
 PASSAGES
@@ -349,17 +331,20 @@ ${readerText(texts)}`;
 export const readerMessage = (
   texts: TopicTexts,
   sources: ChapterSources,
-  idea: string,
   plan: string,
   chapter: string,
-) => `${readerText(texts)}
+) => `${texts.around}
 
-THE WRONG THOUGHT
-${orNone(block(idea, "WRONG THOUGHT"))}
+THE TOPIC
+${texts.topic}
+
+${readerText(texts)}
 
 WHAT THEY SHOULD BE ABLE TO DO
-${block(plan, "GAIN")}
-${texts.topic}
+${orNone(block(plan, "GAIN"))}
+
+WHAT THE CHAPTER IS MEANT TO TEACH
+${orNone(block(plan, "WHAT THE PASSAGES TEACH"))}
 
 EXERCISES
 ${orNone(sources.exercises)}
@@ -391,13 +376,13 @@ ${cut}
 - Take every finding marked serious as true: the reader really got stuck there, even if it is clear to you. Do what helps the student, not necessarily what the finding proposes. Rework the whole passage until it runs smoothly; don't stick a sentence on.
 - Repair with a step, a number or a picture of the thing, not with conditions. Where the finding asks for more rigour than the student needs, one plain sentence is enough, or nothing.
 - What works stays as it is, word for word. The questions to the reader stay too.
-- What the reader could do without goes, unless a later step really needs it. A term that nothing needs is deleted, not explained. Where something is added, something that matters less goes. The facts and numbers of the case stay as they are in the plan. The chapter ends up at no more than about 1000 words, in whole sentences. No folded notes: what is needed stands open, the rest is left out.
-- Then read it once as a whole: does every sentence follow from the one before, does everything the opening asks get its answer, does the example go through the steps of the list?
+- What the reader could do without goes, unless a later step really needs it. A term that nothing needs is deleted, not explained. Where something is added, something that matters less goes. The facts and numbers stay as they are in the plan. No idea of the topic disappears without being named in the last line. No folded notes: what is needed stands open.
+- Then read it once as a whole: does every sentence follow from the one before, does everything the opening asks get its answer, does the example go through the steps of the list, does it sound like a good teacher?
 
 Return only the chapter, in the same form, under === CHAPTER ===.`;
 
 /** The most words of a chapter before it has to be cut. */
-const mostWords = (brief: boolean) => (brief ? 480 : 1_150);
+const mostWords = (brief: boolean) => (brief ? 1_000 : 1_500);
 
 /** A chapter that this Student would not read to its end. */
 export function lengthProblem(chapter: string, brief: boolean): Problem[] {
@@ -408,7 +393,7 @@ export function lengthProblem(chapter: string, brief: boolean): Problem[] {
         {
           quote: chapter.split("\n")[0]!,
           problem: `The chapter has ${words} words. This student gets tired before the end.`,
-          correct: `about ${brief ? 350 : 1_000} words. Drop whole side issues, second examples and repetitions. What remains keeps every step and its whole sentences`,
+          correct: `about ${brief ? 750 : 1_200} words. Drop second examples, repetitions and side issues, and name a side issue that goes in the last line. What remains keeps every step and its whole sentences`,
           serious: true,
         },
       ];

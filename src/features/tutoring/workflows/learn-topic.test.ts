@@ -52,19 +52,27 @@ const chapterAnswers = (over: Partial<Record<AiTask, Answers>> = {}) => ({
   chapter_sources: [
     "=== USE ===\nD1.1 | core | the definition\n=== MISSING ===\n- why halve?",
   ],
-  chapter_case: [
-    "=== WRONG THOUGHT ===\nAdd only.\n=== CASE ===\ntold: apples",
-  ],
   chapter_plan: ["=== GAIN ===\nShare.\n=== PARTS ===\npart: How many each?"],
   chapter_write: [`=== CHAPTER ===\n${CHAPTER}`],
   chapter_reader: [NO_PROBLEMS],
-  chapter_facts: [NO_PROBLEMS],
   ...over,
 });
 const found = (quote: string, weight = "serious") =>
   `=== PROBLEMS ===\nquote: ${quote}\nproblem: It is 2.\ncorrect: Each gets 2.\nweight: ${weight}`;
 
 const begin = (step: string) => beginTopic(db, step);
+/** Switches the check of the facts on, as a developer can. */
+function checkFacts() {
+  db.tables.profiles.push({ id: STUDENT, developer: true });
+  db.tables.ai_task_settings.push({
+    owner: STUDENT,
+    task: "chapter_facts",
+    model_id: null,
+    effort: null,
+    instructions: null,
+    enabled: true,
+  });
+}
 const hand = (answer: string) => handIn(db, answer);
 
 beforeEach(() => {
@@ -166,6 +174,82 @@ describe("a task", () => {
   });
 });
 
+describe("the passages of the chapter", () => {
+  const CHOICE =
+    "=== USE ===\nD1.1 | core | the definition\n=== MISSING ===\n- why halve?";
+  const firstTask = {
+    try_task: [TASK],
+    solve: [SOLVED],
+    chapter_sources: [CHOICE],
+  };
+  /** The Student goes on to the chapter, in the next turn. */
+  const goToChapter = () =>
+    Object.assign(session(), { step: "chapter", turn: 2, working: true });
+
+  test("are chosen while the Student gets the first task", async () => {
+    begin("try");
+    const before = useAnswers(firstTask);
+    await learnTopic(SESSION, 1, { kind: "task" });
+    expect(before.chapter_sources).toHaveLength(1);
+    expect(session()).toMatchObject({ working: false, failure: null });
+
+    goToChapter();
+    const sent = useAnswers(chapterAnswers());
+    await learnTopic(SESSION, 2, { kind: "chapter" });
+
+    expect(sent.chapter_sources).toEqual([]);
+    expect(sent.chapter_plan[0]).toContain("why halve?");
+    expect(fileOf(db, "chapters/t1.md")).toBe(CHAPTER);
+  });
+
+  test("are chosen again when an exam was kept for the end since", async () => {
+    changeFile(db, "plan.json", { keptParts: [] });
+    begin("try");
+    useAnswers(firstTask);
+    await learnTopic(SESSION, 1, { kind: "task" });
+    changeFile(db, "plan.json", { keptParts: ["P2"] });
+
+    goToChapter();
+    const sent = useAnswers(chapterAnswers());
+    await learnTopic(SESSION, 2, { kind: "chapter" });
+
+    expect(sent.chapter_sources).toHaveLength(1);
+    expect(sent.chapter_sources[0]).not.toContain("Problem 1");
+  });
+
+  test("are chosen by the chapter's own turn when it failed before", async () => {
+    begin("try");
+    useAnswers({
+      try_task: [TASK],
+      solve: [SOLVED],
+      chapter_sources: [new Error("down"), new Error("down")],
+    });
+    await learnTopic(SESSION, 1, { kind: "task" });
+    expect(session()).toMatchObject({ working: false, failure: null });
+    expect(db.tables.tasks).toHaveLength(1);
+
+    goToChapter();
+    const sent = useAnswers(chapterAnswers());
+    await learnTopic(SESSION, 2, { kind: "chapter" });
+
+    expect(sent.chapter_sources).toHaveLength(1);
+    expect(fileOf(db, "chapters/t1.md")).toBe(CHAPTER);
+  });
+
+  test("are not chosen when a later task is looked for", async () => {
+    begin("practise");
+    const sent = useAnswers({
+      next_task: [TASK],
+      solve: [SOLVED],
+      chapter_sources: [CHOICE],
+    });
+
+    await learnTopic(SESSION, 1, { kind: "task" });
+
+    expect(sent.chapter_sources).toEqual([]);
+  });
+});
+
 describe("an answer", () => {
   const verdict = (word: string) =>
     `=== VERDICT ===\nverdict: ${word}\nplace: 4\nmistake: They added only.\n=== TO THE STUDENT ===\nYou wrote "4".`;
@@ -201,7 +285,7 @@ describe("an answer", () => {
 
       expect(db.tables.tasks[0]).toMatchObject({ verdict: word });
       expect(session()).toMatchObject({ step: "chapter", working: false });
-      expect(sent.chapter_case[0]).toContain("They added only.");
+      expect(sent.chapter_plan[0]).toContain("They added only.");
       expect(sent.chapter_write[0]).not.toContain("THE SOLUTION");
       expect(fileOf(db, "chapters/t1.md")).toBe(CHAPTER);
       expect(events()).toEqual(["answer_checked", "chapter_written"]);
@@ -291,7 +375,18 @@ describe("a chapter", () => {
     expect(sent.chapter_write).toHaveLength(1);
   });
 
+  test("has no check of its facts unless a developer switches it on", async () => {
+    begin("chapter");
+    const sent = useAnswers(chapterAnswers({ chapter_facts: [NO_PROBLEMS] }));
+
+    await learnTopic(SESSION, 1, { kind: "chapter" });
+
+    expect(sent.chapter_facts).toEqual([]);
+    expect(fileOf(db, "chapters/t1.md")).toBe(CHAPTER);
+  });
+
   test("a false statement is corrected and checked again", async () => {
+    checkFacts();
     begin("chapter");
     useAnswers(
       chapterAnswers({
@@ -308,6 +403,7 @@ describe("a chapter", () => {
   });
 
   test("what stays in doubt is marked", async () => {
+    checkFacts();
     begin("chapter");
     useAnswers(
       chapterAnswers({
@@ -326,7 +422,7 @@ describe("a chapter", () => {
   test("a call that fails is made once more, then the Student can try again", async () => {
     begin("chapter");
     useAnswers(
-      chapterAnswers({ chapter_case: [new Error("down"), "no form"] }),
+      chapterAnswers({ chapter_plan: [new Error("down"), "no form"] }),
     );
 
     await learnTopic(SESSION, 1, { kind: "chapter" });
@@ -375,6 +471,7 @@ describe("a marked passage", () => {
   });
 
   test("is replaced after a check, with the reply beside it", async () => {
+    checkFacts();
     const sent = useAnswers({
       chapter_passage: [changed],
       chapter_facts: [NO_PROBLEMS],
@@ -476,10 +573,7 @@ describe("a marked passage", () => {
   test("that comes back as a drawing which can't be drawn stays, and the Student hears why", async () => {
     const broken =
       "=== DECISION ===\nreplace\n=== PASSAGE ===\n```draw nonsense\nx\n```\n=== REPLY ===\nI drew it anew.";
-    useAnswers({
-      chapter_passage: [broken, broken],
-      chapter_facts: [NO_PROBLEMS, NO_PROBLEMS],
-    });
+    useAnswers({ chapter_passage: [broken, broken] });
 
     await learnTopic(SESSION, 1, job);
 
@@ -492,6 +586,7 @@ describe("a marked passage", () => {
   });
 
   test("whose new text is false is written once more, then marked as open", async () => {
+    checkFacts();
     const sent = useAnswers({
       chapter_passage: [changed, changed],
       chapter_facts: [found("Count them."), found("Count them.")],

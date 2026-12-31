@@ -44,6 +44,7 @@ export function TaskSettingsForm({
   const [prompt, setPrompt] = useState(
     settings?.instructions ?? defaults.instructions,
   );
+  const [enabled, setEnabled] = useState(settings?.enabled ?? null);
   const [status, setStatus] = useState<{ ok: boolean; text: string }>();
   const [pending, startTransition] = useTransition();
   const [isSpeaking, setSpeaking] = useState(false);
@@ -61,6 +62,7 @@ export function TaskSettingsForm({
         modelId: modelId === DEFAULT ? null : modelId,
         effort: effort === DEFAULT ? null : effort,
         instructions: ownPrompt ? prompt : null,
+        enabled,
       });
       setStatus(
         result.ok
@@ -78,6 +80,34 @@ export function TaskSettingsForm({
       <h2 className="font-medium">{title(defaults.task)}</h2>
       {/* Locked while saving, so "Saved" always means what is shown. */}
       <fieldset disabled={pending} className="flex min-w-0 flex-col gap-4">
+        {defaults.enabled !== null && (
+          <Field>
+            <FieldLabel htmlFor={`${id}-enabled`}>Runs</FieldLabel>
+            <Select
+              value={enabled === null ? DEFAULT : enabled ? "on" : "off"}
+              onValueChange={(value) =>
+                change(() =>
+                  setEnabled(value === DEFAULT ? null : value === "on"),
+                )
+              }
+            >
+              <SelectTrigger id={`${id}-enabled`} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={DEFAULT}>
+                  App default: {defaults.enabled ? "on" : "off"}
+                </SelectItem>
+                <SelectItem value="on">on</SelectItem>
+                <SelectItem value="off">off</SelectItem>
+              </SelectContent>
+            </Select>
+            <FieldDescription>
+              The app works without this step. Switched on, it costs time and
+              money each time.
+            </FieldDescription>
+          </Field>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field>
             <FieldLabel htmlFor={`${id}-model`}>Model</FieldLabel>

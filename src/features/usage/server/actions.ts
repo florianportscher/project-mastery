@@ -36,7 +36,7 @@ export async function saveTaskSettings(
     return { ...parsed, message: first ?? parsed.message };
   }
 
-  const { task, modelId, effort, instructions } = parsed.data;
+  const { task, modelId, effort, instructions, enabled } = parsed.data;
   const supabase = await createClient();
   const { error } = await supabase.from("ai_task_settings").upsert(
     {
@@ -45,6 +45,7 @@ export async function saveTaskSettings(
       model_id: modelId,
       effort,
       instructions,
+      enabled,
     },
     { onConflict: "owner,task" },
   );

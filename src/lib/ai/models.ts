@@ -41,8 +41,6 @@ export const AI_TASKS = [
   "check_answer",
   /** The passages of the Materials that a chapter rests on. */
   "chapter_sources",
-  /** The case a chapter is built on. */
-  "chapter_case",
   /** Everything a chapter says, thought out and calculated. */
   "chapter_plan",
   /** The plan as a chapter, and its second version. */
@@ -64,6 +62,18 @@ export const AI_TASKS = [
 ] as const;
 
 export type AiTask = (typeof AI_TASKS)[number];
+
+/**
+ * The tasks that the app can do without, and whether they run when a developer
+ * has set nothing. The check of a chapter's facts waits for a better model:
+ * this one finds few of its own errors, for a third of the chapter's price.
+ */
+export const OPTIONAL_TASKS = { chapter_facts: false } as const satisfies {
+  [task in AiTask]?: boolean;
+};
+export type OptionalTask = keyof typeof OPTIONAL_TASKS;
+export const isOptional = (task: string): task is OptionalTask =>
+  Object.hasOwn(OPTIONAL_TASKS, task);
 
 /**
  * Retries per call for retryable errors such as `429` from rate limits. The

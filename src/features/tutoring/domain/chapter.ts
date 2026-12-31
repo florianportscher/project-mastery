@@ -16,6 +16,9 @@ export const chapterFile = (topicId: string) => `${CHAPTERS}${topicId}.md`;
 /** The passages a chapter rests on, for changing it later. */
 export const chapterSourcesFile = (topicId: string) =>
   `${CHAPTERS}${topicId}-sources.md`;
+/** Which passages that will be, chosen before the chapter is written. */
+export const chapterChoiceFile = (topicId: string) =>
+  `${CHAPTERS}${topicId}-choice.json`;
 /** What the Student marked in it and what was answered. */
 export const chapterNotesFile = (topicId: string) =>
   `${CHAPTERS}${topicId}-notes.json`;
@@ -55,9 +58,43 @@ export type ChapterPassage = {
   part: ChapterPart;
 };
 
+const TABLE_LINE = /^[ \t]*\|.*\|[ \t]*$/;
+const TABLE_RULE = /^[ \t]*\|(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*$/;
+
+/**
+ * Markdown shows a table only below a header row and its rule; without them
+ * the Student reads the bars. Rows that lack them get an empty header.
+ */
+function withTableHeaders(text: string): string {
+  let isCode = false;
+  let row = 0;
+  const lines = text.split("\n");
+  return lines
+    .flatMap((line, index) => {
+      if (/^```/.test(line)) isCode = !isCode;
+      row = !isCode && TABLE_LINE.test(line) ? row + 1 : 0;
+      const next = lines[index + 1] ?? "";
+      if (row !== 1 || !TABLE_LINE.test(next) || TABLE_RULE.test(next)) {
+        return [line];
+      }
+      // Bars inside a formula are none of the table's.
+      const columns =
+        line
+          .trim()
+          .replace(/\$[^$]*\$/g, "")
+          .replaceAll("\\|", "")
+          .split("|").length - 2;
+      const empty = `|${"  |".repeat(columns)}`;
+      return TABLE_RULE.test(line)
+        ? [empty, line]
+        : [empty, `|${"---|".repeat(columns)}`, line];
+    })
+    .join("\n");
+}
+
 /** The writer's answer in the one form that the rest of the code reads. */
 export function tidyChapter(text: string): string {
-  return (
+  return withTableHeaders(
     text
       .replaceAll("\r", "")
       .trim()
@@ -74,7 +111,7 @@ export function tidyChapter(text: string): string {
         (_, formula: string) => `$$$$${formula}$$$$`,
       )
       .replace(/\n{3,}/g, "\n\n")
-      .trim()
+      .trim(),
   );
 }
 

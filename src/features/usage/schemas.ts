@@ -14,4 +14,5 @@ export const taskSettingsSchema = z.object({
     .max(50_000, "The prompt is too long: 50,000 characters at most.")
     .refine((text) => text.trim() !== "", "The prompt is empty.")
     .nullable(),
+  enabled: z.boolean().nullable(),
 });

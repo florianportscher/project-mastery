@@ -1,7 +1,8 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import type { ModelMessage } from "ai";
+import { z } from "zod";
 import {
-  chapterCaseCallSettings,
   chapterCorrectCallSettings,
   chapterFactsCallSettings,
   chapterPassageCallSettings,
@@ -29,6 +30,7 @@ import {
   tryTaskCallSettings,
 } from "@/features/tutoring/ai/topic-task";
 import {
+  chapterChoiceFile,
   chapterFile,
   chapterNotesFile,
   chapterPassages,
@@ -59,6 +61,7 @@ import {
   planOf,
   readFiles,
   rewriteCourseFiles,
+  writeCourseFile,
 } from "@/features/tutoring/server/course-files";
 import { withLaterMoves } from "@/features/tutoring/server/moved-pages";
 import {
@@ -80,6 +83,7 @@ import { toolResults } from "@/features/tutoring/workflows/topic-tools";
 import type { Turn } from "@/features/tutoring/workflows/turn-steps";
 import { recordEvent } from "@/features/tracking/server";
 import {
+  isTaskOn,
   meteredStream,
   RATE_LIMITED_STEP_RETRIES,
 } from "@/features/usage/server";
@@ -102,6 +106,10 @@ export async function openTopic(
       readAt: string;
       /** Whether a new task is due, after the chapter. */
       isPractising: boolean;
+      /** The Materials as they are now: a new version of a file is another. */
+      versions: string[];
+      /** Whether a call looks for false statements in a chapter. */
+      checksFacts: boolean;
     })
   | null
 > {
@@ -115,9 +123,10 @@ export async function openTopic(
   const { map, relevant, aside, plan, topic, documents, passages } = course;
   const own = passagesFor(topic, relevant, passages);
   const chapterName = chapterFile(topic.id);
-  const [tasks, { [chapterName]: chapter }] = await Promise.all([
+  const [tasks, { [chapterName]: chapter }, checksFacts] = await Promise.all([
     topicTasks(admin, session, course),
     readFiles(admin, session.courseId, [chapterName]),
+    isTaskOn(admin, session.owner, "chapter_facts"),
   ]);
   // A new one that waits for its first answer says nothing yet.
   const tried = tasks.findLast(
@@ -128,6 +137,8 @@ export async function openTopic(
   return {
     readAt,
     isPractising: session.step !== "try",
+    checksFacts,
+    versions: map.documents.map(({ materialId }) => materialId),
     done: doneText(tasks),
     chapter: chapter ?? "",
     materialIds: taskMaterialIds(map, [...own.exercises, ...own.solutions]),
@@ -148,7 +159,9 @@ export async function openTopic(
             answer: tried.answer ?? tried.earlier.at(-1)?.answer ?? null,
           },
     ),
-    numbered: sheet([...own.lecture, ...own.exercises], { ids: true }),
+    studentBefore: studentText(plan, topic, null),
+    numbered: sheet(own.lecture, { ids: true }),
+    numberedExercises: sheet(own.exercises, { ids: true, most: 12_000 }),
     lecture: sheet(own.lecture),
     exercises: sheet(own.exercises, { most: 12_000 }),
     solutions: sheet(own.solutions, { most: 20_000 }),
@@ -176,7 +189,6 @@ const CALLS = {
   check_explanation: checkExplanationCallSettings,
   next_task: nextTaskCallSettings,
   chapter_sources: chapterSourcesCallSettings,
-  chapter_case: chapterCaseCallSettings,
   chapter_plan: chapterPlanCallSettings,
   chapter_write: chapterWriteCallSettings,
   chapter_reader: chapterReaderCallSettings,
@@ -253,6 +265,48 @@ export async function callStep(
   };
 }
 callStep.maxRetries = RATE_LIMITED_STEP_RETRIES;
+
+/**
+ * Keeps which passages the chapter will rest on, chosen while the Student
+ * still tries the first task. `about` tells what the choice was made from.
+ */
+export async function keepChoice(
+  run: Turn,
+  about: string,
+  choice: string,
+): Promise<void> {
+  "use step";
+  const admin = createAdminClient();
+  const session = await loadTopic(admin, run);
+  if (!session) return;
+  await writeCourseFile(
+    admin,
+    courseOf(session),
+    chapterChoiceFile(session.topic),
+    JSON.stringify({ about: digest(about), choice }),
+  );
+}
+
+/** That choice, unless the Materials or the plan have changed since. */
+export async function keptChoice(
+  run: Turn,
+  about: string,
+): Promise<string | null> {
+  "use step";
+  const admin = createAdminClient();
+  const session = await loadTopic(admin, run);
+  if (!session) return null;
+  const name = chapterChoiceFile(session.topic);
+  const { [name]: content } = await readFiles(admin, session.courseId, [name]);
+  if (content === undefined) return null;
+  const kept = keptChoiceSchema.parse(JSON.parse(content));
+  return kept.about === digest(about) ? kept.choice : null;
+}
+
+const keptChoiceSchema = z.object({ about: z.string(), choice: z.string() });
+
+const digest = (text: string) =>
+  createHash("sha256").update(text).digest("hex");
 
 /**
  * The passages a call chose for the chapter, word for word. When it chose

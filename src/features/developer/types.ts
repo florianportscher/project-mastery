@@ -117,4 +117,6 @@ export type TaskDefaults = {
   modelId: string;
   effort: string;
   instructions: string;
+  /** Whether an optional task runs; null for one that always does. */
+  enabled: boolean | null;
 };

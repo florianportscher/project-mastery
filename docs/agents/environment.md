@@ -29,7 +29,7 @@ They cost the maintainer's money, through Vercel AI Gateway ([ADR 0006](../adr/0
 2. **Look it up (free)** in [models/muse-ember-1.1.md](models/muse-ember-1.1.md). Say what you expect and how many calls you plan. Make none when the file already answers the question.
 3. **Make one call** with `pnpm -s agent try`: on the input of a recorded call, also one of a mock run or of `--staging`, or on a short text that you invent around the hard case. Every new or changed prompt gets at least this one before its PR.
 4. **Ask three times (`--times 3`)** only when the answer isn't what you expected, or the model file says that this step differs from run to run.
-5. **Do one whole run at the end,** and only if several steps changed: `pnpm -s agent up --live` with the invented course in `tools/agent/test-course` (10 pages). Reading and preparing it costs about $0.012, a first topic up to its chapter $0.03 and four minutes. Never prepare the maintainer's Course: that run is theirs.
+5. **Do one whole run at the end,** and only if several steps changed: `pnpm -s agent up --live` with the invented course in `tools/agent/test-course` (10 pages). Reading and preparing it costs about $0.012, a first topic up to its chapter $0.015 and two minutes. Never prepare the maintainer's Course: that run is theirs.
 6. **Write down what surprised you** in the model file, in the same PR. The PR says what ran with the real model and what it cost.
 
 - **Limits:** `try` stops at $0.10 for a branch, `up --live` at about $0.10 a day for each test user. For more, ask.

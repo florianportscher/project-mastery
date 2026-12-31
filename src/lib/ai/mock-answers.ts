@@ -156,14 +156,12 @@ none`,
 D1.1 | core | what it is
 === MISSING ===
 - why it holds`,
-  chapter_case: () => `=== WRONG THOUGHT ===
-More is always better.
-=== RULE IN FULL ===
-yes: it holds
-=== CASE ===
-told: Ana has 2 apples.`,
   chapter_plan: () => `=== GAIN ===
 Add small numbers.
+=== WHAT THE PASSAGES TEACH ===
+Counting on | Script p. 1 | part 1
+=== OPENING ===
+This topic is about adding.
 === PARTS ===
 part: What is two and two?`,
   chapter_write: (sent) => {

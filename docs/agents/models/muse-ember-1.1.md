@@ -56,7 +56,10 @@ One call proves little here, so ask three times (`--times 3`).
 
 - **It writes down what it is given, in that order and those words.** Words of the instructions show up in the text. So the plan must already speak to the reader and hold the table that is to be printed.
 - **A pair of input and good result, from another subject, beats rules:** 1 to 1.5 grades better to read with fewer rules.
-- **Say what to leave out, not how short to be.** Told to be short, it clips sentences.
+- **Say what to leave out, not how short to be.** Told to be short, it clips sentences. A limit meant for the chapter also shortened the plan, whose keywords the writer then copied.
+- **It builds on what comes first and biggest in its input.** With the student's mistake and one example at the start of the chain, 1 of 14 slides was taught. Asked to list first what every passage teaches and where it goes, it covered 13 and named the last as left out.
+- **Told not to use the exercise's story, it fell back to "group B" and "event A"** as an example. Asked for people and things one can picture, it took 1,000 e-mails.
+- **"The whole topic" made it an examiner:** as listener it then asked for one term after the other. "It is no list" stopped that (2 calls each).
 - **It explains again what the student said they know** (1 chapter, a whole section), although every call was told.
 - **It hardly draws** if a drawing is only allowed (2 in 16 drafts).
 - **From an example it overgeneralises,** and the hardest step gets the least room.
@@ -71,7 +74,7 @@ One call proves little here, so ask three times (`--times 3`).
 ## Calling it
 
 - **Price** per million tokens: $0.07 in, $0.002 cached, $0.35 out. Most of the cost is output, and 45 to 70% of that is reasoning.
-- **What a call costs:** a tutor's reply $0.0005, a list of 20 pages $0.002, one draft of a chapter $0.004, the join of a large course $0.009. A chapter with everything before and after it is 16 calls and $0.03, a third of it for checking facts. A preparation of 658 pages: $0.15 to $0.18.
+- **What a call costs:** a tutor's reply $0.0005, a list of 20 pages $0.002, one draft of a chapter $0.004, the join of a large course $0.009. A chapter from its passages to the reader's report is 8 calls, $0.012 and about 75 s; the check of its facts would add half of that again. A preparation of 658 pages: $0.15 to $0.18.
 - **Effort:** `minimal` to `max`, and it can't be switched off _(1.0)_. Without one it uses the highest, so set it in every call. Nobody has compared efforts for the tutor.
 - **Reasoning counts against `maxOutputTokens`** and grows with the input. It comes back encrypted, with about 4% of it readable (38 calls), so its text says nothing about its cost; the count is in `usage.outputTokenDetails.reasoningTokens`.
 - **Speed:** a tutor's reply 2 s, a chapter 18 s, 14,300 tokens 27 s _(1.0)_.

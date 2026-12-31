@@ -28,6 +28,7 @@ const input = {
   modelId: "meta/muse-ember-1.1",
   effort: "high" as const,
   instructions: "My prompt",
+  enabled: null,
 };
 
 beforeEach(() => {

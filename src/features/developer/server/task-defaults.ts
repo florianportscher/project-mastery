@@ -9,7 +9,6 @@ import {
   TUTORING_TASK_TEXTS,
   answerQuestionCallSettings,
   briefingCallSettings,
-  chapterCaseCallSettings,
   chapterCorrectCallSettings,
   chapterFactsCallSettings,
   chapterPassageCallSettings,
@@ -30,7 +29,12 @@ import {
   placeQuestionsCallSettings,
 } from "@/features/tutoring/server";
 import type { TaskDefaults } from "@/features/developer/types";
-import { AI_TASKS, type AiTask } from "@/lib/ai/models";
+import {
+  AI_TASKS,
+  isOptional,
+  OPTIONAL_TASKS,
+  type AiTask,
+} from "@/lib/ai/models";
 import type { StepText } from "@/lib/run-story";
 
 type CallSettings = {
@@ -59,7 +63,6 @@ export const CALL_SETTINGS: Record<AiTask, () => CallSettings> = {
   solve: solveCallSettings,
   check_answer: checkAnswerCallSettings,
   chapter_sources: chapterSourcesCallSettings,
-  chapter_case: chapterCaseCallSettings,
   chapter_plan: chapterPlanCallSettings,
   chapter_write: chapterWriteCallSettings,
   chapter_reader: chapterReaderCallSettings,
@@ -82,6 +85,12 @@ export const TASK_TEXTS: Record<AiTask | "transcribe", StepText> = {
 export function getTaskDefaults(): TaskDefaults[] {
   return AI_TASKS.map((task) => {
     const { model, reasoning, instructions } = CALL_SETTINGS[task]();
-    return { task, modelId: model, effort: reasoning, instructions };
+    return {
+      task,
+      modelId: model,
+      effort: reasoning,
+      instructions,
+      enabled: isOptional(task) ? OPTIONAL_TASKS[task] : null,
+    };
   });
 }

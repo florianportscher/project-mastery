@@ -7,4 +7,8 @@ export {
   RATE_LIMITED_STEP_RETRIES,
 } from "./server/metered-call";
 export { meteredTranscription } from "./server/metered-transcription";
-export { getTaskSettings, withOwnSettings } from "./server/task-settings";
+export {
+  getTaskSettings,
+  isTaskOn,
+  withOwnSettings,
+} from "./server/task-settings";

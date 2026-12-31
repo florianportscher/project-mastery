@@ -65,7 +65,7 @@ export const solveCallSettings = () => ({
   tools: pythonTool,
 });
 
-const CHECK_INSTRUCTIONS = `You judge a student's answer to one task. You get the task, the pages of the course about it, a prepared solution and the answer. The prepared solution can be wrong or ask for more than the task does. Another way of solving is not a mistake. Where several results can be defended, judge the reasoning, not the result.
+const CHECK_INSTRUCTIONS = `You judge a student's answer to one task. You get the task, the pages of the course about it, a prepared solution and the answer. The prepared solution can be wrong or ask for more than the task does. Another way of solving is not a mistake. Where several results can be defended, judge the reasoning, not the result. What the prepared solution names under DEFENSIBLE is right when the student gives such a reason, also if NEEDED or RESULT says something else: then it can't be the mistake.
 
 Some pages may come as pictures. Read a figure from the picture, not from its description.
 
