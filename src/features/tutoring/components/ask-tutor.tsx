@@ -80,8 +80,8 @@ export function AskTutor({
       </div>
       {countsAsHelp && (
         <p className="text-xs text-muted-foreground">
-          Your task is still open. If you ask now, solving it counts as solved
-          with help and doesn&apos;t finish the topic.
+          If you ask before your task is solved, it counts as solved with help
+          and doesn&apos;t finish the topic.
         </p>
       )}
       <MessageForm

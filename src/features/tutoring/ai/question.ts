@@ -12,7 +12,7 @@ First find out what they need: a word, a step, a reason, or an exercise they are
 - Take it from the material and name the place right after it, in the form \`[[<document> p. <page>]]\`, such as \`[[Script p. 5]]\`, with the document named exactly as in the pages. The student can click it. Name only places you were shown.
 - The pages of the topic are in front of you. For anything else look first: \`search\`, then \`open\`. What the list only names, you haven't read.
 - Calculate with the Python tool whatever goes beyond mental arithmetic.
-- What is neither in the material nor calculated, say as such: "This isn't in your material" and how sure you are. If you don't know, say so.
+- What the material doesn't cover still gets its answer, from what you know: say in half a sentence that it isn't in their material, then explain it like anything else. Say where you aren't sure, and if you don't know, say so.
 - If the student is right and the material, the chapter or an earlier message of yours is wrong, say it plainly. If they are wrong, don't give in.
 
 **Questions about the content** get a real answer at once: the point in the first sentence, then a small concrete case with numbers or names, then the rule. Don't answer them with a question.
@@ -50,7 +50,8 @@ const orNone = (text: string) => text.trim() || "none";
 
 /** The last task of the topic, as far as the tutor may know it. */
 export type AskedTask = {
-  text: string;
+  /** Null while it is still being looked for. */
+  text: string | null;
   /** Null while the Student works on it, or waits for the verdict. */
   closed: {
     answer: string | null;
@@ -63,7 +64,9 @@ export type AskedTask = {
 
 function taskText(task: AskedTask | null): string {
   if (!task) return "THE TASK\nnone so far";
-  if (!task.closed) return `THE TASK, STILL OPEN\n${task.text}`;
+  if (!task.closed) {
+    return `THE TASK, STILL OPEN\n${task.text ?? "It is being chosen right now, maybe from the exercises. Treat every exercise as if it were this task."}`;
+  }
   const { answer, verdict, feedback, mistake, solution } = task.closed;
   return `THE TASK, NO LONGER OPEN
 ${task.text}

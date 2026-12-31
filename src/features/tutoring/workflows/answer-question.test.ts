@@ -38,7 +38,10 @@ async function ask(
   Object.assign(row, {
     turn: (row.turn as number) + 1,
     working: true,
-    chat: [...(row.chat as Entry[]), { from: "student", text }],
+    chat: [
+      ...(row.chat as Entry[]),
+      { from: "student", text, at: new Date().toISOString() },
+    ],
   });
   await answerQuestion(TALK, row.turn as number);
   return reply(sent);
@@ -76,7 +79,6 @@ beforeEach(() => {
     turn: 1,
     working: false,
     heartbeat_at: new Date().toISOString(),
-    created_at: "2027-01-02T00:00:00Z",
     messages: [],
     chat: [],
   });
@@ -149,13 +151,24 @@ test("an exam that is kept since then is out of it, with what was said about it"
     ({ name }) => name !== "plan.json",
   );
   seedPlan(db, ["P2"]);
-  Object.assign(talk(), { created_at: "2026-12-31T00:00:00Z" });
+  for (const entry of talk().chat as Array<Entry & { at?: string }>) {
+    entry.at = "2026-12-31T00:00:00Z";
+  }
   const sent = await ask("Problem 1 again?", [openExam, "It is closed."]);
   expect(sent[0]).toContain("CLOSED TO YOU\\nExam 2025");
   for (const secret of ["ABOUT THE EXAM", "A SECRET STORY"]) {
     expect(sent.join()).not.toContain(secret);
   }
   expect(sent[1]).toContain("Nothing on D2");
+
+  // What was said since then stays when the conversation starts anew.
+  Object.assign((talk().chat as Array<Entry & { at?: string }>).at(-2)!, {
+    at: "2027-01-02T00:00:00Z",
+  });
+  beginTopic(db, "try");
+  const [later] = await ask("And now?", ["Yes."]);
+  expect(later).toContain("It is closed.");
+  expect(later).not.toContain("ABOUT THE EXAM");
 });
 
 test("before a plan is confirmed, every old exam is closed", async () => {
@@ -200,4 +213,66 @@ test("a right answer after a question doesn't finish the topic", async () => {
   const row = db.tables.sessions[topic - 1]!;
   await learnTopic(row.id as string, 1, { kind: "answer" });
   expect(row).toMatchObject({ step: "helped", working: false });
+});
+
+const EXERCISE = {
+  try_task: ["=== TASK ===\nCompute it.\n=== SOURCE ===\nnone"],
+  solve: ["=== FLAW ===\nnone\n=== RESULT ===\n2"],
+};
+
+test("while the task is still being found, every solution is closed already", async () => {
+  seedPlan(db, []);
+  printSolution();
+  beginTopic(db, "try");
+  const sent = await ask("Solve problem 1", [openExam, "A hint."]);
+  expect(sent[0]).toContain("STILL OPEN");
+  expect(sent.join()).not.toContain("PRINTED SOLUTION");
+});
+
+test("a task begun during a reply closes the solutions for its next step", async () => {
+  seedPlan(db, []);
+  printSolution();
+  const sent = await ask("Solve problem 1", (last: string) => {
+    if (last.includes("Solve problem 1")) {
+      beginTopic(db, "try");
+      return openExam;
+    }
+    return "A hint.";
+  });
+  expect(sent[1]).not.toContain("PRINTED SOLUTION");
+});
+
+test.each([
+  ["still being answered", { working: true }, 0, true],
+  ["answered meanwhile", { working: false }, 60_000, true],
+  ["answered long before", { working: false }, -60_000, false],
+])("a question %s when the task is given", async (_, over, ago, helped) => {
+  seedPlan(db, []);
+  Object.assign(talk(), over, {
+    heartbeat_at: new Date(Date.now() + ago).toISOString(),
+  });
+  beginTopic(db, "try");
+  giveAnswers(EXERCISE);
+  const row = db.tables.sessions.find(({ kind }) => kind === "topic")!;
+  await learnTopic(row.id as string, 1, { kind: "task" });
+  expect(db.tables.tasks).toHaveLength(1);
+  expect(db.tables.tasks[0]!.helped ?? false).toBe(helped);
+});
+
+test("while a plan is being changed, a task made from an exam is closed too", async () => {
+  seedPlan(db, []);
+  beginTopic(db, "chapter");
+  handIn(db, "3");
+  Object.assign(db.tables.tasks[0]!, {
+    verdict: "wrong",
+    material_ids: [EXAM],
+  });
+  const file = db.tables.course_files.find(({ name }) => name === "plan.json")!;
+  file.content = (file.content as string).replace(
+    '"confirmed":true',
+    '"confirmed":false',
+  );
+  const sent = await ask("Why?", ["It is closed."]);
+  expect(sent[0]).toContain("CLOSED TO YOU\\nExam 2025");
+  expect(sent[0]).not.toContain("THE SOLUTION");
 });

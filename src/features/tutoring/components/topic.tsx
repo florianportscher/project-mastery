@@ -172,7 +172,9 @@ export function Topic({ courseId, topicId, state }: TopicProps) {
         topicId={topicId}
         questions={state.questions}
         documents={state.documents}
-        countsAsHelp={isOpenTask && !task.helped}
+        countsAsHelp={
+          isOpenTask ? !task.helped : step === "try" && !task && working
+        }
       />
     </div>
   );

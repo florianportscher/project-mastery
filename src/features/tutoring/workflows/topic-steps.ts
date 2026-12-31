@@ -72,10 +72,12 @@ import {
   courseOf,
   done,
   eventOf,
+  isTaskOpen,
   lastTask,
   loadCourse,
   loadTopic,
 } from "@/features/tutoring/workflows/topic-loading";
+import { noteEarlierHelp } from "@/features/tutoring/workflows/earlier-help";
 import { toolResults } from "@/features/tutoring/workflows/topic-tools";
 import type { Turn } from "@/features/tutoring/workflows/turn-steps";
 import { recordEvent } from "@/features/tracking/server";
@@ -174,13 +176,7 @@ export async function callStep(
   {
     progress,
     pictures = [],
-    withSolutions,
-  }: {
-    progress?: string;
-    pictures?: PagePicture[];
-    /** Whether the tool `open` shows printed solutions too. */
-    withSolutions?: boolean;
-  } = {},
+  }: { progress?: string; pictures?: PagePicture[] } = {},
 ): Promise<CallResult> {
   "use step";
   const startedAt = Date.now();
@@ -217,6 +213,10 @@ export async function callStep(
   if (reply.toolCalls.length === 0) {
     return { kind: "text", text: reply.text.trim(), messages: answered };
   }
+  // Asked anew for each call: a task may have been begun meanwhile.
+  const withSolutions =
+    session.kind === "question" &&
+    !(await isTaskOpen(admin, session, await lastTask(admin, session)));
   const results = await toolResults(
     reply,
     async () => (await loadCourse(admin, session))?.passages ?? [],
@@ -269,6 +269,7 @@ export async function giveTask(
     });
     if (error) failed("Storing the task", error);
   }
+  await noteEarlierHelp(admin, session, task.readAt);
   // Its Material may have got a new version while it was made.
   const { map } = await readCourseFiles(admin, session.courseId);
   await moveTasks(admin, courseOf(session), map?.moves);

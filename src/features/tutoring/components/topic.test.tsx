@@ -303,7 +303,7 @@ test("a reply that failed can be asked for again", async () => {
 });
 
 test("says before the first question that it makes the task one with help", () => {
-  const warning = /solving it counts as solved with help/;
+  const warning = /it counts as solved with help/;
   const { unmount } = show({ step: "try", task });
   expect(screen.getByText(warning)).toBeVisible();
   unmount();

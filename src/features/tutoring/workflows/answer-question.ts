@@ -24,13 +24,12 @@ export async function answerQuestion(
   try {
     const opened = await openQuestion(run);
     if (!opened) return;
-    const { figures, isTaskOpen } = opened;
+    const { figures } = opened;
     for (let attempt = 1; attempt <= 2; attempt++) {
       let messages = opened.messages;
       for (let step = 1; step <= MAX_STEPS; step++) {
         const result = await callStep(run, "answer_question", messages, {
           pictures: figures.map((figure) => ({ ...figure, use: "task" })),
-          withSolutions: !isTaskOpen,
         });
         if (result.kind === "gone") return;
         if (result.kind === "limit") {

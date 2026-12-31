@@ -96,6 +96,27 @@ export async function loadCourse(admin: AdminSupabase, session: TopicSession) {
 }
 
 /**
+ * Whether the Student has a first task to solve alone, also while it is still
+ * being looked for or waits for its verdict.
+ */
+export async function isTaskOpen(
+  admin: AdminSupabase,
+  { courseId, owner, topic }: TopicSession,
+  task: { verdict: string | null } | null,
+): Promise<boolean> {
+  const { data, error } = await admin
+    .from("sessions")
+    .select("step")
+    .eq("course_id", courseId)
+    .eq("owner", owner)
+    .eq("kind", "topic")
+    .eq("topic", topic)
+    .maybeSingle();
+  if (error) failed("Loading the topic's session", error);
+  return data?.step === "try" && (task?.verdict ?? null) === null;
+}
+
+/**
  * The task given last. One made from an exam that the Student keeps for the
  * end since then counts as none.
  */

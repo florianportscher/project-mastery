@@ -18,12 +18,14 @@ import {
   passagesFor,
   sheet,
 } from "@/features/tutoring/domain/passages";
+import { isBefore } from "@/features/tutoring/domain/session";
 import { chatSchema } from "@/features/tutoring/schemas";
 import { readFiles } from "@/features/tutoring/server/course-files";
 import type { ChatEntry } from "@/features/tutoring/types";
 import {
   done,
   eventOf,
+  isTaskOpen,
   lastTask,
   loadCourse,
   loadTopic,
@@ -44,14 +46,13 @@ const MOST_CHARS = 300_000;
 async function loadConversation(admin: AdminSupabase, { id }: TopicSession) {
   const { data, error } = await admin
     .from("sessions")
-    .select("messages, chat, created_at")
+    .select("messages, chat")
     .eq("id", id)
     .single();
   if (error) failed("Loading the conversation", error);
   return {
     messages: data.messages as unknown as ModelMessage[],
     chat: chatSchema.parse(data.chat),
-    createdAt: data.created_at,
   };
 }
 
@@ -63,7 +64,8 @@ async function loadConversation(admin: AdminSupabase, { id }: TopicSession) {
 function messagesFor(
   start: string,
   { messages, chat }: { messages: ModelMessage[]; chat: ChatEntry[] },
-  { withEarlier }: { withEarlier: boolean },
+  /** When the Student last kept an exam: what was said before may quote it. */
+  keptSince: string | null,
 ): ModelMessage[] {
   const question = chat.at(-1)!.text;
   const [first] = messages;
@@ -72,7 +74,14 @@ function messagesFor(
     first.content.startsWith(`${start}\n\n`) &&
     JSON.stringify(messages).length < MOST_CHARS;
   if (goesOn) return [...messages, { role: "user", content: question }];
-  const earlier = withEarlier ? earlierText(chat.slice(0, -1)) : "";
+  const said = chat.slice(0, -1);
+  const from = said.findIndex(
+    (entry) =>
+      entry.from === "student" &&
+      (keptSince === null ||
+        (entry.at !== undefined && !isBefore(entry.at, keptSince))),
+  );
+  const earlier = from === -1 ? "" : earlierText(said.slice(from));
   return [
     {
       role: "user",
@@ -85,7 +94,6 @@ function messagesFor(
 export async function openQuestion(run: Turn): Promise<{
   messages: ModelMessage[];
   figures: FigurePage[];
-  isTaskOpen: boolean;
 } | null> {
   "use step";
   const admin = createAdminClient();
@@ -95,27 +103,17 @@ export async function openQuestion(run: Turn): Promise<{
   if (!course) throw new Error("The topic of this question is gone.");
   const { map, plan, topic, passages } = course;
   const name = chapterFile(topic.id);
-  const [conversation, task, { [name]: chapter }, work] = await Promise.all([
+  const [conversation, task, { [name]: chapter }] = await Promise.all([
     loadConversation(admin, session),
     lastTask(admin, session, course),
     readFiles(admin, session.courseId, [name]),
-    admin
-      .from("sessions")
-      .select("step")
-      .eq("course_id", session.courseId)
-      .eq("owner", session.owner)
-      .eq("kind", "topic")
-      .eq("topic", session.topic)
-      .maybeSingle(),
   ]);
-  if (work.error) failed("Loading the topic's session", work.error);
   if (conversation.chat.at(-1)?.from !== "student") return null;
-  const isTaskOpen =
-    task !== null && work.data?.step === "try" && task.verdict === null;
-  const asked: AskedTask | null = task && {
-    text: task.text,
-    closed: isTaskOpen ? null : task,
-  };
+  const isOpen = await isTaskOpen(admin, session, task);
+  const asked: AskedTask | null =
+    task || isOpen
+      ? { text: task?.text ?? null, closed: isOpen ? null : task }
+      : null;
   const own = passagesFor(topic, map, passages);
   const start = questionStart({
     topic: topicText(map, topic),
@@ -131,14 +129,8 @@ export async function openQuestion(run: Turn): Promise<{
     task: asked,
   });
   return {
-    messages: messagesFor(start, conversation, {
-      // What was said before may quote an exam that is closed since.
-      withEarlier:
-        plan.keptSince === null ||
-        Date.parse(conversation.createdAt) > Date.parse(plan.keptSince),
-    }),
-    figures: isTaskOpen ? task.figures : [],
-    isTaskOpen,
+    messages: messagesFor(start, conversation, plan.keptSince),
+    figures: isOpen && task ? task.figures : [],
   };
 }
 
@@ -155,7 +147,7 @@ async function endTurn(
     .from("sessions")
     .update({
       ...done,
-      chat: [...chat, entry],
+      chat: [...chat, { ...entry, at: new Date().toISOString() }],
       ...(messages && { messages: messages as unknown as Json[] }),
       heartbeat_at: new Date().toISOString(),
     })

@@ -35,7 +35,9 @@ export type Plan = z.infer<typeof planSchema>;
 
 /**
  * The plan that counts when the Student asks something. Until they confirm
- * one, every old exam is closed, because they may still keep any of them.
+ * one, every old exam is closed, because they may still keep any of them. A
+ * plan that they change was open before, so what came of the exams is closed
+ * from now on too.
  */
 export function planForQuestions(
   { parts }: Pick<CourseMap, "parts">,
@@ -43,6 +45,7 @@ export function planForQuestions(
 ): Plan {
   if (plan?.confirmed) return plan;
   const exams = parts.filter(({ kind }) => kind === "exam");
+  const hadPlan = plan !== null && exams.length > 0;
   return {
     examDate: null,
     hoursPerWeek: null,
@@ -58,6 +61,7 @@ export function planForQuestions(
     keptParts: [
       ...new Set([...(plan?.keptParts ?? []), ...exams.map(({ id }) => id)]),
     ],
+    ...(hadPlan && { keptSince: new Date().toISOString() }),
   };
 }
 

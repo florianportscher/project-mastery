@@ -10,6 +10,8 @@ export type ChatEntry = {
   /** `app` is the app itself, saying that something failed. */
   from: "student" | "tutor" | "app";
   text: string;
+  /** When it was said; only in what is asked about a topic. */
+  at?: string;
 };
 
 /** A conversation with the tutor. */

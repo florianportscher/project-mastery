@@ -21,7 +21,9 @@ export async function nextQuestion(
   { courseId, topicId }: { courseId: string; topicId: string },
   text?: string,
 ): Promise<StartedTurn | "busy" | null> {
-  const asked: ChatEntry[] = text ? [{ from: "student", text }] : [];
+  const asked: ChatEntry[] = text
+    ? [{ from: "student", text, at: new Date().toISOString() }]
+    : [];
   const { data, error } = await supabase
     .from("sessions")
     .select("id, turn, working, heartbeat_at, chat")
