@@ -207,6 +207,26 @@ test("the same exam once more is not relevant either, and nothing says that a ke
     notRelevant: ["P2", "P3"],
   });
   expect(prompts[2]).not.toContain("No longer kept");
+
+  // The first one's file is deleted: the tutor hears which one is left.
+  file.content = JSON.stringify({
+    ...map,
+    parts: [
+      ...map.parts.filter(({ id }) => id !== "P2"),
+      { ...exam, id: "P3" },
+    ],
+  });
+  const later = useAnswers([
+    plan({ keep_for_end: [], not_relevant: ["P2"] }),
+    plan({ keep_for_end: [], not_relevant: ["P3"] }),
+    "Done.",
+  ]);
+  Object.assign(session(), { working: true });
+  await tutorTurn(SESSION, 1);
+  expect(later[1]).toContain("Not relevant so far: P3 Exam 2025");
+  expect(JSON.parse(fileOf(db, "plan.json")!)).toMatchObject({
+    notRelevant: ["P3"],
+  });
 });
 
 test("a plan with a made-up topic or exam is refused and can be corrected", async () => {

@@ -4,6 +4,7 @@ import path from "node:path";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   beginTopic,
+  changeFile,
   COURSE,
   courseMap,
   createTutoringDb,
@@ -164,18 +165,10 @@ Exam 2025 p. 1`;
   });
 
   test("is not taken from a page that also holds a piece of an exam that isn't relevant", async () => {
-    const files = db.tables.course_files;
-    const change = (name: string, over: object) => {
-      const file = files.find((each) => each.name === name)!;
-      file.content = JSON.stringify({
-        ...(JSON.parse(String(file.content)) as object),
-        ...over,
-      });
-    };
     const [lecture, exam] = courseMap.parts;
     const [question] = courseMap.questions;
     // The sheet has the exercise, and the exam ends above it.
-    change("map.json", {
+    changeFile(db, "map.json", {
       parts: [
         lecture,
         { ...exam!, id: "P3", place: { ...exam!.place, from: 9, to: 9 } },
@@ -188,7 +181,7 @@ Exam 2025 p. 1`;
     await learnTopic(SESSION, 1, { kind: "task" });
     expect(pictures(before.try_task[0]!)).toBe(1);
 
-    change("plan.json", { notRelevant: ["P3"] });
+    changeFile(db, "plan.json", { notRelevant: ["P3"] });
     db.tables.sessions.length = 0;
     beginTopic(db, "try");
     const after = useAnswers({ try_task: [TASK], solve: [SOLVED] });

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
+  changeFile,
   COURSE,
   createTutoringDb,
   fileOf,
@@ -378,16 +379,20 @@ describe("the briefing", () => {
       uncovered: 0,
     });
 
-    // Changing it goes on in the same conversation.
+    // Changing it goes on in the same conversation, which hears what is out.
+    changeFile(db, "plan.json", { notRelevant: ["P2"] });
     await openBriefing(input);
     expect(db.tables.sessions).toHaveLength(1);
     const reopened = await getStudyState(COURSE);
-    expect(reopened.plan).toMatchObject({ confirmed: false, notRelevant: [] });
+    expect(reopened.plan).toMatchObject({
+      confirmed: false,
+      notRelevant: ["Exam 2025"],
+    });
     // What counts may change now.
     expect(reopened.sections[0]?.topics[0]?.asked).toBeNull();
     expect(session()).toMatchObject({ turn: 2, working: true, chat: [] });
-    expect(JSON.stringify(session().messages)).toContain(
-      "wants to change the plan",
+    expect(JSON.stringify(session().messages)).toMatch(
+      /wants to change the plan.*unless they say otherwise: P2 Exam 2025/,
     );
   });
 

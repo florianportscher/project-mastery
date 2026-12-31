@@ -16,6 +16,7 @@ import {
   type Asked,
   exerciseSheets,
   relevantMap,
+  withTwins,
 } from "@/features/tutoring/domain/relevance";
 import {
   isBefore,
@@ -134,8 +135,7 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
       kept: map.parts
         .filter(({ id }) => plan.keptParts.includes(id))
         .map(({ title, gone }) => (gone ? `${title} (file deleted)` : title)),
-      notRelevant: map.parts
-        .filter(({ id }) => plan.notRelevant.includes(id))
+      notRelevant: withTwins(map, plan.notRelevant)
         // The same exam once more is no second one to name.
         .filter(
           ({ repeats }) =>

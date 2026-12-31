@@ -7,6 +7,7 @@ import {
   sectionsOf,
   uncovered,
   type CourseMap,
+  type Part,
   type Question,
 } from "@/features/tutoring/domain/course-map";
 import {
@@ -196,8 +197,17 @@ export const briefingOpening = (course: string, today: string) =>
  * What the tutor is told when the Student comes back to change the plan, with
  * the `course` when it isn't the one that they planned before.
  */
-export const briefingReopened = (today: string, course: string | null) =>
+export const briefingReopened = (
+  today: string,
+  course: string | null,
+  /** What the plan calls not relevant until now. */
+  notRelevant: ReadonlyArray<Pick<Part, "id" | "title">>,
+) =>
   `[The student wants to change the plan. Today is ${today}. Ask what is different now. If the course has old exams or exercise sheets and you two haven't talked yet about which of them are relevant, ask that too, with their titles.]${
+    notRelevant.length > 0
+      ? `\n[Not relevant so far, and it stays so unless they say otherwise: ${notRelevant.map(({ id, title }) => `${id} ${title}`).join(", ")}.]`
+      : ""
+  }${
     course
       ? `\n[This is the course as the app knows it now. Materials, topics or what is known about them may have changed since you planned. An id still means the same topic. A new topic is taught in depth as long as the plan doesn't name it.]\n\n${course}`
       : ""

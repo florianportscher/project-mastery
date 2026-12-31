@@ -4,7 +4,11 @@ import {
   briefingCallSettings,
   planToolSchema,
 } from "@/features/tutoring/ai/briefing";
-import { goneExams, oldExams } from "@/features/tutoring/domain/course-map";
+import {
+  goneExams,
+  oldExams,
+  type Part,
+} from "@/features/tutoring/domain/course-map";
 import { planSchema, type Plan } from "@/features/tutoring/domain/plan";
 import {
   exerciseSheets,
@@ -249,6 +253,9 @@ async function toolResults(
   return results;
 }
 
+const named = (parts: readonly Part[]) =>
+  parts.map(({ id, title }) => `${id} ${title}`).join(", ") || "nothing";
+
 /** The tool `plan`: stores the plan and tells the model what was saved. */
 async function savePlan(
   admin: AdminSupabase,
@@ -281,13 +288,12 @@ async function savePlan(
         !before?.keptParts.includes(id),
     ),
     ...wanted.not_relevant.filter(
-      (id) =>
-        !canCount.some((part) => part.id === id) &&
-        !before?.notRelevant.includes(id),
+      // Also one that is gone: the tutor has to see what is left of it.
+      (id) => !canCount.some((part) => part.id === id),
     ),
   ];
   if (unknown.length > 0) {
-    return `Not saved: ${unknown.join(", ")} is no id of this course. Topics are ${topicIds[0]} to ${topicIds.at(-1)}, old exams ${exams.map(({ id }) => id).join(", ") || "none"}, exercise sheets ${sheets.map(({ id }) => id).join(", ") || "none"}. Call \`plan\` again.`;
+    return `Not saved: ${unknown.join(", ")} is no id of this course. Topics are ${topicIds[0]} to ${topicIds.at(-1)}, old exams ${exams.map(({ id }) => id).join(", ") || "none"}, exercise sheets ${sheets.map(({ id }) => id).join(", ") || "none"}. Not relevant so far: ${named(withTwins(map, before?.notRelevant ?? []))}. Call \`plan\` again.`;
   }
   const both = wanted.keep_for_end.filter((id) =>
     wanted.not_relevant.includes(id),

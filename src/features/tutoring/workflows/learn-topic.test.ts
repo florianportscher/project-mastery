@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   answersModel,
   beginTopic,
+  changeFile,
   COURSE,
   createTutoringDb,
   EXAM,
@@ -122,14 +123,7 @@ describe("a task", () => {
   });
 
   test("comes from no exam that isn't relevant, and nothing counts it", async () => {
-    const plan = db.tables.course_files.find(
-      ({ name }) => name === "plan.json",
-    )!;
-    plan.content = JSON.stringify({
-      ...(JSON.parse(String(plan.content)) as object),
-      keptParts: [],
-      notRelevant: ["P2"],
-    });
+    changeFile(db, "plan.json", { keptParts: [], notRelevant: ["P2"] });
     begin("try");
     const sent = useAnswers({ try_task: [TASK], solve: [SOLVED] });
     await learnTopic(SESSION, 1, { kind: "task" });
