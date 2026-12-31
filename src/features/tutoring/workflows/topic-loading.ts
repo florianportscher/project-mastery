@@ -8,7 +8,11 @@ import {
   openPassages,
   passagesOutside,
 } from "@/features/tutoring/domain/passages";
-import { isWithheld, type Plan } from "@/features/tutoring/domain/plan";
+import {
+  isWithheld,
+  planForQuestions,
+  type Plan,
+} from "@/features/tutoring/domain/plan";
 import {
   relevantMap,
   setAsideParts,
@@ -28,12 +32,14 @@ export type TopicSession = {
   id: string;
   owner: string;
   courseId: string;
+  kind: "topic" | "question";
   topic: string;
-  step: string;
+  /** Null in a conversation about the topic. */
+  step: string | null;
 };
 
 export type Values = {
-  step?: "chapter" | "solved";
+  step?: "chapter" | "helped" | "solved";
   working?: boolean;
   progress?: string | null;
   failure?: string | null;
@@ -51,14 +57,15 @@ export async function loadTopic(
     .eq("id", sessionId)
     .eq("turn", turn)
     .eq("working", true)
-    .select("id, owner, course_id, topic, step")
+    .select("id, owner, course_id, kind, topic, step")
     .maybeSingle();
   if (error) failed("Loading the topic's session", error);
-  if (!data?.topic || !data.step) return null;
+  if (!data?.topic) return null;
   return {
     id: data.id,
     owner: data.owner,
     courseId: data.course_id,
+    kind: data.kind as TopicSession["kind"],
     topic: data.topic,
     step: data.step,
   };
@@ -67,10 +74,10 @@ export async function loadTopic(
 /** The end of the turn's work. */
 export const done: Values = { working: false, progress: null, failure: null };
 
-export const eventOf = ({ id, owner, courseId }: TopicSession) => ({
+export const eventOf = ({ id, owner, courseId, kind }: TopicSession) => ({
   studentId: owner,
   courseId,
-  run: { kind: "topic" as const, id },
+  run: { kind, id },
 });
 
 export const courseOf = ({ courseId, owner }: TopicSession) => ({
@@ -80,15 +87,18 @@ export const courseOf = ({ courseId, owner }: TopicSession) => ({
 
 export async function loadCourse(admin: AdminSupabase, session: TopicSession) {
   const { courseId, owner } = session;
-  const [{ map, plan }, chunks] = await Promise.all([
+  const [{ map, plan: stored }, chunks] = await Promise.all([
     readCourseFiles(admin, courseId),
     loadChunks(admin, courseId, { owner }),
   ]);
   const topic = map?.topics.find(({ id }) => id === session.topic);
-  if (!map || !plan || !topic) return null;
+  if (!map || !topic) return null;
+  const plan =
+    session.kind === "question" ? planForQuestions(map, stored) : stored;
+  if (!plan) return null;
   // What the Student keeps for the end is in nothing that a call is sent.
-  // Nor is what they called not relevant.
-  const aside = setAsideParts(map, plan);
+  // Nor is what they called not relevant, unless they ask about it.
+  const aside = session.kind === "question" ? [] : setAsideParts(map, plan);
   const passages = passagesOutside(
     aside,
     openPassages(map, chunks, plan.keptParts),
@@ -117,6 +127,27 @@ export async function loadCourse(admin: AdminSupabase, session: TopicSession) {
 }
 
 /**
+ * Whether the Student has a first task to solve alone, also while it is still
+ * being looked for or waits for its verdict.
+ */
+export async function isTaskOpen(
+  admin: AdminSupabase,
+  { courseId, owner, topic }: TopicSession,
+  task: { verdict: string | null } | null,
+): Promise<boolean> {
+  const { data, error } = await admin
+    .from("sessions")
+    .select("step")
+    .eq("course_id", courseId)
+    .eq("owner", owner)
+    .eq("kind", "topic")
+    .eq("topic", topic)
+    .maybeSingle();
+  if (error) failed("Loading the topic's session", error);
+  return data?.step === "try" && (task?.verdict ?? null) === null;
+}
+
+/**
  * The task given last. One made from an exam that the Student keeps for the
  * end since then counts as none.
  */
@@ -128,7 +159,7 @@ export const lastTask = async (
   const { data, error } = await admin
     .from("tasks")
     .select(
-      "id, text, solution, answer, verdict, mistake, material_ids, created_at, figures",
+      "id, text, solution, answer, verdict, mistake, feedback, helped, material_ids, created_at, figures",
     )
     .eq("course_id", session.courseId)
     .eq("owner", session.owner)

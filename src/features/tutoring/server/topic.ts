@@ -29,6 +29,7 @@ import {
   readCourseFiles,
   readFiles,
 } from "@/features/tutoring/server/course-files";
+import { toConversation } from "@/features/tutoring/server/conversation";
 import type { Figure, TaskView, TopicState } from "@/features/tutoring/types";
 import { failed } from "@/lib/supabase/failed";
 import { createClient } from "@/lib/supabase/server";
@@ -69,7 +70,7 @@ export async function getTask(
   const { data, error } = await supabase
     .from("tasks")
     .select(
-      "id, text, source, answer, verdict, feedback, material_ids, created_at, figures",
+      "id, text, source, answer, verdict, feedback, helped, material_ids, created_at, figures",
     )
     .eq("course_id", courseId)
     .eq("topic", topicId)
@@ -87,6 +88,7 @@ export async function getTask(
     answer: data.answer,
     verdict: data.verdict as TaskView["verdict"],
     feedback: data.feedback,
+    helped: data.helped,
     figures: await withPictures(supabase, figures),
   };
 }
@@ -122,7 +124,7 @@ export async function getTopicState(
   if (!map || !topic) return null;
   const chapterName = chapterFile(topicId);
   const notesName = chapterNotesFile(topicId);
-  const [session, { steps, seen }, task, files] = await Promise.all([
+  const [session, questions, { steps, seen }, task, files] = await Promise.all([
     supabase
       .from("sessions")
       .select("step, working, heartbeat_at, progress, failure")
@@ -130,11 +132,19 @@ export async function getTopicState(
       .eq("kind", "topic")
       .eq("topic", topicId)
       .maybeSingle(),
+    supabase
+      .from("sessions")
+      .select("working, heartbeat_at, chat")
+      .eq("course_id", courseId)
+      .eq("kind", "question")
+      .eq("topic", topicId)
+      .maybeSingle(),
     getTopicsBegun(supabase, courseId),
     getTask(supabase, courseId, topicId, { map, plan }),
     readFiles(supabase, courseId, [chapterName, notesName]),
   ]);
   if (session.error) failed("Loading the topic's session", session.error);
+  if (questions.error) failed("Loading the questions", questions.error);
   const documents = openDocuments(map, plan?.keptParts ?? []);
   const chapter = files[chapterName];
   const passages = chapter === undefined ? null : chapterPassages(chapter);
@@ -152,6 +162,9 @@ export async function getTopicState(
     progress: row?.progress ?? null,
     failure: row && failureOf(row, task),
     task,
+    questions: questions.data
+      ? toConversation(questions.data)
+      : { working: false, chat: [] },
     chapter: passages && {
       passages,
       notes: notesSchema.parse(JSON.parse(files[notesName] ?? "[]")),

@@ -45,7 +45,7 @@ export async function getStoredData(): Promise<CourseData[]> {
           (row) => isIts(row) && row.kind === "briefing",
         ),
         learned: (sessions.data ?? []).some(
-          (row) => isIts(row) && row.kind === "topic",
+          (row) => isIts(row) && row.kind !== "briefing",
         ),
         read: (materials.data ?? []).some(isIts),
       },

@@ -30,6 +30,14 @@ export const topicActionSchema = z.object({
   topicId: z.string().regex(/^t\d{1,4}$/),
 });
 
+export const askTutorSchema = topicActionSchema.extend({
+  text: z
+    .string()
+    .trim()
+    .min(1, "Write a question first.")
+    .max(MAX_MESSAGE_LENGTH, "This question is too long."),
+});
+
 export const changeTopicsSchema = courseActionSchema.extend({
   partId: z.string().regex(/^P\d{1,4}$/),
   wish: z
@@ -60,5 +68,9 @@ export const markPassageSchema = topicActionSchema.extend({
 
 /** `sessions.chat` as stored. */
 export const chatSchema = z.array(
-  z.object({ from: z.enum(["student", "tutor", "app"]), text: z.string() }),
+  z.object({
+    from: z.enum(["student", "tutor", "app"]),
+    text: z.string(),
+    at: z.string().optional(),
+  }),
 );

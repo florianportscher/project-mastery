@@ -93,9 +93,10 @@ export const withoutFailure = (chat: ChatEntry[]): ChatEntry[] =>
 
 /**
  * Where the Student is in a topic: trying a task before the chapter, reading
- * it, having read it, or having solved a task without help.
+ * it, having read it, having solved a task after asking the tutor while it was
+ * open, or having solved one without help.
  */
-export type TopicStep = "try" | "chapter" | "read" | "solved";
+export type TopicStep = "try" | "chapter" | "read" | "helped" | "solved";
 export const topicStopped = "Your tutor stopped working. Try again.";
 /** Of a first try whose task is withheld: see `tasks.material_ids`. */
 export const taskWithheld =

@@ -32,11 +32,13 @@ The words the product, the code and the agents use. The rebuild adds its own wor
 
 **Kept for the end**: of an old exam, that the Student wants it as a rehearsal, so the tutor uses none of its tasks before. _Avoid_: locked, in texts of the app.
 
-**Not relevant**: of an old exam or an exercise sheet, that the Student said it tells nothing about their exam. It counts for no topic, and no task comes from it. Every other one counts. _Avoid_: ignored, excluded.
+**Not relevant**: of an old exam or an exercise sheet, that the Student said it tells nothing about their exam. It counts for no topic, and no task comes from it, but the tutor still answers questions about it. Every other one counts. _Avoid_: ignored, excluded.
 
-**First try**: the task a Student may try before the chapter on a topic. Who solves it without help has finished the topic.
+**First try**: the task a Student may try before the chapter on a topic. Who solves it without help has finished the topic. Any question to the tutor on the topic's page while the task is open counts as help.
 
-**Task**: something to solve that the tutor gives, from an exercise of the Materials or new. It is solved by the AI before the Student sees it, and that solution stays hidden. _Avoid_: question, exercise (an exercise is printed in a Material).
+**Task**: something to solve that the tutor gives, from an exercise of the Materials or new. It is solved by the AI before the Student sees it, and that solution stays hidden while the task is open. _Avoid_: question, exercise (an exercise is printed in a Material).
+
+**Question**: what a Student asks the tutor on a topic's page. Each topic has one conversation for them, apart from the work on its task and chapter. A question of an exam or a sheet is meant only where the text says so.
 
 **Verdict**: what the check says of an answer: correct, wrong or unclear. Unclear counts as not solved.
 
@@ -48,7 +50,7 @@ The words the product, the code and the agents use. The rebuild adds its own wor
 
 **Course limit**: the most the AI may cost for one Course in all, in US dollars.
 
-**Run**: one piece of work whose AI calls and events belong together, such as the parse of a Material, a preparation, a briefing or the work on one topic. Only developers see the word.
+**Run**: one piece of work whose AI calls and events belong together, such as the parse of a Material, a preparation, a briefing, the work on one topic or the questions about it. Only developers see the word.
 
 **Developer**: a Student whose account has the developer flag, which opens the developer view of their own data: every run, AI call and event, with whatever could give away a solution covered until they uncover it.
 

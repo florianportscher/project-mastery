@@ -39,6 +39,9 @@ export const changedMeanwhile = {
   message: "This page has changed meanwhile. Look at it again.",
 } as const;
 
+export const nothingToTeach =
+  "The pages of this topic are gone, so there is nothing to teach it from.";
+
 type Decide = (session: {
   step: TopicStep;
 }) => Promise<Move | ActionResult<undefined>>;
@@ -77,11 +80,7 @@ export async function goOnWithTopic(
     const { map } = await readCourseFiles(supabase, courseId);
     const topic = map?.topics.find(({ id }) => id === topicId);
     if (topic && !isTaught(topic)) {
-      return {
-        ok: false,
-        message:
-          "The pages of this topic are gone, so there is nothing to teach it from.",
-      };
+      return { ok: false, message: nothingToTeach };
     }
   }
   const turn = data.turn + 1;
@@ -172,4 +171,37 @@ export async function startTopicWork(
     if (undone.error) failed("Recording the failed start", undone.error);
   }
   revalidatePath("/", "layout");
+}
+
+/**
+ * Notes something about a topic that needs no work of the tutor; false when
+ * the topic isn't begun or, with `from`, is at another step.
+ */
+export async function noteInTopic(
+  supabase: Supabase,
+  { courseId, topicId }: TopicInput,
+  values: { step: TopicStep } | { materials_seen_at: string },
+  { type, from }: { type: StudentEvent["type"]; from?: TopicStep },
+): Promise<boolean> {
+  const update = supabase
+    .from("sessions")
+    .update(values)
+    .eq("course_id", courseId)
+    .eq("kind", "topic")
+    .eq("topic", topicId);
+  const { data, error } = await (
+    from ? update.eq("step", from) : update
+  ).select("id");
+  if (error) failed("Noting it in the topic", error);
+  const [session] = data;
+  if (session) {
+    await recordEvent(supabase, {
+      type,
+      courseId,
+      run: { kind: "topic", id: session.id },
+      data: { topic: topicId },
+    });
+  }
+  revalidatePath("/", "layout");
+  return session !== undefined;
 }

@@ -197,6 +197,16 @@ test("a Student tries a task, reads the chapter written after it and has a passa
   await page.getByRole("button", { name: "Give me a task" }).dblclick();
   const task = page.getByRole("region", { name: "Task" });
   await expect(task).toContainText("Mock task", { timeout: 30_000 });
+  // A question while it is open goes to the tutor and is noted as help.
+  const tutor = page.getByRole("complementary", { name: "Ask your tutor" });
+  await expect(tutor).toContainText("counts as solved with help");
+  const question = tutor.getByRole("textbox", { name: "Your question" });
+  await question.fill("What is a sum?");
+  await question.press("Enter");
+  await expect(tutor).toContainText('Mock answer to "What is a sum?"', {
+    timeout: 30_000,
+  });
+  await expect(tutor).not.toContainText("counts as solved with help");
   await task.getByRole("textbox", { name: "Your answer" }).fill("I think 5");
   await task.getByRole("button", { name: "Check my answer" }).dblclick();
   await expect(task).toContainText("the sum does not hold", {

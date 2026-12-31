@@ -9,25 +9,34 @@ import { tutorTurn } from "@/features/tutoring/workflows/tutor-turn";
 import { failed } from "@/lib/supabase/failed";
 import type { Supabase } from "@/lib/supabase/types";
 
-/** What the Server Actions of the briefing start and store. */
+/** What the Server Actions of a conversation start and store. */
 
 /** Starts the reply; one that cannot start shows as failed at once. */
 export async function startTurn(
   supabase: Supabase,
-  { sessionId, turn, chat = [] }: StartedTurn,
+  turn: StartedTurn,
+  reply: typeof tutorTurn = tutorTurn,
 ): Promise<void> {
   try {
-    await start(tutorTurn, [sessionId, turn]);
+    await start(reply, [turn.sessionId, turn.turn]);
   } catch (error) {
     console.error("Starting the tutor's reply failed:", error);
-    const undone = await supabase
-      .from("sessions")
-      .update({ working: false, chat: [...chat, replyStopped] })
-      .eq("id", sessionId)
-      .eq("turn", turn);
-    if (undone.error) failed("Recording the failed start", undone.error);
+    await failStart(supabase, turn);
   }
   revalidatePath("/", "layout");
+}
+
+/** Shows a reply as failed that never started. */
+export async function failStart(
+  supabase: Supabase,
+  { sessionId, turn, chat = [] }: StartedTurn,
+): Promise<void> {
+  const { error } = await supabase
+    .from("sessions")
+    .update({ working: false, chat: [...chat, replyStopped] })
+    .eq("id", sessionId)
+    .eq("turn", turn);
+  if (error) failed("Recording the failed start", error);
 }
 
 export async function markPlan(

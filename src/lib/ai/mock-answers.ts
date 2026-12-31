@@ -202,6 +202,11 @@ Mock passage: written anew because it was ${mark}.
 === REPLY ===
 Mock reply: said in other words.`;
   },
+  answer_question: (sent) => {
+    const place = /\[([^\]\n]+ p\. \d+)[^\]\n]*\]/.exec(sent)?.[1];
+    const question = sent.split("THE STUDENT ASKS\n").at(-1)!;
+    return `Mock answer to "${question}": count on. ${place ? `[[${place}]]` : ""}`;
+  },
 };
 
 /** The task in a call's Gateway tags. */

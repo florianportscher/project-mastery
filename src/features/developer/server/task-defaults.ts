@@ -6,6 +6,7 @@ import {
 } from "@/features/ingestion/server";
 import {
   TUTORING_TASK_TEXTS,
+  answerQuestionCallSettings,
   briefingCallSettings,
   chapterCaseCallSettings,
   chapterCorrectCallSettings,
@@ -62,6 +63,7 @@ export const CALL_SETTINGS: Record<AiTask, () => CallSettings> = {
   chapter_facts: chapterFactsCallSettings,
   chapter_correct: chapterCorrectCallSettings,
   chapter_passage: chapterPassageCallSettings,
+  answer_question: answerQuestionCallSettings,
 };
 
 /** What the calls of each task are for. A new task adds its own. */

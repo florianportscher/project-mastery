@@ -17,6 +17,7 @@ export async function toolResults(
   reply: StepResult<ToolSet>,
   loadPassages: () => Promise<Passage[]>,
   stepStartedAt: number,
+  { withSolutions = false } = {},
 ) {
   const answered = new Set(
     reply.response.messages.flatMap(({ role, content }) =>
@@ -43,6 +44,7 @@ export async function toolResults(
         value = openPages(
           await materials(),
           input as { document: string; from: number; to: number },
+          { withSolutions },
         );
         break;
       case "search":

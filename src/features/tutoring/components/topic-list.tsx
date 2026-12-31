@@ -12,6 +12,7 @@ const STEP_TEXT = {
   try: { text: "begun", isDone: false },
   chapter: { text: "begun", isDone: false },
   read: { text: "read", isDone: true },
+  helped: { text: "solved with help", isDone: false },
   solved: { text: "solved", isDone: true },
 };
 

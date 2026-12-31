@@ -25,6 +25,7 @@ from own_courses as c,
 insert into public.preparations (course_id, owner, status) select id, owner, 'ready' from own_courses;
 insert into public.sessions (course_id, owner, kind, messages, working) select id, owner, 'briefing', '[]', false from own_courses;
 insert into public.sessions (course_id, owner, kind, topic, step, working) select id, owner, 'topic', 't1', 'chapter', false from own_courses;
+insert into public.sessions (course_id, owner, kind, topic, working) select id, owner, 'question', 't1', false from own_courses;
 insert into public.tasks (course_id, owner, topic, kind, text, solution) select id, owner, 't1', 'try', 'Task', 'Solution' from own_courses;
 insert into public.materials (id, owner, course_id, name, media_type, size_bytes, storage_path, parse_status, pages_total, pages_done)
 select md5(c.id::text)::uuid, c.owner, c.id, 'Script', 'application/pdf', 1,
@@ -66,7 +67,7 @@ select is(public.clear_course_data('bbbbbbbb-0000-4000-8000-000000000001', 'read
 
 set local request.jwt.claims = '{"sub": "11111111-1111-1111-1111-111111111111", "role": "authenticated"}';
 select is(public.clear_course_data('bbbbbbbb-0000-4000-8000-000000000001', 'reading'), 'not_found', 'a developer cannot clear another''s Course');
-select is(pg_temp.left_over('bbbbbbbb-0000-4000-8000-000000000001'), '2 1 1 1 1 1 1 1 parsed1', 'and nothing of it is gone');
+select is(pg_temp.left_over('bbbbbbbb-0000-4000-8000-000000000001'), '3 1 1 1 1 1 1 1 parsed1', 'and nothing of it is gone');
 select throws_ok(
   $$select public.clear_course_data('aaaaaaaa-0000-4000-8000-000000000001', 'files')$$,
   '22023', null, 'unknown data is refused');
@@ -103,7 +104,7 @@ select is(pg_temp.left_over('aaaaaaaa-0000-4000-8000-000000000001'), '0 0 0 0 0 
 select public.clear_course_data('aaaaaaaa-0000-4000-8000-000000000001', 'record');
 select is(pg_temp.left_over('aaaaaaaa-0000-4000-8000-000000000001'), '0 0 0 0 0 0 0 1 not_parsed0', 'of the record only the cost stays');
 
-select is(pg_temp.left_over('aaaaaaaa-0000-4000-8000-000000000002'), '2 1 1 1 1 1 1 1 parsed1', 'another Course of the developer is untouched');
+select is(pg_temp.left_over('aaaaaaaa-0000-4000-8000-000000000002'), '3 1 1 1 1 1 1 1 parsed1', 'another Course of the developer is untouched');
 select is(pg_temp.files('aaaaaaaa-0000-4000-8000-000000000002'), 'answers/map-part/a.json answers/outline/a.json chapters/t1.md outline.json plan.json toc.md', 'also its files');
 
 select * from finish();

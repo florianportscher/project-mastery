@@ -91,7 +91,7 @@ async function listRuns(read: Read): Promise<string> {
   return rows
     .map(
       ({ run_kind, run_id, name, calls, failed, cost, last }) =>
-        `${minute(last)}  ${String(run_kind).padEnd(8)}${String(run_id)}  ${String(name)} · ${String(calls)} calls${Number(failed) > 0 ? `, ${String(failed)} failed` : ""} · ${usd(Number(cost))}`,
+        `${minute(last)}  ${String(run_kind).padEnd(10)}${String(run_id)}  ${String(name)} · ${String(calls)} calls${Number(failed) > 0 ? `, ${String(failed)} failed` : ""} · ${usd(Number(cost))}`,
     )
     .join("\n");
 }

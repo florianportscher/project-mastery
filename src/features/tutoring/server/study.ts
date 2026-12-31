@@ -23,11 +23,9 @@ import {
   preparationCutoff,
   preparationOutdated,
   preparationStopped,
-  replyCutoff,
-  replyStopped,
   startCutoff,
 } from "@/features/tutoring/domain/session";
-import { chatSchema } from "@/features/tutoring/schemas";
+import { toConversation } from "@/features/tutoring/server/conversation";
 import { readCourseFiles } from "@/features/tutoring/server/course-files";
 import { getPreparation } from "@/features/tutoring/server/preparation-store";
 import { getTopicsBegun } from "@/features/tutoring/server/topic";
@@ -143,7 +141,7 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
         )
         .map(({ title }) => title),
     },
-    briefing: session.data && toBriefing(session.data),
+    briefing: session.data && toConversation(session.data),
   };
 }
 
@@ -222,16 +220,4 @@ function toPreparationState({
         failure: (!isStopped && row.failure) || preparationStopped,
         hasTopics,
       };
-}
-
-function toBriefing(row: {
-  working: boolean;
-  heartbeat_at: string;
-  chat: unknown;
-}) {
-  const chat = chatSchema.parse(row.chat);
-  const died = row.working && isBefore(row.heartbeat_at, replyCutoff());
-  return died
-    ? { working: false, chat: [...chat, replyStopped] }
-    : { working: row.working, chat };
 }

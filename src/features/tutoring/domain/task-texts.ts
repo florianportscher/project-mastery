@@ -79,7 +79,7 @@ export const TUTORING_TASK_TEXTS: Record<
     does: "Judges the student's answer step by step and writes the feedback without giving the solution away.",
     gets: "The task, the pages about it, the prepared solution, the answer, and the same page pictures as the solving call.",
     gives: "Correct, wrong or unclear, the mistake, and the feedback.",
-    then: "Stored with the task. A right answer finishes the topic, otherwise the chapter is written from the mistake.",
+    then: "Stored with the task. A right answer finishes the topic, unless the student asked the tutor something while the task was open. After any other answer the chapter is written from the mistake.",
   },
   chapter_sources: {
     title: "Choose the passages for the chapter",
@@ -136,6 +136,13 @@ export const TUTORING_TASK_TEXTS: Record<
     gets: "The chapter, the passages it rests on, the mark and the student's note.",
     gives: "A better passage, or the reason to keep it.",
     then: "Our code puts it into the stored chapter.",
+  },
+  answer_question: {
+    title: "Answer a question",
+    does: "Answers what the student asks on a topic's page. It can search and open the materials and calculate with Python.",
+    gets: "The topic, the student, its passages and exercises, the chapter, the task with its state, a list of everything in the materials, and the conversation so far. While the task is open, neither its solution nor any printed one.",
+    gives: "A reply with links to the pages it rests on.",
+    then: "Stored in the topic's conversation in sessions. When something it was sent has changed, the next question starts a new conversation for the model, with the earlier messages as text.",
   },
 };
 

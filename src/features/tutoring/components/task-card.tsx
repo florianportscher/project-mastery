@@ -101,6 +101,7 @@ export function TaskCard({
         <div role="status" className="flex flex-col items-start gap-2">
           <Badge variant={VERDICTS[task.verdict].variant}>
             {VERDICTS[task.verdict].text}
+            {task.verdict === "correct" && task.helped && " with help"}
           </Badge>
           {task.feedback && <Markdown>{task.feedback}</Markdown>}
         </div>
