@@ -225,7 +225,7 @@ test("while the task is still being found, every solution is closed already", as
   printSolution();
   beginTopic(db, "try");
   const sent = await ask("Solve problem 1", [openExam, "A hint."]);
-  expect(sent[0]).toContain("STILL OPEN");
+  expect(sent[0]).toContain("Treat every exercise as if it were this task");
   expect(sent.join()).not.toContain("PRINTED SOLUTION");
 });
 

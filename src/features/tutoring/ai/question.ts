@@ -50,7 +50,7 @@ const orNone = (text: string) => text.trim() || "none";
 
 /** The last task of the topic, as far as the tutor may know it. */
 export type AskedTask = {
-  /** Null while it is still being looked for. */
+  /** Null while it is still being looked for, or is closed to the tutor. */
   text: string | null;
   /** Null while the Student works on it, or waits for the verdict. */
   closed: {
@@ -65,7 +65,7 @@ export type AskedTask = {
 function taskText(task: AskedTask | null): string {
   if (!task) return "THE TASK\nnone so far";
   if (!task.closed) {
-    return `THE TASK, STILL OPEN\n${task.text ?? "It is being chosen right now, maybe from the exercises. Treat every exercise as if it were this task."}`;
+    return `THE TASK, STILL OPEN\n${task.text ?? "You can't see it, or it is still being chosen. Treat every exercise as if it were this task."}`;
   }
   const { answer, verdict, feedback, mistake, solution } = task.closed;
   return `THE TASK, NO LONGER OPEN
