@@ -19,6 +19,7 @@ import {
   openPassages,
   organisation,
 } from "@/features/tutoring/domain/passages";
+import { withTwins } from "@/features/tutoring/domain/relevance";
 import { isBefore, replyCutoff } from "@/features/tutoring/domain/session";
 import {
   answerTaskSchema,
@@ -251,7 +252,11 @@ export async function openBriefing(input: {
     ? { sessionId: opened.data.id, turn: opened.data.turn }
     : await continueBriefing(supabase, courseId, {
         message: (wasSaid) =>
-          briefingReopened(today(), wasSaid(text) ? null : text),
+          briefingReopened(
+            today(),
+            wasSaid(text) ? null : text,
+            withTwins(map, plan?.notRelevant ?? []),
+          ),
       });
   // A second press while the first one's reply is on its way.
   if (turn === "busy") return done;

@@ -9,10 +9,12 @@ import {
   knowsShares,
   sectionsOf,
   type CourseMap,
+  type Question,
   type Topic,
 } from "@/features/tutoring/domain/course-map";
 import { block } from "@/features/tutoring/domain/marked-text";
 import { modeOf, type Plan } from "@/features/tutoring/domain/plan";
+import { askedIn } from "@/features/tutoring/domain/relevance";
 
 /** What the calls about one topic are sent. */
 
@@ -42,12 +44,18 @@ export type TriedTask = {
 const orNone = (text: string) => text.trim() || "none";
 
 export function topicText(map: CourseMap, { id, ...topic }: Topic): string {
-  const share = Math.round(examShare(map, (question) => question.topic === id));
+  const isAsked = (question: Question) => question.topic === id;
+  const share = Math.round(examShare(map, isAsked));
+  const { exams, ofExams } = askedIn(map, isAsked);
   return [
     topic.title,
     `Question: ${topic.question}`,
     `What is learned in it: ${orNone(topic.terms.join(", "))}`,
-    ...(knowsShares(map) ? [`In the old exams: ${share}% of the points`] : []),
+    ...(knowsShares(map)
+      ? [
+          `In the old exams: in ${exams} of ${ofExams}, about ${share}% of what they ask`,
+        ]
+      : []),
   ].join("\n");
 }
 

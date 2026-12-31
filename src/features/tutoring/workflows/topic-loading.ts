@@ -4,8 +4,15 @@ import {
   type CourseMap,
 } from "@/features/tutoring/domain/course-map";
 import { figuresSchema } from "@/features/tutoring/domain/figures";
-import { openPassages } from "@/features/tutoring/domain/passages";
+import {
+  openPassages,
+  passagesOutside,
+} from "@/features/tutoring/domain/passages";
 import { isWithheld, type Plan } from "@/features/tutoring/domain/plan";
+import {
+  relevantMap,
+  setAsideParts,
+} from "@/features/tutoring/domain/relevance";
 import { readCourseFiles } from "@/features/tutoring/server/course-files";
 import { loadChunks } from "@/features/tutoring/server/passages";
 import type { Turn } from "@/features/tutoring/workflows/turn-steps";
@@ -80,9 +87,33 @@ export async function loadCourse(admin: AdminSupabase, session: TopicSession) {
   const topic = map?.topics.find(({ id }) => id === session.topic);
   if (!map || !plan || !topic) return null;
   // What the Student keeps for the end is in nothing that a call is sent.
-  const passages = openPassages(map, chunks, plan.keptParts);
-  const documents = openDocuments(map, plan.keptParts);
-  return { map, plan, topic, documents, passages };
+  // Nor is what they called not relevant.
+  const aside = setAsideParts(map, plan);
+  const passages = passagesOutside(
+    aside,
+    openPassages(map, chunks, plan.keptParts),
+  );
+  // A page is sent and shown as a whole, so one that also holds a piece of
+  // such a part gives no picture.
+  const documents = openDocuments(map, plan.keptParts).map((document) => ({
+    ...document,
+    closedPages: [
+      ...document.closedPages,
+      ...aside
+        .filter(({ place }) => place.document === document.id)
+        .map(({ place: { pageFrom, pageTo } }) => ({ pageFrom, pageTo })),
+    ],
+  }));
+  return {
+    map,
+    /** The map without what is not relevant, to count and to choose from. */
+    relevant: relevantMap(map, plan),
+    aside,
+    plan,
+    topic,
+    documents,
+    passages,
+  };
 }
 
 /**

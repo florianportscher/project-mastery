@@ -39,6 +39,7 @@ const plan = (over: object = {}) => ({
     leave_out: [],
     known: [],
     keep_for_end: ["P2"],
+    not_relevant: [],
     ...over,
   },
 });
@@ -94,6 +95,7 @@ test("a plan is saved unconfirmed with what the Student keeps, and summed up", a
     leftOut: [],
     known: [],
     keptParts: ["P2"],
+    notRelevant: [],
     keptSince: expect.any(String),
     confirmed: false,
   });
@@ -166,6 +168,65 @@ test("a kept exam whose file was deleted stays kept until the Student lets it go
   await tutorTurn(SESSION, 1);
   expect(keptParts()).toEqual([]);
   expect(prompts[1]).toContain("No longer kept");
+});
+
+test("an exam can be not relevant, but not kept for the end as well", async () => {
+  const prompts = useAnswers([
+    plan({ not_relevant: ["P2"] }),
+    plan({ keep_for_end: [], not_relevant: ["P1"] }),
+    plan({ keep_for_end: [], not_relevant: ["P2"] }),
+    "Done.",
+  ]);
+  await tutorTurn(SESSION, 1);
+  expect(prompts[1]).toContain("P2 is in keep_for_end and in not_relevant");
+  expect(prompts[2]).toContain("Not saved: P1 is no id");
+  expect(prompts[3]).toContain("Not relevant: Exam 2025");
+  expect(JSON.parse(fileOf(db, "plan.json")!)).toMatchObject({
+    keptParts: [],
+    notRelevant: ["P2"],
+  });
+});
+
+test("the same exam once more is not relevant either, and nothing says that a kept one opens", async () => {
+  const file = db.tables.course_files.find(({ name }) => name === "map.json")!;
+  const map = JSON.parse(String(file.content)) as {
+    parts: Array<{ id: string }>;
+  };
+  const exam = map.parts.find(({ id }) => id === "P2")!;
+  file.content = JSON.stringify({
+    ...map,
+    parts: [...map.parts, { ...exam, id: "P3", repeats: "P2" }],
+  });
+  const prompts = useAnswers([
+    plan(),
+    plan({ keep_for_end: [], not_relevant: ["P2"] }),
+    "Done.",
+  ]);
+  await tutorTurn(SESSION, 1);
+  expect(JSON.parse(fileOf(db, "plan.json")!)).toMatchObject({
+    notRelevant: ["P2", "P3"],
+  });
+  expect(prompts[2]).not.toContain("No longer kept");
+
+  // The first one's file is deleted: the tutor hears which one is left.
+  file.content = JSON.stringify({
+    ...map,
+    parts: [
+      ...map.parts.filter(({ id }) => id !== "P2"),
+      { ...exam, id: "P3" },
+    ],
+  });
+  const later = useAnswers([
+    plan({ keep_for_end: [], not_relevant: ["P2"] }),
+    plan({ keep_for_end: [], not_relevant: ["P3"] }),
+    "Done.",
+  ]);
+  Object.assign(session(), { working: true });
+  await tutorTurn(SESSION, 1);
+  expect(later[1]).toContain("Not relevant so far: P3 Exam 2025");
+  expect(JSON.parse(fileOf(db, "plan.json")!)).toMatchObject({
+    notRelevant: ["P3"],
+  });
 });
 
 test("a plan with a made-up topic or exam is refused and can be corrected", async () => {

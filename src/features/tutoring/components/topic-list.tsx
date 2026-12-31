@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { topicPath } from "@/features/courses";
 import { ChangeTopics } from "@/features/tutoring/components/change-topics";
 import { Line } from "@/features/tutoring/components/line";
+import type { Asked } from "@/features/tutoring/domain/relevance";
 import type { StudyState, TopicItem } from "@/features/tutoring/types";
 import { cn } from "@/lib/utils";
 
@@ -35,13 +36,13 @@ export function TopicList({
         </h2>
         {!hasOldExam && (
           <p className="text-sm text-muted-foreground">
-            There is no old exam in your materials, so the app can&apos;t tell
+            There is no old exam in your materials, so the app can only guess
             what counts most.
           </p>
         )}
       </div>
       <ol aria-label="Topics" className="flex flex-col gap-4">
-        {sections.map(({ id, title, file, examShare, topics: own }) => (
+        {sections.map(({ id, title, file, asked, topics: own }) => (
           <li key={id} className="flex flex-col gap-2">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h3 className="min-w-0">
@@ -50,11 +51,7 @@ export function TopicList({
               {file === "announced" && (
                 <>
                   <Badge variant="outline">no material yet</Badge>
-                  {examShare > 0 && (
-                    <span className="text-xs text-muted-foreground">
-                      {shareText(examShare)}
-                    </span>
-                  )}
+                  <AskedLine asked={asked} />
                 </>
               )}
               {file === "deleted" && (
@@ -88,25 +85,38 @@ export function TopicList({
           </li>
         ))}
       </ol>
-      {uncovered.count > 0 && (
+      {uncovered > 0 && (
         <p className="text-sm text-muted-foreground">
-          {uncovered.count === 1
+          {uncovered === 1
             ? "1 question of your old exams is"
-            : `${uncovered.count} questions of your old exams are`}{" "}
-          not covered by your materials
-          {uncovered.examShare >= 1 &&
-            ` (${Math.round(uncovered.examShare)}% of the points)`}
-          .
+            : `${uncovered} questions of your old exams are`}{" "}
+          not covered by your materials.
         </p>
       )}
     </section>
   );
 }
 
-const shareText = (share: number) =>
-  share === 0
-    ? "Not asked in your old exams"
-    : `${share < 1 ? "Less than 1" : Math.round(share)}% of the points in your old exams`;
+/** Such as "In 3 of 4 old exams · 5 exercises". */
+function AskedLine({ asked }: { asked: Asked | null }) {
+  if (!asked) return null;
+  const { exams, ofExams, exercises } = asked;
+  const inExams =
+    ofExams === 1
+      ? `${exams === 0 ? "Not in" : "In"} the old exam`
+      : exams === 0
+        ? "Not in the old exams"
+        : `In ${exams} of ${ofExams} old exams`;
+  const parts = [
+    ofExams > 0 && inExams,
+    exercises > 0 &&
+      (exercises === 1 ? "1 exercise" : `${exercises} exercises`),
+  ].filter(Boolean);
+  if (parts.length === 0) return null;
+  return (
+    <span className="text-xs text-muted-foreground">{parts.join(" · ")}</span>
+  );
+}
 
 function TopicEntry({
   topic,
@@ -135,11 +145,7 @@ function TopicEntry({
           <Line className="font-medium">{topic.title}</Line>
         </Link>
         <Line className="text-sm text-muted-foreground">{topic.question}</Line>
-        {topic.examShare !== null && (
-          <span className="text-xs text-muted-foreground">
-            {shareText(topic.examShare)}
-          </span>
-        )}
+        <AskedLine asked={topic.asked} />
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-start sm:gap-3">
         {topic.hasNewMaterial && (
