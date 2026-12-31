@@ -206,18 +206,6 @@ export const isHeading = (line: string, before: string) =>
   HEADING.test(line) && before.trim() === "";
 
 /**
- * What a prompt consists of, by its headings: "the topic, the student". One
- * with a number is more likely a line of a page.
- */
-export function sentHeadings(sent: string): string[] {
-  const lines = sent.split("\n");
-  const found = lines.filter(
-    (line, at) => isHeading(line, lines[at - 1] ?? "") && !/\d/.test(line),
-  );
-  return [...new Set(found)].map((line) => line.toLowerCase());
-}
-
-/**
  * The columns of a line that our prompts write as `a3 | title | question`. A
  * bar inside brackets, as in P(A | B), belongs to the text.
  */

@@ -147,7 +147,9 @@ function Step({
                 <ConversationLine
                   first={calls[0]!}
                   calls={own.flatMap(({ id }) => record.calls[id] ?? [])}
-                  tools={tools}
+                  tools={tools
+                    .filter(({ call }) => byId.has(call))
+                    .map(({ name }) => name)}
                   isReused={own.every((call) => call.reused)}
                 >
                   <About first={own[0]!} last={own.at(-1)!} />

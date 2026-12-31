@@ -18,7 +18,7 @@ import { namesSent } from "@/features/tutoring/domain/preparation-calls";
 import { tutoringStory } from "@/features/tutoring/domain/session-story";
 import { tutoringTaskText } from "@/features/tutoring/domain/topic-story";
 import { topicsByMaterial } from "@/features/tutoring/domain/topics-by-material";
-import { conversationsOf } from "@/lib/ai/conversations";
+import { conversationsOf, openingsOf } from "@/lib/ai/conversations";
 import {
   answerParts,
   recordedCall,
@@ -157,14 +157,17 @@ async function loadRun(read: Read, run: string, wanted?: string) {
     ]),
   );
   const told = moments.filter((call) => ids.includes(call.id));
+  const found = conversationsOf(
+    told.map((call) => ({ ...call, contents: byCall.get(call.id) ?? null })),
+  );
+  const openings = openingsOf(found);
   const recorded = told.map((call) => ({
     ...recordedCall(call, byCall.get(call.id)),
     startedAt: call.startedAt,
     finishedAt: call.finishedAt,
+    opening: openings.get(call.id)!,
   }));
-  const conversations = conversationsOf(
-    told.map((call) => ({ ...call, contents: byCall.get(call.id) ?? null })),
-  ).map((conversation) => conversation.map(({ id }) => id));
+  const conversations = found.map((each) => each.map(({ id }) => id));
   return { kind, calls, events, attempts, attempt, recorded, conversations };
 }
 
@@ -230,6 +233,11 @@ const momentsText = (moments: readonly StoryMoment[]) =>
         ({ what, after: seconds }) =>
           `    got ${what} after ${spanText(seconds)}`,
       ),
+      ...(wait?.beside.length
+        ? [
+            `    at the same time, without being waited for: ${wait.beside.join(", ")}`,
+          ]
+        : []),
     ]),
   ].join("\n");
 

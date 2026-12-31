@@ -51,6 +51,7 @@ const call = (
   tools,
   startedAt: at(from),
   finishedAt: to === null ? null : at(to),
+  opening: id,
 });
 const event = (type: string, seconds: number, data: object = {}) => ({
   type,
@@ -102,7 +103,7 @@ const events = [
 const calls = [
   call("c1", "try_task", [1, 4], "=== TASK ===\nAdd.\n=== SOURCE ===\nScript"),
   call("c2", "solve", [5, 9], "=== FLAW ===\nnone\n=== RESULT ===\n4"),
-  // It began while the Student was still solving the task.
+  // It worked ahead while the Student was still solving the task.
   call("c3", "chapter_sources", [12, 30], null, ["open"]),
   call("c4", "chapter_sources", [31, 40], "=== USE ===\nD1.1 | core | it"),
   call("c5", "check_answer", [111, 114], "=== VERDICT ===\nverdict: wrong"),
@@ -123,9 +124,9 @@ describe("a topic", () => {
     expect(stepsOf(story)).toEqual([
       "first-try_task",
       "first-solve",
+      "first-chapter_sources",
       "first-answer",
       "first-check_answer",
-      "chapter-chapter_sources",
       "chapter-chapter_case",
       "chapter-chapter_sketch",
       "chapter-chapter_write",
@@ -145,7 +146,7 @@ describe("a topic", () => {
     });
     expect(step(story, "first-solve").gave).toBe("a solution");
     expect(step(story, "first-answer").gave).toContain("after 1 min 40 s");
-    expect(step(story, "chapter-chapter_sources").gave).toBe(
+    expect(step(story, "first-chapter_sources").gave).toBe(
       "1 pick from the materials",
     );
     expect(step(story, "chapter-chapter_case").title).toContain("case");
@@ -198,7 +199,7 @@ describe("a topic", () => {
       const told = wait?.parts.reduce((sum, { seconds }) => sum + seconds, 0);
       if (wait) expect(told).toBeCloseTo(wait.seconds);
     }
-    expect(step(story, "chapter-chapter_sources").waited).toBe(0);
+    expect(step(story, "first-chapter_sources").waited).toBe(0);
     expect(story.moments![2]).toMatchObject({ after: 300, wait: null });
   });
 
@@ -218,6 +219,163 @@ describe("a topic", () => {
     });
     expectWhole(lost);
     expectWhole(topicStory([], []));
+  });
+
+  const flowsTo = ({ flows }: RunStory, id: string) =>
+    flows.filter(({ to }) => to === id).map(({ from, what }) => [from, what]);
+  /** A first task that takes 30 s, and the chapter after a wrong answer. */
+  const turns = [
+    event("topic_opened", 0, { with: "try" }),
+    event("task_given", 30),
+    event("task_answered", 100, { kind: "try" }),
+    event("answer_checked", 110, { kind: "try", verdict: "wrong" }),
+    event("chapter_written", 160, { words: 400 }),
+  ];
+  const others = [
+    call("t", "try_task", [1, 12]),
+    call("s", "solve", [13, 29]),
+    call("k", "check_answer", [101, 109]),
+    call("p", "chapter_plan", [130, 140]),
+    call("w", "chapter_write", [141, 159]),
+  ];
+
+  test("shows a choice made ahead beside the first task, with no waiting", () => {
+    const story = topicStory(turns, [
+      ...others,
+      call("a", "chapter_sources", [1, 20], null, ["open"]),
+      { ...call("a2", "chapter_sources", [21, 40]), opening: "a" },
+    ]);
+    const ahead = step(story, "first-chapter_sources");
+    expect(ahead).toMatchObject({
+      waited: 0,
+      calls: [{ id: "a" }, { id: "a2" }],
+    });
+    expect(ahead.does).toContain("ahead");
+    expect(story.moments![0]!.wait).toMatchObject({
+      parts: [
+        { step: "first-try_task", seconds: 12 },
+        { step: "first-solve", seconds: 18 },
+      ],
+      beside: ["Choose the passages for the chapter"],
+    });
+    expect(flowsTo(story, ahead.id)).toEqual([["course", "at the same time"]]);
+    expect(flowsTo(story, "chapter-chapter_plan")).toEqual([
+      ["first-check_answer", "the verdict and the mistake"],
+      [ahead.id, "the chosen passages"],
+    ]);
+    // Between the two ends of that arrow nothing may stand.
+    const { at: end } = step(story, "chapter-chapter_plan");
+    expect(end[1]).toBe(ahead.at[1]);
+    const between = [...story.steps, ...story.places].filter(
+      ({ at: [column, row] }) =>
+        row === end[1] && column > ahead.at[0] && column < end[0],
+    );
+    expect(between).toEqual([]);
+    expectWhole(story);
+  });
+
+  test("shows the chapter's own choice after the verdict, as in old runs", () => {
+    const own = call("o", "chapter_sources", [111, 129]);
+    const old = topicStory(turns, [...others, own]);
+    expect(stepsOf(old)).not.toContain("first-chapter_sources");
+    expect(step(old, "chapter-chapter_sources")).toMatchObject({ waited: 20 });
+    expect(flowsTo(old, "chapter-chapter_sources")).toEqual([
+      ["first-check_answer", "the verdict and the mistake"],
+    ]);
+
+    // The one ahead was of no use: both are told, and only one was waited for.
+    const both = topicStory(turns, [
+      ...others,
+      own,
+      call("a", "chapter_sources", [1, 120], null),
+      // Its second try began before there was a verdict.
+      call("b", "chapter_sources", [102, 125], null),
+    ]);
+    expect(step(both, "first-chapter_sources").calls).toHaveLength(2);
+    expect(step(both, "chapter-chapter_sources")).toMatchObject({
+      waited: 20,
+      calls: [{ id: "o" }],
+    });
+    expect(flowsTo(both, "chapter-chapter_plan")).toEqual([
+      ["chapter-chapter_sources", "the chosen passages"],
+    ]);
+    expectWhole(both);
+  });
+
+  test("a skipped first task leads to the chapter without a verdict", () => {
+    const story = topicStory(
+      [
+        event("topic_opened", 0, { with: "try" }),
+        event("task_given", 30),
+        event("try_skipped", 100),
+        event("chapter_written", 160),
+      ],
+      [
+        ...others.filter(({ id }) => id !== "k"),
+        call("a", "chapter_sources", [1, 40]),
+      ],
+    );
+    expect(flowsTo(story, "chapter-chapter_plan")).toEqual([
+      ["first-answer", "they skipped the task"],
+      ["first-chapter_sources", "the chosen passages"],
+    ]);
+    expectWhole(story);
+  });
+
+  test("tells old runs what their steps did then, not what they do now", () => {
+    const plan = (calls: TimedCall[]) =>
+      step(topicStory(turns, calls), "chapter-chapter_plan").gets;
+    const old = [...others, call("c", "chapter_case", [111, 120])];
+    expect(plan(old)).toContain("The case");
+  });
+
+  test("a stretch in which nothing ran is a pause, not work", () => {
+    const day = 24 * 3600;
+    const story = topicStory(
+      [turns[2]!, event("chapter_written", day + 30)],
+      [
+        call("k", "check_answer", [101, 109]),
+        // Its process died.
+        call("p", "chapter_plan", [110, null], null),
+        call("p2", "chapter_plan", [day, day + 10]),
+        call("w", "chapter_write", [day + 11, day + 29]),
+      ],
+    );
+    expect(story.moments![0]!.wait!.parts).toEqual([
+      { step: "first-check_answer", title: "Check the answer", seconds: 9 },
+      { step: "chapter-chapter_plan", title: "Plan the chapter", seconds: 11 },
+      {
+        step: null,
+        title: expect.stringContaining("Pause"),
+        seconds: day - 110,
+      },
+      {
+        step: "chapter-chapter_write",
+        title: "Write the chapter",
+        seconds: 20,
+      },
+    ]);
+  });
+
+  test("names nothing openly that a page or a model could have put there", () => {
+    const { steps } = topicStory(turns, [
+      {
+        ...call(
+          "k",
+          "check_answer",
+          [101, 109],
+          "=== VERDICT ===\nverdict: wrong, because the rank is two",
+        ),
+        sent: "PAGES\n[p. 1]\n\nSHOW THAT THE RANK IS TWO\nIt is.",
+      },
+      call("t", "try_task", [1, 12], null, ["open"]),
+    ]);
+    expect(steps.find(({ id }) => id === "first-check_answer")).toMatchObject({
+      gave: "wrong",
+      calls: [{ about: "sent: pages" }],
+    });
+    // It got as far as a tool, and the record says no more.
+    expect(steps[0]!.gave).toBe("asked for open");
   });
 
   test("keeps the checks of a marked passage apart from the chapter's", () => {
@@ -270,6 +428,7 @@ describe("the record of a real run", () => {
         ),
         startedAt: String(row.created_at),
         finishedAt: String(row.finished_at),
+        opening: String(row.id),
       })),
     )!;
 

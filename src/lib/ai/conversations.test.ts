@@ -1,6 +1,10 @@
 // @vitest-environment node
 import { expect, test } from "vitest";
-import { conversationsOf, type StoredCall } from "@/lib/ai/conversations";
+import {
+  conversationsOf,
+  openingsOf,
+  type StoredCall,
+} from "@/lib/ai/conversations";
 import type { Json } from "@/lib/supabase/database.types";
 
 const user = (content: Json) => ({ role: "user", content });
@@ -79,6 +83,29 @@ test("a call that carries on with an earlier answer is the same conversation", (
   ]);
   // Whatever order they are loaded in.
   expect(shape(calls.toReversed())).toEqual(["a b c"]);
+});
+
+test("the same request once more begins new work, though it stands with the first", () => {
+  const calls = [
+    call("a", [0, 1], [ask], reply("Look", "t1")),
+    call("b", [2, 3], [ask, said("Look", "t1"), result("t1")], reply("x")),
+    call("c", [10, 11], [user("Read")], reply("y")),
+    call("d", [12, 13], [user("Read")], reply("z", "t2")),
+    call(
+      "e",
+      [14, 15],
+      [user("Read"), said("z", "t2"), result("t2")],
+      reply("z"),
+    ),
+  ];
+  expect(shape(calls)).toEqual(["a b", "c =d e"]);
+  expect(Object.fromEntries(openingsOf(conversationsOf(calls)))).toEqual({
+    a: "a",
+    b: "a",
+    c: "c",
+    d: "d",
+    e: "d",
+  });
 });
 
 test("the same start alone joins nothing: another task, or another answer", () => {

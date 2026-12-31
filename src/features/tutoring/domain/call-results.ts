@@ -1,7 +1,7 @@
 import { problemsOf, wordCount } from "@/features/tutoring/domain/chapter";
 import { block, fields, isNone } from "@/features/tutoring/domain/marked-text";
 import type { TimedCall } from "@/features/tutoring/domain/moments";
-import { sentHeadings } from "@/lib/ai/recorded-call";
+import { sentHeadings } from "@/lib/ai/prompt-headings";
 import { counted, type StoryCall } from "@/lib/run-story";
 
 /** What the calls of a session were sent and gave, in a few words. */
@@ -9,12 +9,15 @@ import { counted, type StoryCall } from "@/lib/run-story";
 const taskText = (answer: string) => {
   const source = block(answer, "SOURCE");
   if (!block(answer, "TASK")) return null;
-  return isNone(source) ? "a task of its own" : `a task from ${source}`;
+  return isNone(source)
+    ? "a task of its own"
+    : `a task from ${source.split("\n")[0]}`;
 };
+/** Only the word: what a model writes after it can tell the solution. */
 const verdictText = (answer: string) =>
-  fields(block(answer, "VERDICT"), ["verdict", "place"]).verdict?.split(
-    "\n",
-  )[0];
+  fields(block(answer, "VERDICT"), ["verdict", "place"])
+    .verdict?.match(/^\W*(correct|wrong|unclear|complete|false|gap)\b/i)?.[1]
+    ?.toLowerCase();
 const problemsText = (answer: string) => {
   const problems = problemsOf(answer);
   const serious = problems.filter((problem) => problem.serious).length;
@@ -77,7 +80,7 @@ export const storyCall = (call: TimedCall): StoryCall => ({
 /** What a step gave in a run: what its calls did that asked for no tool. */
 export function stepGave(calls: readonly TimedCall[]): string | null {
   const ended = calls.filter(({ tools }) => tools.length === 0);
-  if (ended.length === 0) return null;
+  if (ended.length === 0) return calls[0] ? gave(calls.at(-1)!) : null;
   const all = ended.map((call) => storyCall(call).gave);
   return all.length <= 4
     ? all.join(", then ")

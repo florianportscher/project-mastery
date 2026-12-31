@@ -2,13 +2,24 @@ import { stepGave, storyCall } from "@/features/tutoring/domain/call-results";
 import {
   dataOf,
   momentsOf,
+  startOf,
   storyMoments,
   waitedFor,
   type Happened,
   type Moment,
   type TimedCall,
 } from "@/features/tutoring/domain/moments";
-import { TUTORING_TASK_TEXTS } from "@/features/tutoring/domain/task-texts";
+import {
+  OUT,
+  OWN_TEXTS,
+  PARTS,
+  SKIPPED,
+  SOURCES,
+  tutoringTaskText,
+  unknownText,
+  WITH_CASE,
+  type Part,
+} from "@/features/tutoring/domain/topic-texts";
 import {
   counted,
   spanText,
@@ -17,24 +28,17 @@ import {
   type StoryStep,
 } from "@/lib/run-story";
 
+export { tutoringTaskText };
+
 /**
  * How a Student learned one topic, read from the record of its run alone. It
  * tells what is there: any step may be missing, come at another time, or be
  * one that the app no longer has.
  */
 
-type Part = "first" | "chapter" | "passage" | "explain" | "new";
-const PARTS: Record<Part, string> = {
-  first: "The first task",
-  chapter: "The chapter",
-  passage: "Marked passages",
-  explain: "Explaining from memory",
-  new: "New tasks",
-};
-
 /** The steps of each part in order; those with an @ are no AI calls. */
 const ORDER: Record<Part, string[]> = {
-  first: ["try_task", "solve", "@answer", "check_answer"],
+  first: ["try_task", "solve", "chapter_sources", "@answer", "check_answer"],
   chapter: [
     "chapter_sources",
     "chapter_case",
@@ -53,98 +57,6 @@ const ORDER: Record<Part, string[]> = {
 /** The AI tasks that have a place in the story. */
 export const TOPIC_TASKS = new Set(Object.values(ORDER).flat());
 
-/** Steps of earlier versions, which older runs still hold. */
-const RETIRED: Partial<Record<string, StepText>> = {
-  chapter_case: {
-    title: "Find a case for the chapter",
-    does: "Looked for a small situation in which the obvious answer is wrong, so that the chapter starts with a real question.",
-    gets: "The topic, the passages, exercises, and the student's mistake if there was one.",
-    gives: "One case and the wrong thought it corrects.",
-    then: "The plan of the chapter was built on it.",
-  },
-};
-
-/** What a task of the tutoring is for, also one that the app no longer has. */
-export function tutoringTaskText(task: string): StepText | null {
-  const texts: Partial<Record<string, StepText>> = TUTORING_TASK_TEXTS;
-  return texts[task] ?? RETIRED[task] ?? null;
-}
-
-const unknownText = (task: string): StepText => ({
-  title: task.charAt(0).toUpperCase() + task.slice(1).replaceAll("_", " "),
-  does: "A step of another version of the app, which this one can't explain. Open its calls to read what it did.",
-  gets: "See its calls.",
-  gives: "See its calls.",
-  then: "Not known.",
-});
-
-/** The steps that no model does. */
-const OWN_TEXTS: Record<string, StepText & { by: "code" | "student" }> = {
-  "@answer": {
-    by: "student",
-    title: "The student solves it",
-    does: "The student works on the task and hands in an answer. They can also skip the first task, or give up a later one.",
-    gets: "The task, with the figures it needs. Never the prepared solution.",
-    gives: "An answer.",
-    then: "Another call checks it. A new task stays open after a wrong answer.",
-  },
-  "@save": {
-    by: "code",
-    title: "Save the chapter",
-    does: "Puts the repairs in, leaves out a drawing that can't be shown, and marks what is still in doubt.",
-    gets: "The last version of the chapter.",
-    gives: "The chapter as the student reads it.",
-    then: "Stored in course_files, under chapters/.",
-  },
-  "@read": {
-    by: "student",
-    title: "The student reads it",
-    does: "The student reads. They can ask the tutor something, or mark a passage as unclear, wrong or too long.",
-    gets: "The chapter.",
-    gives: "Nothing that a model sees.",
-    then: "They go on when they like: they explain the topic, or ask for a new task.",
-  },
-  "@mark": {
-    by: "student",
-    title: "The student marks a passage",
-    does: "The student marks a passage of the chapter as unclear, wrong or too long, with a note if they like.",
-    gets: "The chapter.",
-    gives: "The passage, the mark and the note.",
-    then: "A call rewrites the passage or defends it.",
-  },
-  "@explain": {
-    by: "student",
-    title: "The student explains it",
-    does: "The student closes the chapter and explains the topic in their own words, by typing or speaking. The tutor asks back at most twice.",
-    gets: "The question of the topic, and what the tutor asked back.",
-    gives: "An explanation.",
-    then: "Another call judges it. The student can also skip it.",
-  },
-};
-
-/** What goes on from each step to the one after it. */
-const OUT: Record<string, string> = {
-  try_task: "a task",
-  next_task: "a new task",
-  solve: "the task, once it is solved",
-  "@answer": "the answer",
-  check_answer: "the verdict and the mistake",
-  chapter_sources: "the chosen passages",
-  chapter_case: "the case",
-  chapter_plan: "the plan",
-  chapter_write: "the chapter",
-  chapter_reader: "the chapter, written again if needed",
-  chapter_facts: "what is false, if anything",
-  chapter_correct: "the repairs",
-  "passage-chapter_facts": "the passage, once it is checked",
-  "@save": "the chapter",
-  "@read": "when they are ready",
-  "@mark": "the passage and the note",
-  chapter_passage: "a new passage, or why it stays",
-  "@explain": "the explanation",
-  check_explanation: "what was false or missing",
-};
-
 /** A step without its place in the diagram, and its name in `ORDER`. */
 type Found = Omit<StoryStep, "at"> & { step: string };
 type Placed = { call: TimedCall; part: Part };
@@ -159,10 +71,12 @@ function placeCalls(
   let tasks: "first" | "new" = "first";
   let chapter: "chapter" | "passage" = "chapter";
   let last: Part = "first";
+  const ahead = callsAhead(events, calls);
   return calls
     .toSorted((a, b) => time(a.startedAt) - time(b.startedAt))
     .map((call) => {
       const { task } = call;
+      if (ahead.has(call.id)) return { call, part: "first" };
       if (task === "try_task") tasks = "first";
       if (task === "next_task") tasks = "new";
       const answered = events.findLast(
@@ -184,6 +98,46 @@ function placeCalls(
     });
 }
 
+/**
+ * The calls that chose the passages while the Student got and tried the first
+ * task. In runs from before that, the choice came after the verdict, and it
+ * still does when the choice made ahead can't be used.
+ */
+function callsAhead(
+  events: readonly Happened[],
+  calls: readonly TimedCall[],
+): Set<string> {
+  const isAhead = (opening: TimedCall) => {
+    const start = startOf(events, opening.startedAt);
+    if (!start) return false;
+    if (start.type === "topic_opened" && dataOf(start).with !== "chapter") {
+      return true;
+    }
+    const inTurn = (task: string) =>
+      calls.filter(
+        (call) =>
+          call.task === task && startOf(events, call.startedAt) === start,
+      );
+    return (
+      inTurn("try_task").length > 0 ||
+      // The chapter waits for the verdict, so this is a second try from before.
+      inTurn("check_answer").some(
+        ({ finishedAt }) =>
+          finishedAt === null || time(finishedAt) > time(opening.startedAt),
+      )
+    );
+  };
+  const choices = calls.filter(({ task }) => task === "chapter_sources");
+  const openings = new Set(
+    choices
+      .filter((call) => call.opening === call.id && isAhead(call))
+      .map(({ id }) => id),
+  );
+  return new Set(
+    choices.filter(({ opening }) => openings.has(opening)).map(({ id }) => id),
+  );
+}
+
 /** The AI steps of a part; one without a place comes after the call before it. */
 function tasksOf(part: Part, placed: readonly Placed[]): string[] {
   const order = [...ORDER[part]];
@@ -196,13 +150,38 @@ function tasksOf(part: Part, placed: readonly Placed[]): string[] {
 }
 
 const ABOUT =
-  "The student learns one topic. They first solve a task. If the answer is right, the topic is finished. If not, the tutor writes a chapter for them, starting from what went wrong. Then they explain the topic from memory and solve new tasks, until one is right without help. Every AI call sees only what it is sent, so one that checks doesn't know what the one that wrote was thinking.";
+  "The student learns one topic. They first solve a task. If the answer is right, the topic is finished. If not, the tutor writes a chapter on the topic for them, which also clears up what went wrong. Then they explain the topic from memory and solve new tasks, until one is right without help. Every AI call sees only what it is sent, so one that checks doesn't know what the one that wrote was thinking.";
 
 /** Four boxes in a row, and the next row back, so that all arrows are short. */
 const spot = (index: number): [number, number] => {
   const row = Math.floor(index / 4);
   return [row % 2 === 0 ? index % 4 : 3 - (index % 4), row];
 };
+
+/** Below the start and beside the first task, for what works ahead. */
+const AHEAD_SPOT: [number, number] = [0, 1];
+
+/**
+ * The same around that spot. The box at `joint` gets an arrow from there, so
+ * the row between them stays empty and the next box is below it.
+ */
+function spotsAround(joint: number | null) {
+  const turn = joint === null ? 1 : Math.min(3, Math.max(1, 7 - joint));
+  const down = (from: number, to: number, row: number) =>
+    Array.from({ length: from - to + 1 }, (_, at): [number, number] => [
+      from - at,
+      row,
+    ]);
+  const cells = [spot(0), spot(1), spot(2), spot(3)]
+    .concat(down(3, turn, 1))
+    .concat(down(turn, 0, 2));
+  return (index: number): [number, number] => {
+    const cell = cells[index];
+    if (cell) return cell;
+    const [column, row] = spot(index - cells.length);
+    return [column, row + 3];
+  };
+}
 
 export function topicStory(
   events: readonly Happened[],
@@ -211,11 +190,20 @@ export function topicStory(
   const placed = placeCalls(events, calls);
   const partOf = new Map(placed.map(({ call, part }) => [call.id, part]));
   const idOf = (part: Part, step: string) => `${part}-${step.replace("@", "")}`;
-  const textOf = (task: string) => tutoringTaskText(task) ?? unknownText(task);
-  const moments = momentsOf(events, calls, ({ id, task }) => ({
-    id: idOf(partOf.get(id)!, task),
-    title: textOf(task).title,
-  }));
+  const hasCase = calls.some(({ task }) => task === "chapter_case");
+  const textOf = (part: Part, task: string): StepText => ({
+    ...((hasCase && WITH_CASE[task]) ||
+      (tutoringTaskText(task) ?? unknownText(task))),
+    ...(task === "chapter_sources" ? SOURCES[part] : {}),
+  });
+  const moments = momentsOf(events, calls, ({ id, task }) => {
+    const part = partOf.get(id)!;
+    return {
+      id: idOf(part, task),
+      title: textOf(part, task).title,
+      isAhead: part === "first" && task === "chapter_sources",
+    };
+  });
   const own = ownSteps(events, placed, moments);
 
   const found = (Object.keys(ORDER) as Part[]).flatMap((part) =>
@@ -233,7 +221,7 @@ export function topicStory(
       if (its.length === 0) return [];
       return [
         {
-          ...textOf(step),
+          ...textOf(part, step),
           ...base,
           by: "ai" as const,
           gave: stepGave(its),
@@ -243,9 +231,21 @@ export function topicStory(
       ];
     }),
   );
-  const steps = found.map((each, index): StoryStep => ({
+  const ahead = found.find(({ id }) => id === "first-chapter_sources");
+  const path = found.filter((each) => each !== ahead);
+  // A choice of the chapter's own means that the one from before wasn't used.
+  const joint =
+    ahead && !found.some(({ id }) => id === "chapter-chapter_sources")
+      ? path.find(
+          ({ part, step }) => part === PARTS.chapter && !step.startsWith("@"),
+        )
+      : undefined;
+  const spotOf = ahead
+    ? spotsAround(joint ? path.indexOf(joint) + 1 : null)
+    : spot;
+  const steps = found.map((each): StoryStep => ({
     ...each,
-    at: spot(index + 1),
+    at: each === ahead ? AHEAD_SPOT : spotOf(path.indexOf(each) + 1),
   }));
   const isFinished = events.some((event) => {
     const { kind, verdict, helped } = dataOf(event);
@@ -256,8 +256,18 @@ export function topicStory(
       !helped
     );
   });
-  const ids = ["course", ...steps.map(({ id }) => id)];
+  const ids = ["course", ...path.map(({ id }) => id)];
   if (isFinished) ids.push("finished");
+  /** What goes from the box at `index` to the next one. */
+  const what = (index: number) => {
+    if (index === 0) return "passages, exercises";
+    const { id, step, part } = path[index - 1]!;
+    const isSkipped =
+      step === "@answer" &&
+      part === PARTS.first &&
+      path[index]?.part !== PARTS.first;
+    return isSkipped ? SKIPPED : (OUT[id] ?? OUT[step] ?? "its answer");
+  };
   return {
     about: ABOUT,
     steps,
@@ -272,21 +282,26 @@ export function topicStory(
         ? [
             {
               id: "finished",
-              at: spot(steps.length + 1),
+              at: spotOf(path.length + 1),
               kind: "stored" as const,
               title: "Topic finished: solved without help",
             },
           ]
         : []),
     ],
-    flows: ids.slice(1).map((to, index) => ({
-      from: ids[index]!,
-      to,
-      what:
-        index === 0
-          ? "passages, exercises"
-          : (OUT[ids[index]!] ?? OUT[found[index - 1]!.step] ?? "its answer"),
-    })),
+    flows: [
+      ...ids.slice(1).map((to, index) => ({
+        from: ids[index]!,
+        to,
+        what: what(index),
+      })),
+      ...(ahead
+        ? [{ from: "course", to: ahead.id, what: "at the same time" }]
+        : []),
+      ...(ahead && joint
+        ? [{ from: ahead.id, to: joint.id, what: OUT[ahead.step]! }]
+        : []),
+    ],
     moments: storyMoments(moments),
   };
 }

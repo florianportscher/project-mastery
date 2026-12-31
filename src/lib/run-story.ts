@@ -52,10 +52,15 @@ export type StoryMoment = {
     seconds: number;
     /** Whether the record says how it ended. */
     ended: boolean;
-    /** What the time went into; together they are the whole wait. */
-    parts: Array<{ step: string; title: string; seconds: number }>;
+    /**
+     * What the time went into; together they are the whole wait. The step is
+     * null for a pause.
+     */
+    parts: Array<{ step: string | null; title: string; seconds: number }>;
     /** What the Student got, and after how many seconds. */
     got: Array<{ what: string; after: number }>;
+    /** Steps that worked at the same time without making it longer. */
+    beside: string[];
   } | null;
   /** Steps that worked while the Student did something else. */
   meanwhile: string[];
@@ -99,6 +104,12 @@ export function spanText(seconds: number): string {
   }
   return `${Math.round(hours / 24)} days`;
 }
+
+/**
+ * The longest that the tools between two calls plausibly take, in seconds. In
+ * a longer gap the work had stopped, or waited for something.
+ */
+export const LONGEST_GAP = 180;
 
 /** How long the Student waited in all, and out of how much time. */
 export function waitText(moments: readonly StoryMoment[]): string {

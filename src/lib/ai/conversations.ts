@@ -31,6 +31,20 @@ export type ConversationCall = {
   known: number;
 };
 
+/**
+ * With which call each one's work began, by their ids. Unlike a conversation,
+ * the same request sent once more begins new work.
+ */
+export function openingsOf(
+  conversations: readonly ConversationCall[][],
+): Map<string, string> {
+  const openings = new Map<string, string>();
+  for (const { id, after, again } of conversations.flat()) {
+    openings.set(id, (!again && after && openings.get(after)) || id);
+  }
+  return openings;
+}
+
 /** So long after a call ended, the same one is new work and no second try. */
 const RETRY_MS = 10 * 60_000;
 

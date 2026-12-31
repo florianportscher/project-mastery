@@ -1,4 +1,5 @@
 import { Section } from "@/features/developer/components/section";
+import { cn } from "@/lib/utils";
 import { spanText, waitText, type StoryMoment } from "@/lib/run-story";
 
 /** What the Student did, and what they then waited for, as bars. */
@@ -9,7 +10,7 @@ export function MomentsView({ moments }: { moments: StoryMoment[] }) {
   return (
     <Section
       title="What the student did, and how long they waited"
-      description={`${waitText(moments)}. The rest they read, thought or wrote. A bar includes what our code did between the calls, such as running Python.`}
+      description={`${waitText(moments)}. What they did in the rest isn't recorded. A bar includes what our code did between the calls, such as running Python.`}
     >
       <ol
         aria-label="Moments"
@@ -62,18 +63,25 @@ function Moment({
         <ul className="flex flex-col gap-1">
           {wait.parts.map(({ step, title, seconds }) => (
             <li
-              key={step}
+              key={step ?? "pause"}
               className="grid grid-cols-[1fr_auto] items-center gap-x-3 sm:grid-cols-[16rem_1fr_auto]"
             >
-              <a
-                href={`#${step}`}
-                className="min-w-0 truncate underline-offset-4 hover:underline"
-              >
-                {title}
-              </a>
+              {step === null ? (
+                <span className="min-w-0 text-muted-foreground">{title}</span>
+              ) : (
+                <a
+                  href={`#${step}`}
+                  className="min-w-0 truncate underline-offset-4 hover:underline"
+                >
+                  {title}
+                </a>
+              )}
               <span className="order-last col-span-2 h-2 rounded-full bg-muted sm:order-none sm:col-span-1">
                 <span
-                  className="block h-full min-w-1 rounded-full bg-violet-500"
+                  className={cn(
+                    "block h-full min-w-1 rounded-full",
+                    step === null ? "bg-foreground/20" : "bg-violet-500",
+                  )}
                   style={{ width: `${(100 * seconds) / longest}%` }}
                 />
               </span>
@@ -83,6 +91,11 @@ function Moment({
             </li>
           ))}
         </ul>
+      )}
+      {wait && wait.beside.length > 0 && (
+        <p className="text-muted-foreground">
+          At the same time, without being waited for: {wait.beside.join(", ")}.
+        </p>
       )}
       {wait && (
         <p className="text-muted-foreground">

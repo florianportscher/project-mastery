@@ -149,7 +149,10 @@ function Timeline({ run }: { run: Run }) {
           </li>
         ) : (
           <li key={line.calls[0]!.id}>
-            <CallsLine line={line} />
+            <CallsLine
+              line={line}
+              tools={toolsOf(run.conversations, line.calls)}
+            />
           </li>
         ),
       )}
@@ -184,12 +187,27 @@ function linesOf({ timeline, conversations }: Run) {
   return lines;
 }
 
-function CallsLine({ line: { first, calls } }: { line: CallsOfOne }) {
+const toolsOf = (
+  conversations: Run["conversations"],
+  calls: CallRecord[],
+): string[] =>
+  conversations
+    .flatMap(({ tools }) => tools)
+    .filter(({ call }) => calls.some(({ id }) => id === call))
+    .map(({ name }) => name);
+
+function CallsLine({
+  line: { first, calls },
+  tools,
+}: {
+  line: CallsOfOne;
+  tools: string[];
+}) {
   const [call] = calls;
   const sum = (of: (each: CallRecord) => number) =>
     calls.reduce((total, each) => total + of(each), 0);
   return (
-    <ConversationLine first={first} calls={calls} tools={[]}>
+    <ConversationLine first={first} calls={calls} tools={tools}>
       <span className="flex flex-col gap-x-4 gap-y-0.5 px-1 sm:flex-row">
         <span className="w-36 shrink-0 text-muted-foreground">
           <LocalTime at={call!.startedAt} />

@@ -25,7 +25,7 @@ import {
   tutoringStory,
   tutoringTaskText,
 } from "@/features/tutoring/server";
-import { conversationsOf } from "@/lib/ai/conversations";
+import { conversationsOf, openingsOf } from "@/lib/ai/conversations";
 import { recordedCall } from "@/lib/ai/recorded-call";
 import type { StepText } from "@/lib/run-story";
 import { allRows } from "@/lib/supabase/all-rows";
@@ -258,10 +258,15 @@ export async function getRun(
       ? readCourseFiles(supabase, runId)
       : null,
   ]);
+  const conversations = conversationsOf(
+    told.map((call) => ({ ...call, contents: contents.get(call.id) ?? null })),
+  );
+  const openings = openingsOf(conversations);
   const recorded = told.map((call) => ({
     ...recordedCall(call, contents.get(call.id)),
     startedAt: call.startedAt,
     finishedAt: call.finishedAt,
+    opening: openings.get(call.id)!,
   }));
   const toolsOf = new Map(recorded.map(({ id, tools }) => [id, tools]));
   return {
@@ -277,14 +282,11 @@ export async function getRun(
         ? parseStory(events, recorded)
         : tutoringStory(kind, events, recorded),
     calls: Object.fromEntries(told.map((call) => [call.id, call])),
-    conversations: conversationsOf(
-      told.map((call) => ({
-        ...call,
-        contents: contents.get(call.id) ?? null,
-      })),
-    ).map((conversation) => ({
+    conversations: conversations.map((conversation) => ({
       calls: conversation.map(({ id }) => id),
-      tools: conversation.flatMap(({ id }) => toolsOf.get(id) ?? []),
+      tools: conversation.flatMap(({ id: call }) =>
+        (toolsOf.get(call) ?? []).map((name) => ({ call, name })),
+      ),
     })),
     attempts,
     attempt,

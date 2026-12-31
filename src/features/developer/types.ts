@@ -75,8 +75,8 @@ export type TimelineEntry =
 type RunConversation = {
   /** Their ids, the first call's first. */
   calls: string[];
-  /** The tools they asked for, one entry each time. */
-  tools: string[];
+  /** The tools that each of them asked for, one entry each time. */
+  tools: Array<{ call: string; name: string }>;
 };
 
 export type Run = {

@@ -311,11 +311,76 @@ test("a second try says why, and a result that nobody was sent is missed", () =>
 
   expect(screen.getByRole("alert")).toHaveTextContent("Timeout");
   const again = screen.getByRole("listitem", { name: "Call 2" });
-  expect(again).toHaveTextContent("the same as call 1 once more, which failed");
+  expect(again).toHaveTextContent(
+    "the messages of call 1, which failed, sent once more without its answer",
+  );
   expect(again).toHaveTextContent("prompt version def");
   expect(again).toHaveTextContent("Its instructions are different now");
   expect(again).toHaveTextContent("The record holds no result");
   expect(screen.getAllByText(/Mean of all/)).toHaveLength(1);
+});
+
+test("a request sent once more claims nothing about the first answer", () => {
+  showAll([
+    turn("c1", [start], [{ type: "text", text: "No problems" }]),
+    turn("c2", [start], [{ type: "text", text: "None" }], {
+      after: "c1",
+      again: true,
+      known: 1,
+    }),
+  ]);
+  expect(screen.getByRole("listitem", { name: "Call 2" })).toHaveTextContent(
+    "the messages of call 1, sent once more without its answer",
+  );
+  expect(screen.queryByText(/not used/)).not.toBeInTheDocument();
+});
+
+test("a result stays where it was sent when the call that asked is gone", () => {
+  const second = { toolCallId: "t2", toolName: "python" };
+  const result = (tool: object, value: string) => ({
+    role: "tool",
+    content: [
+      { type: "tool-result", ...tool, output: { type: "text", value } },
+    ],
+  });
+  const lost = turn("c2", [], null);
+  showAll([
+    turn("c1", [start], asked),
+    { ...lost, contents: null },
+    turn(
+      "c3",
+      [
+        ...later,
+        {
+          role: "assistant",
+          content: [
+            { type: "tool-call", ...second, input: { code: "print(5)" } },
+          ],
+        },
+        result(second, "PRINTED 5"),
+      ],
+      [{ type: "text", text: "Nine" }],
+      { after: "c1", known: 2 },
+    ),
+  ]);
+  expect(screen.getAllByText(/PRINTED 4/)).toHaveLength(1);
+  const third = screen.getByRole("listitem", { name: "Call 3" });
+  expect(third).toHaveTextContent("PRINTED 5");
+  expect(third).not.toHaveTextContent("PRINTED 4");
+  expect(cover(/PRINTED 5/)[0]).toContain("What was added is covered");
+});
+
+test("a line in capitals of an exam stays covered, our headings don't", () => {
+  const exam =
+    "PAGES\n[p. 1]\n\nSHOW THAT THE RANK IS TWO\nA proof.\n\nTHE RESULT IS FOUR";
+  show({
+    request: { messages: [{ role: "user", content: exam }] },
+    response: null,
+  });
+  for (const text of [/show that the rank/i, /the result is four/i]) {
+    for (const covered of cover(text)) expect(covered).toContain("is covered");
+  }
+  expect(screen.getByText("What it was sent: pages")).toBeInTheDocument();
 });
 
 test("the raw record of a call is covered, and says when it is gone", () => {

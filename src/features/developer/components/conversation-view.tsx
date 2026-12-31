@@ -24,10 +24,10 @@ import { OPEN_LABELS } from "@/features/ingestion";
 import {
   answerParts,
   requestSettings,
-  sentHeadings,
   type ContentPart,
   type SentMessage,
 } from "@/lib/ai/recorded-call";
+import { sentHeadings } from "@/lib/ai/prompt-headings";
 import {
   callAnchor,
   callRecordPath,
@@ -71,8 +71,12 @@ export function ConversationView({
     >
       {text && (
         <Section title="What this call is for" description={text.does}>
-          <div className="rounded-xl border bg-card p-4">
+          <div className="flex flex-col gap-3 rounded-xl border bg-card p-4">
             <StepFacts {...text} />
+            <p className="text-xs text-muted-foreground">
+              This is how the app works now. An older call may have worked
+              differently: its own instructions stand below.
+            </p>
           </div>
         </Section>
       )}
@@ -81,7 +85,7 @@ export function ConversationView({
         title="What was said"
         description={
           calls.length > 1
-            ? "Everything stands here once. A call was sent all that stands above it, and its line says how much of that was new."
+            ? "Everything stands here once. A call was sent what the call before it was sent, then the answer of that one, then what is new. Where it was otherwise, its line says so."
             : undefined
         }
       >
@@ -247,13 +251,13 @@ function placeText(
 ): string {
   if (again) {
     const why = call.failure
-      ? "which failed"
+      ? ", which failed"
       : call.finishedAt === null
-        ? "which never ended"
+        ? ", which has no end in the record"
         : call.finishReason === "length"
-          ? "which was cut off"
-          : "whose answer was not used";
-    return ` · the same as call ${from} once more, ${why}`;
+          ? ", which was cut off"
+          : "";
+    return ` · the messages of call ${from}${why}, sent once more without its answer`;
   }
   return from === number - 1
     ? ""

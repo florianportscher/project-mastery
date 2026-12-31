@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { RecordedCall } from "@/lib/ai/recorded-call";
-import type { StoryMoment, StoryStep } from "@/lib/run-story";
+import { LONGEST_GAP, type StoryMoment, type StoryStep } from "@/lib/run-story";
 
 /**
  * What a Student did in a run and how long they then waited, from the times
@@ -12,6 +12,8 @@ export type Happened = { type: string; data: unknown; at: string };
 export type TimedCall = RecordedCall & {
   startedAt: string;
   finishedAt: string | null;
+  /** The call its work began with: itself, unless it goes on from another. */
+  opening: string;
 };
 
 const dataSchema = z.object({
@@ -83,15 +85,35 @@ const time = (at: string) => new Date(at).getTime();
 
 export type Moment = StoryMoment & Happened;
 
+/** What started the tutor's work: the last thing the Student did before it. */
+export function startOf(
+  events: readonly Happened[],
+  at: string,
+): Happened | undefined {
+  return didIn(events).findLast(
+    (event) => !NOTES.includes(event.type) && time(event.at) <= time(at),
+  );
+}
+
+const didIn = (events: readonly Happened[]) =>
+  events
+    .filter(({ type }) => type in DID)
+    .toSorted((a, b) => time(a.at) - time(b.at));
+
+type StepOf = (call: TimedCall) => Pick<StoryStep, "id" | "title"> & {
+  /** Whether nobody waits for it: it works ahead, beside the other calls. */
+  isAhead?: boolean;
+};
+
 /** `stepOf` says to which step of the story a call belongs. */
 export function momentsOf(
   events: readonly Happened[],
   calls: readonly TimedCall[],
-  stepOf: (call: TimedCall) => Pick<StoryStep, "id" | "title">,
+  stepOf: StepOf,
 ): Moment[] {
-  const did = events
-    .filter(({ type }) => type in DID)
-    .toSorted((a, b) => time(a.at) - time(b.at));
+  const did = didIn(events);
+  const awaited = calls.filter((call) => !stepOf(call).isAhead);
+  const ahead = calls.filter((call) => stepOf(call).isAhead);
   /** Since when nobody waits, or the Student did their last thing. */
   let free: number | null = null;
   return did.map((event, index) => {
@@ -103,7 +125,10 @@ export function momentsOf(
     const isWithin = (at: string) =>
       time(at) >= start && (next === undefined || time(at) < time(next));
     const got = events.filter(({ type, at }) => type in GOT && isWithin(at));
-    const started = calls.filter(({ startedAt }) => isWithin(startedAt));
+    const startedOf = (some: readonly TimedCall[]) =>
+      some.filter(({ startedAt }) => isWithin(startedAt));
+    const started =
+      startedOf(awaited).length > 0 ? startedOf(awaited) : startedOf(ahead);
     const end =
       isNote || (got.length === 0 && started.length === 0)
         ? null
@@ -129,42 +154,80 @@ export function momentsOf(
           : {
               seconds: (end - start) / 1000,
               ended: got.length > 0,
-              parts: waitParts([start, end], calls, stepOf),
+              parts: waitParts([start, end], awaited, stepOf),
+              beside: titlesOf(
+                ahead.filter(
+                  ({ startedAt, finishedAt }) =>
+                    time(startedAt) < end &&
+                    (finishedAt === null || time(finishedAt) > start),
+                ),
+                stepOf,
+              ),
               got: got.map(({ type, at }) => ({
                 what: GOT[type]!,
                 after: (time(at) - start) / 1000,
               })),
             },
-      meanwhile: [...new Set(meanwhile.map((call) => stepOf(call).title))],
+      meanwhile: titlesOf(meanwhile, stepOf),
     };
     free = end ?? Math.max(free ?? start, start);
     return moment;
   });
 }
 
-/** Each stretch of a wait goes to the call that ended it, the rest to the last. */
+const titlesOf = (calls: readonly TimedCall[], stepOf: StepOf) => [
+  ...new Set(calls.map((call) => stepOf(call).title)),
+];
+
+/**
+ * Each stretch of a wait goes to the call that ended it, with the work of our
+ * code before it, and the rest to the last one. A stretch in which nothing is
+ * recorded for longer than that work takes is a pause.
+ */
 function waitParts(
   [start, end]: [number, number],
   calls: readonly TimedCall[],
-  stepOf: (call: TimedCall) => Pick<StoryStep, "id" | "title">,
+  stepOf: StepOf,
 ) {
-  const endOf = (call: TimedCall) =>
-    Math.min(end, call.finishedAt ? time(call.finishedAt) : end);
+  const longest = LONGEST_GAP * 1000;
+  const starts = calls.map((call) => time(call.startedAt));
+  // When a call without an end stopped isn't known, only that it had when the
+  // next one began.
+  const endOf = (call: TimedCall) => {
+    if (call.finishedAt) return Math.min(end, time(call.finishedAt));
+    const from = time(call.startedAt);
+    const next = Math.min(end, ...starts.filter((each) => each > from));
+    return next === end || next - from <= longest ? next : from;
+  };
   const during = calls
-    .filter((call) => time(call.startedAt) < end && endOf(call) > start)
+    .filter((call) => time(call.startedAt) < end && endOf(call) >= start)
     .toSorted((a, b) => endOf(a) - endOf(b));
   const parts = new Map<
-    string,
-    { step: string; title: string; seconds: number }
+    string | null,
+    { step: string | null; title: string; seconds: number }
   >();
+  const add = (step: string | null, title: string, ms: number) => {
+    const part = parts.get(step) ?? { step, title, seconds: 0 };
+    part.seconds += ms / 1000;
+    parts.set(step, part);
+  };
+  const pause = (ms: number) =>
+    add(null, "Pause: no AI call began or ended", ms);
   let from = start;
   during.forEach((call, index) => {
-    const to = index === during.length - 1 ? end : endOf(call);
     const { id, title } = stepOf(call);
-    const part = parts.get(id) ?? { step: id, title, seconds: 0 };
-    part.seconds += (to - from) / 1000;
-    parts.set(id, part);
-    from = to;
+    const running = Math.min(
+      ...during.slice(index).map(({ startedAt }) => time(startedAt)),
+    );
+    if (running - from > longest) {
+      pause(running - from);
+      from = running;
+    }
+    add(id, title, endOf(call) - from);
+    from = endOf(call);
+    if (index < during.length - 1) return;
+    if (end - from > longest) pause(end - from);
+    else add(id, title, end - from);
   });
   return [...parts.values()];
 }
