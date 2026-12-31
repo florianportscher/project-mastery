@@ -124,7 +124,7 @@ Money doesn't decide this: a round of looking something up takes about 2 seconds
 
 ## Order
 
-One session and one pull request each, or a few small ones. **Next:** step 3.3.
+One session and one pull request each, or a few small ones. **Next:** step 3.4.
 
 1. **Developer view** (`features/developer`). **Built.** Runs, AI calls, events, both costs, and for the own account another prompt, model or effort per task from the next call on (`ai_task_settings`, applied in `meteredStream`). "Clear data" takes a course back to an earlier step (`clear_course_data`): a later step that stores something of its own adds it there. Every new task of the tutoring shows up by itself; its answers are covered as a whole until its own open labels are in `OPEN_LABELS`, a new kind of run needs its name (`RUN_TITLES`), and the task's defaults go into `task-defaults.ts`. The types demand its explanation (`task-texts.ts`); its place in a run's steps goes into that run's story (`preparation-story.ts`, `parse-story.ts`), and the story's test fails while a call has no step. Sessions and topics have no story yet, only the explanation of each call.
 2. **Daily backup of staging** (`tools/staging-backup`, [ADR 0035](adr/0035-daily-backup-of-staging.md)). **Built.** A timer copies it to the maintainer's VM every day, never to GitHub, and `restore` puts a backup back.
