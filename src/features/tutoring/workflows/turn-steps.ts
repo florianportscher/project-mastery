@@ -6,6 +6,7 @@ import {
 } from "@/features/tutoring/ai/briefing";
 import { goneExams, oldExams } from "@/features/tutoring/domain/course-map";
 import { planSchema, type Plan } from "@/features/tutoring/domain/plan";
+import { exerciseSheets } from "@/features/tutoring/domain/relevance";
 import { chatSchema } from "@/features/tutoring/schemas";
 import {
   PLAN_FILE,
@@ -265,6 +266,8 @@ async function savePlan(
   const wanted = parsed.data;
   const topicIds = map.topics.map(({ id }) => id);
   const exams = [...oldExams(map).map(({ part }) => part), ...goneExams(map)];
+  const sheets = exerciseSheets(map);
+  const canCount = [...oldExams(map).map(({ part }) => part), ...sheets];
   const unknown = [
     ...[wanted.briefly, wanted.leave_out, wanted.known]
       .flat()
@@ -274,15 +277,29 @@ async function savePlan(
         !exams.some((exam) => exam.id === id) &&
         !before?.keptParts.includes(id),
     ),
+    ...wanted.not_relevant.filter(
+      (id) =>
+        !canCount.some((part) => part.id === id) &&
+        !before?.notRelevant.includes(id),
+    ),
   ];
   if (unknown.length > 0) {
-    return `Not saved: ${unknown.join(", ")} is no id of this course. Topics are ${topicIds[0]} to ${topicIds.at(-1)}, old exams ${exams.map(({ id }) => id).join(", ") || "none"}. Call \`plan\` again.`;
+    return `Not saved: ${unknown.join(", ")} is no id of this course. Topics are ${topicIds[0]} to ${topicIds.at(-1)}, old exams ${exams.map(({ id }) => id).join(", ") || "none"}, exercise sheets ${sheets.map(({ id }) => id).join(", ") || "none"}. Call \`plan\` again.`;
+  }
+  const both = wanted.keep_for_end.filter((id) =>
+    wanted.not_relevant.includes(id),
+  );
+  if (both.length > 0) {
+    return `Not saved: ${both.join(", ")} is in keep_for_end and in not_relevant. An exam that isn't relevant is no rehearsal: ask the student which of the two they mean, then call \`plan\` again.`;
   }
   const kept = map.parts.filter(
     ({ id }) =>
       wanted.keep_for_end.includes(id) ||
       // One that the tutor wasn't told about is no choice.
       (before?.keptParts.includes(id) && !exams.some((exam) => exam.id === id)),
+  );
+  const notRelevant = map.parts.filter(({ id }) =>
+    wanted.not_relevant.includes(id),
   );
   const plan: Plan = {
     examDate,
@@ -294,6 +311,7 @@ async function savePlan(
     leftOut: wanted.leave_out,
     known: wanted.known,
     keptParts: kept.map(({ id }) => id),
+    notRelevant: notRelevant.map(({ id }) => id),
     keptSince: kept.every(({ id }) => before?.keptParts.includes(id))
       ? kept.length > 0
         ? before!.keptSince
@@ -315,5 +333,5 @@ async function savePlan(
     type: "plan_saved",
     data: plan,
   });
-  return `Saved, and the student sees it under your reply with a button to confirm. Exam date: ${plan.examDate ?? "unknown"}. Kept for the end: ${kept.map(({ title }) => title).join(", ") || "nothing"}. ${released.length > 0 ? `No longer kept, so its tasks and solutions are open now: ${released.map(({ title }) => title).join(", ")}. If the student didn't ask for that, call \`plan\` again. ` : ""}Now sum it up for them.`;
+  return `Saved, and the student sees it under your reply with a button to confirm. Exam date: ${plan.examDate ?? "unknown"}. Kept for the end: ${kept.map(({ title }) => title).join(", ") || "nothing"}. Not relevant: ${notRelevant.map(({ title }) => title).join(", ") || "nothing, so every old exam and sheet counts"}. ${released.length > 0 ? `No longer kept, so its tasks and solutions are open now: ${released.map(({ title }) => title).join(", ")}. If the student didn't ask for that, call \`plan\` again. ` : ""}Now sum it up for them.`;
 }

@@ -45,8 +45,9 @@ const none: StudyState = {
   preparation: { status: "none", startsAt: null, hasTopics: false },
   changes: { added: [], deleted: [], unreadable: [] },
   hasOldExam: false,
+  hasSheet: false,
   sections: [],
-  uncovered: { count: 0, examShare: 0 },
+  uncovered: 0,
   nextTopicId: null,
   plan: null,
   briefing: null,
@@ -55,7 +56,7 @@ const topic = {
   id: "t1",
   title: "Mean",
   question: "What is typical?",
-  examShare: null,
+  asked: null,
   mode: null,
   step: null,
   hasNewMaterial: false,
@@ -64,7 +65,7 @@ const lecture = {
   id: "P1",
   title: "Lecture 1",
   file: { name: "Script" },
-  examShare: 0,
+  asked: null,
   topics: [topic],
 };
 const ready: StudyState = {
@@ -78,6 +79,7 @@ const plan = {
   goal: "Pass",
   confirmed: false,
   kept: ["Exam 2025"],
+  notRelevant: ["Sheet 1"],
 };
 const show = (
   state: Partial<StudyState>,
@@ -133,7 +135,7 @@ test("the countdown can be cut short or stopped", async () => {
   expect(actions.waitForFiles).toHaveBeenCalledOnce();
 });
 
-test("topics stand under their lecture with their share of the old exams", () => {
+test("topics stand under their lecture with how often they are asked", () => {
   show({
     ...ready,
     hasOldExam: true,
@@ -141,15 +143,24 @@ test("topics stand under their lecture with their share of the old exams", () =>
       {
         ...lecture,
         topics: [
-          { ...topic, examShare: 39.6, mode: "in depth" },
-          { ...topic, id: "t2", title: "2. The $x$ mode", examShare: 0 },
+          {
+            ...topic,
+            asked: { exams: 3, ofExams: 4, exercises: 5 },
+            mode: "in depth",
+          },
+          {
+            ...topic,
+            id: "t2",
+            title: "2. The $x$ mode",
+            asked: { exams: 0, ofExams: 4, exercises: 0 },
+          },
         ],
       },
       {
         id: "a1",
         title: "Lecture 2",
         file: "announced",
-        examShare: 12,
+        asked: { exams: 1, ofExams: 4, exercises: 0 },
         topics: [],
       },
       {
@@ -162,32 +173,32 @@ test("topics stand under their lecture with their share of the old exams", () =>
             ...topic,
             id: "t3",
             title: "Last",
-            examShare: 0.4,
+            asked: { exams: 0, ofExams: 4, exercises: 1 },
             mode: "left out",
           },
         ],
       },
     ],
-    uncovered: { count: 2, examShare: 7 },
+    uncovered: 2,
     changes: { added: ["Slides 9"], deleted: [], unreadable: [] },
   });
   const [first, second, third] = [
     ...screen.getByRole("list", { name: "Topics" }).children,
   ] as [HTMLElement, HTMLElement, HTMLElement];
   expect(first).toHaveTextContent(/^Lecture 1Script/);
-  expect(first).toHaveTextContent("40% of the points in your old exams");
+  expect(first).toHaveTextContent("In 3 of 4 old exams · 5 exercises");
   expect(first).not.toHaveTextContent("in depth");
-  expect(first).toHaveTextContent("Not asked in your old exams");
+  expect(first).toHaveTextContent("Not in the old exams");
   expect(first.querySelector(".katex")).not.toBeNull();
   expect(second).toHaveTextContent(
-    "Lecture 2no material yet12% of the points in your old exams",
+    "Lecture 2no material yetIn 1 of 4 old exams",
   );
   // The name of its file says nothing new, and the numbers go on.
   expect(third).toHaveTextContent(/^Slides 33Last/);
-  expect(third).toHaveTextContent("Less than 1% of the points");
+  expect(third).toHaveTextContent("Not in the old exams · 1 exercise");
   expect(third).toHaveTextContent("left out");
   expect(screen.getByText(/not covered by your materials/)).toHaveTextContent(
-    "2 questions of your old exams are not covered by your materials (7% of the points).",
+    "2 questions of your old exams are not covered by your materials.",
   );
   expect(screen.getByText(/Not in these topics yet/)).toHaveTextContent(
     "Slides 9",
@@ -197,7 +208,31 @@ test("topics stand under their lecture with their share of the old exams", () =>
 test("without an old exam nothing is said about what counts", () => {
   show(ready);
   expect(screen.getByText(/no old exam in your materials/)).toBeVisible();
-  expect(screen.queryByText(/of the points/)).toBeNull();
+  expect(screen.queryByText(/asked|exercise/)).toBeNull();
+});
+
+test("one old exam needs no number, and exercises count without any", () => {
+  const asked = (exams: number, ofExams: number, exercises: number) => ({
+    ...topic,
+    id: `t${exams}${ofExams}${exercises}`,
+    asked: { exams, ofExams, exercises },
+  });
+  show({
+    ...ready,
+    sections: [
+      { ...lecture, topics: [asked(1, 1, 0), asked(0, 1, 2), asked(0, 0, 3)] },
+    ],
+  });
+  expect(screen.getByText("In the old exam")).toBeVisible();
+  expect(screen.getByText("Not in the old exam · 2 exercises")).toBeVisible();
+  expect(screen.getByText("3 exercises")).toBeVisible();
+});
+
+test("before planning it says that the tutor asks what is relevant", () => {
+  show({ ...ready, hasOldExam: true, hasSheet: true });
+  expect(
+    screen.getByText(/which old exams and exercise sheets are relevant/),
+  ).toBeVisible();
 });
 
 test("an answer is sent once, and stays in the field when it fails", async () => {
@@ -247,6 +282,7 @@ test("the plan shows its facts, is confirmed, and can be changed later", async (
   expect(card).toHaveTextContent("March 1, 2027");
   expect(card).toHaveTextContent("6 hours a week");
   expect(card).toHaveTextContent("Kept for the endExam 2025");
+  expect(card).toHaveTextContent("Not relevantSheet 1");
   fireEvent.click(button("Confirm this plan"));
   expect(actions.confirmPlan).toHaveBeenCalledOnce();
   unmount();

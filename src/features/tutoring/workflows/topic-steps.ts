@@ -110,8 +110,8 @@ export async function openTopic(
   const readAt = new Date().toISOString();
   const course = await loadCourse(admin, session);
   if (!course) throw new Error("The course of this topic has no plan.");
-  const { map, plan, topic, documents, passages } = course;
-  const own = passagesFor(topic, map, passages);
+  const { map, relevant, aside, plan, topic, documents, passages } = course;
+  const own = passagesFor(topic, relevant, passages);
   const tried = await lastTask(admin, session, course);
   return {
     readAt,
@@ -120,7 +120,7 @@ export async function openTopic(
       passages,
       questions: map.questions,
     }),
-    topic: topicText(map, topic),
+    topic: topicText(relevant, topic),
     around: aroundText(map, topic),
     student: studentText(
       plan,
@@ -132,7 +132,7 @@ export async function openTopic(
     lecture: sheet(own.lecture),
     exercises: sheet(own.exercises, { most: 12_000 }),
     solutions: sheet(own.solutions, { most: 20_000 }),
-    contents: contents(map, plan.keptParts),
+    contents: contents(map, plan.keptParts, aside),
     brief: modeOf(plan, topic) === "briefly",
   };
 }
@@ -358,10 +358,15 @@ export async function takeSources(
 }
 
 function sourcesOf(
-  { map, topic, passages }: NonNullable<Awaited<ReturnType<typeof loadCourse>>>,
+  {
+    map,
+    relevant,
+    topic,
+    passages,
+  }: NonNullable<Awaited<ReturnType<typeof loadCourse>>>,
   choice: string,
 ): ChapterSources {
-  const own = passagesFor(topic, map, passages);
+  const own = passagesFor(topic, relevant, passages);
   const chosen = chosenPassages(block(choice, "USE"), passages);
   const hasChoice = chosen.core.length > 0;
   const reminder = sheet(chosen.reminder);

@@ -263,8 +263,8 @@ describe("the briefing", () => {
     const opening = JSON.stringify(session().messages);
     expect(opening).toContain("P2 Exam 2025, 10 points");
     expect(opening).toContain("## Script");
-    expect(opening).toContain("t1 Mean (100% of the old exams)");
-    expect(opening).toContain("t2 Variance (0% of the old exams)");
+    expect(opening).toContain("t1 Mean (asked in: P2 100% of its points)");
+    expect(opening).toMatch(/t2 Variance\\n/);
     expect(opening).not.toContain("SECRET");
   });
 
@@ -366,20 +366,25 @@ describe("the briefing", () => {
         {
           title: "Script",
           topics: [
-            { title: "Mean", examShare: 100, mode: "in depth" },
-            { title: "Variance", examShare: 0, mode: "left out" },
+            {
+              title: "Mean",
+              asked: { exams: 1, ofExams: 1 },
+              mode: "in depth",
+            },
+            { title: "Variance", asked: { exams: 0 }, mode: "left out" },
           ],
         },
       ],
-      uncovered: { count: 0 },
+      uncovered: 0,
     });
 
     // Changing it goes on in the same conversation.
     await openBriefing(input);
     expect(db.tables.sessions).toHaveLength(1);
-    expect((await getStudyState(COURSE)).plan).toMatchObject({
-      confirmed: false,
-    });
+    const reopened = await getStudyState(COURSE);
+    expect(reopened.plan).toMatchObject({ confirmed: false, notRelevant: [] });
+    // What counts may change now.
+    expect(reopened.sections[0]?.topics[0]?.asked).toBeNull();
     expect(session()).toMatchObject({ turn: 2, working: true, chat: [] });
     expect(JSON.stringify(session().messages)).toContain(
       "wants to change the plan",

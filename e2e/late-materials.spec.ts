@@ -50,6 +50,7 @@ test("a Student adds, replaces and deletes files later, and changes topics, and 
       leave_out: [],
       known: [],
       keep_for_end: [],
+      not_relevant: [],
     })}`,
   );
   await answer.press("Enter");

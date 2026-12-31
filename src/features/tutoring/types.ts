@@ -3,6 +3,7 @@ import type {
   ChapterPassage,
 } from "@/features/tutoring/domain/chapter";
 import type { Plan } from "@/features/tutoring/domain/plan";
+import type { Asked } from "@/features/tutoring/domain/relevance";
 import type { TopicStep } from "@/features/tutoring/domain/session";
 
 /** What the Student reads of a session, in order. */
@@ -33,8 +34,8 @@ export type TopicItem = {
   id: string;
   title: string;
   question: string;
-  /** Percent of the old exams that test it, by points; null without one. */
-  examShare: number | null;
+  /** How often it is asked; null until the plan is confirmed. */
+  asked: Asked | null;
   mode: string | null;
   /** How far the Student is; null for a topic they have not begun. */
   step: TopicStep | null;
@@ -51,8 +52,8 @@ export type TopicSection = {
    * when it isn't there yet.
    */
   file: { name: string } | "deleted" | "announced";
-  /** Percent of the old exams that ask about it, by points. */
-  examShare: number;
+  /** Of an announced one, how often it is asked, like that of a topic. */
+  asked: Asked | null;
   topics: TopicItem[];
 };
 
@@ -62,6 +63,8 @@ export type PlanView = Pick<
 > & {
   /** The titles of the old exams kept for the end. */
   kept: string[];
+  /** The titles of the old exams and sheets that don't count. */
+  notRelevant: string[];
 };
 
 export type StudyState = {
@@ -77,10 +80,12 @@ export type StudyState = {
   };
   /** Whether the prepared Materials hold an old exam. */
   hasOldExam: boolean;
+  /** Whether they hold a sheet of exercises. */
+  hasSheet: boolean;
   /** In the order to learn them. */
   sections: TopicSection[];
-  /** Questions of old exams that nothing here teaches, and their share. */
-  uncovered: { count: number; examShare: number };
+  /** How many questions of relevant old exams nothing here teaches. */
+  uncovered: number;
   /** The id of the topic to go on with, once the plan is confirmed. */
   nextTopicId: string | null;
   plan: PlanView | null;

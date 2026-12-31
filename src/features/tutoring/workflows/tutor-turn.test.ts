@@ -39,6 +39,7 @@ const plan = (over: object = {}) => ({
     leave_out: [],
     known: [],
     keep_for_end: ["P2"],
+    not_relevant: [],
     ...over,
   },
 });
@@ -94,6 +95,7 @@ test("a plan is saved unconfirmed with what the Student keeps, and summed up", a
     leftOut: [],
     known: [],
     keptParts: ["P2"],
+    notRelevant: [],
     keptSince: expect.any(String),
     confirmed: false,
   });
@@ -166,6 +168,23 @@ test("a kept exam whose file was deleted stays kept until the Student lets it go
   await tutorTurn(SESSION, 1);
   expect(keptParts()).toEqual([]);
   expect(prompts[1]).toContain("No longer kept");
+});
+
+test("an exam can be not relevant, but not kept for the end as well", async () => {
+  const prompts = useAnswers([
+    plan({ not_relevant: ["P2"] }),
+    plan({ keep_for_end: [], not_relevant: ["P1"] }),
+    plan({ keep_for_end: [], not_relevant: ["P2"] }),
+    "Done.",
+  ]);
+  await tutorTurn(SESSION, 1);
+  expect(prompts[1]).toContain("P2 is in keep_for_end and in not_relevant");
+  expect(prompts[2]).toContain("Not saved: P1 is no id");
+  expect(prompts[3]).toContain("Not relevant: Exam 2025");
+  expect(JSON.parse(fileOf(db, "plan.json")!)).toMatchObject({
+    keptParts: [],
+    notRelevant: ["P2"],
+  });
 });
 
 test("a plan with a made-up topic or exam is refused and can be corrected", async () => {

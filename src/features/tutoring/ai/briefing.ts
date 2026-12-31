@@ -2,26 +2,30 @@ import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
 import {
-  examShare,
   goneExams,
-  knowsShares,
   oldExams,
   sectionsOf,
   uncovered,
   type CourseMap,
   type Question,
 } from "@/features/tutoring/domain/course-map";
+import {
+  exerciseSheets,
+  taskCount,
+} from "@/features/tutoring/domain/relevance";
 import { aiTask } from "@/lib/ai/models";
 
 const INSTRUCTIONS = `You are the private tutor of one student for one university course. This is the briefing: a short conversation before the first topic, or later when they want to change the plan. Its only result is a plan that they confirm.
 
 Ask only what the material doesn't answer and what changes the plan: exam date, goal (pass or top grade), hours per week, what they already know, how they like to learn, what is relevant or not. At most three short questions at a time. If an answer can be read in two ways, ask back instead of choosing one. What they know matters topic by topic: name two or three groups of topics of this course and ask about those, not about the subject as a whole.
 
-If the material holds old exams, also ask which one is worth most as a rehearsal, because it is closest to the exam that is coming. That one is kept for the end: until then neither you nor the lessons use its tasks. Say what this means in one sentence. They can also keep several, or none. If they don't know, recommend one with the reason, and let them decide. Never choose for them. Its printed solutions are kept with it by themselves. If there is no old exam, don't mention any of this.
+If the material holds old exams or exercise sheets, your first message asks which of them are relevant for the exam that is coming, before anything else about the plan. Name them by their titles, many sheets as a group, and say in half a sentence why you ask: another lecturer or older content can make one worthless. What they call not relevant goes into \`not_relevant\`: it counts for no topic, and no task is taken from it. If they don't know, all of them count, and you say so. An old exam or a sheet that is new since the last plan counts too, unless they say otherwise.
+
+If there are relevant old exams, also ask which one is worth most as a rehearsal, because it is closest to the exam that is coming. That one is kept for the end: until then neither you nor the lessons use its tasks. Say what this means in one sentence. They can also keep several, or none. If they don't know, recommend one with the reason, and let them decide. Never choose for them. Its printed solutions are kept with it by themselves. If there is no old exam, don't mention any of this.
 
 A lecture marked "no material yet" is announced by the plan of the course and isn't uploaded, mostly because it is still to come. When you sum up the plan, name these lectures, keep time for them, and ask for the material once the student has it.
 
-How much a topic counts comes from the old exams alone. Without one nobody knows it yet: say so, and go by what the material says about the exam.
+How much a topic counts comes from the relevant old exams first: in how many of them it is asked, and with how many of the points where points are printed. After that come the exercises: a topic with many of them matters to the lecturer. Leave out what the student called not relevant when you weigh the topics. Without a relevant old exam nobody knows for sure what counts: say so, and go by the exercises and by what the material says about the exam.
 
 As soon as you can plan, call \`plan\`. If the time is short for the goal, treat topics briefly or leave them out: those that count little in the exam first, and nothing that later important topics build on. Then say in a few lines what you will teach in depth, what only briefly, what you leave out and why, and which old exam is kept. They confirm with a button, or correct it; then you call \`plan\` again.
 
@@ -51,7 +55,17 @@ export const planToolSchema = z.object({
     .describe(
       "Ids of the old exams, such as P9, that the student decided to keep for the end. Empty if they want none or there is no old exam",
     ),
+  not_relevant: z
+    .array(z.string())
+    .describe(
+      "Ids of the old exams and exercise sheets, such as P7, that the student called not relevant. Empty if all count or they don't know",
+    ),
 });
+
+const tasks = (questions: readonly Question[]) => {
+  const count = taskCount(questions);
+  return count === 1 ? "1 task" : `${count} tasks`;
+};
 
 /** Without `execute`: the workflow runs it, so that it is saved in one place. */
 const tools = {
@@ -74,8 +88,9 @@ export function briefingCallSettings() {
 
 /**
  * The Course as the tutor needs it to plan, for the first message of a
- * briefing and again when the topics have changed since. Of the old exams it says only that they exist and how much they count,
- * because the Student may keep any of them.
+ * briefing and again when the topics have changed since. Of the old exams it
+ * says only that they exist and how much of each asks about a topic, because
+ * the Student may keep any of them or call it not relevant.
  */
 export function briefingCourse({
   courseName,
@@ -88,14 +103,36 @@ export function briefingCourse({
   organisation: string;
 }): string {
   const exams = oldExams(map);
-  const share = (is: (question: Question) => boolean) => {
-    const percent = Math.round(examShare(map, is));
-    return knowsShares(map) ? ` (${percent}% of the old exams)` : "";
+  const sheets = exerciseSheets(map);
+  const counted = [
+    ...exams,
+    ...sheets.map((part) => ({
+      part,
+      points: 0,
+      questions: map.questions.filter((question) => question.part === part.id),
+    })),
+  ];
+  const inLectures = map.questions.filter(({ part }) =>
+    map.parts.some(({ id, kind }) => id === part && kind === "teaching"),
+  );
+  // Each by itself, so that one that isn't relevant can be left out.
+  const asked = (is: (question: Question) => boolean) => {
+    const places = counted.flatMap(({ part, points, questions }) => {
+      const own = questions.filter(is);
+      if (own.length === 0) return [];
+      const worth = own.reduce((sum, { points }) => sum + (points ?? 0), 0);
+      return [
+        `${part.id} ${points > 0 ? `${Math.round((100 * worth) / points)}% of its points` : tasks(own)}`,
+      ];
+    });
+    const own = inLectures.filter(is);
+    if (own.length > 0) places.push(`lectures ${tasks(own)}`);
+    return places.length > 0 ? ` (asked in: ${places.join(", ")})` : "";
   };
   const topics = sectionsOf(map).flatMap((section) =>
     "announced" in section
       ? [
-          `## ${section.announced.title}: no material yet${share(({ announced }) => announced === section.announced.id)}`,
+          `## ${section.announced.title}: no material yet${asked(({ announced }) => announced === section.announced.id)}`,
         ]
       : [
           `## ${section.part.title}`,
@@ -103,7 +140,7 @@ export function briefingCourse({
             .filter(({ part }) => part === section.part.id)
             .map(
               ({ id, title }) =>
-                `${id} ${title}${share(({ topic }) => topic === id)}`,
+                `${id} ${title}${asked(({ topic }) => topic === id)}`,
             ),
         ],
   );
@@ -133,10 +170,22 @@ ${
   ].join("\n") || "none"
 }
 
+# Exercise sheets
+
+${sheets.map(({ id, title }) => `${id} ${title}`).join("\n") || "none"}
+
 # All topics, in the order they are taught
 
 ${topics.join("\n")}
-${missing > 0 ? `\nNot covered by the materials${share(uncovered)}: ${missing} questions of old exams\n` : ""}`;
+${
+  missing > 0
+    ? `\nNot covered by the materials${asked(
+        (question) =>
+          uncovered(question) &&
+          exams.some(({ part }) => part.id === question.part),
+      )}: ${missing} questions of old exams\n`
+    : ""
+}`;
 }
 
 export const briefingOpening = (course: string, today: string) =>

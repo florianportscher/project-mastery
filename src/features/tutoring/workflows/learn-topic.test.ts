@@ -121,6 +121,26 @@ describe("a task", () => {
     expect(db.tables.tasks[0]!.material_ids).toEqual([EXAM]);
   });
 
+  test("comes from no exam that isn't relevant, and nothing counts it", async () => {
+    const plan = db.tables.course_files.find(
+      ({ name }) => name === "plan.json",
+    )!;
+    plan.content = JSON.stringify({
+      ...(JSON.parse(String(plan.content)) as object),
+      keptParts: [],
+      notRelevant: ["P2"],
+    });
+    begin("try");
+    const sent = useAnswers({ try_task: [TASK], solve: [SOLVED] });
+    await learnTopic(SESSION, 1, { kind: "task" });
+
+    expect(sent.try_task[0]).toContain("The mean is");
+    expect(sent.try_task[0] + sent.solve[0]!).not.toMatch(
+      /Problem 1|Exam 2025|old exams/,
+    );
+    expect(db.tables.tasks[0]!.material_ids).toEqual([]);
+  });
+
   test("with a flaw is never given: the next one is told why", async () => {
     begin("try");
     const flawed = SOLVED.replace("none", "A value is missing.");

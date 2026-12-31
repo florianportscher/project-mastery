@@ -75,8 +75,9 @@ It exists for the tutor and makes three things. Everything else is made when a t
 
 **What the Student sees** (decided on the same day):
 
+- How often a topic is asked is shown only once the plan is confirmed, because the Student first says which old exams and exercise sheets are relevant (31 December 2026). It is a count, "In 3 of 4 old exams · 5 exercises", and no share of points, which many exams and most sheets don't print. Only the tutor sees points.
 - The topics are grouped by lecture.
-- A lecture that a printed plan announces and that isn't uploaded stands in the list as "no material yet", with its exam points. No topic is invented from exam questions. Those that fit nowhere get one line: "not covered by your materials".
+- A lecture that a printed plan announces and that isn't uploaded stands in the list as "no material yet", with how often it is asked. No topic is invented from exam questions. Those that fit nowhere get one line: "not covered by your materials".
 - When a file with a known name is uploaded, the app asks "New version of this file?", and progress moves over to it.
 - The maintainer's course on staging is prepared from scratch once, which deletes its plan, answers and chapters.
 

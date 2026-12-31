@@ -52,7 +52,8 @@ test("a Student prepares a Course, plans it with the tutor and confirms the plan
   await expect(topics.getByRole("heading")).toHaveText(["Lecture 1"], {
     timeout: 30_000,
   });
-  await expect(topics).toContainText("60% of the points in your old exams");
+  // How often a topic is asked waits for what the Student calls relevant.
+  await expect(topics).not.toContainText("the old exam");
   await expect(
     page.getByText("1 question of your old exams is not covered"),
   ).toBeVisible();
@@ -71,6 +72,7 @@ test("a Student prepares a Course, plans it with the tutor and confirms the plan
     leave_out: [],
     known: [],
     keep_for_end: ["P2"],
+    not_relevant: [],
   };
   const answer = page.getByRole("textbox", { name: "Your answer" });
   await answer.fill(`/mock plan ${JSON.stringify(plan)}`);
@@ -80,10 +82,12 @@ test("a Student prepares a Course, plans it with the tutor and confirms the plan
   await expect(card).toContainText("March 1, 2027", { timeout: 30_000 });
   await expect(card).toContainText("Exam 2025");
   await expect(topics).toContainText("briefly");
+  await expect(topics).not.toContainText("the old exam");
   // The reply is on its way until the button works.
   await card.getByRole("button", { name: "Confirm this plan" }).click();
   const change = page.getByRole("button", { name: "Change the plan" });
   await expect(change).toBeVisible();
+  await expect(topics).toContainText("In the old exam");
 
   await page.reload();
   await expect(card).toContainText("6 hours a week");
@@ -177,6 +181,7 @@ test("a Student tries a task, reads the chapter written after it and has a passa
     leave_out: [],
     known: [],
     keep_for_end: [],
+    not_relevant: [],
   };
   const message = page.getByRole("textbox", { name: "Your answer" });
   await message.fill(`/mock plan ${JSON.stringify(plan)}`);

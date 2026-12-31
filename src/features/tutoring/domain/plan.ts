@@ -26,7 +26,13 @@ export const planSchema = z.object({
    * printed solutions.
    */
   keptParts: z.array(z.string()),
-  /** When the last of them was added, or null when none is kept. */
+  /**
+   * The old exams and exercise sheets that say nothing about the coming exam,
+   * as the Student said: ids of parts. They count for no topic, and no task
+   * comes from them. Every other one counts, also one that comes later.
+   */
+  notRelevant: z.array(z.string()).default([]),
+  /** When the last kept one was added, or null when none is kept. */
   keptSince: z.iso.datetime().nullable(),
   confirmed: z.boolean(),
 });

@@ -2,16 +2,21 @@ import "server-only";
 import { getMaterialList } from "@/features/courses/server";
 import { isParseRunning } from "@/features/ingestion/server";
 import {
-  examShare,
-  knowsShares,
   newPlaces,
   oldExams,
   sectionsOf,
   uncovered,
   type CourseMap,
+  type Question,
   type Topic,
 } from "@/features/tutoring/domain/course-map";
 import { modeOf, nextTopic } from "@/features/tutoring/domain/plan";
+import {
+  askedIn,
+  type Asked,
+  exerciseSheets,
+  relevantMap,
+} from "@/features/tutoring/domain/relevance";
 import {
   isBefore,
   preparationCutoff,
@@ -70,8 +75,9 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
           : { ...state, hasTopics: false },
       changes: { added: [], deleted: [], unreadable: [] },
       hasOldExam: false,
+      hasSheet: false,
       sections: [],
-      uncovered: { count: 0, examShare: 0 },
+      uncovered: 0,
       nextTopicId: null,
       plan: null,
       briefing: null,
@@ -88,7 +94,10 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
   const here = new Set(
     materials.flatMap(({ id, versionsBefore }) => [id, ...versionsBefore]),
   );
-  const exams = oldExams(map);
+  const relevant = relevantMap(map, plan);
+  // Before they say what is relevant, a number would claim too much.
+  const asked = (is: (question: Question) => boolean) =>
+    plan?.confirmed ? askedIn(relevant, is) : null;
   return {
     preparation: state,
     changes: {
@@ -98,23 +107,20 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
         .filter(({ materialId }) => !here.has(materialId))
         .map(({ name }) => name),
     },
-    hasOldExam: exams.length > 0,
-    sections: toSections(map, (topic) => ({
+    hasOldExam: oldExams(map).length > 0,
+    hasSheet: exerciseSheets(map).length > 0,
+    sections: toSections(map, asked, (topic) => ({
       id: topic.id,
       title: topic.title,
       question: topic.question,
-      examShare: knowsShares(map)
-        ? examShare(map, (question) => question.topic === topic.id)
-        : null,
+      asked: asked((question) => question.topic === topic.id),
       mode: plan && modeOf(plan, topic),
       step: steps.get(topic.id) ?? null,
       hasNewMaterial: newPlaces(topic, seen.get(topic.id)).length > 0,
     })),
-    uncovered: {
-      count: exams.flatMap(({ questions }) => questions).filter(uncovered)
-        .length,
-      examShare: examShare(map, uncovered),
-    },
+    uncovered: oldExams(relevant)
+      .flatMap(({ questions }) => questions)
+      .filter(uncovered).length,
     nextTopicId: plan?.confirmed
       ? (nextTopic(map.topics, plan, steps)?.id ?? null)
       : null,
@@ -126,6 +132,9 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
       kept: map.parts
         .filter(({ id }) => plan.keptParts.includes(id))
         .map(({ title, gone }) => (gone ? `${title} (file deleted)` : title)),
+      notRelevant: map.parts
+        .filter(({ id }) => plan.notRelevant.includes(id))
+        .map(({ title }) => title),
     },
     briefing: session.data && toBriefing(session.data),
   };
@@ -142,6 +151,7 @@ export async function getPreparationState(
 
 const toSections = (
   map: CourseMap,
+  asked: (is: (question: Question) => boolean) => Asked | null,
   toItem: (topic: Topic) => TopicItem,
 ): TopicSection[] =>
   sectionsOf(map).map((section) =>
@@ -150,10 +160,7 @@ const toSections = (
           id: section.announced.id,
           title: section.announced.title,
           file: "announced" as const,
-          examShare: examShare(
-            map,
-            ({ announced }) => announced === section.announced.id,
-          ),
+          asked: asked(({ announced }) => announced === section.announced.id),
           topics: [],
         }
       : {
@@ -163,7 +170,7 @@ const toSections = (
             map.documents.find(
               ({ id }) => id === section.part.place.document,
             ) ?? ("deleted" as const),
-          examShare: 0,
+          asked: null,
           topics: map.topics
             .filter(({ part }) => part === section.part.id)
             .map(toItem),
