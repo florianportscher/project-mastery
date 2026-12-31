@@ -406,6 +406,13 @@ export const handIn = (db: TutoringDb, answer: string) =>
     created_at: new Date().toISOString(),
   });
 
+/** Changes these fields of a stored JSON file. */
+export function changeFile(db: TutoringDb, name: string, over: object) {
+  const file = db.tables.course_files.find((each) => each.name === name)!;
+  const before = JSON.parse(String(file.content)) as object;
+  file.content = JSON.stringify({ ...before, ...over });
+}
+
 /** A confirmed plan that keeps these old exams for the end. */
 export const seedPlan = (db: TutoringDb, keptParts: string[]) =>
   db.tables.course_files.push({

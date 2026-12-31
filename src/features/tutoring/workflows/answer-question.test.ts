@@ -2,6 +2,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   beginTopic,
+  changeFile,
   COURSE,
   createTutoringDb,
   EXAM,
@@ -267,12 +268,18 @@ test("while a plan is being changed, a task made from an exam is closed too", as
     verdict: "wrong",
     material_ids: [EXAM],
   });
-  const file = db.tables.course_files.find(({ name }) => name === "plan.json")!;
-  file.content = (file.content as string).replace(
-    '"confirmed":true',
-    '"confirmed":false',
-  );
+  changeFile(db, "plan.json", { confirmed: false });
   const sent = await ask("Why?", ["It is closed."]);
   expect(sent[0]).toContain("CLOSED TO YOU\\nExam 2025");
   expect(sent[0]).not.toContain("THE SOLUTION");
+});
+
+test("an exam that isn't relevant counts for nothing, but can be asked about", async () => {
+  seedPlan(db, []);
+  changeFile(db, "plan.json", { notRelevant: ["P2"] });
+  const sent = await ask("Problem 1 of the exam?", [openExam, "A hint."]);
+  expect(sent[0]).not.toContain("In the old exams");
+  expect(sent[0]).toContain("EXERCISES THAT TEST IT\\nnone");
+  expect(sent[0]).toContain("= Exam 2025");
+  expect(sent[1]).not.toContain("Nothing on D2");
 });

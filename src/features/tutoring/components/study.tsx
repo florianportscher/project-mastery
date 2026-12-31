@@ -91,7 +91,7 @@ export function Study({ course, materialsHref, materials, state }: StudyProps) {
         <EmptyState
           icon={<BookOpenIcon />}
           title="Plan your course"
-          description={`Your tutor asks a few questions about your exam and what you know${state.hasOldExam ? ", and which old exam to keep for the end" : ""}. Then you get a plan.`}
+          description={`${planningText(state)} Then you get a plan.`}
           action={
             <Button
               disabled={pending}
@@ -133,6 +133,13 @@ export function Study({ course, materialsHref, materials, state }: StudyProps) {
     </PageFrame>
   );
 }
+
+const planningText = ({ hasOldExam, hasSheet }: StudyState) => {
+  const about = "Your tutor asks about your exam and what you know";
+  if (!hasOldExam && !hasSheet) return `${about}.`;
+  const which = [hasOldExam && "old exams", hasSheet && "exercise sheets"];
+  return `${about}, and which ${which.filter(Boolean).join(" and ")} are relevant.`;
+};
 
 /** What to do now: the topic to begin or go on with. */
 function NextTopic({

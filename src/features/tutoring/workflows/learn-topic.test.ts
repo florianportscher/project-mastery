@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   answersModel,
   beginTopic,
+  changeFile,
   COURSE,
   createTutoringDb,
   EXAM,
@@ -119,6 +120,19 @@ describe("a task", () => {
     expect(db.tables.tasks).toHaveLength(1);
     // Not the script: nothing of it can be kept for the end.
     expect(db.tables.tasks[0]!.material_ids).toEqual([EXAM]);
+  });
+
+  test("comes from no exam that isn't relevant, and nothing counts it", async () => {
+    changeFile(db, "plan.json", { keptParts: [], notRelevant: ["P2"] });
+    begin("try");
+    const sent = useAnswers({ try_task: [TASK], solve: [SOLVED] });
+    await learnTopic(SESSION, 1, { kind: "task" });
+
+    expect(sent.try_task[0]).toContain("The mean is");
+    expect(sent.try_task[0] + sent.solve[0]!).not.toMatch(
+      /Problem 1|Exam 2025|old exams/,
+    );
+    expect(db.tables.tasks[0]!.material_ids).toEqual([]);
   });
 
   test("with a flaw is never given: the next one is told why", async () => {

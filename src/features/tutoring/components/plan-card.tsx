@@ -8,7 +8,7 @@ const dateFormat = new Intl.DateTimeFormat("en", {
 
 /** The plan's facts. What happens to each topic stands in the topic list. */
 export function PlanCard({
-  plan: { examDate, hoursPerWeek, goal, kept },
+  plan: { examDate, hoursPerWeek, goal, kept, notRelevant },
   action,
 }: {
   plan: PlanView;
@@ -22,6 +22,9 @@ export function PlanCard({
     ["Time", hoursPerWeek ? `${hoursPerWeek} hours a week` : "Not known yet"],
     ["Goal", goal || "Not known yet"],
     ["Kept for the end", kept.join(", ") || "Nothing"],
+    ...(notRelevant.length > 0
+      ? [["Not relevant", notRelevant.join(", ")]]
+      : []),
   ];
   return (
     <section

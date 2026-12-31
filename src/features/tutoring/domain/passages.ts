@@ -5,6 +5,7 @@ import {
   openDocuments,
   placePages,
   type CourseMap,
+  type Part,
   type Place,
   type SourceDocument,
   type Topic,
@@ -84,6 +85,15 @@ export function openPassages(
 
 const isSolution = ({ label }: Passage) => label === "solution";
 const isExercise = ({ label }: Passage) => label === "exercise";
+
+/** The passages that stand in none of these parts. */
+export const passagesOutside = (
+  parts: readonly Part[],
+  passages: readonly Passage[],
+): Passage[] =>
+  passages.filter(
+    (passage) => !parts.some(({ place }) => isInPlace(place, passage)),
+  );
 
 /** What the map names for a topic: its passages, and the tasks that test it. */
 export function passagesFor(
@@ -182,13 +192,20 @@ export function organisation(
   return sheet(once, { most: MOST_ORGANISATION_CHARS });
 }
 
-/** Every topic and every question of the open documents, one line each. */
-export function contents(map: CourseMap, kept: readonly string[]): string {
-  const closed = closedParts(map, kept);
+/**
+ * Every topic and every question of the open documents, one line each, but
+ * for the parts that are set `aside`.
+ */
+export function contents(
+  map: CourseMap,
+  kept: readonly string[],
+  aside: readonly Part[] = [],
+): string {
+  const left = [...closedParts(map, kept), ...aside];
   return openDocuments(map, kept)
-    .map(({ id, name }) => {
+    .flatMap(({ id, name }) => {
       const lines = map.parts
-        .filter((part) => part.place.document === id && !closed.includes(part))
+        .filter((part) => part.place.document === id && !left.includes(part))
         .toSorted((a, b) => a.place.from - b.place.from)
         .flatMap((part) => [
           `${id} ${placePages(part.place)} | ${part.title}`,
@@ -204,7 +221,7 @@ export function contents(map: CourseMap, kept: readonly string[]): string {
                 `${id} ${placePages(place)} | ${label}: ${asks} | task`,
             ),
         ]);
-      return [`${id} = ${name}`, ...lines].join("\n");
+      return lines.length > 0 ? [[`${id} = ${name}`, ...lines].join("\n")] : [];
     })
     .join("\n\n");
 }

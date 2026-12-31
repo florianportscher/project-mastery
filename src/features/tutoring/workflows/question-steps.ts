@@ -101,7 +101,7 @@ export async function openQuestion(run: Turn): Promise<{
   if (!session) return null;
   const course = await loadCourse(admin, session);
   if (!course) throw new Error("The topic of this question is gone.");
-  const { map, plan, topic, passages } = course;
+  const { map, relevant, plan, topic, passages } = course;
   const name = chapterFile(topic.id);
   const [conversation, task, { [name]: chapter }] = await Promise.all([
     loadConversation(admin, session),
@@ -114,9 +114,9 @@ export async function openQuestion(run: Turn): Promise<{
     task || isOpen
       ? { text: task?.text ?? null, closed: isOpen ? null : task }
       : null;
-  const own = passagesFor(topic, map, passages);
+  const own = passagesFor(topic, relevant, passages);
   const start = questionStart({
-    topic: topicText(map, topic),
+    topic: topicText(relevant, topic),
     around: aroundText(map, topic),
     student: studentText(plan, topic, null),
     pages: sheet(own.lecture),
