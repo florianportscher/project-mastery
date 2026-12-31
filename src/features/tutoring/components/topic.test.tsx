@@ -460,3 +460,37 @@ test("what was said to the explanation can be read while a task is looked for", 
   expect(screen.getByText("That's it.")).toBeVisible();
   expect(screen.getByText("Your tutor is working")).toBeVisible();
 });
+
+test.each([
+  ["explain", explaining, ["Read the chapter again", "Leave it for now"]],
+  ["practise", practise, ["Leave it for now"]],
+] as const)(
+  "an answer at the step %s that can't be checked is no dead end",
+  (step, asked, ways) => {
+    show({
+      ...reading,
+      step,
+      failure: "The limit is reached.",
+      tasks: [{ ...asked, answer: "x" }],
+    });
+    for (const way of ways) expect(button(way)).toBeEnabled();
+    if (step === "practise") expect(button("Open the chapter")).toBeEnabled();
+  },
+);
+
+test("a task that was left is solved or given up before a chapter is written", () => {
+  show({ step: "read", tasks: [practise] });
+  expect(button("Go on with your task")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Read the chapter" })).toBeNull();
+});
+
+test("a note on a passage that failed leaves every way open", () => {
+  show({
+    ...reading,
+    step: "helped",
+    failure: "The limit is reached.",
+    tasks: [{ ...practise, answer: "2", verdict: "correct", helped: true }],
+  });
+  expect(button("Give me another task")).toBeEnabled();
+  expect(screen.getByRole("link", { name: "Next topic" })).toBeVisible();
+});

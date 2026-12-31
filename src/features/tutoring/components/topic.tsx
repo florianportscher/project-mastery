@@ -116,6 +116,23 @@ export function Topic({ courseId, topicId, state }: TopicProps) {
     );
   const onward = <Onward courseId={courseId} next={state.next} />;
 
+  const insteadOfExplaining = (
+    <>
+      {chapter && (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy}
+          onClick={() => run(() => readAgain(input))}
+        >
+          Read the chapter again
+        </Button>
+      )}
+      {nextTask("Skip it, give me a task", "ghost")}
+      {leave}
+    </>
+  );
+
   const whileOpen = (task: TaskView): ReactNode => {
     switch (task.kind) {
       case "try":
@@ -130,22 +147,7 @@ export function Topic({ courseId, topicId, state }: TopicProps) {
           </Button>
         );
       case "explain":
-        return (
-          <>
-            {chapter && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => run(() => readAgain(input))}
-              >
-                Read the chapter again
-              </Button>
-            )}
-            {nextTask("Skip it, give me a task", "ghost")}
-            {leave}
-          </>
-        );
+        return insteadOfExplaining;
       case "practise":
         return (
           <>
@@ -226,9 +228,9 @@ export function Topic({ courseId, topicId, state }: TopicProps) {
             // Closed again for each new task.
             key={`chapter-${last?.id}`}
             isFolded={place === "folded"}
-            isHelp={unsolved !== undefined && !unsolved.helped}
+            isHelp={unsolved?.answer === null && !unsolved.helped}
             // An answer that is being checked may have to be tried again.
-            isLocked={pending || Boolean(unsolved?.answer)}
+            isLocked={pending || (working && Boolean(unsolved?.answer))}
             onHelp={(opened) => run(() => noteChapterOpened(input), opened)}
           >
             <Chapter
@@ -260,7 +262,8 @@ export function Topic({ courseId, topicId, state }: TopicProps) {
                 Try again
               </Button>
               {step === "try" && toChapter("Go to the chapter")}
-              {step === "practise" && leave}
+              {step === "explain" && insteadOfExplaining}
+              {step === "practise" && !last?.isGivenUp && leave}
             </div>
           </div>
         )}
@@ -279,7 +282,7 @@ export function Topic({ courseId, topicId, state }: TopicProps) {
             {leave}
           </div>
         )}
-        {step === "practise" && last?.isGivenUp && !working && !failure && (
+        {step === "practise" && last?.isGivenUp && !working && (
           <Ending label="Not solved">
             <p>
               Go through the solution, and ask your tutor what you don&apos;t
@@ -314,12 +317,12 @@ export function Topic({ courseId, topicId, state }: TopicProps) {
                     Explain it from memory
                   </Button>
                 )}
-                {toChapter("Read the chapter")}
+                {!unsolved && toChapter("Read the chapter")}
               </>
             )}
           </Ending>
         )}
-        {step === "helped" && !working && !failure && (
+        {step === "helped" && !working && (
           <Ending label="Solved with help">
             <p>
               You solved it with help, so this topic isn&apos;t finished yet.
@@ -330,7 +333,7 @@ export function Topic({ courseId, topicId, state }: TopicProps) {
             {onward}
           </Ending>
         )}
-        {step === "solved" && !working && (!failure || chapter) && (
+        {step === "solved" && !working && (
           <Ending label="Solved">
             <p>You solved it without help, so this topic is finished.</p>
             {onward}

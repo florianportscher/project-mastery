@@ -765,9 +765,27 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      begin_dictation: {
+        Args: {
+          cost_usd: number;
+          course_id?: string;
+          model_id: string;
+          request: Json;
+        };
+        Returns: string;
+      };
       clear_course_data: {
         Args: { course_id: string; what: string };
         Returns: string;
+      };
+      finish_dictation: {
+        Args: {
+          call_id: string;
+          failure?: string;
+          gateway_cost_usd?: number;
+          response: Json;
+        };
+        Returns: undefined;
       };
       given_up_solution: { Args: { task_id: string }; Returns: string };
       move_material: {
@@ -775,19 +793,6 @@ export type Database = {
         Returns: boolean;
       };
       queue_material_parse: { Args: { material_id: string }; Returns: boolean };
-      record_dictation: {
-        Args: {
-          cost_usd: number;
-          course_id?: string;
-          failure?: string;
-          gateway_cost_usd?: number;
-          model_id: string;
-          request: Json;
-          response: Json;
-          started_at: string;
-        };
-        Returns: undefined;
-      };
       record_parse_start_failure: {
         Args: { material_id: string };
         Returns: boolean;

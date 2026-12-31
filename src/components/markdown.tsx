@@ -18,23 +18,35 @@ const markdownPlugins = {
  * A `$` that opens a money amount (a digit follows, a space or the start
  * precedes) is escaped so it is not read as math, unless a `$` closes it on
  * the same line the way LaTeX does (not after a space, not before a digit):
- * `$1.6 \times 10^{-19}$ C` is math, `$5 and later $10` is money. Code is
- * left alone.
+ * `$1.6 \times 10^{-19}$ C` is math, `$5 and later $10` is money.
  */
-function escapeMoney(source: string): string {
-  return source
+const escapeMoney = (text: string) =>
+  text.replace(
+    /(^|\s)\$(?=\d)([^$\n]*[^\s$]\$(?!\d))?/g,
+    (match, before: string, span?: string) => (span ? match : `${before}\\$`),
+  );
+
+/**
+ * Puts a `$$` formula of several lines on one, unless both `$$` stand on
+ * lines of their own: only then does Markdown find where it ends.
+ */
+const joinFormulas = (text: string) =>
+  text.replace(/\$\$([^$]+)\$\$/g, (match, formula: string) => {
+    const isBlock = /^[ \t]*\n[\s\S]*\n[ \t]*$/.test(formula);
+    const isOne = !/\n\s*\n/.test(formula);
+    return isBlock || !isOne
+      ? match
+      : ["", formula.trim().replace(/\s*\n\s*/g, " "), ""].join("$$");
+  });
+
+/** What a model wrote as Markdown can read it. Code is left alone. */
+const readable = (source: string) =>
+  source
     .split(/(```[\s\S]*?```|`[^`\n]*`)/)
     .map((part, index) =>
-      index % 2 === 1
-        ? part
-        : part.replace(
-            /(^|\s)\$(?=\d)([^$\n]*[^\s$]\$(?!\d))?/g,
-            (match, before: string, span?: string) =>
-              span ? match : `${before}\\$`,
-          ),
+      index % 2 === 1 ? part : escapeMoney(joinFormulas(part)),
     )
     .join("");
-}
 
 type MarkdownProps = {
   /** Markdown source, possibly incomplete while it streams in. */
@@ -75,7 +87,7 @@ export function Markdown({
       animated
       isAnimating={streaming}
     >
-      {escapeMoney(children)}
+      {readable(children)}
     </Streamdown>
   );
 }

@@ -7,6 +7,7 @@ import {
   readFiles,
 } from "@/features/tutoring/server/course-files";
 import { getTasks } from "@/features/tutoring/server/topic";
+import type { TaskView } from "@/features/tutoring/types";
 import {
   changedMeanwhile,
   goOnWithTopic,
@@ -48,6 +49,26 @@ async function changeOpenTask(
   return data.length > 0;
 }
 
+/** Whether nothing the Student does can change how it went. */
+const isOver = ({ verdict, isGivenUp }: TaskView) =>
+  verdict !== null || isGivenUp;
+
+/** Whether its answer still has to be judged. */
+const isWaiting = (task: TaskView) => task.answer !== null && !isOver(task);
+
+async function clearFailure(
+  supabase: Supabase,
+  { courseId, topicId }: TopicInput,
+): Promise<void> {
+  const { error } = await supabase
+    .from("sessions")
+    .update({ failure: null })
+    .eq("course_id", courseId)
+    .eq("kind", "topic")
+    .eq("topic", topicId);
+  if (error) failed("Clearing the failure", error);
+}
+
 const endTask = (supabase: Supabase, taskId: string) =>
   changeOpenTask(supabase, taskId, { given_up_at: new Date().toISOString() });
 
@@ -82,6 +103,9 @@ export const goToChapter = (
     const name = chapterFile(topic.topicId);
     const files = await readFiles(supabase, topic.courseId, [name]);
     if (files[name] !== undefined) return changedMeanwhile;
+    // A new task is solved or given up first: its step would be gone.
+    const task = await lastTask(supabase, topic);
+    if (task?.kind === "practise" && !isOver(task)) return changedMeanwhile;
     return {
       job: { kind: "chapter" },
       // A topic that is solved stays so.
@@ -105,14 +129,17 @@ export const retryWork = (
           ? changedMeanwhile
           : { job: { kind: "task" }, event };
       }
-      const isWaiting = task.answer !== null && task.verdict === null;
-      return isWaiting ? { job: { kind: "answer" }, event } : done;
+      if (isWaiting(task)) return { job: { kind: "answer" }, event };
+      // What failed was finding the one after it.
+      if (isOver(task)) return { job: { kind: "task" }, event };
+      return done;
     }
     const name = chapterFile(topic.topicId);
     const files = await readFiles(supabase, topic.courseId, [name]);
-    return files[name] === undefined
-      ? { job: { kind: "chapter" }, event }
-      : done;
+    if (files[name] === undefined) return { job: { kind: "chapter" }, event };
+    // Only a note on a passage can have failed. The Student sends it again.
+    await clearFailure(supabase, topic);
+    return done;
   });
 
 /**
@@ -155,7 +182,7 @@ export async function explain(
 /**
  * Finds a new task: instead of explaining, after one that was solved with help
  * or given up, or in a topic that was left. One that is still open is gone on
- * with.
+ * with, and one whose answer was never judged is judged now.
  */
 export async function nextTask(
   supabase: Supabase,
@@ -175,6 +202,13 @@ export async function nextTask(
   return goOnWithTopic(supabase, topic, async ({ step }) => {
     if (!["explain", "practise", "read", "helped"].includes(step)) {
       return changedMeanwhile;
+    }
+    if (task?.kind === "practise" && isWaiting(task)) {
+      return {
+        job: { kind: "answer" },
+        step: "practise",
+        event: { type: "task_requested" },
+      };
     }
     const isSkipped = isOpen && task.kind === "explain";
     return {

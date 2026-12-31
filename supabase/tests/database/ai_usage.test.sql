@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(14);
+select plan(16);
 
 -- Two Students. The signup trigger creates their profiles.
 insert into auth.users (id, email)
@@ -54,25 +54,39 @@ select throws_ok(
 select throws_ok('update public.ai_usage set cost_usd = 0', '42501', null, 'a Student cannot change usage');
 select throws_ok('delete from public.ai_usage', '42501', null, 'a Student cannot delete usage');
 
--- A dictation is recorded by the Student's own request, through a function.
+-- A dictation is recorded by the Student's own request, through functions.
 select lives_ok(
-  $$select public.record_dictation('m', 0.01, now(), '{}', '{}', 'aaaaaaaa-0000-4000-8000-000000000001')$$,
-  'a Student records what they dictated');
+  $$select public.begin_dictation('m', 0.01, '{}', 'aaaaaaaa-0000-4000-8000-000000000001')$$,
+  'a Student records what they dictate');
 select results_eq(
   $$select owner, task, cost_usd from public.ai_usage where model_id = 'm'$$,
   $$values ('11111111-1111-1111-1111-111111111111'::uuid, 'transcribe', 0.01::numeric)$$,
-  'as their own');
+  'as their own, with its cost before it ends');
+select public.finish_dictation(id, '{"a": 1}') from public.ai_usage where model_id = 'm';
+select public.finish_dictation(id, '{"a": 2}', 0, 'again') from public.ai_usage where model_id = 'm';
+select results_eq(
+  $$select cost_usd, failure, finished_at is not null from public.ai_usage where model_id = 'm'$$,
+  $$values (0.01::numeric, null::text, true)$$, 'which ends once and keeps its cost');
 select throws_ok(
-  $$select public.record_dictation('m', -1, now(), '{}', '{}')$$,
-  '23514', null, 'which cannot win back money');
-select public.record_dictation('other', 0, now(), '{}', '{}', 'bbbbbbbb-0000-4000-8000-000000000001');
+  $$select public.begin_dictation('m', -1, '{}')$$,
+  '23514', null, 'and cannot win back money');
+select public.begin_dictation('other', 0, '{}', 'bbbbbbbb-0000-4000-8000-000000000001');
 select results_eq(
   $$select course_id from public.ai_usage where model_id = 'other'$$,
   $$values (null::uuid)$$, 'nor count for another''s Course');
+set local request.jwt.claims = '{"sub": "22222222-2222-2222-2222-222222222222", "role": "authenticated"}';
+reset role;
+select set_config('test.call', (select id::text from public.ai_usage where model_id = 'other'), true);
+set local role authenticated;
+select public.finish_dictation(current_setting('test.call')::uuid, '{}', 0, 'mine now');
+reset role;
+select is(
+  (select failure from public.ai_usage where model_id = 'other'),
+  null, 'another Student cannot end it');
 set local role anon;
 set local request.jwt.claims = '{"role": "anon"}';
 select throws_ok(
-  $$select public.record_dictation('m', 0, now(), '{}', '{}')$$,
+  $$select public.begin_dictation('m', 0, '{}')$$,
   '42501', null, 'anon records nothing');
 
 -- Deleting the account removes its usage only.

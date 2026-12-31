@@ -66,18 +66,15 @@ grant execute on function public.given_up_solution(uuid) to authenticated;
 -- 3. Dictation ---------------------------------------------------------------
 
 -- The one AI call made while a Student waits, so there is no background job
--- with rights of its own to record it. They can only add to their own cost.
-create function public.record_dictation(
+-- with rights of its own to record it. The cost is stored before the call and
+-- can't be changed after it, so they can only add to their own.
+create function public.begin_dictation(
   model_id text,
   cost_usd numeric,
-  started_at timestamptz,
   request jsonb,
-  response jsonb,
-  course_id uuid default null,
-  gateway_cost_usd numeric default null,
-  failure text default null
+  course_id uuid default null
 )
-returns void
+returns uuid
 language plpgsql
 security definer
 set search_path = ''
@@ -93,31 +90,56 @@ begin
   -- One that was deleted meanwhile, or is another's, is not named.
   select c.id into v_course
   from public.courses as c
-  where c.id = record_dictation.course_id and c.owner = v_owner;
+  where c.id = begin_dictation.course_id and c.owner = v_owner;
 
   insert into public.ai_usage (
-    owner, task, model_id, input_tokens, output_tokens, cost_usd,
-    gateway_cost_usd, course_id, failure, created_at, finished_at
+    owner, task, model_id, input_tokens, output_tokens, cost_usd, course_id
   )
   values (
-    v_owner, 'transcribe', record_dictation.model_id, 0, 0,
-    record_dictation.cost_usd, record_dictation.gateway_cost_usd, v_course,
-    left(record_dictation.failure, 2000),
-    -- Not of another day, whose limit it would escape.
-    greatest(least(record_dictation.started_at, now()), now() - interval '10 minutes'),
-    now()
+    v_owner, 'transcribe', begin_dictation.model_id, 0, 0,
+    begin_dictation.cost_usd, v_course
   )
   returning id into v_call;
 
-  if v_course is not null or record_dictation.course_id is null then
-    insert into public.ai_call_contents (call_id, owner, course_id, request, response)
-    values (v_call, v_owner, v_course, record_dictation.request, record_dictation.response);
+  insert into public.ai_call_contents (call_id, owner, course_id, request)
+  values (v_call, v_owner, v_course, begin_dictation.request);
+  return v_call;
+end;
+$$;
+comment on function public.begin_dictation(text, numeric, jsonb, uuid) is 'Records a dictation of the caller with its cost before it is sent, never the recording.';
+revoke execute on function public.begin_dictation(text, numeric, jsonb, uuid) from public, anon;
+grant execute on function public.begin_dictation(text, numeric, jsonb, uuid) to authenticated;
+
+create function public.finish_dictation(
+  call_id uuid,
+  response jsonb,
+  gateway_cost_usd numeric default null,
+  failure text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.ai_usage as u
+  set finished_at = now(),
+      gateway_cost_usd = finish_dictation.gateway_cost_usd,
+      failure = left(finish_dictation.failure, 2000)
+  where u.id = finish_dictation.call_id
+    and u.owner = (select auth.uid())
+    and u.task = 'transcribe'
+    and u.finished_at is null;
+  if found then
+    update public.ai_call_contents as c
+    set response = finish_dictation.response
+    where c.call_id = finish_dictation.call_id;
   end if;
 end;
 $$;
-comment on function public.record_dictation(text, numeric, timestamptz, jsonb, jsonb, uuid, numeric, text) is 'Records a dictation of the caller with its cost and its text, never the recording.';
-revoke execute on function public.record_dictation(text, numeric, timestamptz, jsonb, jsonb, uuid, numeric, text) from public, anon;
-grant execute on function public.record_dictation(text, numeric, timestamptz, jsonb, jsonb, uuid, numeric, text) to authenticated;
+comment on function public.finish_dictation(uuid, jsonb, numeric, text) is 'Adds the text, or why it failed, to a dictation of the caller. Once, and never its cost.';
+revoke execute on function public.finish_dictation(uuid, jsonb, numeric, text) from public, anon;
+grant execute on function public.finish_dictation(uuid, jsonb, numeric, text) to authenticated;
 
 -- 4. Events a Student causes --------------------------------------------------
 

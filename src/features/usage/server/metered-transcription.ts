@@ -20,7 +20,9 @@ const TIMEOUT_MS = 90_000;
  * records the call with its cost and the text, never the recording. An empty
  * text means that nobody spoke. Unlike every other call it is made while they
  * wait, so it works with their own client and what the database lets them
- * record (`record_dictation`).
+ * record. The cost is known from the recording's length and is stored before
+ * the call, so calls at the same time see each other's, and it stays if the
+ * call fails: nobody can take back what they used.
  */
 export async function meteredTranscription(
   supabase: Supabase,
@@ -31,53 +33,56 @@ export async function meteredTranscription(
   if (reason) return { ok: false, reason };
 
   const settings = transcriptionCall();
-  const startedAt = new Date().toISOString();
-  const record = async (call: {
-    cost_usd: number;
+  const begun = await supabase.rpc("begin_dictation", {
+    model_id: settings.model,
+    cost_usd: audioCostUsd(settings.model, seconds),
+    course_id: courseId,
+    // In the form of the other calls, so that the developer view shows it.
+    request: {
+      messages: [
+        {
+          role: "user",
+          content: [
+            {
+              type: "file",
+              mediaType: "audio/ogg",
+              data: { bytes: audio.byteLength },
+            },
+            { type: "text", text: `${Math.round(seconds)} seconds` },
+          ],
+        },
+      ],
+    },
+  });
+  if (begun.error) failed("Recording a dictation", begun.error);
+  const finish = async (result: {
     response: { [key: string]: Json };
     gateway_cost_usd?: number;
     failure?: string;
   }) => {
-    const { error } = await supabase.rpc("record_dictation", {
-      model_id: settings.model,
-      started_at: startedAt,
-      course_id: courseId,
-      // In the form of the other calls, so that the developer view shows it.
-      request: {
-        messages: [
-          {
-            role: "user",
-            content: [
-              {
-                type: "file",
-                mediaType: "audio/ogg",
-                data: { bytes: audio.byteLength },
-              },
-              { type: "text", text: `${Math.round(seconds)} seconds` },
-            ],
-          },
-        ],
-      },
-      ...call,
+    const { error } = await supabase.rpc("finish_dictation", {
+      call_id: begun.data,
+      ...result,
     });
-    if (error) failed("Recording a dictation", error);
+    // Its cost is stored, and the Student gets their words.
+    if (error) console.error("Recording a dictation's text failed:", error);
   };
 
-  let result: { text: string; gatewayCost?: number };
+  let text = "";
+  let gatewayCost: number | undefined;
   try {
-    const { text, providerMetadata } = await transcribe({
+    const result = await transcribe({
       ...settings,
       audio,
       abortSignal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    const cost = Number(providerMetadata.gateway?.cost);
-    result = {
-      text: text.trim(),
-      ...(Number.isFinite(cost) && { gatewayCost: cost }),
-    };
+    text = result.text.trim();
+    const cost = Number(result.providerMetadata.gateway?.cost);
+    if (Number.isFinite(cost)) gatewayCost = cost;
   } catch (error) {
+    // Silence is an answer too.
     if (!NoTranscriptGeneratedError.isInstance(error)) {
-      await record({ cost_usd: 0, response: {}, failure: String(error) });
+      await finish({ response: {}, failure: String(error) });
       if (isDailyQuotaError(error)) {
         return { ok: false, reason: dailyLimitReason };
       }
@@ -86,13 +91,10 @@ export async function meteredTranscription(
       }
       throw error;
     }
-    // Silence is billed like speech.
-    result = { text: "" };
   }
-  await record({
-    cost_usd: audioCostUsd(settings.model, seconds),
-    gateway_cost_usd: result.gatewayCost,
-    response: { steps: [{ content: [{ type: "text", text: result.text }] }] },
+  await finish({
+    gateway_cost_usd: gatewayCost,
+    response: { steps: [{ content: [{ type: "text", text }] }] },
   });
-  return { ok: true, text: result.text };
+  return { ok: true, text };
 }

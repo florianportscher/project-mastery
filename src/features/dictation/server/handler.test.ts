@@ -15,6 +15,7 @@ const RECORDING = readFileSync(
   path.join(process.cwd(), "e2e/files/dictation.webm"),
 );
 let signedIn: string | null = STUDENT;
+let cannotFinish = false;
 let db = createDb();
 
 function createDb() {
@@ -27,12 +28,22 @@ function createDb() {
       profiles: [] as FakeRow[],
     },
     functions: {
-      record_dictation: (call, tables) => {
+      begin_dictation: (call, tables) => {
+        const id = `call-${tables.ai_usage.length}`;
         tables.ai_usage.push({
           ...call,
+          id,
           owner: STUDENT,
           created_at: new Date().toISOString(),
         });
+        return id;
+      },
+      finish_dictation: ({ call_id, ...result }, tables) => {
+        if (cannotFinish) throw new Error("no connection");
+        Object.assign(
+          tables.ai_usage.find(({ id }) => id === call_id)!,
+          result,
+        );
         return null;
       },
     },
@@ -46,6 +57,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db }));
 
 beforeEach(() => {
   signedIn = STUDENT;
+  cannotFinish = false;
   db = createDb();
   silenceLogs("error");
 });
@@ -113,12 +125,33 @@ test("silence is an empty text, not an error, and is paid for", async () => {
   expect(usage()).toHaveLength(1);
 });
 
-test("a model that fails costs nothing and leaves a trace", async () => {
+test("many at once count against each other while they run", async () => {
+  let during = 0;
+  mockTranscription(
+    new MockTranscriptionModelV4({
+      doGenerate: async () => {
+        during = Number(usage()[0]?.cost_usd);
+        throw new Error("down");
+      },
+    }),
+  );
+  await dictate();
+  expect(during).toBeGreaterThan(0);
+});
+
+test("the words arrive even if only recording them fails", async () => {
+  hears("Hello");
+  cannotFinish = true;
+  expect(await (await dictate()).json()).toEqual({ text: "Hello" });
+  expect(usage()[0]!.cost_usd).toBeGreaterThan(0);
+});
+
+test("a model that fails leaves a trace and keeps its cost", async () => {
   hears(new Error("down"));
   expect((await dictate()).status).toBe(502);
   expect(usage()).toEqual([
     expect.objectContaining({
-      cost_usd: 0,
+      cost_usd: expect.any(Number),
       failure: expect.stringContaining("down"),
     }),
   ]);

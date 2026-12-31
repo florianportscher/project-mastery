@@ -203,7 +203,7 @@ export async function openTask(
   if (error) failed("Loading the topic's session", error);
   const step = data?.step ?? "";
   // A Student who left a new task open still has it before them.
-  if (step === "read" && last?.kind === "practise" && !isClosed(last)) {
+  if (last?.kind === "practise" && !isClosed(last)) {
     return "given";
   }
   if (!["try", "explain", "practise"].includes(step)) return null;

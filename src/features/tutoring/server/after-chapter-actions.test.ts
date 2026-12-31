@@ -28,6 +28,7 @@ const {
   leaveTopic,
   noteChapterOpened,
   readAgain,
+  requestChapter,
   requestTask,
   retryTopic,
   startTopic,
@@ -173,5 +174,53 @@ test("a new task that was never found can be asked for again", async () => {
   await at("practise");
   expect((await page()).failure).not.toBeNull();
   await retryTopic(input);
+  expect(jobs()).toEqual(["task"]);
+});
+
+test("an answer that was never judged is judged when the task is gone on with", async () => {
+  await at("practise");
+  giveTask({ answer: "2" });
+  rest({ failure: "The limit is reached." });
+  await leaveTopic(input);
+  await requestTask(input);
+  expect(jobs()).toEqual(["answer"]);
+  expect(session().step).toBe("practise");
+});
+
+test("no chapter is written over a new task that is still open", async () => {
+  await at("read");
+  giveTask();
+  expect((await requestChapter(input)).ok).toBe(false);
+  expect(session().step).toBe("read");
+});
+
+test("an explanation that can't be checked can be read up again or skipped", async () => {
+  await at("explain");
+  giveTask({ kind: "explain", answer: "x" });
+  rest({ failure: "The limit is reached." });
+  await readAgain(input);
+  expect(session()).toMatchObject({ step: "chapter", failure: null });
+  await beginExplaining(input);
+  expect(db.tables.tasks).toHaveLength(2);
+  await requestTask(input);
+  expect(jobs()).toEqual(["task"]);
+});
+
+test("trying again looks for the task after one that is over, and clears a failed note", async () => {
+  await at("practise");
+  giveTask({ given_up_at: new Date().toISOString() });
+  rest({ failure: "No good task was found." });
+  await retryTopic(input);
+  expect(jobs()).toEqual(["task"]);
+
+  db.tables.course_files.push({
+    course_id: COURSE,
+    owner: STUDENT,
+    name: "chapters/t1.md",
+    content: "# Mean",
+  });
+  rest({ step: "helped", failure: "The limit is reached." });
+  await retryTopic(input);
+  expect(session().failure).toBeNull();
   expect(jobs()).toEqual(["task"]);
 });
