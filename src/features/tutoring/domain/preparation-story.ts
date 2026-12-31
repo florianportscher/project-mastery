@@ -169,7 +169,7 @@ const questionCount = (lists: Array<Of<typeof listTasksSchema>>) =>
       .reduce((sum, { questions }) => sum + Math.max(1, questions.length), 0),
     "question",
   );
-const joinText = ([join]: Array<Of<typeof joinPartsSchema>>) =>
+const joinText = ([join]: Array<Omit<Of<typeof joinPartsSchema>, "needs">>) =>
   [
     `${counted(join!.order.length, "lecture")} in order`,
     `${counted(join!.same.length, "topic")} taught twice`,
@@ -207,7 +207,8 @@ const ANSWERS: Record<
   find_parts: read(foundPartsSchema, partsText),
   cut_topics: read(cutTopicsSchema, topicCount),
   list_tasks: read(listTasksSchema, questionCount),
-  join_parts: read(joinPartsSchema, joinText),
+  // An older run was not asked what builds on what.
+  join_parts: read(joinPartsSchema.partial({ needs: true }), joinText),
   place_questions: read(placeQuestionsSchema, placedText),
   match_solutions: read(matchSolutionsSchema, solvedText),
 };

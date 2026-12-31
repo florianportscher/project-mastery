@@ -80,6 +80,7 @@ test("the Materials become topics by lecture, with their questions and solutions
     ["t2", "P1", "Variance"],
     ["t3", "P2", "Test"],
   ]);
+  expect(map.topics.map(({ needs }) => needs)).toEqual([[], ["t1"], ["t2"]]);
   // Only what a Material prints is announced.
   expect(map.announced).toEqual([
     { id: "a1", title: "Regression", after: "P2" },

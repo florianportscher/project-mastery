@@ -52,7 +52,7 @@ const documents = ["D1", "D2", "D3"].map((id) => ({
   materialId: `m${id}`,
   name: `File ${id}`,
 }));
-const nothing = { order: [], same: [], announced: [] };
+const nothing = { order: [], same: [], announced: [], needs: [] };
 const first = { calls: [], now: "2027-01-01T00:00:00Z" };
 
 test("the files have an order that the uploads don't change", () => {
@@ -216,4 +216,29 @@ test("a question gets its topic from where it stands, or from the answer", () =>
   expect(allQuestions(course)).toBe(
     "Lecture\n1. Exercise 1: Do it\n2. Self-test: Do it\n\nExam\n3. Problem 1: Do it\n4. Problem 2: Do it\n5. Problem 3: Do it",
   );
+});
+
+test("a topic builds only on others that are taught before it", () => {
+  const files = [part("Later", "D1", ["a", "b"]), part("Earlier", "D2", ["c"])];
+  const { topics } = joinedCourse(
+    documents,
+    files,
+    {
+      ...nothing,
+      order: [2, 1],
+      // The first of "Later" is the one of "Earlier" again.
+      same: [{ topic: 1, again: 3 }],
+      needs: [
+        { topic: 2, needs: [1, 2, 9] },
+        // By its other number, on itself, and on one that comes later.
+        { topic: 3, needs: [1, 2] },
+        { topic: 7, needs: [1] },
+      ],
+    },
+    first,
+  );
+  expect(topics.map(({ id, title, needs }) => [id, title, needs])).toEqual([
+    ["t1", "c", []],
+    ["t2", "b", ["t1"]],
+  ]);
 });

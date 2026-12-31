@@ -131,6 +131,16 @@ export const joinPartsSchema = z.object({
     .describe(
       "Parts of the course that a printed plan announces and no material here teaches.",
     ),
+  needs: z
+    .array(
+      z.object({
+        topic: z.number().int(),
+        needs: z
+          .array(z.number().int())
+          .describe("The topics it directly builds on, at most three."),
+      }),
+    )
+    .describe("Every topic that builds on others, once."),
 });
 
 export const placeQuestionsSchema = z.object({

@@ -36,7 +36,7 @@ One call proves little here, so ask three times (`--times 3`).
 ## Reading and listing
 
 - **Pages:** no error in about 565 formulas at `low`. Brackets, grids and crossing points of plots get lost. Boxes around figures: 31 of 32 found, but they cut labels, so add 3% of the page on each side _(1.0)_.
-- **Two jobs in one call cost quality:** copying and listing the contents worked only as separate calls.
+- **Two jobs in one call cost quality** when it copies: copying and listing the contents worked only as separate calls. Ordering lectures and naming what each topic builds on went well together (12 calls).
 - **Solutions in another file** found their question 40 of 40 times when it answered with numbers (`match_solutions`), with "none" as an allowed answer.
 - **"Leave nothing out" makes it explain:** 1,300 characters on average with formulas, where one sentence was wanted. Say what a field must not hold, and give a length.
 - **Choosing passages** from a list with `open` and `search` takes 3 to 5 rounds and finds nearly all that a stronger model marked. Many similar slides make it take too much.

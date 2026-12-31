@@ -21,6 +21,7 @@ const topic = {
   question: "What is typical?",
   terms: ["average"],
   places: [at(2)],
+  needs: [],
 };
 const question = {
   id: "q1",

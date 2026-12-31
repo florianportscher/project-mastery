@@ -103,6 +103,11 @@ export const usual = {
       { title: "Regression", after: 1 },
       { title: "Something the model expects", after: null },
     ],
+    // Test, Mean, Variance. The last one needs none that comes after it.
+    needs: [
+      { topic: 1, needs: [3] },
+      { topic: 3, needs: [2, 1] },
+    ],
   }),
   place_questions: () => ({
     placed: [

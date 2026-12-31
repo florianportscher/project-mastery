@@ -74,6 +74,7 @@ const ANSWERS: Partial<Record<AiTask, (sent: string) => string>> = {
     order: [...sent.matchAll(/^MATERIAL (\d+) /gm)].map(([, n]) => Number(n)),
     same: [],
     announced: [],
+    needs: [{ topic: 2, needs: [1] }],
   })),
   place_questions: json(() => ({
     placed: [

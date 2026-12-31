@@ -24,6 +24,8 @@ export function TopicView({
   topicId: string;
 }) {
   const topic = map.topics.find(({ id }) => id === topicId)!;
+  const namesOf = (is: (other: typeof topic) => boolean) =>
+    map.topics.filter(is).map(({ id, title: name }) => `${id} ${name}`);
   const rows = materials.flatMap((material) =>
     material.parts.flatMap(({ part, rows }) =>
       rows.map((row) => ({ material, part, row })),
@@ -64,7 +66,14 @@ export function TopicView({
         description="The student sees the title and the question. The terms help to find the questions that test it."
       >
         <div className="rounded-xl border bg-card p-4 text-sm">
-          <Value value={{ question: topic.question, terms: topic.terms }} />
+          <Value
+            value={{
+              question: topic.question,
+              terms: topic.terms,
+              "builds on": namesOf(({ id }) => topic.needs.includes(id)),
+              "needed by": namesOf(({ needs }) => needs.includes(topic.id)),
+            }}
+          />
         </div>
       </Section>
       <Section

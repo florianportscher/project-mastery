@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import {
   closedParts,
+  dependents,
   examShare,
   isOpenPage,
   knowsShares,
@@ -77,6 +78,7 @@ const map: CourseMap = {
       question: "",
       terms: [],
       places: [at("D1", 1)],
+      needs: [],
     },
   ],
   questions: [
@@ -182,4 +184,15 @@ test("the pages of a kept exam are closed in a document that is open", () => {
     false,
     true,
   ]);
+});
+
+test("a topic knows all that builds on it, also through others", () => {
+  const topics = [
+    { id: "t1", needs: [] },
+    { id: "t2", needs: ["t1"] },
+    { id: "t3", needs: ["t2", "t1"] },
+    { id: "t4", needs: [] },
+  ];
+  expect([...dependents(topics, "t1")]).toEqual(["t2", "t3"]);
+  expect([...dependents(topics, "t3")]).toEqual([]);
 });

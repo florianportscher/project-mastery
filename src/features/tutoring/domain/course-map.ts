@@ -82,6 +82,8 @@ const topicSchema = z.object({
    * it is left. `added` is when a later file brought them to the topic.
    */
   places: z.array(placeSchema.extend({ added: z.iso.datetime().optional() })),
+  /** The earlier topics it directly builds on. Older maps know of none. */
+  needs: z.array(z.string()).default([]),
 });
 
 const questionSchema = z.object({
@@ -195,6 +197,23 @@ export const placePages = ({
  */
 export const isTaught = ({ places }: Pick<Topic, "places">) =>
   places.length > 0;
+
+/** The topics that build on this one, directly or through others. */
+export function dependents(
+  topics: ReadonlyArray<Pick<Topic, "id" | "needs">>,
+  id: string,
+): Set<string> {
+  const found = new Set<string>();
+  const add = (needed: string) => {
+    for (const topic of topics) {
+      if (found.has(topic.id) || !topic.needs.includes(needed)) continue;
+      found.add(topic.id);
+      add(topic.id);
+    }
+  };
+  add(id);
+  return found;
+}
 
 /**
  * The passages of a topic that a later file brought to it after the Student

@@ -287,12 +287,24 @@ export function withChangedPart(
   const files = knownParts(before).map((part) =>
     part.id === changed.id ? changed : part,
   );
-  const { topics, last, parts } = joinedCourse(
+  const { last, parts, ...now } = joinedCourse(
     before.documents,
     files,
-    { order: files.map((_, index) => index + 1), same: [], announced: [] },
+    {
+      order: files.map((_, index) => index + 1),
+      same: [],
+      announced: [],
+      needs: [],
+    },
     { before, calls: [], now: "" },
   );
+  // What builds on what is asked again with the next update of the Course.
+  const topics = now.topics.map((topic) => ({
+    ...topic,
+    needs: (
+      before.topics.find(({ id }) => id === topic.id)?.needs ?? []
+    ).filter((needed) => now.topics.some(({ id }) => id === needed)),
+  }));
   const isSame = (id: string) => {
     const [one, other] = [before.topics, topics].map((all) =>
       all.find((topic) => topic.id === id),

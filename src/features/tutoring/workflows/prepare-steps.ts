@@ -231,7 +231,7 @@ export async function joinParts(
   };
   const text = joinText(files, missing);
   if (text === null) {
-    const alone = { order: [], same: [], announced: [] };
+    const alone = { order: [], same: [], announced: [], needs: [] };
     return {
       kind: "value",
       value: joinedCourse(documents, files, alone, { ...known, calls: [] }),

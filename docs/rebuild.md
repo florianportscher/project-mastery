@@ -53,10 +53,11 @@ From the maintainer's first session: show a cutout of a figure, not the whole pa
 
 Agreed with the maintainer on 30 December 2026, after the topics of their real course were still not good. **Built.**
 
-It exists for the tutor and makes three things. Everything else is made when a topic is opened, or not at all:
+It exists for the tutor and makes four things. Everything else is made when a topic is opened, or not at all:
 
 - **the topics** in the order to learn them, each pointing to its passages;
 - **the tasks:** one line for each question of the exercises and old exams, with its points and its place;
+- **what each topic directly builds on** (added on 31 December 2026), because a foundation that no exam asks for by itself looked unimportant to the plan;
 - **the topic of each exam question,** because the plan has to know what the exam asks most. The exercises for a topic the tutor picks from the list itself.
 
 **The first rule: every step needs a good reason.** Each one adds errors and moves away from the original. It also takes time at the start, and costs money for topics that nobody may ever study.
@@ -88,7 +89,7 @@ It exists for the tutor and makes three things. Everything else is made when a t
 The answers of the calls are kept in `course_files`, so a call is paid once for the same text and the same prompt, unless a second one starts while the first is on its way. The result is `map.json` (`domain/course-map.ts`).
 
 1. **For each Material, as soon as it is read** (`follow-material.ts`): `find_parts` finds where each lecture, sheet, exam and document of solutions starts, from the first words of every passage. `cut_topics` divides one lecture into topics, `list_tasks` lists the questions of one sheet or exam. Code puts every passage that a call forgot into the topic before it, and cuts a very long part at its headings, so a call that reads the text gets no more than a portion.
-2. **For the whole Course, after the countdown** (`prepare-course.ts`): `join_parts` puts the lectures in order and names what is taught twice or announced, `place_questions` finds the topic of each question, `match_solutions` the question of each solution. They see one line per topic or question of the Course, and of the pages only the exam, the sheet or the solutions they are about. A question that an answer forgot is asked about again. Then code looks at the passages once more (`checked-map.ts`): which exams are printed twice, so that a kept one is kept whole, and what no question or solution points to, which the developer view shows.
+2. **For the whole Course, after the countdown** (`prepare-course.ts`): `join_parts` puts the lectures in order and names what is taught twice or announced and which topics build on which (`needs`), `place_questions` finds the topic of each question, `match_solutions` the question of each solution. They see one line per topic or question of the Course, and of the pages only the exam, the sheet or the solutions they are about. A question that an answer forgot is asked about again. Then code looks at the passages once more (`checked-map.ts`): which exams are printed twice, so that a kept one is kept whole, and what no question or solution points to, which the developer view shows.
 3. **The start:** the run that follows a Material sees that the Student said "Wait", and ends. Files on their way count like files being read (`preparations.progress`), so an upload that fails only starts the countdown again.
 
 ### When Materials come, change or go
@@ -107,6 +108,7 @@ Not built: putting the lectures in another order by hand, moving a topic to anot
 
 Known limits:
 
+- What a topic builds on is asked only for the whole Course: a single lecture without a printed plan has none, and topics made by a change by hand get theirs with the next update.
 - Not tried with the real model yet: a new version of a file, and an update of a large course.
 - A deleted exam that comes back as a new file isn't recognised when it has hardly any text, when a new scan reads very differently, or when it was deleted before the first update that stored sketches. "Replace the old one" works for the first two.
 - Solutions that `match_solutions` once connected to a kept exam by mistake stay closed until the Student lets the exam go.

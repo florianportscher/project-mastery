@@ -106,13 +106,18 @@ const JOIN_INSTRUCTIONS = `You put the materials of one university course in the
 - Of a material whose file was deleted only the topics are left. Often a newer file teaches them again: name every such pair of topics as the same.
 - The numbers of the files and the order in which you get them mean nothing.
 
+Then name for each topic the topics it builds on: those without which a student can't follow it or solve its tasks, because it uses their method, formula or term. Name only the direct ones: what one of them builds on itself is known through it. A topic that is only related, that comes earlier or that gives an overview is none. Most topics have one or two, and some have none.
+
 Write in the language of the materials.`;
 
-/** Puts the lectures in order and finds what is taught twice or announced. */
+/**
+ * Puts the lectures in order and finds what is taught twice or announced, and
+ * which topics build on which. On 58 topics it took up to 6,700 tokens.
+ */
 export const joinPartsCallSettings = () => ({
   ...aiTask("join_parts"),
   reasoning: "medium" as const,
-  maxOutputTokens: 8_000,
+  maxOutputTokens: 20_000,
   instructions: JOIN_INSTRUCTIONS,
   output: Output.object({ schema: joinPartsSchema }),
 });

@@ -35,7 +35,7 @@ export type FilePart = Omit<Part, "id" | "copies" | "repeats" | "gone"> & {
   topics: FileTopic[];
   questions: Array<Omit<Question, "id" | "part" | "topic" | "announced">>;
 };
-export type FileTopic = Omit<Topic, "id" | "part"> & { id?: string };
+export type FileTopic = Omit<Topic, "id" | "part" | "needs"> & { id?: string };
 
 type Range = { from: number; to: number };
 
