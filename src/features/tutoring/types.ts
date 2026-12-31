@@ -84,7 +84,8 @@ export type StudyState = {
   hasSheet: boolean;
   /** In the order to learn them. */
   sections: TopicSection[];
-  /** How many questions of relevant old exams nothing here teaches. */
+  /** How many questions of relevant old exams nothing here teaches; 0 until
+   * the plan is confirmed. */
   uncovered: number;
   /** The id of the topic to go on with, once the plan is confirmed. */
   nextTopicId: string | null;

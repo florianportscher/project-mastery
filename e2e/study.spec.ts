@@ -54,9 +54,6 @@ test("a Student prepares a Course, plans it with the tutor and confirms the plan
   });
   // How often a topic is asked waits for what the Student calls relevant.
   await expect(topics).not.toContainText("the old exam");
-  await expect(
-    page.getByText("1 question of your old exams is not covered"),
-  ).toBeVisible();
 
   await page.getByRole("button", { name: "Start planning" }).click();
   const chat = page.getByRole("list", { name: "Conversation" });
@@ -88,6 +85,9 @@ test("a Student prepares a Course, plans it with the tutor and confirms the plan
   const change = page.getByRole("button", { name: "Change the plan" });
   await expect(change).toBeVisible();
   await expect(topics).toContainText("In the old exam");
+  await expect(
+    page.getByText("1 question of your old exams is not covered"),
+  ).toBeVisible();
 
   await page.reload();
   await expect(card).toContainText("6 hours a week");

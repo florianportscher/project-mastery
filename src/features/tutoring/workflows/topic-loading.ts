@@ -93,7 +93,17 @@ export async function loadCourse(admin: AdminSupabase, session: TopicSession) {
     aside,
     openPassages(map, chunks, plan.keptParts),
   );
-  const documents = openDocuments(map, plan.keptParts);
+  // A page is sent and shown as a whole, so one that also holds a piece of
+  // such a part gives no picture.
+  const documents = openDocuments(map, plan.keptParts).map((document) => ({
+    ...document,
+    closedPages: [
+      ...document.closedPages,
+      ...aside
+        .filter(({ place }) => place.document === document.id)
+        .map(({ place: { pageFrom, pageTo } }) => ({ pageFrom, pageTo })),
+    ],
+  }));
   return {
     map,
     /** The map without what is not relevant, to count and to choose from. */

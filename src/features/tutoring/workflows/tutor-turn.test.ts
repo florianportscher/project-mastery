@@ -187,6 +187,28 @@ test("an exam can be not relevant, but not kept for the end as well", async () =
   });
 });
 
+test("the same exam once more is not relevant either, and nothing says that a kept one opens", async () => {
+  const file = db.tables.course_files.find(({ name }) => name === "map.json")!;
+  const map = JSON.parse(String(file.content)) as {
+    parts: Array<{ id: string }>;
+  };
+  const exam = map.parts.find(({ id }) => id === "P2")!;
+  file.content = JSON.stringify({
+    ...map,
+    parts: [...map.parts, { ...exam, id: "P3", repeats: "P2" }],
+  });
+  const prompts = useAnswers([
+    plan(),
+    plan({ keep_for_end: [], not_relevant: ["P2"] }),
+    "Done.",
+  ]);
+  await tutorTurn(SESSION, 1);
+  expect(JSON.parse(fileOf(db, "plan.json")!)).toMatchObject({
+    notRelevant: ["P2", "P3"],
+  });
+  expect(prompts[2]).not.toContain("No longer kept");
+});
+
 test("a plan with a made-up topic or exam is refused and can be corrected", async () => {
   const prompts = useAnswers([
     plan({ briefly: ["t9"], keep_for_end: ["P1"] }),

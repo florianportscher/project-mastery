@@ -6,7 +6,10 @@ import {
 } from "@/features/tutoring/ai/briefing";
 import { goneExams, oldExams } from "@/features/tutoring/domain/course-map";
 import { planSchema, type Plan } from "@/features/tutoring/domain/plan";
-import { exerciseSheets } from "@/features/tutoring/domain/relevance";
+import {
+  exerciseSheets,
+  withTwins,
+} from "@/features/tutoring/domain/relevance";
 import { chatSchema } from "@/features/tutoring/schemas";
 import {
   PLAN_FILE,
@@ -298,9 +301,8 @@ async function savePlan(
       // One that the tutor wasn't told about is no choice.
       (before?.keptParts.includes(id) && !exams.some((exam) => exam.id === id)),
   );
-  const notRelevant = map.parts.filter(({ id }) =>
-    wanted.not_relevant.includes(id),
-  );
+  // With its twins, which would count again once its own file is deleted.
+  const notRelevant = withTwins(map, wanted.not_relevant);
   const plan: Plan = {
     examDate,
     hoursPerWeek: wanted.hours_per_week > 0 ? wanted.hours_per_week : null,
@@ -320,7 +322,10 @@ async function savePlan(
     confirmed: false,
   };
   const released = map.parts.filter(
-    ({ id }) => before?.keptParts.includes(id) && !plan.keptParts.includes(id),
+    ({ id }) =>
+      before?.keptParts.includes(id) &&
+      !plan.keptParts.includes(id) &&
+      !plan.notRelevant.includes(id),
   );
   await writeCourseFile(
     admin,

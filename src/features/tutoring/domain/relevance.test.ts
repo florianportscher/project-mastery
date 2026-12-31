@@ -115,3 +115,13 @@ test("solutions are set aside only when they solve nothing relevant", () => {
   );
   expect(setAsideParts(map, { notRelevant: [] })).toEqual([]);
 });
+
+test("a sheet whose new version is a lecture is taught from again", () => {
+  const changed = {
+    ...map,
+    parts: map.parts.map((each) =>
+      each.id === "P4" ? { ...each, kind: "teaching" as const } : each,
+    ),
+  };
+  expect(setAsideParts(changed, { notRelevant: ["P4"] })).toEqual([]);
+});

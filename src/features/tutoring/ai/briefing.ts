@@ -197,8 +197,8 @@ export const briefingOpening = (course: string, today: string) =>
  * the `course` when it isn't the one that they planned before.
  */
 export const briefingReopened = (today: string, course: string | null) =>
-  `[The student wants to change the plan. Today is ${today}. Ask what is different now.]${
+  `[The student wants to change the plan. Today is ${today}. Ask what is different now. If the course has old exams or exercise sheets and you two haven't talked yet about which of them are relevant, ask that too, with their titles.]${
     course
-      ? `\n[The materials and the topics have changed since you planned. This is the course now. An id still means the same topic. A new topic is taught in depth as long as the plan doesn't name it.]\n\n${course}`
+      ? `\n[This is the course as the app knows it now. Materials, topics or what is known about them may have changed since you planned. An id still means the same topic. A new topic is taught in depth as long as the plan doesn't name it.]\n\n${course}`
       : ""
   }`;

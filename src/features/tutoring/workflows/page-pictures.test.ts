@@ -163,6 +163,39 @@ Exam 2025 p. 1`;
     ]);
   });
 
+  test("is not taken from a page that also holds a piece of an exam that isn't relevant", async () => {
+    const files = db.tables.course_files;
+    const change = (name: string, over: object) => {
+      const file = files.find((each) => each.name === name)!;
+      file.content = JSON.stringify({
+        ...(JSON.parse(String(file.content)) as object),
+        ...over,
+      });
+    };
+    const [lecture, exam] = courseMap.parts;
+    const [question] = courseMap.questions;
+    // The sheet has the exercise, and the exam ends above it.
+    change("map.json", {
+      parts: [
+        lecture,
+        { ...exam!, id: "P3", place: { ...exam!.place, from: 9, to: 9 } },
+        { ...exam!, title: "Sheet", kind: "exercises" },
+      ],
+      questions: [question],
+    });
+    beginTopic(db, "try");
+    const before = useAnswers({ try_task: [TASK], solve: [SOLVED] });
+    await learnTopic(SESSION, 1, { kind: "task" });
+    expect(pictures(before.try_task[0]!)).toBe(1);
+
+    change("plan.json", { notRelevant: ["P3"] });
+    db.tables.sessions.length = 0;
+    beginTopic(db, "try");
+    const after = useAnswers({ try_task: [TASK], solve: [SOLVED] });
+    await learnTopic(SESSION, 1, { kind: "task" });
+    expect(pictures(after.try_task[0]!)).toBe(0);
+  });
+
   test("is not shown from a page the preparation marks as solved", async () => {
     const file = db.tables.course_files.find(
       ({ name }) => name === "map.json",

@@ -118,9 +118,11 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
       step: steps.get(topic.id) ?? null,
       hasNewMaterial: newPlaces(topic, seen.get(topic.id)).length > 0,
     })),
-    uncovered: oldExams(relevant)
-      .flatMap(({ questions }) => questions)
-      .filter(uncovered).length,
+    uncovered: plan?.confirmed
+      ? oldExams(relevant)
+          .flatMap(({ questions }) => questions)
+          .filter(uncovered).length
+      : 0,
     nextTopicId: plan?.confirmed
       ? (nextTopic(map.topics, plan, steps)?.id ?? null)
       : null,
@@ -134,6 +136,11 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
         .map(({ title, gone }) => (gone ? `${title} (file deleted)` : title)),
       notRelevant: map.parts
         .filter(({ id }) => plan.notRelevant.includes(id))
+        // The same exam once more is no second one to name.
+        .filter(
+          ({ repeats }) =>
+            repeats === null || !plan.notRelevant.includes(repeats),
+        )
         .map(({ title }) => title),
     },
     briefing: session.data && toBriefing(session.data),

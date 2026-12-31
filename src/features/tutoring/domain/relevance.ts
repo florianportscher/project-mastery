@@ -17,6 +17,20 @@ export const exerciseSheets = ({ parts }: Pick<CourseMap, "parts">): Part[] =>
   parts.filter(({ kind, gone }) => kind === "exercises" && !gone);
 
 /**
+ * These exams and sheets, with the exams that are one of them once more. A
+ * new version of a sheet may teach by now, and then it is none.
+ */
+export const withTwins = (
+  { parts }: Pick<CourseMap, "parts">,
+  ids: readonly string[],
+): Part[] =>
+  parts.filter(
+    ({ id, kind, repeats }) =>
+      (kind === "exam" || kind === "exercises") &&
+      (ids.includes(id) || (repeats !== null && ids.includes(repeats))),
+  );
+
+/**
  * The exams and sheets that don't count, with an exam that is one of them once
  * more and the solutions that belong to nothing else.
  */
@@ -24,10 +38,7 @@ export function setAsideParts(
   map: Pick<CourseMap, "parts" | "questions">,
   { notRelevant }: Pick<Plan, "notRelevant">,
 ): Part[] {
-  const isNamed = ({ id, repeats }: Part) =>
-    notRelevant.includes(id) ||
-    (repeats !== null && notRelevant.includes(repeats));
-  const named = map.parts.filter(isNamed).map(({ id }) => id);
+  const named = withTwins(map, notRelevant).map(({ id }) => id);
   return map.parts.filter((part) => {
     if (part.kind !== "solutions") return named.includes(part.id);
     const solved = solvedParts(map, part);
