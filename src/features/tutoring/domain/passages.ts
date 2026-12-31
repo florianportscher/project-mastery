@@ -1,5 +1,6 @@
 import {
   type closedPages,
+  weightOf,
   closedParts,
   isInPlace,
   openDocuments,
@@ -95,25 +96,46 @@ export const passagesOutside = (
     (passage) => !parts.some(({ place }) => isInPlace(place, passage)),
   );
 
-/** What the map names for a topic: its passages, and the tasks that test it. */
+/**
+ * What the map names for a topic: its passages, and the tasks that test it,
+ * first those that count most. `openers` are exercises in which there is
+ * nothing to solve, such as a round of ideas: no task ever comes from them.
+ */
 export function passagesFor(
   { id, places }: Pick<Topic, "id" | "places">,
-  { questions }: Pick<CourseMap, "questions">,
+  map: Pick<CourseMap, "questions" | "groups">,
   passages: readonly Passage[],
 ) {
-  const tasks = questions.filter(({ topic }) => topic === id);
+  const tasks = map.questions.filter(({ topic }) => topic === id);
   const within = (where: Place[]) => (passage: Passage) =>
     where.some((place) => isInPlace(place, passage));
   const isTaught = within(places);
   const isAsked = within(tasks.map(({ place }) => place));
+  const weights = (["full", "little", "none"] as const).map((weight) =>
+    within(
+      tasks
+        .filter((question) => weightOf(map, question) === weight)
+        .map(({ place }) => place),
+    ),
+  );
+  /** 0 for one that counts fully, 2 for one that is no task. */
+  const rank = (passage: Passage) => {
+    const first = weights.findIndex((isOf) => isOf(passage));
+    // No question points to it, so nobody knows what it is worth.
+    return first === -1 ? 1 : first;
+  };
   const isAnswer = within(tasks.flatMap(({ solutions }) => solutions));
   const isOwnTask = (passage: Passage) =>
     isAsked(passage) || (isTaught(passage) && isExercise(passage));
+  const own = passages
+    .filter((each) => isOwnTask(each) && !isSolution(each))
+    .toSorted((a, b) => rank(a) - rank(b));
   return {
     lecture: passages.filter(
       (each) => isTaught(each) && !isSolution(each) && !isOwnTask(each),
     ),
-    exercises: passages.filter((each) => isOwnTask(each) && !isSolution(each)),
+    exercises: own.filter((each) => rank(each) < 2),
+    openers: own.filter((each) => rank(each) === 2),
     solutions: passages.filter(
       (each) => isSolution(each) && (isTaught(each) || isAnswer(each)),
     ),
@@ -217,8 +239,8 @@ export function contents(
           ...map.questions
             .filter((question) => question.part === part.id)
             .map(
-              ({ label, asks, place }) =>
-                `${id} ${placePages(place)} | ${label}: ${asks} | task`,
+              (question) =>
+                `${id} ${placePages(question.place)} | ${question.label}: ${question.asks} | ${weightOf(map, question) === "none" ? "to think about, no task" : "task"}`,
             ),
         ]);
       return lines.length > 0 ? [[`${id} = ${name}`, ...lines].join("\n")] : [];

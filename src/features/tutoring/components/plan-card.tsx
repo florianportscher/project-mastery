@@ -8,7 +8,7 @@ const dateFormat = new Intl.DateTimeFormat("en", {
 
 /** The plan's facts. What happens to each topic stands in the topic list. */
 export function PlanCard({
-  plan: { examDate, hoursPerWeek, goal, kept, notRelevant },
+  plan: { examDate, hoursPerWeek, goal, kept, notRelevant, exercises },
   action,
 }: {
   plan: PlanView;
@@ -25,6 +25,16 @@ export function PlanCard({
     ...(notRelevant.length > 0
       ? [["Not relevant", notRelevant.join(", ")]]
       : []),
+    ...(exercises.length > 0
+      ? [
+          [
+            "Exercises count",
+            exercises
+              .map(({ name, count, counts }) => `${name} (${count}): ${counts}`)
+              .join("\n"),
+          ],
+        ]
+      : []),
   ];
   return (
     <section
@@ -36,7 +46,7 @@ export function PlanCard({
         {facts.map(([name, value]) => (
           <div key={name} className="flex min-w-0 flex-col">
             <dt className="text-xs text-muted-foreground">{name}</dt>
-            <dd className="break-words">{value}</dd>
+            <dd className="break-words whitespace-pre-line">{value}</dd>
           </div>
         ))}
       </dl>

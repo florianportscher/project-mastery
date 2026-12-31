@@ -7,14 +7,18 @@ import {
   oldExams,
   sectionsOf,
   uncovered,
+  WEIGHTS,
   type CourseMap,
   type Part,
   type Question,
 } from "@/features/tutoring/domain/course-map";
 import {
-  exerciseSheets,
+  groupText,
+  groupViews,
   taskCount,
-} from "@/features/tutoring/domain/relevance";
+  type GroupView,
+} from "@/features/tutoring/domain/exercise-groups";
+import { exerciseSheets } from "@/features/tutoring/domain/relevance";
 import { aiTask } from "@/lib/ai/models";
 
 const INSTRUCTIONS = `You are the private tutor of one student for one university course. This is the briefing: a short conversation before the first topic, or later when they want to change the plan. Its only result is a plan that they confirm.
@@ -23,11 +27,13 @@ Ask only what the material doesn't answer and what changes the plan: exam date, 
 
 If the material holds old exams or exercise sheets, your first message asks which of them are relevant for the exam that is coming, before anything else about the plan. Name them by their titles, many sheets as a group, and say in half a sentence why you ask: another lecturer or older content can make one worthless. What they call not relevant goes into \`not_relevant\`: it counts for no topic, and no task is taken from it. If they don't know, all of them count, and you say so. An old exam or a sheet that is new since the last plan counts too, unless they say otherwise.
 
+If the list "Exercise groups" has any, the same first message shows them as kinds of exercises: a short list with the name of each group, how many exercises it holds and what is suggested for it, with the numbers as they stand there. Then ask whether that fits this course, because they know better than you what is worth solving. A group that counts fully tells which topics matter, and its tasks are taken first; one that counts a little does so less, and comes when nothing better is left; one that doesn't count is never given as a task. What they want otherwise goes into \`exercise_groups\`. If they agree or don't know, it stays as suggested. If they ask why something is suggested, say what sort of exercise it is, and never what an old exam asks: they may want to keep that exam.
+
 If there are relevant old exams, also ask which one is worth most as a rehearsal, because it is closest to the exam that is coming. That one is kept for the end: until then neither you nor the lessons use its tasks. Say what this means in one sentence. They can also keep several, or none. If they don't know, recommend one with the reason, and let them decide. Never choose for them. Its printed solutions are kept with it by themselves. If there is no old exam, don't mention any of this.
 
 A lecture marked "no material yet" is announced by the plan of the course and isn't uploaded, mostly because it is still to come. When you sum up the plan, name these lectures, keep time for them, and ask for the material once the student has it.
 
-How much a topic counts comes from the relevant old exams first: in how many of them it is asked, and with how many of the points where points are printed. After that come the exercises: a topic with many of them matters to the lecturer. Leave out what the student called not relevant when you weigh the topics. Without a relevant old exam nobody knows for sure what counts: say so, and go by the exercises and by what the material says about the exam.
+How much a topic counts comes from the relevant old exams first: in how many of them it is asked, and with how many of the points where points are printed. After that come the exercises: a topic with many of them matters to the lecturer. One that counts fully weighs more than several that count a little. Leave out what the student called not relevant when you weigh the topics. Without a relevant old exam nobody knows for sure what counts: say so, and go by the exercises and by what the material says about the exam.
 
 As soon as you can plan, call \`plan\`. A topic also counts through what builds on it: "foundation of" names the topics that need it, and how much the exams and exercises ask about everything that builds on it, directly or through others. A foundation of topics that count is worth as much as they are, although the exam hardly asks for it by itself. A short treatment is one idea on half a page, too little to build on for somebody to whom it is new: such a foundation stays in depth, also when the time is short, unless they say they know it. If the time is short for the goal, treat topics briefly or leave them out: those that count little in the exam and that nothing important builds on. Then say in a few lines what you will teach in depth, what only briefly, what you leave out and why, and which old exam is kept. They confirm with a button, or correct it; then you call \`plan\` again.
 
@@ -62,11 +68,43 @@ export const planToolSchema = z.object({
     .describe(
       "Ids of the old exams and exercise sheets, such as P7, that the student called not relevant. Empty if all count or they don't know",
     ),
+  exercise_groups: z
+    .array(z.object({ id: z.string(), counts: z.enum(WEIGHTS) }))
+    .describe(
+      "The exercise groups, such as G2, for which the student wants something else than what is suggested. Empty if they agree or there are none",
+    ),
 });
 
 const tasks = (questions: readonly Question[]) => {
   const count = taskCount(questions);
   return count === 1 ? "1 task" : `${count} tasks`;
+};
+
+/** An exercise that has something to solve, or whose whole group has not. */
+const isTask = ({ weight }: Question) => weight !== "none";
+
+/** The same by group, and what those count that differ from theirs. */
+const tasksByGroup = (questions: readonly Question[]) =>
+  [
+    ...Map.groupBy(
+      questions,
+      ({ group, weight }) =>
+        `${group ? ` of ${group}` : ""}${weight ? ` (counting ${weight === "full" ? "fully" : "a little"})` : ""}`,
+    ),
+  ]
+    .map(([which, own]) => `${tasks(own)}${which}`)
+    .join(" and ");
+
+/** Such as "G2 Quick checks: 12 exercises in lectures. Suggested: …". */
+const groupLine = (group: GroupView) => {
+  const parts = [...new Set(group.exercises.map(({ part }) => part))];
+  const sheets = parts.filter(({ kind }) => kind === "exercises");
+  const places = [
+    ...sheets.map(({ id }) => id),
+    ...(sheets.length < parts.length ? ["lectures"] : []),
+  ];
+  const count = group.exercises.length;
+  return `${group.id} ${group.name}: ${count === 1 ? "1 exercise" : `${count} exercises`} in ${places.join(", ")}. Suggested: counts ${groupText(group)}`;
 };
 
 /** Without `execute`: the workflow runs it, so that it is saved in one place. */
@@ -106,6 +144,7 @@ export function briefingCourse({
 }): string {
   const exams = oldExams(map);
   const sheets = exerciseSheets(map);
+  const groups = groupViews(map);
   const counted = [
     ...exams,
     ...sheets.map((part) => ({
@@ -120,15 +159,15 @@ export function briefingCourse({
   // Each by itself, so that one that isn't relevant can be left out.
   const placesAsked = (is: (question: Question) => boolean) => {
     const places = counted.flatMap(({ part, points, questions }) => {
-      const own = questions.filter(is);
+      const own = questions.filter((each) => is(each) && isTask(each));
       if (own.length === 0) return [];
       const worth = own.reduce((sum, { points }) => sum + (points ?? 0), 0);
       return [
-        `${part.id} ${points > 0 ? `${Math.round((100 * worth) / points)}% of its points` : tasks(own)}`,
+        `${part.id} ${points > 0 ? `${Math.round((100 * worth) / points)}% of its points` : tasksByGroup(own)}`,
       ];
     });
-    const own = inLectures.filter(is);
-    if (own.length > 0) places.push(`lectures ${tasks(own)}`);
+    const own = inLectures.filter((each) => is(each) && isTask(each));
+    if (own.length > 0) places.push(`lectures ${tasksByGroup(own)}`);
     return places.join(", ");
   };
   const asked = (is: (question: Question) => boolean) => {
@@ -175,7 +214,7 @@ ${
   [
     ...exams.map(
       ({ part, points, questions }) =>
-        `${part.id} ${part.title}${points > 0 ? `, ${points} points` : ""}${questions.length > 0 ? "" : ", its questions were not found"}`,
+        `${part.id} ${part.title}${points > 0 ? `, ${Math.round(10 * points) / 10} points` : ""}${questions.length > 0 ? "" : ", its questions were not found"}`,
     ),
     ...goneExams(map).map(
       ({ id, title }) =>
@@ -187,6 +226,10 @@ ${
 # Exercise sheets
 
 ${sheets.map(({ id, title }) => `${id} ${title}`).join("\n") || "none"}
+
+# Exercise groups
+
+${groups.map(groupLine).join("\n") || "none"}
 
 # All topics, in the order they are taught
 
@@ -215,10 +258,16 @@ export const briefingReopened = (
   course: string | null,
   /** What the plan calls not relevant until now. */
   notRelevant: ReadonlyArray<Pick<Part, "id" | "title">>,
+  /** The groups of exercises that the Student decided about. */
+  groups: readonly GroupView[],
 ) =>
-  `[The student wants to change the plan. Today is ${today}. Ask what is different now. If the course has old exams or exercise sheets and you two haven't talked yet about which of them are relevant, ask that too, with their titles.]${
+  `[The student wants to change the plan. Today is ${today}. Ask what is different now. If the course has old exams or exercise sheets and you two haven't talked yet about which of them are relevant, ask that too, with their titles. The same goes for the exercise groups.]${
     notRelevant.length > 0
       ? `\n[Not relevant so far, and it stays so unless they say otherwise: ${notRelevant.map(({ id, title }) => `${id} ${title}`).join(", ")}.]`
+      : ""
+  }${
+    groups.length > 0
+      ? `\n[Decided about the exercise groups, and it stays so unless they say otherwise: ${groups.map((group) => `${group.id} ${group.name} counts ${groupText(group)}`).join("; ")}.]`
       : ""
   }${
     course

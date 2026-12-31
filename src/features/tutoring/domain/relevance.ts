@@ -1,10 +1,16 @@
 import {
   oldExams,
   solvedParts,
+  weightOf,
   type CourseMap,
   type Part,
   type Question,
+  type Weight,
 } from "@/features/tutoring/domain/course-map";
+import {
+  taskCount,
+  withDecisions,
+} from "@/features/tutoring/domain/exercise-groups";
 import type { Plan } from "@/features/tutoring/domain/plan";
 
 /**
@@ -47,14 +53,16 @@ export function setAsideParts(
 }
 
 /**
- * The map without the exams and sheets that don't count. Only for what is
- * counted and practised: what is closed has to be read from the whole map.
+ * The map without the exams and sheets that don't count, and with what the
+ * Student decided about the groups of exercises. Only for what is counted and practised: what is closed has to be read from the whole map.
  */
 export function relevantMap(
-  map: CourseMap,
-  plan: Pick<Plan, "notRelevant"> | null,
+  whole: CourseMap,
+  plan: Pick<Plan, "notRelevant" | "groupWeights"> | null,
 ): CourseMap {
-  if (!plan || plan.notRelevant.length === 0) return map;
+  if (!plan) return whole;
+  const map = withDecisions(whole, plan);
+  if (plan.notRelevant.length === 0) return map;
   const aside = new Set(setAsideParts(map, plan).map(({ id }) => id));
   return {
     ...map,
@@ -63,43 +71,38 @@ export function relevantMap(
   };
 }
 
-/** "Problem 2" of "Problem 2 (a)", or nothing when it has no number. */
-const taskNumber = (label: string) =>
-  /^\D*\d+(?:\.\d+)*/.exec(label)?.[0].trim() ?? "";
-
-/** How many whole tasks these questions are: 2a, 2b and 2c are one. */
-export const taskCount = (questions: readonly Question[]): number =>
-  new Set(
-    questions.map(({ part, place, label }) =>
-      // Two short tasks can stand in one passage.
-      [part, place.document, place.from, taskNumber(label)].join("|"),
-    ),
-  ).size;
-
 export type Asked = {
   /** How many of the old exams ask about it. */
   exams: number;
   ofExams: number;
   /** How many exercises do, on sheets and in lectures. */
   exercises: number;
+  /** And how many that count only a little, such as a quick check. */
+  small: number;
 };
 
 /** How often the questions picked by `is` are asked. */
 export function askedIn(
-  map: Pick<CourseMap, "parts" | "questions">,
+  map: Pick<CourseMap, "parts" | "questions" | "groups">,
   is: (question: Question) => boolean,
 ): Asked {
   const exams = oldExams(map).filter(({ questions }) => questions.length > 0);
   const isExam = new Set(
     map.parts.filter(({ kind }) => kind === "exam").map(({ id }) => id),
   );
+  const exercises = (weight: Weight) =>
+    taskCount(
+      map.questions.filter(
+        (question) =>
+          is(question) &&
+          !isExam.has(question.part) &&
+          weightOf(map, question) === weight,
+      ),
+    );
   return {
     exams: exams.filter(({ questions }) => questions.some(is)).length,
     ofExams: exams.length,
-    exercises: taskCount(
-      map.questions.filter(
-        (question) => is(question) && !isExam.has(question.part),
-      ),
-    ),
+    exercises: exercises("full"),
+    small: exercises("little"),
   };
 }

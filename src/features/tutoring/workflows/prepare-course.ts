@@ -3,6 +3,13 @@ import type {
   Part,
   SourceDocument,
 } from "@/features/tutoring/domain/course-map";
+import {
+  exercisePortions,
+  exercisesOf,
+  groupNames,
+  withGrades,
+  type Grade,
+} from "@/features/tutoring/domain/exercise-groups";
 import type { FilePart } from "@/features/tutoring/domain/file-parts";
 import {
   connected,
@@ -23,6 +30,7 @@ import type { Preparation } from "@/features/tutoring/workflows/preparation-load
 import {
   cutTopics,
   findParts,
+  gradeExercises,
   joinParts,
   listTasks,
   matchSolutions,
@@ -35,7 +43,8 @@ import {
  * by itself: its lectures, sheets and exams, and their topics and tasks. The
  * others stay as the map knows them. Then a small step over all of them: the
  * order of the lectures, what is taught twice or announced, the topic of
- * every question and the question of every printed solution. An answer that
+ * every question, what every exercise is worth and the question of every
+ * printed solution. An answer that
  * is no use is asked for once more. A later attempt or a deleted Course stops
  * it quietly.
  */
@@ -65,14 +74,26 @@ export async function prepareCourse(
       );
     }
     const course = await askTwice(() => joinParts(run, documents, parts));
-    const [placed, solved] = await Promise.all([
+    // Another old exam is another measure for all exercises.
+    const isNewMeasure = found
+      .flat()
+      .some(({ kind, id }) => kind === "exam" && id === undefined);
+    const [placed, graded, solved] = await Promise.all([
       placeAll(run, course, questionsToPlace(course)),
+      gradeAll(run, course, { again: isNewMeasure }),
       atOnce(
         course.parts.filter(({ kind }) => kind === "solutions"),
         (part) => askTwice(() => matchSolutions(run, course, part)),
       ),
     ]);
-    await finishPreparation(run, connected(course, placed, solved));
+    await finishPreparation(
+      run,
+      withGrades(
+        connected(course, placed, solved),
+        graded.grades,
+        graded.calls,
+      ),
+    );
   });
 }
 
@@ -110,15 +131,22 @@ export async function changeTopics(
       aside: cuts.flatMap(({ aside }) => aside),
       calls: { ...known.calls, cut_topics: cuts.map(({ call }) => call) },
     });
-    const placed = await placeAll(
+    const [placed, graded] = await Promise.all([
+      placeAll(
+        run,
+        course,
+        questionsToPlace(course).map(({ part, questions }) => ({
+          part,
+          questions: questions.filter((id) => open.includes(id)),
+        })),
+      ),
+      // Those of a map from before there were groups.
+      gradeAll(run, course),
+    ]);
+    await finishPreparation(
       run,
-      course,
-      questionsToPlace(course).map(({ part, questions }) => ({
-        part,
-        questions: questions.filter((id) => open.includes(id)),
-      })),
+      withGrades(connected(course, placed, []), graded.grades, graded.calls),
     );
-    await finishPreparation(run, connected(course, placed, []));
   });
 }
 
@@ -211,6 +239,45 @@ const placeAll = (
   );
 
 /**
+ * The group and the worth of the exercises that have none, or of all
+ * `again`. The first call finds the groups, so that the others share them,
+ * and what an answer forgot is asked again. An exercise that stays without an
+ * answer counts like one that nobody graded: the topics are worth more than
+ * this, so nothing fails for it.
+ */
+async function gradeAll(
+  run: Preparation,
+  course: CourseMap,
+  { again = false } = {},
+): Promise<{ grades: Grade[]; calls: string[] }> {
+  const wanted = exercisesOf(course).filter(
+    ({ questions }) => again || questions.some(({ group }) => !group),
+  );
+  const known = (course.groups ?? []).map(({ name }) => name);
+  const grades: Grade[] = [];
+  const calls: string[] = [];
+  const gradeEach = async (portions: Array<typeof wanted>) => {
+    const names = groupNames(known, grades);
+    const found = await atOnce(portions, (portion) =>
+      askTwice(() => gradeExercises(run, course, portion, names), {
+        otherwise: { grades: [], calls: [] },
+      }),
+    );
+    grades.push(...found.flatMap((each) => each.grades));
+    calls.push(...found.flatMap((each) => each.calls));
+  };
+  const isOpen = ({ questions }: (typeof wanted)[number]) =>
+    !grades.some((grade) => grade.questions.includes(questions[0]!.id));
+  const [first, ...others] = exercisePortions(wanted);
+  if (first) await gradeEach([first]);
+  if (grades.length > 0) {
+    await gradeEach(others);
+    await gradeEach(exercisePortions(wanted.filter(isOpen)));
+  }
+  return { grades, calls };
+}
+
+/**
  * Ends the preparation with a reason for the Student. With `startOver`, the
  * answers so far led to it, so the next attempt asks for all of them again.
  */
@@ -231,14 +298,19 @@ function here<T>(value: T | null): T {
   return value;
 }
 
-/** The value of an answer, asked for once more when it was no use. */
+/**
+ * The value of an answer, asked for once more when it was no use. The work
+ * stops when that is no use either, unless there is an `otherwise`.
+ */
 async function askTwice<T>(
   ask: (isLast: boolean) => Promise<Answer<T>>,
+  fallback?: { otherwise: T },
 ): Promise<T> {
   let answer = await ask(false);
   if (answer.kind === "useless") answer = await ask(true);
   if (answer.kind === "value") return answer.value;
   if (answer.kind === "gone") throw new Superseded();
+  if (answer.kind === "useless" && fallback) return fallback.otherwise;
   throw new Stopped(
     answer.kind === "limit"
       ? answer.reason

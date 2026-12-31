@@ -125,7 +125,7 @@ export async function openQuestion(run: Turn): Promise<{
     around: aroundText(map, topic),
     student: studentText(plan, topic, null),
     pages: sheet(own.lecture),
-    exercises: sheet(own.exercises, { most: 12_000 }),
+    exercises: sheet([...own.exercises, ...own.openers], { most: 12_000 }),
     contents: contents(map, plan.keptParts),
     closed: closedParts(map, plan.keptParts)
       .filter(({ kind }) => kind === "exam")

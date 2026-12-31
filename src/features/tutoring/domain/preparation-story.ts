@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   cutTopicsSchema,
   foundPartsSchema,
+  gradeExercisesSchema,
   joinPartsSchema,
   listTasksSchema,
   matchSolutionsSchema,
@@ -134,8 +135,9 @@ const SPOTS = {
   list_tasks: [1, 1],
   join_parts: [3, 1],
   place_questions: [2, 1],
-  match_solutions: [1, 2],
-  save: [2, 2],
+  grade_exercises: [1, 2],
+  match_solutions: [0, 2],
+  save: [2, 3],
 } satisfies Record<string, [number, number]>;
 
 const NOT_RECORDED = "done, but the record doesn't hold what came out";
@@ -186,6 +188,13 @@ const solvedText = (answers: Array<Of<typeof matchSolutionsSchema>>) => {
   return `${counted(solves.length, "solution")}, ${without} without a question`;
 };
 
+const gradedText = (answers: Array<Of<typeof gradeExercisesSchema>>) => {
+  const graded = answers.flatMap((answer) => answer.graded);
+  const count = (weight: string) =>
+    graded.filter(({ counts }) => counts === weight).length;
+  return `${counted(graded.length, "exercise")}: ${count("full")} count fully, ${count("little")} a little, ${count("none")} not at all`;
+};
+
 /** The answers of some calls with the form they should have. */
 const read = <Schema extends z.ZodType>(
   schema: Schema,
@@ -210,6 +219,7 @@ const ANSWERS: Record<
   // An older run was not asked what builds on what.
   join_parts: read(joinPartsSchema.partial({ needs: true }), joinText),
   place_questions: read(placeQuestionsSchema, placedText),
+  grade_exercises: read(gradeExercisesSchema, gradedText),
   match_solutions: read(matchSolutionsSchema, solvedText),
 };
 
@@ -218,6 +228,7 @@ const NO_CALL: Partial<Record<PreparationTask, string>> = {
   list_tasks: "no exam and no exercises, so no call",
   join_parts: "one lecture without a printed plan, so no call",
   place_questions: "no exam and no sheet, so no call",
+  grade_exercises: "no exercises outside the old exams, so no call",
   match_solutions: "no document of solutions, so no call",
 };
 
@@ -310,6 +321,7 @@ export function preparationStory(
       code("check", answered("cut_topics")),
       ai("join_parts"),
       ai("place_questions"),
+      ai("grade_exercises"),
       ai("match_solutions"),
       code("save", topics),
     ],
@@ -325,7 +337,7 @@ export function preparationStory(
       },
       {
         id: "map",
-        at: [3, 2],
+        at: [3, 3],
         kind: "stored",
         title: "Stored map of the course (map.json)",
       },
@@ -344,6 +356,8 @@ export function preparationStory(
       },
       { from: "list_tasks", to: "match_solutions", what: "questions" },
       { from: "place_questions", to: "save", what: "the topic of each" },
+      { from: "list_tasks", to: "grade_exercises", what: "exercises" },
+      { from: "grade_exercises", to: "save", what: "what each counts" },
       { from: "match_solutions", to: "save", what: "its solution" },
       { from: "save", to: "map", what: topics ?? "topics" },
     ],

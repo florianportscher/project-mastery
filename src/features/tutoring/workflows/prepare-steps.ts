@@ -37,10 +37,18 @@ import {
   withGoneExams,
   missingParts,
 } from "@/features/tutoring/domain/known-course";
+import {
+  gradesOf,
+  gradeText,
+  type Exercise,
+  type Grade,
+} from "@/features/tutoring/domain/exercise-groups";
+import { withTwins } from "@/features/tutoring/domain/relevance";
 import type { Passage } from "@/features/tutoring/domain/passages";
 import {
   cutTopicsSchema,
   foundPartsSchema,
+  gradeExercisesSchema,
   joinPartsSchema,
   listTasksSchema,
   matchSolutionsSchema,
@@ -225,7 +233,7 @@ export async function joinParts(
   const { map } = await readCourseFiles(admin, course.id);
   const missing = map ? missingParts(map, files) : [];
   const known = {
-    before: map && { last: lastNumbers(map) },
+    before: map && { last: lastNumbers(map), groups: map.groups },
     missing,
     now: new Date().toISOString(),
   };
@@ -329,6 +337,47 @@ export async function placeQuestions(
   };
 }
 placeQuestions.maxRetries = RATE_LIMITED_STEP_RETRIES;
+
+/**
+ * What these exercises are worth, and the group of each (task
+ * `grade_exercises`), measured by the old exams that the Student hasn't
+ * called not relevant.
+ */
+export async function gradeExercises(
+  run: Preparation,
+  { parts, questions }: Pick<CourseMap, "parts" | "questions">,
+  exercises: Exercise[],
+  /** The names of the groups so far. */
+  groups: string[],
+): Promise<Answer<{ grades: Grade[]; calls: string[] }>> {
+  "use step";
+  const admin = createAdminClient();
+  const course = await openCourse(admin, run);
+  if (!course) return { kind: "gone" };
+  const { plan } = await readCourseFiles(admin, course.id);
+  const aside = withTwins({ parts }, plan?.notRelevant ?? []);
+  const exams = questions.filter(({ part: id }) =>
+    parts.some(
+      (part) => part.id === id && part.kind === "exam" && !aside.includes(part),
+    ),
+  );
+  return ask(
+    admin,
+    course,
+    "grade_exercises",
+    gradeText(groups, exercises, exams),
+    (output, call) => {
+      const grades = gradesOf(
+        gradeExercisesSchema.parse(output),
+        groups,
+        exercises,
+      );
+      if (grades.length === 0) throw new UnusableAnswer("It grades nothing.");
+      return { grades, calls: [call] };
+    },
+  );
+}
+gradeExercises.maxRetries = RATE_LIMITED_STEP_RETRIES;
 
 /** The questions that printed solutions answer (task `match_solutions`). */
 export async function matchSolutions(

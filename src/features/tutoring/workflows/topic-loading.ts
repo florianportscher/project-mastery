@@ -3,6 +3,7 @@ import {
   openDocuments,
   type CourseMap,
 } from "@/features/tutoring/domain/course-map";
+import { withDecisions } from "@/features/tutoring/domain/exercise-groups";
 import { figuresSchema } from "@/features/tutoring/domain/figures";
 import {
   openPassages,
@@ -88,15 +89,16 @@ export const courseOf = ({ courseId, owner }: TopicSession) => ({
 
 export async function loadCourse(admin: AdminSupabase, session: TopicSession) {
   const { courseId, owner } = session;
-  const [{ map, plan: stored }, chunks] = await Promise.all([
+  const [{ map: whole, plan: stored }, chunks] = await Promise.all([
     readCourseFiles(admin, courseId),
     loadChunks(admin, courseId, { owner }),
   ]);
-  const topic = map?.topics.find(({ id }) => id === session.topic);
-  if (!map || !topic) return null;
+  const topic = whole?.topics.find(({ id }) => id === session.topic);
+  if (!whole || !topic) return null;
   const plan =
-    session.kind === "question" ? planForQuestions(map, stored) : stored;
+    session.kind === "question" ? planForQuestions(whole, stored) : stored;
   if (!plan) return null;
+  const map = withDecisions(whole, plan);
   // What the Student keeps for the end is in nothing that a call is sent.
   // Nor is what they called not relevant, unless they ask about it.
   const aside = session.kind === "question" ? [] : setAsideParts(map, plan);

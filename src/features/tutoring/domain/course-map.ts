@@ -86,6 +86,20 @@ const topicSchema = z.object({
   needs: z.array(z.string()).default([]),
 });
 
+/** How much an exercise counts for its topic, and whether it is a task. */
+export const WEIGHTS = ["full", "little", "none"] as const;
+export type Weight = (typeof WEIGHTS)[number];
+
+/** Exercises of the same sort, such as the quick checks on the slides. */
+const groupSchema = z.object({
+  /** G1, G2, … The Student's decision is stored under it. */
+  id: z.string(),
+  name: z.string(),
+  /** What is suggested to the Student. */
+  weight: z.enum(WEIGHTS),
+});
+export type ExerciseGroup = z.infer<typeof groupSchema>;
+
 const questionSchema = z.object({
   /** q1, q2, … */
   id: z.string(),
@@ -102,6 +116,13 @@ const questionSchema = z.object({
   announced: z.string().nullable(),
   /** Its printed solutions, wherever they stand. */
   solutions: z.array(placeSchema),
+  /**
+   * The group of an exercise, and what it counts itself where that differs.
+   * Both stay with it in later maps. An exam's question has none, nor has any
+   * in a map from before there were groups.
+   */
+  group: z.string().optional(),
+  weight: z.enum(WEIGHTS).optional(),
 });
 
 /** A lecture that a printed plan names and no Material teaches yet. */
@@ -145,6 +166,8 @@ export const courseMapSchema = z.object({
   topics: z.array(topicSchema),
   questions: z.array(questionSchema),
   announced: z.array(announcedSchema),
+  /** The exercises by their sort. One stays also when it is empty by now. */
+  groups: z.array(groupSchema).optional(),
   /**
    * The highest numbers given so far. An id is never given again, also when
    * what it named is gone, because a plan or a chapter may still name it.
@@ -172,6 +195,12 @@ export type Topic = z.infer<typeof topicSchema>;
 export type Question = z.infer<typeof questionSchema>;
 type Announced = z.infer<typeof announcedSchema>;
 export type CourseMap = z.infer<typeof courseMapSchema>;
+
+/** What a question counts. One that nobody graded counts like an exam's. */
+export const weightOf = (
+  { groups = [] }: Pick<CourseMap, "groups">,
+  { group, weight }: Pick<Question, "group" | "weight">,
+): Weight => weight ?? groups.find(({ id }) => id === group)?.weight ?? "full";
 
 export const isInPlace = (
   { document, from, to }: Place,

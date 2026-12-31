@@ -82,6 +82,30 @@ const ANSWERS: Partial<Record<AiTask, (sent: string) => string>> = {
       { question: 2, topic: null },
     ],
   })),
+  // What stands on a sheet counts fully, and in a lecture a little.
+  grade_exercises: json((sent) => {
+    const [, exercises = ""] = sent.split(/^(?:EXERCISES|WHAT THE OLD.*)$/m);
+    const graded: object[] = [];
+    let isSheet = false;
+    for (const line of exercises.split("\n")) {
+      const [, number] = /^(\d+)\. /.exec(line) ?? [];
+      if (number) {
+        graded.push({
+          exercise: Number(number),
+          group: isSheet ? "A" : "B",
+          minutes: isSheet ? 10 : 1,
+          counts: isSheet ? "full" : "little",
+        });
+      } else if (line) isSheet = line.endsWith("(exercise sheet)");
+    }
+    return {
+      groups: [
+        { group: "A", name: "Mock exercise sheets" },
+        { group: "B", name: "Mock quick checks" },
+      ],
+      graded,
+    };
+  }),
   match_solutions: json((sent) => {
     const [first = 1] = passagesIn(sent);
     return {

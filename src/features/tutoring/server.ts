@@ -20,6 +20,7 @@ export {
 export {
   cutTopicsCallSettings,
   findPartsCallSettings,
+  gradeExercisesCallSettings,
   joinPartsCallSettings,
   listTasksCallSettings,
   matchSolutionsCallSettings,

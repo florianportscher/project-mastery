@@ -115,6 +115,15 @@ export const usual = {
       { question: 2, topic: null },
     ],
   }),
+  grade_exercises: (sent: string) => ({
+    groups: [{ group: "A", name: "Exercises" }],
+    graded: [...sent.matchAll(/^(\d+)\. /gm)].map(([, number]) => ({
+      exercise: Number(number),
+      group: "A",
+      minutes: 5,
+      counts: "full",
+    })),
+  }),
   match_solutions: () => ({
     solves: [{ solution: "1 (a)", from: 1, to: 1, question: 1 }],
   }),
@@ -130,6 +139,7 @@ export function giveAnswers(
     list_tasks: answersModel(answers.list_tasks),
     join_parts: answersModel(answers.join_parts),
     place_questions: answersModel(answers.place_questions),
+    grade_exercises: answersModel(answers.grade_exercises),
     match_solutions: answersModel(answers.match_solutions),
   };
   answerWith({
@@ -138,6 +148,7 @@ export function giveAnswers(
     list_tasks: models.list_tasks.model,
     join_parts: models.join_parts.model,
     place_questions: models.place_questions.model,
+    grade_exercises: models.grade_exercises.model,
     match_solutions: models.match_solutions.model,
   });
   return models;

@@ -29,6 +29,8 @@ export const AI_TASKS = [
   "join_parts",
   /** The topic that each question of one exam or sheet tests. */
   "place_questions",
+  /** The groups of all exercises, and how much each exercise counts. */
+  "grade_exercises",
   /** The questions that a document of printed solutions answers. */
   "match_solutions",
   /** One reply of the tutor while the Student plans their Course. */

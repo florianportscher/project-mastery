@@ -46,6 +46,14 @@ export const TUTORING_TASK_TEXTS: Record<
     gives: "One topic for each question, or none.",
     then: "How much a topic counts in the exam is calculated from this. A question without a topic counts as not covered by the materials: it makes no new topic.",
   },
+  grade_exercises: {
+    title: "Grade the exercises",
+    does: "Sorts all exercises of the sheets and lectures into a few groups, such as the quick checks on the slides, and says what each exercise counts: fully, a little, or not at all because there is nothing to solve.",
+    gets: "One line for each exercise, up to 100 at a time, the groups so far, and up to 60 questions of the old exams to compare with. Not the pages.",
+    gives:
+      "The names of the groups, and for each exercise its group and what it counts.",
+    then: "What most exercises of a group count is suggested to the student in the briefing, and they can change it. Our code counts with it in the topic list and puts the best exercises first when a task is chosen. After an update only new exercises are graded, or all of them when an old exam is new.",
+  },
   match_solutions: {
     title: "Find the question of each solution",
     does: "Says which question each printed solution of a document of solutions solves, also when the question stands in another file.",

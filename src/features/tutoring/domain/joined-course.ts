@@ -148,7 +148,7 @@ export function joinedCourse(
     calls,
     now,
   }: {
-    before?: { last?: Numbers } | null;
+    before?: Pick<CourseMap, "last" | "groups"> | null;
     missing?: readonly FilePart[];
     calls: string[];
     /** When passages come to a topic that was there before. */
@@ -289,6 +289,7 @@ export function joinedCourse(
       title: title.trim(),
       after: after && asked[after - 1] ? idOf(asked[after - 1]!) : null,
     })),
+    ...(before?.groups && { groups: before.groups }),
     calls: { join_parts: calls },
   };
 }

@@ -2,7 +2,9 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   answersModel,
+  changeFile,
   COURSE,
+  courseMap,
   createTutoringDb,
   fileOf,
   seedPrepared,
@@ -40,6 +42,7 @@ const plan = (over: object = {}) => ({
     known: [],
     keep_for_end: ["P2"],
     not_relevant: [],
+    exercise_groups: [],
     ...over,
   },
 });
@@ -96,6 +99,7 @@ test("a plan is saved unconfirmed with what the Student keeps, and summed up", a
     known: [],
     keptParts: ["P2"],
     notRelevant: [],
+    groupWeights: {},
     keptSince: expect.any(String),
     confirmed: false,
   });
@@ -226,6 +230,29 @@ test("the same exam once more is not relevant either, and nothing says that a ke
   expect(later[1]).toContain("Not relevant so far: P3 Exam 2025");
   expect(JSON.parse(fileOf(db, "plan.json")!)).toMatchObject({
     notRelevant: ["P3"],
+  });
+});
+
+test("what the Student decides about a group of exercises is kept with the plan", async () => {
+  const [exam] = courseMap.questions;
+  changeFile(db, "map.json", {
+    groups: [{ id: "G1", name: "Quick checks", weight: "little" }],
+    questions: [
+      exam,
+      { ...exam, id: "q2", part: "P1", label: "Check", group: "G1" },
+    ],
+  });
+  const prompts = useAnswers([
+    plan({ exercise_groups: [{ id: "G7", counts: "none" }] }),
+    plan({ exercise_groups: [{ id: "G1", counts: "none" }] }),
+    "Done.",
+  ]);
+  await tutorTurn(SESSION, 1);
+  expect(prompts[1]).toContain("Not saved: G7 is no id of this course");
+  expect(prompts[1]).toContain("exercise groups G1");
+  expect(prompts[2]).toContain("Quick checks not at all");
+  expect(JSON.parse(fileOf(db, "plan.json")!)).toMatchObject({
+    groupWeights: { G1: "none" },
   });
 });
 

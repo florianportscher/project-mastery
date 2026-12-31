@@ -9,9 +9,14 @@ import {
   oldExams,
   type Part,
 } from "@/features/tutoring/domain/course-map";
+import {
+  groupText,
+  groupViews,
+} from "@/features/tutoring/domain/exercise-groups";
 import { planSchema, type Plan } from "@/features/tutoring/domain/plan";
 import {
   exerciseSheets,
+  relevantMap,
   withTwins,
 } from "@/features/tutoring/domain/relevance";
 import { chatSchema } from "@/features/tutoring/schemas";
@@ -278,6 +283,7 @@ async function savePlan(
   const exams = [...oldExams(map).map(({ part }) => part), ...goneExams(map)];
   const sheets = exerciseSheets(map);
   const canCount = [...oldExams(map).map(({ part }) => part), ...sheets];
+  const groups = groupViews(map);
   const unknown = [
     ...[wanted.briefly, wanted.leave_out, wanted.known]
       .flat()
@@ -291,9 +297,12 @@ async function savePlan(
       // Also one that is gone: the tutor has to see what is left of it.
       (id) => !canCount.some((part) => part.id === id),
     ),
+    ...wanted.exercise_groups
+      .map(({ id }) => id)
+      .filter((id) => !groups.some((group) => group.id === id)),
   ];
   if (unknown.length > 0) {
-    return `Not saved: ${unknown.join(", ")} is no id of this course. Topics are ${topicIds[0]} to ${topicIds.at(-1)}, old exams ${exams.map(({ id }) => id).join(", ") || "none"}, exercise sheets ${sheets.map(({ id }) => id).join(", ") || "none"}. Not relevant so far: ${named(withTwins(map, before?.notRelevant ?? []))}. Call \`plan\` again.`;
+    return `Not saved: ${unknown.join(", ")} is no id of this course. Topics are ${topicIds[0]} to ${topicIds.at(-1)}, old exams ${exams.map(({ id }) => id).join(", ") || "none"}, exercise sheets ${sheets.map(({ id }) => id).join(", ") || "none"}, exercise groups ${groups.map(({ id }) => id).join(", ") || "none"}. Not relevant so far: ${named(withTwins(map, before?.notRelevant ?? []))}. Call \`plan\` again.`;
   }
   const both = wanted.keep_for_end.filter((id) =>
     wanted.not_relevant.includes(id),
@@ -320,6 +329,9 @@ async function savePlan(
     known: wanted.known,
     keptParts: kept.map(({ id }) => id),
     notRelevant: notRelevant.map(({ id }) => id),
+    groupWeights: Object.fromEntries(
+      wanted.exercise_groups.map(({ id, counts }) => [id, counts]),
+    ),
     keptSince: kept.every(({ id }) => before?.keptParts.includes(id))
       ? kept.length > 0
         ? before!.keptSince
@@ -333,6 +345,9 @@ async function savePlan(
       !plan.keptParts.includes(id) &&
       !plan.notRelevant.includes(id),
   );
+  const exercises = groupViews(relevantMap(map, plan), plan.groupWeights)
+    .map((group) => `${group.name} ${groupText(group)}`)
+    .join("; ");
   await writeCourseFile(
     admin,
     { id: session.courseId, owner: session.owner },
@@ -344,5 +359,5 @@ async function savePlan(
     type: "plan_saved",
     data: plan,
   });
-  return `Saved, and the student sees it under your reply with a button to confirm. Exam date: ${plan.examDate ?? "unknown"}. Kept for the end: ${kept.map(({ title }) => title).join(", ") || "nothing"}. Not relevant: ${notRelevant.map(({ title }) => title).join(", ") || "nothing, so every old exam and sheet counts"}. ${released.length > 0 ? `No longer kept, so its tasks and solutions are open now: ${released.map(({ title }) => title).join(", ")}. If the student didn't ask for that, call \`plan\` again. ` : ""}Now sum it up for them.`;
+  return `Saved, and the student sees it under your reply with a button to confirm. Exam date: ${plan.examDate ?? "unknown"}. Kept for the end: ${kept.map(({ title }) => title).join(", ") || "nothing"}. Not relevant: ${notRelevant.map(({ title }) => title).join(", ") || "nothing, so every old exam and sheet counts"}. ${exercises ? `The exercises count: ${exercises}. ` : ""}${released.length > 0 ? `No longer kept, so its tasks and solutions are open now: ${released.map(({ title }) => title).join(", ")}. If the student didn't ask for that, call \`plan\` again. ` : ""}Now sum it up for them.`;
 }

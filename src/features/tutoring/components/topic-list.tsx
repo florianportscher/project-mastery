@@ -100,10 +100,10 @@ export function TopicList({
   );
 }
 
-/** Such as "In 3 of 4 old exams · 5 exercises". */
+/** Such as "In 3 of 4 old exams · 5 exercises · 2 small ones". */
 function AskedLine({ asked }: { asked: Asked | null }) {
   if (!asked) return null;
-  const { exams, ofExams, exercises } = asked;
+  const { exams, ofExams, exercises, small } = asked;
   const inExams =
     ofExams === 1
       ? `${exams === 0 ? "Not in" : "In"} the old exam`
@@ -114,12 +114,21 @@ function AskedLine({ asked }: { asked: Asked | null }) {
     ofExams > 0 && inExams,
     exercises > 0 &&
       (exercises === 1 ? "1 exercise" : `${exercises} exercises`),
+    small > 0 && smallText(small, exercises > 0),
   ].filter(Boolean);
   if (parts.length === 0) return null;
   return (
     <span className="text-xs text-muted-foreground">{parts.join(" · ")}</span>
   );
 }
+
+/** Quick checks and the like, which must not look like real exercises. */
+const smallText = (count: number, isAfterOthers: boolean) => {
+  const [one, many] = isAfterOthers
+    ? ["one", "ones"]
+    : ["exercise", "exercises"];
+  return `${count} small ${count === 1 ? one : many}`;
+};
 
 function TopicEntry({
   topic,

@@ -80,6 +80,10 @@ const plan = {
   confirmed: false,
   kept: ["Exam 2025"],
   notRelevant: ["Sheet 1"],
+  exercises: [
+    { name: "Sheets", count: 4, counts: "fully" },
+    { name: "Quick checks", count: 9, counts: "a little, but 1 of them fully" },
+  ],
 };
 const show = (
   state: Partial<StudyState>,
@@ -145,14 +149,14 @@ test("topics stand under their lecture with how often they are asked", () => {
         topics: [
           {
             ...topic,
-            asked: { exams: 3, ofExams: 4, exercises: 5 },
+            asked: { exams: 3, ofExams: 4, exercises: 5, small: 2 },
             mode: "in depth",
           },
           {
             ...topic,
             id: "t2",
             title: "2. The $x$ mode",
-            asked: { exams: 0, ofExams: 4, exercises: 0 },
+            asked: { exams: 0, ofExams: 4, exercises: 0, small: 0 },
           },
         ],
       },
@@ -160,7 +164,7 @@ test("topics stand under their lecture with how often they are asked", () => {
         id: "a1",
         title: "Lecture 2",
         file: "announced",
-        asked: { exams: 1, ofExams: 4, exercises: 0 },
+        asked: { exams: 1, ofExams: 4, exercises: 0, small: 0 },
         topics: [],
       },
       {
@@ -173,7 +177,7 @@ test("topics stand under their lecture with how often they are asked", () => {
             ...topic,
             id: "t3",
             title: "Last",
-            asked: { exams: 0, ofExams: 4, exercises: 1 },
+            asked: { exams: 0, ofExams: 4, exercises: 1, small: 0 },
             mode: "left out",
           },
         ],
@@ -186,7 +190,9 @@ test("topics stand under their lecture with how often they are asked", () => {
     ...screen.getByRole("list", { name: "Topics" }).children,
   ] as [HTMLElement, HTMLElement, HTMLElement];
   expect(first).toHaveTextContent(/^Lecture 1Script/);
-  expect(first).toHaveTextContent("In 3 of 4 old exams · 5 exercises");
+  expect(first).toHaveTextContent(
+    "In 3 of 4 old exams · 5 exercises · 2 small ones",
+  );
   expect(first).not.toHaveTextContent("in depth");
   expect(first).toHaveTextContent("Not in the old exams");
   expect(first.querySelector(".katex")).not.toBeNull();
@@ -212,20 +218,35 @@ test("without an old exam nothing is said about what counts", () => {
 });
 
 test("one old exam needs no number, and exercises count without any", () => {
-  const asked = (exams: number, ofExams: number, exercises: number) => ({
+  const asked = (
+    exams: number,
+    ofExams: number,
+    exercises: number,
+    small = 0,
+  ) => ({
     ...topic,
     id: `t${exams}${ofExams}${exercises}`,
-    asked: { exams, ofExams, exercises },
+    asked: { exams, ofExams, exercises, small },
   });
   show({
     ...ready,
     sections: [
-      { ...lecture, topics: [asked(1, 1, 0), asked(0, 1, 2), asked(0, 0, 3)] },
+      {
+        ...lecture,
+        topics: [
+          asked(1, 1, 0),
+          asked(0, 1, 2),
+          asked(0, 0, 3),
+          asked(0, 0, 0, 1),
+        ],
+      },
     ],
   });
   expect(screen.getByText("In the old exam")).toBeVisible();
   expect(screen.getByText("Not in the old exam · 2 exercises")).toBeVisible();
   expect(screen.getByText("3 exercises")).toBeVisible();
+  // A quick check alone doesn't look like a real exercise.
+  expect(screen.getByText("1 small exercise")).toBeVisible();
 });
 
 test("before planning it says that the tutor asks what is relevant", () => {

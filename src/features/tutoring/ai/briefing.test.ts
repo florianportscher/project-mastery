@@ -40,7 +40,7 @@ const question = (id: string, points: number, about: string) => ({
   solutions: [],
 });
 
-const courseOf = (topics: Array<ReturnType<typeof topic>>) =>
+const courseOf = (topics: Array<ReturnType<typeof topic>>, over = {}) =>
   briefingCourse({
     courseName: "C",
     organisation: "",
@@ -51,6 +51,7 @@ const courseOf = (topics: Array<ReturnType<typeof topic>>) =>
       questions: [question("1", 2, "t2"), question("2", 6, "t3")],
       announced: [],
       calls: {},
+      ...over,
     }),
   });
 
@@ -72,4 +73,33 @@ test("a foundation is told with all that the exams ask about what builds on it",
 
 test("a map from before topics had foundations can still be planned", () => {
   expect(courseOf([topic("t1"), topic("t2")])).toMatch(/^t1 Topic t1$/m);
+});
+
+test("the groups of exercises are told with their size and what is suggested", () => {
+  const own = (id: string, inPart: string, over = {}) => ({
+    ...question(id, 0, "t1"),
+    part: inPart,
+    label: `Exercise ${id}`,
+    ...over,
+  });
+  const text = courseOf([topic("t1")], {
+    parts: [part("P1", "teaching"), part("P3", "exercises")],
+    groups: [
+      { id: "G1", name: "Sheets", weight: "full" },
+      { id: "G2", name: "Checks", weight: "little" },
+    ],
+    questions: [
+      own("1", "P3", { group: "G1" }),
+      own("2", "P1", { group: "G2" }),
+      own("3", "P1", { group: "G2", weight: "full" }),
+      own("4", "P1", { group: "G2", weight: "none" }),
+    ],
+  });
+  expect(text).toContain(
+    "G1 Sheets: 1 exercise in P3. Suggested: counts fully\nG2 Checks: 3 exercises in lectures. Suggested: counts a little, but 1 of them fully and 1 not at all",
+  );
+  // Where there is nothing to solve, nothing is asked.
+  expect(text).toMatch(
+    /^t1 Topic t1 \(asked in: P3 1 task of G1, lectures 1 task of G2 and 1 task of G2 \(counting fully\)\)$/m,
+  );
 });

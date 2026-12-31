@@ -49,7 +49,7 @@ First decide what the task has to show:
 - Otherwise it is a typical exam task on the topic.
 
 Then choose it:
-- Take an exercise of the material if one fits: copy it exactly and name its source. Of a task with many parts take the parts that belong to this topic, with everything of the task that they need.
+- Take an exercise of the material if one fits: copy it exactly and name its source. The best ones come first, and the last ones may be mere quick checks of one fact: rather than one of those, make one yourself. Of a task with many parts take the parts that belong to this topic, with everything of the task that they need.
 - If none fits, make one yourself: the kind of task the exam asks, with small numbers or a short case. Its source is "none".
 - It looks different from the chapter's examples and from every task they had: another situation, another starting point or another thing that is asked for. The same task with other numbers is not new.
 - After a task they didn't solve, or solved with help, take one that needs the same idea and is no harder. After one that went well it may join two steps.
