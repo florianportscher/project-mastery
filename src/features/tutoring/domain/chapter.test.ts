@@ -76,6 +76,8 @@ test("a table without its header row gets one, so that it is shown", () => {
   expect(tidyChapter(`|---|---|\n${rows}`)).toBe(shown);
   expect(tidyChapter(shown)).toBe(shown);
   expect(tidyChapter(CHAPTER)).toBe(CHAPTER);
+  const formula = "$$\n|x| = |y|\n|a| = |b|\n$$";
+  expect(tidyChapter(formula)).toBe(formula);
   const code = `\`\`\`draw tree\n${rows}\n\`\`\``;
   expect(tidyChapter(code)).toBe(code);
 });

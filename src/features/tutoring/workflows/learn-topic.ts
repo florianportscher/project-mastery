@@ -265,8 +265,8 @@ async function checkAnswer(run: Turn): Promise<AfterVerdict> {
 }
 
 /** Everything a choice of passages is made from. */
-const choiceRestsOn = (texts: TopicTexts & { versions: string[] }) =>
-  JSON.stringify([sourcesMessage(texts), texts.versions]);
+const choiceRestsOn = (texts: TopicTexts & { asOf: Array<string | null> }) =>
+  JSON.stringify([sourcesMessage(texts), texts.asOf]);
 
 /**
  * Chooses the passages of the chapter while the Student gets and tries the

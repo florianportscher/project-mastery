@@ -67,12 +67,14 @@ const TABLE_RULE = /^[ \t]*\|(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*$/;
  */
 function withTableHeaders(text: string): string {
   let isCode = false;
+  let isFormula = false;
   let row = 0;
   const lines = text.split("\n");
   return lines
     .flatMap((line, index) => {
       if (/^```/.test(line)) isCode = !isCode;
-      row = !isCode && TABLE_LINE.test(line) ? row + 1 : 0;
+      if (!isCode && line.split("$$").length % 2 === 0) isFormula = !isFormula;
+      row = !isCode && !isFormula && TABLE_LINE.test(line) ? row + 1 : 0;
       const next = lines[index + 1] ?? "";
       if (row !== 1 || !TABLE_LINE.test(next) || TABLE_RULE.test(next)) {
         return [line];

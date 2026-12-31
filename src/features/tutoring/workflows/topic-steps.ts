@@ -106,8 +106,12 @@ export async function openTopic(
       readAt: string;
       /** Whether a new task is due, after the chapter. */
       isPractising: boolean;
-      /** The Materials as they are now: a new version of a file is another. */
-      versions: string[];
+      /**
+       * What else a kept choice of passages depends on: the Materials, since a
+       * new version of a file is another one, and since when an exam is kept
+       * for the end, since a call before that may have read it.
+       */
+      asOf: Array<string | null>;
       /** Whether a call looks for false statements in a chapter. */
       checksFacts: boolean;
     })
@@ -138,7 +142,10 @@ export async function openTopic(
     readAt,
     isPractising: session.step !== "try",
     checksFacts,
-    versions: map.documents.map(({ materialId }) => materialId),
+    asOf: [
+      plan.keptSince,
+      ...map.documents.map(({ materialId }) => materialId),
+    ],
     done: doneText(tasks),
     chapter: chapter ?? "",
     materialIds: taskMaterialIds(map, [...own.exercises, ...own.solutions]),
