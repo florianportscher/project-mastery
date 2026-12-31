@@ -2,6 +2,7 @@
 
 import { BookOpenIcon } from "lucide-react";
 import Link from "next/link";
+import { useState, type ReactNode } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { PageFrame } from "@/components/page-frame";
 import { Button } from "@/components/ui/button";
@@ -13,30 +14,170 @@ import { Failure } from "@/features/tutoring/components/failure";
 import { Line } from "@/features/tutoring/components/line";
 import { NewMaterial } from "@/features/tutoring/components/new-material";
 import { TaskCard } from "@/features/tutoring/components/task-card";
+import { isOpenTask, type TopicStep } from "@/features/tutoring/domain/session";
 import { useAction } from "@/features/tutoring/hooks/use-action";
 import {
   answerTask,
-  finishReading,
+  beginExplaining,
+  giveUpTask,
+  leaveTopic,
+  noteChapterOpened,
+  readAgain,
   requestChapter,
+  requestTask,
   retryTopic,
   startTopic,
 } from "@/features/tutoring/server/actions";
-import type { TopicState } from "@/features/tutoring/types";
+import type { TaskView, TopicState } from "@/features/tutoring/types";
 import { useRefreshWhile } from "@/hooks/use-refresh-while";
 
 type TopicProps = { courseId: string; topicId: string; state: TopicState };
 
+/** Whether the chapter is what the Student reads now, or stands in the way. */
+function chapterPlace(
+  step: TopicStep | null,
+  hasPractised: boolean,
+): "open" | "folded" | "hidden" {
+  if (step === "explain") return "hidden";
+  const isOver = step === "solved" || step === "helped";
+  return step === "practise" || (isOver && hasPractised) ? "folded" : "open";
+}
+
 /**
- * A topic's page: a first try at a task, then the chapter, and beside both
- * the tutor to ask.
+ * A topic's page: a first try at a task, the chapter, explaining it from
+ * memory, then new tasks, and beside all of it the tutor to ask.
  */
 export function Topic({ courseId, topicId, state }: TopicProps) {
-  const { step, working, failure, task, chapter } = state;
+  const { step, working, failure, chapter } = state;
   useRefreshWhile(working || state.questions.working);
   const { run, pending, error } = useAction();
   const input = { courseId, topicId };
-  const isDone = step === "solved" || step === "helped";
-  const isOpenTask = step === "try" && task !== null && task.answer === null;
+  const busy = pending || working;
+  const last = state.tasks.at(-1);
+  const open =
+    last && last.kind === step && isOpenTask(last) ? last : undefined;
+  // One that was left for now is still solved alone, or with help.
+  const unsolved =
+    last?.kind === "practise" && last.verdict === null && !last.isGivenUp
+      ? last
+      : undefined;
+  const asked = open ?? (unsolved?.answer === null ? unsolved : undefined);
+  // An explanation without a word has nothing to show.
+  const tasks = state.tasks.filter(
+    (task) =>
+      task.kind !== "explain" ||
+      task === open ||
+      task.answer !== null ||
+      task.earlier.length > 0,
+  );
+  const place = unsolved
+    ? "folded"
+    : chapterPlace(
+        step,
+        tasks.some(({ kind }) => kind !== "try"),
+      );
+  const isReading = chapter !== null && place === "open";
+  // What was done before stands folded in one place, so that what counts now
+  // is always near the top.
+  const shown = isReading ? undefined : tasks.find((task) => task === last);
+  const past = tasks.filter((task) => task !== shown);
+
+  const nextTask = (label: string, variant?: "outline" | "ghost") => (
+    <Button
+      type="button"
+      variant={variant}
+      disabled={busy}
+      onClick={() => run(() => requestTask(input))}
+    >
+      {label}
+    </Button>
+  );
+  const leave = (
+    <Button
+      type="button"
+      variant="ghost"
+      disabled={busy}
+      onClick={() => run(() => leaveTopic(input))}
+    >
+      Leave it for now
+    </Button>
+  );
+  const toChapter = (label: string) =>
+    !chapter &&
+    !state.isGone && (
+      <Button
+        type="button"
+        variant="outline"
+        disabled={busy}
+        onClick={() => run(() => requestChapter(input))}
+      >
+        {label}
+      </Button>
+    );
+  const onward = <Onward courseId={courseId} next={state.next} />;
+
+  const whileOpen = (task: TaskView): ReactNode => {
+    switch (task.kind) {
+      case "try":
+        return (
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => run(() => requestChapter(input))}
+          >
+            I don&apos;t know how, go to the chapter
+          </Button>
+        );
+      case "explain":
+        return (
+          <>
+            {chapter && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => run(() => readAgain(input))}
+              >
+                Read the chapter again
+              </Button>
+            )}
+            {nextTask("Skip it, give me a task", "ghost")}
+            {leave}
+          </>
+        );
+      case "practise":
+        return (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() =>
+                run(() => giveUpTask({ ...input, taskId: task.id }))
+              }
+            >
+              I can&apos;t solve it, show me the solution
+            </Button>
+            {leave}
+          </>
+        );
+    }
+  };
+  const card = (task: TaskView) => (
+    <TaskCard
+      key={task.id}
+      courseId={courseId}
+      task={task}
+      isCurrent={task === open}
+      isPast={task !== shown}
+      pending={busy}
+      onAnswer={(answer, sent) =>
+        run(() => answerTask({ ...input, taskId: task.id, answer }), sent)
+      }
+      actions={whileOpen(task)}
+    />
+  );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col xl:flex-row">
@@ -70,44 +211,41 @@ export function Topic({ courseId, topicId, state }: TopicProps) {
             }
           />
         )}
-        {task && (
-          <TaskCard
-            task={task}
-            isOpen={isOpenTask}
-            isFolded={chapter !== null}
-            pending={pending || working}
-            onAnswer={(answer) =>
-              run(() => answerTask({ ...input, taskId: task.id, answer }))
-            }
-            onSkip={() => run(() => requestChapter(input))}
-          />
-        )}
-        {isDone && !working && !chapter && !failure && (
-          <section
-            aria-label="Solved"
-            className="flex flex-col items-start gap-3 rounded-xl border bg-card p-4"
-          >
-            <p>
-              {step === "solved"
-                ? "You solved it without help, so this topic is finished."
-                : "You solved it with help from your tutor, so this topic isn't finished yet. The chapter goes through it once more."}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Onward courseId={courseId} next={state.next} />
-              <Button
-                variant="outline"
-                disabled={pending}
-                onClick={() => run(() => requestChapter(input))}
-              >
-                {step === "solved"
-                  ? "Read the chapter anyway"
-                  : "Read the chapter"}
-              </Button>
+        {past.length > 0 && (
+          <details className="rounded-xl border bg-card p-4">
+            <summary className="cursor-pointer text-sm font-medium">
+              What you did so far
+            </summary>
+            <div className="flex flex-col gap-6 pt-4 [&>*+*]:border-t [&>*+*]:pt-6">
+              {past.map(card)}
             </div>
-          </section>
+          </details>
         )}
-        {working && !chapter && <Working step={step} state={state} />}
-        {failure && !chapter && (
+        {chapter && place !== "hidden" && (
+          <FoldedChapter
+            // Closed again for each new task.
+            key={`chapter-${last?.id}`}
+            isFolded={place === "folded"}
+            isHelp={unsolved !== undefined && !unsolved.helped}
+            // An answer that is being checked may have to be tried again.
+            isLocked={pending || Boolean(unsolved?.answer)}
+            onHelp={(opened) => run(() => noteChapterOpened(input), opened)}
+          >
+            <Chapter
+              courseId={courseId}
+              topicId={topicId}
+              chapter={chapter}
+              documents={state.documents}
+              working={working}
+              progress={state.progress}
+              failure={isReading ? failure : null}
+            />
+          </FoldedChapter>
+        )}
+        {shown && card(shown)}
+
+        {working && !isReading && <Working step={step} state={state} />}
+        {failure && !isReading && (
           <div
             role="alert"
             className="flex flex-col items-start gap-3 rounded-xl border bg-card p-4 text-sm"
@@ -121,50 +259,83 @@ export function Topic({ courseId, topicId, state }: TopicProps) {
               >
                 Try again
               </Button>
-              {step === "try" && (
-                <Button
-                  variant="ghost"
-                  disabled={pending}
-                  onClick={() => run(() => requestChapter(input))}
-                >
-                  Go to the chapter
-                </Button>
-              )}
+              {step === "try" && toChapter("Go to the chapter")}
+              {step === "practise" && leave}
             </div>
           </div>
         )}
         <Failure message={error} />
-        {chapter && (
-          <>
-            <Chapter
-              courseId={courseId}
-              topicId={topicId}
-              chapter={chapter}
-              documents={state.documents}
-              working={working}
-              progress={state.progress}
-              failure={failure}
-            />
-            <div className="flex flex-wrap items-center gap-3 border-t pt-6">
-              {step === "chapter" ? (
-                <Button
-                  disabled={pending || working}
-                  onClick={() => run(() => finishReading(input))}
-                >
-                  I have read it
-                </Button>
-              ) : (
-                <>
-                  <p className="text-sm text-muted-foreground">
-                    {step === "solved"
-                      ? "This topic is finished."
-                      : "You have read this chapter."}
-                  </p>
-                  <Onward courseId={courseId} next={state.next} />
-                </>
-              )}
-            </div>
-          </>
+
+        {step === "chapter" && isReading && (
+          <div className="flex flex-wrap items-center gap-3 border-t pt-6">
+            {!state.isGone && (
+              <Button
+                disabled={busy}
+                onClick={() => run(() => beginExplaining(input))}
+              >
+                I have read it
+              </Button>
+            )}
+            {leave}
+          </div>
+        )}
+        {step === "practise" && last?.isGivenUp && !working && !failure && (
+          <Ending label="Not solved">
+            <p>
+              Go through the solution, and ask your tutor what you don&apos;t
+              understand. Then try another task: solving one without help
+              finishes the topic.
+            </p>
+            {nextTask("Give me another task")}
+            {toChapter("Read the chapter")}
+            {leave}
+          </Ending>
+        )}
+        {step === "read" && !working && (
+          <Ending label="Not finished">
+            <p>
+              {state.isGone
+                ? "You have read this chapter."
+                : "This topic isn't finished yet. Solving one task without help finishes it, now or later."}
+            </p>
+            {onward}
+            {!state.isGone && (
+              <>
+                {nextTask(
+                  unsolved ? "Go on with your task" : "Give me a task",
+                  "outline",
+                )}
+                {chapter && !unsolved && (
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => run(() => beginExplaining(input))}
+                  >
+                    Explain it from memory
+                  </Button>
+                )}
+                {toChapter("Read the chapter")}
+              </>
+            )}
+          </Ending>
+        )}
+        {step === "helped" && !working && !failure && (
+          <Ending label="Solved with help">
+            <p>
+              You solved it with help, so this topic isn&apos;t finished yet.
+              Solving another task alone finishes it.
+            </p>
+            {!state.isGone && nextTask("Give me another task")}
+            {toChapter("Read the chapter")}
+            {onward}
+          </Ending>
+        )}
+        {step === "solved" && !working && (!failure || chapter) && (
+          <Ending label="Solved">
+            <p>You solved it without help, so this topic is finished.</p>
+            {onward}
+            {toChapter("Read the chapter anyway")}
+          </Ending>
         )}
       </PageFrame>
       <AskTutor
@@ -173,10 +344,77 @@ export function Topic({ courseId, topicId, state }: TopicProps) {
         questions={state.questions}
         documents={state.documents}
         countsAsHelp={
-          isOpenTask ? !task.helped : step === "try" && !task && working
+          asked
+            ? asked.kind !== "explain" && !asked.helped
+            : working &&
+              (step === "practise" || (step === "try" && last === undefined))
         }
       />
     </div>
+  );
+}
+
+/** What was reached, a sentence about it, and where to go from here. */
+function Ending({
+  label,
+  children: [text, ...actions],
+}: {
+  label: string;
+  children: [text: ReactNode, ...actions: ReactNode[]];
+}) {
+  return (
+    <section
+      aria-label={label}
+      className="flex flex-col items-start gap-3 rounded-xl border bg-card p-4"
+    >
+      {text}
+      <div className="flex flex-wrap gap-2">{actions}</div>
+    </section>
+  );
+}
+
+/** The chapter, out of sight while the Student solves tasks. */
+function FoldedChapter({
+  isFolded,
+  isHelp,
+  isLocked,
+  onHelp,
+  children,
+}: {
+  isFolded: boolean;
+  /** Whether opening it now makes the open task one solved with help. */
+  isHelp: boolean;
+  isLocked: boolean;
+  /** Counts it as help, and calls `opened` once that is noted. */
+  onHelp: (opened: () => void) => void;
+  children: ReactNode;
+}) {
+  const [isOpen, setOpen] = useState(false);
+  if (!isFolded) return children;
+  return (
+    <section aria-label="The chapter" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          variant="outline"
+          aria-expanded={isOpen}
+          disabled={!isOpen && isLocked}
+          onClick={() => {
+            if (!isOpen && isHelp) onHelp(() => setOpen(true));
+            else setOpen(!isOpen);
+          }}
+        >
+          <BookOpenIcon />
+          {isOpen ? "Close the chapter" : "Open the chapter"}
+        </Button>
+        {isHelp && !isOpen && (
+          <p className="text-xs text-muted-foreground">
+            If you open it before your task is solved, it counts as solved with
+            help and doesn&apos;t finish the topic.
+          </p>
+        )}
+      </div>
+      {isOpen && children}
+    </section>
   );
 }
 
@@ -203,16 +441,16 @@ function Working({
   step: TopicState["step"];
   state: TopicState;
 }) {
+  // A topic that is solved can get its chapter too.
+  const isWriting = !["try", "explain", "practise"].includes(step ?? "");
   return (
     <div role="status">
       <EmptyState
         icon={<Spinner />}
         title={
-          step === "try"
-            ? "Your tutor is working"
-            : "Your tutor writes your chapter"
+          isWriting ? "Your tutor writes your chapter" : "Your tutor is working"
         }
-        description={`${progress ?? "Starting"}. ${step === "try" ? "This takes about a minute." : "This takes a few minutes."} You can leave this page.`}
+        description={`${progress ?? "Starting"}. ${isWriting ? "This takes a few minutes." : "This takes about a minute."} You can leave this page.`}
       />
     </div>
   );

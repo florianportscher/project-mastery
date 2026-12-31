@@ -60,11 +60,22 @@ export const answerTaskSchema = topicActionSchema.extend({
     .max(MAX_ANSWER_LENGTH, "This answer is too long."),
 });
 
+export const taskActionSchema = topicActionSchema.extend({ taskId: z.uuid() });
+
 export const markPassageSchema = topicActionSchema.extend({
   passage: z.string().min(1).max(20_000),
   mark: z.enum(MARKS),
   note: z.string().trim().max(MAX_NOTE_LENGTH, "This note is too long."),
 });
+
+/** `tasks.earlier` as stored. */
+export const earlierSchema = z.array(
+  z.object({
+    answer: z.string(),
+    verdict: z.enum(["correct", "wrong", "unclear"]),
+    feedback: z.string(),
+  }),
+);
 
 /** `sessions.chat` as stored. */
 export const chatSchema = z.array(

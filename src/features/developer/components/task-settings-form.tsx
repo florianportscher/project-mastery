@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
+import { SpokenTextarea } from "@/features/dictation";
 import { title } from "@/features/developer/domain/event-text";
 import type { TaskDefaults } from "@/features/developer/types";
 import {
@@ -46,6 +46,7 @@ export function TaskSettingsForm({
   );
   const [status, setStatus] = useState<{ ok: boolean; text: string }>();
   const [pending, startTransition] = useTransition();
+  const [isSpeaking, setSpeaking] = useState(false);
   const ownPrompt = prompt !== defaults.instructions;
 
   function change(update: () => void) {
@@ -126,10 +127,11 @@ export function TaskSettingsForm({
         </div>
         <Field>
           <FieldLabel htmlFor={`${id}-prompt`}>Prompt</FieldLabel>
-          <Textarea
+          <SpokenTextarea
             id={`${id}-prompt`}
             value={prompt}
-            onChange={(event) => change(() => setPrompt(event.target.value))}
+            onText={(text) => change(() => setPrompt(text))}
+            onBusyChange={setSpeaking}
             className="max-h-[60vh] min-h-64 font-mono text-xs md:text-xs"
           />
           <FieldDescription>
@@ -139,7 +141,9 @@ export function TaskSettingsForm({
           </FieldDescription>
         </Field>
         <div className="flex flex-wrap items-center gap-3">
-          <Button onClick={save}>Save</Button>
+          <Button onClick={save} disabled={isSpeaking}>
+            Save
+          </Button>
           {ownPrompt && (
             <Button
               variant="outline"

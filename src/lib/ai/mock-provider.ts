@@ -300,6 +300,28 @@ function languageModel(modelId: string) {
   };
 }
 
+/** What the mock hears in every recording. */
+const MOCK_SPEECH = "Mock speech: the sum is right.";
+
+function transcriptionModel(modelId: string) {
+  return {
+    specificationVersion: "v4" as const,
+    provider: "mock",
+    modelId,
+    doGenerate: async ({ abortSignal }: { abortSignal?: AbortSignal }) => {
+      await failCall(abortSignal);
+      return {
+        text: mockFault() === "empty" ? "" : MOCK_SPEECH,
+        segments: [],
+        language: "en",
+        durationInSeconds: 5,
+        warnings: [],
+        response: { timestamp: new Date(), modelId },
+      };
+    },
+  };
+}
+
 function unsupported(kind: string) {
   return (modelId: string): never => {
     throw new Error(`AI_PROVIDER=mock has no ${kind} model ("${modelId}").`);
@@ -312,5 +334,6 @@ export function routeToMockModels() {
     languageModel,
     embeddingModel: unsupported("embedding"),
     imageModel: unsupported("image"),
+    transcriptionModel,
   };
 }

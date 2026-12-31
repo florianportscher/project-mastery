@@ -26,10 +26,15 @@ vi.mock("workflow/api", () => ({ start: startWorkflow }));
 const {
   answerTask,
   askTutor,
-  finishReading,
+  beginExplaining,
+  giveUpTask,
+  leaveTopic,
   markMaterialSeen,
   markPassage,
+  noteChapterOpened,
+  readAgain,
   requestChapter,
+  requestTask,
   retryQuestion,
   retryTopic,
   startTopic,
@@ -74,7 +79,7 @@ const savePlan = (over: object = {}) => {
   );
   file("plan.json", JSON.stringify({ ...plan, ...over }));
 };
-const giveTask = () =>
+const giveTask = (over: object = {}) =>
   db.tables.tasks.push({
     id: TASK,
     owner: STUDENT,
@@ -90,7 +95,11 @@ const giveTask = () =>
     answered_at: null,
     verdict: null,
     feedback: null,
+    earlier: [],
+    helped: false,
+    given_up_at: null,
     created_at: new Date().toISOString(),
+    ...over,
   });
 
 beforeEach(() => {
@@ -112,10 +121,15 @@ test("nothing works signed out or for another Student's Course", async () => {
       askTutor({ ...input, text: "Why?" }),
       retryQuestion(input),
       retryTopic(input),
+      beginExplaining(input),
+      requestTask(input),
+      giveUpTask({ ...input, taskId: TASK }),
     ]);
   signedIn = null;
   for (const result of await calls()) expect(result.ok).toBe(false);
-  expect((await finishReading(input)).ok).toBe(false);
+  for (const act of [readAgain, leaveTopic, noteChapterOpened]) {
+    expect((await act(input)).ok).toBe(false);
+  }
   signedIn = STUDENT;
   for (const rows of Object.values(db.tables)) {
     for (const row of rows) row.owner = "someone else";
@@ -135,7 +149,7 @@ test("a topic begins once, whatever is pressed twice", async () => {
   expect(await getTopicState(COURSE, "t1")).toMatchObject({
     step: "try",
     working: true,
-    task: null,
+    tasks: [],
     chapter: null,
   });
   expect(events()).toEqual(["topic_opened"]);
@@ -203,12 +217,12 @@ test("a task from an exam that is kept for the end by now is withheld", async ()
   rest();
   giveTask();
   Object.assign(db.tables.tasks[0]!, { material_ids: [EXAM] });
-  expect((await getTopicState(COURSE, "t1"))?.task).not.toBeNull();
+  expect((await getTopicState(COURSE, "t1"))?.tasks).toHaveLength(1);
 
   savePlan({ keptSince: new Date(Date.now() + 1_000).toISOString() });
 
   expect(await getTopicState(COURSE, "t1")).toMatchObject({
-    task: null,
+    tasks: [],
     failure: expect.stringContaining("keep for the end"),
   });
   const late = await answerTask({ ...input, taskId: TASK, answer: "2" });
@@ -239,7 +253,7 @@ test("the page holds the pictures of the figures that stand under the task", asy
     { owner: STUDENT, material_id: SCRIPT, page_number: 3, pictures: [] },
   );
 
-  expect((await getTopicState(COURSE, "t1"))?.task?.figures).toEqual([
+  expect((await getTopicState(COURSE, "t1"))?.tasks[0]?.figures).toEqual([
     {
       materialId: SCRIPT,
       document: "Script",
@@ -382,7 +396,7 @@ test("the next topic is the one begun, then the first that is open", async () =>
   await startTopic({ ...input, topicId: "t2", with: "chapter" });
   expect(await next()).toBe("t2");
   rest();
-  await finishReading({ ...input, topicId: "t2" });
+  await leaveTopic({ ...input, topicId: "t2" });
   expect(await next()).toBe("t1");
   expect((await getTopicState(COURSE, "t1"))?.next).toBeNull();
   savePlan({ leftOut: ["t1"] });

@@ -77,9 +77,9 @@ export const TUTORING_TASK_TEXTS: Record<
   check_answer: {
     title: "Check the answer",
     does: "Judges the student's answer step by step and writes the feedback without giving the solution away.",
-    gets: "The task, the pages about it, the prepared solution, the answer, and the same page pictures as the solving call.",
+    gets: "The task, the pages about it, the prepared solution, the answer with the earlier ones to the same task, and the same page pictures as the solving call.",
     gives: "Correct, wrong or unclear, the mistake, and the feedback.",
-    then: "Stored with the task. A right answer finishes the topic, unless the student asked the tutor something while the task was open. After any other answer the chapter is written from the mistake.",
+    then: "Stored with the task. A right answer finishes the topic, unless the student had help. After any other answer to the first task the chapter is written from the mistake; a later task stays open, and they can try again.",
   },
   chapter_sources: {
     title: "Choose the passages for the chapter",
@@ -143,6 +143,22 @@ export const TUTORING_TASK_TEXTS: Record<
     gets: "The topic, the student, its passages and exercises, the chapter, the task with its state, a list of everything in the materials, and the conversation so far. While the task is open, neither its solution nor any printed one.",
     gives: "A reply with links to the pages it rests on.",
     then: "Stored in the topic's conversation in sessions. When something it was sent has changed, the next question starts a new conversation for the model, with the earlier messages as text.",
+  },
+  check_explanation: {
+    title: "Listen to the explanation",
+    does: "Judges what the student explains from memory after the chapter, and asks back about a false belief or the biggest gap, at most twice.",
+    gets: "The topic, its passages, the chapter, what was said before, and what the student says now.",
+    gives:
+      "Complete, false or gap, what is false or missing, and what the student reads.",
+    then: "Stored with the explanation in tasks. What was false or missing goes to the call that chooses the next task. It never finishes or blocks the topic.",
+  },
+  next_task: {
+    title: "Choose a new task",
+    does: "Picks an exercise from the materials, or makes one up, that looks different from the chapter and shows whether the student has what was missing.",
+    gets: "The topic, the student, its passages and exercises with their figures, the chapter, and everything the student did in the topic so far.",
+    gives:
+      "One task, what solving it shows, where it comes from, and the figures to show with it.",
+    then: "Another call solves it before the student sees it. Solving it without help finishes the topic.",
   },
 };
 

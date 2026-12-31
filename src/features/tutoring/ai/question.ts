@@ -1,7 +1,7 @@
 import "server-only";
 import { tool } from "ai";
 import { materialTools, pythonTool } from "@/features/tutoring/ai/tools";
-import type { ChatEntry } from "@/features/tutoring/types";
+import type { ChatEntry, EarlierAnswer } from "@/features/tutoring/types";
 import { aiTask } from "@/lib/ai/models";
 
 const INSTRUCTIONS = `You are the private tutor of one student for one university course. On the page of one topic they can ask you anything. You get the topic, the student, its pages, its exercises, the chapter if they have one, a task if they were given one, and a list of everything the material contains. Then come their messages.
@@ -19,7 +19,7 @@ First find out what they need: a word, a step, a reason, or an exercise they are
 
 **Exercises** of the material or their own: the first time they ask about one, give the one hint that gets them over the step they are at, and stop there without a result. When they ask again about the same exercise, or have shown an attempt, give the whole solution, each step with its reason. Where the material prints a solution, \`open\` shows it: compare yours with it. If they show an attempt, first say what is right in it and quote the words where it goes wrong.
 
-**A task marked STILL OPEN** shows what they can do alone, so its solution stays with them, however often they ask. Say neither its result nor a finished step of it, and don't calculate an example that differs only in its numbers. Give one hint: a question to ask themselves, the idea to use, or the page to read again. If they show an attempt, say what is right in it, quote their words where it goes wrong, say what doesn't hold there, name the page that helps, and stop: what to do instead is theirs to find. They hand the answer in with the button under the task; if they want to stop, the button beside it leads to the chapter.
+**A task marked STILL OPEN** shows what they can do alone, so its solution stays with them, however often they ask. Say neither its result nor a finished step of it, and don't calculate an example that differs only in its numbers. Give one hint: a question to ask themselves, the idea to use, or the page to read again. If they show an attempt, say what is right in it, quote their words where it goes wrong, say what doesn't hold there, name the page that helps, and stop: what to do instead is theirs to find. They hand the answer in with the button under the task; if they want to stop, the button beside it ends the task.
 
 An exam listed as closed is one that the student keeps for the end, or hasn't decided about in their plan yet. If they ask for it, say that you can't use it until their plan opens it.
 
@@ -50,6 +50,10 @@ const orNone = (text: string) => text.trim() || "none";
 
 /** The last task of the topic, as far as the tutor may know it. */
 export type AskedTask = {
+  /** Whether they explain the topic from memory instead of solving a task. */
+  isExplanation: boolean;
+  /** What they answered to it while it stayed open, and were told. */
+  earlier: readonly EarlierAnswer[];
   /** Null while it is still being looked for, or is closed to the tutor. */
   text: string | null;
   /** Null while the Student works on it, or waits for the verdict. */
@@ -64,15 +68,27 @@ export type AskedTask = {
 
 function taskText(task: AskedTask | null): string {
   if (!task) return "THE TASK\nnone so far";
+  const earlier =
+    task.earlier.length > 0
+      ? `\n\nWHAT THEY ANSWERED TO IT SO FAR\n${task.earlier
+          .map(
+            ({ answer, feedback }) =>
+              `${answer}\n(They were told: ${feedback})`,
+          )
+          .join("\n\n")}`
+      : "";
+  if (!task.closed && task.isExplanation) {
+    return `THE TASK, STILL OPEN\nThey explain this topic from memory, without the chapter, which is hidden meanwhile: which question it answers, why the idea works and when one uses it. Don't explain it for them.${earlier}`;
+  }
   if (!task.closed) {
-    return `THE TASK, STILL OPEN\n${task.text ?? "You can't see it, or it is still being chosen. Treat every exercise as if it were this task."}`;
+    return `THE TASK, STILL OPEN\n${task.text ?? "You can't see it, or it is still being chosen. Treat every exercise as if it were this task."}${earlier}`;
   }
   const { answer, verdict, feedback, mistake, solution } = task.closed;
   return `THE TASK, NO LONGER OPEN
-${task.text}
+${task.isExplanation ? "They explained the topic from memory." : task.text}${earlier}
 
 THEIR ANSWER TO IT
-${answer ?? "none, they went on to the chapter"}${
+${answer ?? "none, they gave it up"}${
     verdict
       ? `
 
@@ -81,8 +97,8 @@ ${[verdict, feedback, mistake].filter(Boolean).join("\n")}`
       : ""
   }
 
-ITS PREPARED SOLUTION, WHICH THE STUDENT HAS NOT SEEN
-${solution}`;
+ITS PREPARED SOLUTION, WHICH THE STUDENT MAY NOT HAVE SEEN
+${orNone(solution)}`;
 }
 
 /**

@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Markdown } from "@/components/markdown";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { MaterialPicture } from "@/features/courses";
+import { SpokenTextarea } from "@/features/dictation";
+import { Line } from "@/features/tutoring/components/line";
+import { isOpenTask } from "@/features/tutoring/domain/session";
 import { MAX_ANSWER_LENGTH } from "@/features/tutoring/schemas";
 import type { TaskView } from "@/features/tutoring/types";
 
@@ -14,29 +16,78 @@ const VERDICTS = {
   wrong: { text: "Not solved", variant: "secondary" },
   unclear: { text: "Not clear", variant: "secondary" },
 } as const;
+const HEARD = {
+  correct: { text: "The core is there", variant: "default" },
+  wrong: { text: "Something isn't right yet", variant: "secondary" },
+  unclear: { text: "Something is missing", variant: "secondary" },
+} as const;
 
-/** The task before the chapter, with the answer and what the tutor says. */
+const TEXTS = {
+  try: {
+    label: "Task",
+    past: "Before the chapter",
+    field: "Your answer, with the way to it",
+    send: "Check my answer",
+  },
+  explain: {
+    label: "Explain it from memory",
+    past: "What you explained",
+    field: "Say or write it in your own words",
+    send: "That's my explanation",
+  },
+  practise: {
+    label: "New task",
+    past: "After the chapter",
+    field: "Your answer, with the way to it",
+    send: "Check my answer",
+  },
+};
+
+/**
+ * A task, or the question to explain from memory, with everything the Student
+ * answered to it and what the tutor said.
+ */
 export function TaskCard({
+  courseId,
   task,
-  isOpen,
-  isFolded,
+  isCurrent,
+  isPast,
   pending,
   onAnswer,
-  onSkip,
+  actions,
 }: {
+  courseId: string;
   task: TaskView;
-  /** Whether it waits for an answer. */
-  isOpen: boolean;
-  /** Whether the chapter is what counts now. */
-  isFolded: boolean;
+  /** Whether the topic is at this task. */
+  isCurrent: boolean;
+  /** Whether it stands among what the Student did before. */
+  isPast: boolean;
   pending: boolean;
-  onAnswer: (answer: string) => void;
-  onSkip: () => void;
+  /** Sends the answer and calls `sent` once it has arrived. */
+  onAnswer: (answer: string, sent: () => void) => void;
+  /** What else the Student can do while it is open. */
+  actions?: ReactNode;
 }) {
   const [answer, setAnswer] = useState("");
+  const [isSpeaking, setSpeaking] = useState(false);
+  const { kind, earlier } = task;
+  const text = TEXTS[kind];
+  const isExplanation = kind === "explain";
+  const canSend = !pending && !isSpeaking && answer.trim() !== "";
+  const isOpen = isCurrent && isOpenTask(task);
   const content = (
     <div className="flex flex-col gap-4">
-      <Markdown>{task.text}</Markdown>
+      {isExplanation ? (
+        <div className="flex flex-col gap-1">
+          <Line className="font-medium">{task.text}</Line>
+          <p className="text-sm text-muted-foreground">
+            Explain it without looking it up: what the answer is, why the idea
+            works, and when one uses it. Everyday words are fine.
+          </p>
+        </div>
+      ) : (
+        <Markdown>{task.text}</Markdown>
+      )}
       {task.figures.map(({ document, page, materialId, pictures }) => {
         const name = `${document} p. ${page}`;
         return (
@@ -58,67 +109,104 @@ export function TaskCard({
           From your material: {task.source}
         </p>
       )}
+      {earlier.map((each, index) => (
+        <Answered
+          key={index}
+          {...each}
+          isExplanation={isExplanation}
+          isNews={isOpen && index === earlier.length - 1}
+        />
+      ))}
+      {task.answer && (
+        <Answered {...task} isExplanation={isExplanation} isNews />
+      )}
       {isOpen && (
         <form
           className="flex flex-col gap-3"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!pending && answer.trim()) onAnswer(answer);
+            if (!canSend) return;
+            // A task's answer stays, to be corrected if it wasn't right.
+            onAnswer(answer, () => isExplanation && setAnswer(""));
           }}
         >
-          <Textarea
+          <SpokenTextarea
+            courseId={courseId}
             aria-label="Your answer"
-            placeholder="Your answer, with the way to it"
-            rows={6}
+            placeholder={text.field}
+            className="min-h-32"
             value={answer}
             maxLength={MAX_ANSWER_LENGTH}
-            onChange={(event) => setAnswer(event.target.value)}
+            onText={setAnswer}
+            onBusyChange={setSpeaking}
           />
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={pending || !answer.trim()}>
-              Check my answer
+            <Button type="submit" disabled={!canSend}>
+              {isExplanation && earlier.length > 0 ? "Answer" : text.send}
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={pending}
-              onClick={onSkip}
-            >
-              I don&apos;t know how, go to the chapter
-            </Button>
+            {actions}
           </div>
         </form>
       )}
-      {task.answer && (
+      {task.isGivenUp && task.solution && (
         <div className="flex flex-col gap-1">
-          <h3 className="text-sm font-medium">Your answer</h3>
-          <p className="rounded-xl bg-muted px-4 py-2 break-words whitespace-pre-wrap">
-            {task.answer}
-          </p>
-        </div>
-      )}
-      {task.verdict && (
-        <div role="status" className="flex flex-col items-start gap-2">
-          <Badge variant={VERDICTS[task.verdict].variant}>
-            {VERDICTS[task.verdict].text}
-            {task.verdict === "correct" && task.helped && " with help"}
-          </Badge>
-          {task.feedback && <Markdown>{task.feedback}</Markdown>}
+          <h3 className="text-sm font-medium">The solution</h3>
+          <Markdown>{task.solution}</Markdown>
         </div>
       )}
     </div>
   );
-  const frame = "rounded-xl border bg-card p-4";
-  return isFolded ? (
-    <details className={frame}>
-      <summary className="cursor-pointer text-sm font-medium">
-        The task you tried before
-      </summary>
-      <div className="pt-4">{content}</div>
-    </details>
-  ) : (
-    <section aria-label="Task" className={frame}>
+  return (
+    <section
+      aria-label={isPast ? text.past : text.label}
+      className={isPast ? undefined : "rounded-xl border bg-card p-4"}
+    >
+      {(isPast || kind !== "try") && (
+        <h2 className="pb-3 text-sm font-medium text-muted-foreground">
+          {isPast ? text.past : text.label}
+        </h2>
+      )}
       {content}
     </section>
+  );
+}
+
+/** One answer and what the tutor said about it, once it has. */
+function Answered({
+  answer,
+  verdict,
+  feedback,
+  helped = false,
+  isExplanation,
+  isNews,
+}: Pick<TaskView, "answer" | "verdict" | "feedback"> & {
+  helped?: boolean;
+  isExplanation: boolean;
+  isNews: boolean;
+}) {
+  const said = verdict && (isExplanation ? HEARD : VERDICTS)[verdict];
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h3 className="text-sm font-medium">
+          {isExplanation ? "You said" : "Your answer"}
+        </h3>
+        <p className="rounded-xl bg-muted px-4 py-2 break-words whitespace-pre-wrap">
+          {answer}
+        </p>
+      </div>
+      {said && (
+        <div
+          role={isNews ? "status" : undefined}
+          className="flex flex-col items-start gap-2"
+        >
+          <Badge variant={said.variant}>
+            {said.text}
+            {verdict === "correct" && !isExplanation && helped && " with help"}
+          </Badge>
+          {feedback && <Markdown>{feedback}</Markdown>}
+        </div>
+      )}
+    </div>
   );
 }

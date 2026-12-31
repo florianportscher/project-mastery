@@ -11,7 +11,9 @@ import { cn } from "@/lib/utils";
 const STEP_TEXT = {
   try: { text: "begun", isDone: false },
   chapter: { text: "begun", isDone: false },
-  read: { text: "read", isDone: true },
+  explain: { text: "begun", isDone: false },
+  practise: { text: "begun", isDone: false },
+  read: { text: "read", isDone: false },
   helped: { text: "solved with help", isDone: false },
   solved: { text: "solved", isDone: true },
 };

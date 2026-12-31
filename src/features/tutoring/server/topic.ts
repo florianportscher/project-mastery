@@ -17,14 +17,17 @@ import {
   figuresSchema,
   type FigurePage,
 } from "@/features/tutoring/domain/figures";
+import { block } from "@/features/tutoring/domain/marked-text";
 import { isWithheld, nextTopic } from "@/features/tutoring/domain/plan";
 import {
   isBefore,
+  isOpenTask,
   replyCutoff,
   taskWithheld,
   topicStopped,
   type TopicStep,
 } from "@/features/tutoring/domain/session";
+import { earlierSchema } from "@/features/tutoring/schemas";
 import {
   readCourseFiles,
   readFiles,
@@ -58,39 +61,63 @@ export async function getTopicsBegun(
 }
 
 /**
- * The task of a topic, without its solution, which stays on the server. None
- * when it was made from an exam that is kept for the end by now.
+ * The tasks of a topic, oldest first, each without its solution unless the
+ * Student gave it up. Those made from an exam that is kept for the end by now
+ * are left out.
  */
-export async function getTask(
+export async function getTasks(
   supabase: Supabase,
   courseId: string,
   topicId: string,
   { map, plan }: Awaited<ReturnType<typeof readCourseFiles>>,
-): Promise<TaskView | null> {
+): Promise<TaskView[]> {
   const { data, error } = await supabase
     .from("tasks")
     .select(
-      "id, text, source, answer, verdict, feedback, helped, material_ids, created_at, figures",
+      "id, kind, text, source, answer, verdict, feedback, earlier, helped, given_up_at, material_ids, created_at, figures",
     )
     .eq("course_id", courseId)
     .eq("topic", topicId)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (error) failed("Loading the task", error);
-  if (!data) return null;
-  const figures = figuresSchema.parse(data.figures);
-  if (map && plan && isWithheld({ ...data, figures }, map, plan)) return null;
-  return {
-    id: data.id,
-    text: data.text,
-    source: data.source,
-    answer: data.answer,
-    verdict: data.verdict as TaskView["verdict"],
-    feedback: data.feedback,
-    helped: data.helped,
-    figures: await withPictures(supabase, figures),
-  };
+    .order("created_at");
+  if (error) failed("Loading the tasks", error);
+  const tasks = data
+    .map((row) => ({ ...row, figures: figuresSchema.parse(row.figures) }))
+    .filter((row) => !(map && plan && isWithheld(row, map, plan)));
+  return Promise.all(
+    tasks.map(async (row) => {
+      const kind = row.kind as TaskView["kind"];
+      const isGivenUp = row.given_up_at !== null;
+      return {
+        id: row.id,
+        kind,
+        text: row.text,
+        source: row.source,
+        answer: row.answer,
+        verdict: row.verdict as TaskView["verdict"],
+        feedback: row.feedback,
+        earlier: earlierSchema.parse(row.earlier),
+        helped: row.helped,
+        isGivenUp,
+        solution:
+          isGivenUp && kind !== "explain"
+            ? await getSolution(supabase, row.id)
+            : null,
+        figures: await withPictures(supabase, row.figures),
+      };
+    }),
+  );
+}
+
+/** What the Student reads of the prepared solution of a task they gave up. */
+async function getSolution(
+  supabase: Supabase,
+  taskId: string,
+): Promise<string | null> {
+  const { data, error } = await supabase.rpc("given_up_solution", {
+    task_id: taskId,
+  });
+  if (error) failed("Loading the solution", error);
+  return data ? block(data, "SOLUTION") || block(data, "RESULT") || null : null;
 }
 
 type SessionRow = {
@@ -100,17 +127,22 @@ type SessionRow = {
   failure: string | null;
 };
 
-/** Why nothing goes on by itself, so that the page offers to try again. */
+/**
+ * Why nothing goes on by itself, so that the page offers to
+ * try again. `task` is the last one.
+ */
 function failureOf(row: SessionRow, task: TaskView | null): string | null {
-  const isTry = row.step === "try";
+  const needsTask = ["try", "explain", "practise"].includes(row.step ?? "");
+  const own = task?.kind === row.step ? task : null;
   // The Student can answer, whatever happened before.
-  if (isTry && task && task.answer === null) return null;
+  if (needsTask && own && isOpenTask(own)) return null;
   if (row.working) {
     return isBefore(row.heartbeat_at, replyCutoff()) ? topicStopped : null;
   }
   if (row.failure) return row.failure;
-  if (isTry && !task) return taskWithheld;
-  return isTry && task?.verdict === null ? topicStopped : null;
+  if (needsTask && !own) return taskWithheld;
+  const isJudged = own?.verdict !== null || own.isGivenUp;
+  return needsTask && !isJudged ? topicStopped : null;
 }
 
 /** A topic's page for the signed-in Student, or null when there is none. */
@@ -124,25 +156,27 @@ export async function getTopicState(
   if (!map || !topic) return null;
   const chapterName = chapterFile(topicId);
   const notesName = chapterNotesFile(topicId);
-  const [session, questions, { steps, seen }, task, files] = await Promise.all([
-    supabase
-      .from("sessions")
-      .select("step, working, heartbeat_at, progress, failure")
-      .eq("course_id", courseId)
-      .eq("kind", "topic")
-      .eq("topic", topicId)
-      .maybeSingle(),
-    supabase
-      .from("sessions")
-      .select("working, heartbeat_at, chat")
-      .eq("course_id", courseId)
-      .eq("kind", "question")
-      .eq("topic", topicId)
-      .maybeSingle(),
-    getTopicsBegun(supabase, courseId),
-    getTask(supabase, courseId, topicId, { map, plan }),
-    readFiles(supabase, courseId, [chapterName, notesName]),
-  ]);
+  const [session, questions, { steps, seen }, tasks, files] = await Promise.all(
+    [
+      supabase
+        .from("sessions")
+        .select("step, working, heartbeat_at, progress, failure")
+        .eq("course_id", courseId)
+        .eq("kind", "topic")
+        .eq("topic", topicId)
+        .maybeSingle(),
+      supabase
+        .from("sessions")
+        .select("working, heartbeat_at, chat")
+        .eq("course_id", courseId)
+        .eq("kind", "question")
+        .eq("topic", topicId)
+        .maybeSingle(),
+      getTopicsBegun(supabase, courseId),
+      getTasks(supabase, courseId, topicId, { map, plan }),
+      readFiles(supabase, courseId, [chapterName, notesName]),
+    ],
+  );
   if (session.error) failed("Loading the topic's session", session.error);
   if (questions.error) failed("Loading the questions", questions.error);
   const documents = openDocuments(map, plan?.keptParts ?? []);
@@ -160,8 +194,8 @@ export async function getTopicState(
     step: (row?.step as TopicStep | undefined) ?? null,
     working: Boolean(row?.working) && !died,
     progress: row?.progress ?? null,
-    failure: row && failureOf(row, task),
-    task,
+    failure: row && failureOf(row, tasks.at(-1) ?? null),
+    tasks,
     questions: questions.data
       ? toConversation(questions.data)
       : { working: false, chat: [] },

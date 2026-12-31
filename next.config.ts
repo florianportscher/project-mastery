@@ -12,7 +12,13 @@ const nextConfig: NextConfig = {
   // pdfjs-dist stays external so it reads its fonts from disk (see
   // src/features/ingestion/workflows/page-images.ts).
   // Pyodide runs in a process of its own, started from its folder.
-  serverExternalPackages: ["@napi-rs/canvas", "pdfjs-dist", "pyodide"],
+  // mediabunny warns that it may not work when it is bundled twice.
+  serverExternalPackages: [
+    "@napi-rs/canvas",
+    "pdfjs-dist",
+    "pyodide",
+    "mediabunny",
+  ],
   outputFileTracingIncludes: {
     // Font and character map files are read at runtime, so tracing cannot
     // see them; without them a deployed function renders pages with no text.

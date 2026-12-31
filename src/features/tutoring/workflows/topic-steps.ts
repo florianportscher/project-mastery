@@ -11,7 +11,12 @@ import {
   chapterWriteCallSettings,
 } from "@/features/tutoring/ai/chapter";
 import {
+  checkExplanationCallSettings,
+  nextTaskCallSettings,
+} from "@/features/tutoring/ai/after-chapter";
+import {
   aroundText,
+  doneText,
   studentText,
   topicText,
   type ChapterSources,
@@ -33,10 +38,7 @@ import {
   wordCount,
   type Mark,
 } from "@/features/tutoring/domain/chapter";
-import {
-  type FigurePage,
-  type TopicFigures,
-} from "@/features/tutoring/domain/figures";
+import { type TopicFigures } from "@/features/tutoring/domain/figures";
 import { block } from "@/features/tutoring/domain/marked-text";
 import {
   closedPages,
@@ -55,14 +57,10 @@ import {
   mapOf,
   PLAN_FILE,
   planOf,
-  readCourseFiles,
   readFiles,
   rewriteCourseFiles,
 } from "@/features/tutoring/server/course-files";
-import {
-  moveTasks,
-  withLaterMoves,
-} from "@/features/tutoring/server/moved-pages";
+import { withLaterMoves } from "@/features/tutoring/server/moved-pages";
 import {
   topicFigures,
   withPictures,
@@ -72,12 +70,12 @@ import {
   courseOf,
   done,
   eventOf,
-  isTaskOpen,
   lastTask,
   loadCourse,
   loadTopic,
+  openTask,
+  topicTasks,
 } from "@/features/tutoring/workflows/topic-loading";
-import { noteEarlierHelp } from "@/features/tutoring/workflows/earlier-help";
 import { toolResults } from "@/features/tutoring/workflows/topic-tools";
 import type { Turn } from "@/features/tutoring/workflows/turn-steps";
 import { recordEvent } from "@/features/tracking/server";
@@ -86,7 +84,6 @@ import {
   RATE_LIMITED_STEP_RETRIES,
 } from "@/features/usage/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { failed } from "@/lib/supabase/failed";
 
 /**
  * The steps of `learn-topic.ts`. Each runs on the admin client, since no
@@ -103,6 +100,8 @@ export async function openTopic(
       materialIds: string[];
       figures: TopicFigures;
       readAt: string;
+      /** Whether a new task is due, after the chapter. */
+      isPractising: boolean;
     })
   | null
 > {
@@ -115,9 +114,22 @@ export async function openTopic(
   if (!course) throw new Error("The course of this topic has no plan.");
   const { map, relevant, aside, plan, topic, documents, passages } = course;
   const own = passagesFor(topic, relevant, passages);
-  const tried = await lastTask(admin, session, course);
+  const chapterName = chapterFile(topic.id);
+  const [tasks, { [chapterName]: chapter }] = await Promise.all([
+    topicTasks(admin, session, course),
+    readFiles(admin, session.courseId, [chapterName]),
+  ]);
+  // A new one that waits for its first answer says nothing yet.
+  const tried = tasks.findLast(
+    ({ kind, answer, earlier, given_up_at }) =>
+      kind === "try" ||
+      (kind === "practise" && (answer || earlier.length > 0 || given_up_at)),
+  );
   return {
     readAt,
+    isPractising: session.step !== "try",
+    done: doneText(tasks),
+    chapter: chapter ?? "",
     materialIds: taskMaterialIds(map, [...own.exercises, ...own.solutions]),
     figures: await topicFigures(admin, session, own, documents, {
       passages,
@@ -129,7 +141,12 @@ export async function openTopic(
       plan,
       topic,
       // A right answer says nothing about what the chapter has to clear up.
-      tried?.verdict === "correct" ? null : tried,
+      !tried || tried.verdict === "correct"
+        ? null
+        : {
+            ...tried,
+            answer: tried.answer ?? tried.earlier.at(-1)?.answer ?? null,
+          },
     ),
     numbered: sheet([...own.lecture, ...own.exercises], { ids: true }),
     lecture: sheet(own.lecture),
@@ -156,6 +173,8 @@ const CALLS = {
   try_task: tryTaskCallSettings,
   solve: solveCallSettings,
   check_answer: checkAnswerCallSettings,
+  check_explanation: checkExplanationCallSettings,
+  next_task: nextTaskCallSettings,
   chapter_sources: chapterSourcesCallSettings,
   chapter_case: chapterCaseCallSettings,
   chapter_plan: chapterPlanCallSettings,
@@ -216,7 +235,7 @@ export async function callStep(
   // Asked anew for each call: a task may have been begun meanwhile.
   const withSolutions =
     session.kind === "question" &&
-    !(await isTaskOpen(admin, session, await lastTask(admin, session)));
+    !(await openTask(admin, session, await lastTask(admin, session)));
   const results = await toolResults(
     reply,
     async () => (await loadCourse(admin, session))?.passages ?? [],
@@ -234,117 +253,6 @@ export async function callStep(
   };
 }
 callStep.maxRetries = RATE_LIMITED_STEP_RETRIES;
-
-/** Gives the Student a task that was solved before. */
-export async function giveTask(
-  run: Turn,
-  task: {
-    text: string;
-    source: string;
-    solution: string;
-    materialIds: string[];
-    readAt: string;
-    figures: FigurePage[];
-  },
-): Promise<void> {
-  "use step";
-  const admin = createAdminClient();
-  const session = await loadTopic(admin, run);
-  if (!session) return;
-  // A step that runs twice finds the task already there.
-  const given = await lastTask(admin, session);
-  if (given?.text !== task.text || given.answer !== null) {
-    const { error } = await admin.from("tasks").insert({
-      course_id: session.courseId,
-      owner: session.owner,
-      topic: session.topic,
-      kind: "try",
-      text: task.text,
-      source: task.source || null,
-      material_ids: task.materialIds,
-      figures: task.figures,
-      solution: task.solution,
-      // An exam kept while this was made counts as kept after it.
-      created_at: task.readAt,
-    });
-    if (error) failed("Storing the task", error);
-  }
-  await noteEarlierHelp(admin, session, task.readAt);
-  // Its Material may have got a new version while it was made.
-  const { map } = await readCourseFiles(admin, session.courseId);
-  await moveTasks(admin, courseOf(session), map?.moves);
-  await loadTopic(admin, run, done);
-  await recordEvent(admin, {
-    ...eventOf(session),
-    type: "task_given",
-    // Never the solution: the Student may read their events.
-    data: { topic: session.topic, text: task.text, source: task.source },
-  });
-}
-
-export type AnsweredTask = {
-  id: string;
-  text: string;
-  solution: string;
-  answer: string;
-  figures: FigurePage[];
-};
-
-/** The answer that waits for its verdict. */
-export async function loadAnswer(run: Turn): Promise<AnsweredTask | null> {
-  "use step";
-  const admin = createAdminClient();
-  const session = await loadTopic(admin, run, {
-    progress: "Checking your answer",
-  });
-  const course = session && (await loadCourse(admin, session));
-  const task = course && (await lastTask(admin, session, course));
-  return task?.answer ? { ...task, answer: task.answer } : null;
-}
-
-export type Verdict = {
-  verdict: "correct" | "wrong" | "unclear";
-  mistake: string;
-  feedback: string;
-};
-
-/**
- * Stores the verdict. A right answer finishes the topic, unless the Student
- * asked the tutor while the task was open; after any other answer the same
- * turn goes on with the chapter. An answer that could not be judged for sure
- * counts as not solved.
- */
-export async function storeVerdict(
-  run: Turn,
-  taskId: string,
-  { verdict, mistake, feedback }: Verdict,
-): Promise<void> {
-  "use step";
-  const admin = createAdminClient();
-  const session = await loadTopic(admin, run);
-  if (!session) return;
-  const { data, error } = await admin
-    .from("tasks")
-    .update({ verdict, mistake: mistake || null, feedback })
-    .eq("id", taskId)
-    .eq("owner", session.owner)
-    .select("helped")
-    .maybeSingle();
-  if (error) failed("Storing the verdict", error);
-  await loadTopic(
-    admin,
-    run,
-    verdict === "correct"
-      ? { ...done, step: data?.helped ? "helped" : "solved" }
-      : { step: "chapter" },
-  );
-  await recordEvent(admin, {
-    ...eventOf(session),
-    type: "answer_checked",
-    // Nor the mistake, which can give it away.
-    data: { topic: session.topic, verdict, feedback, helped: data?.helped },
-  });
-}
 
 /**
  * The passages a call chose for the chapter, word for word. When it chose

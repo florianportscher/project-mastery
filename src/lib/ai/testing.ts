@@ -1,10 +1,11 @@
 import {
   MockLanguageModelV4,
   MockProviderV4,
+  type MockTranscriptionModelV4,
   simulateReadableStream,
 } from "ai/test";
 import { onTestFinished, vi } from "vitest";
-import { MODEL, type AiTask } from "./models";
+import { MODEL, TRANSCRIPTION_MODEL, type AiTask } from "./models";
 import { assertStrictOutputSchema } from "./strict-schema";
 
 /**
@@ -92,13 +93,24 @@ type MockModels = { [Task in AiTask]?: MockLanguageModelV4 };
  * mock of its task, which `aiTask` names in the call's gateway tags.
  */
 export function useMockModels(models: MockModels) {
+  provide({
+    languageModels: { [MODEL]: routedByTask(new Map(Object.entries(models))) },
+  });
+}
+
+/** The same for what writes down speech. */
+export function mockTranscription(model: MockTranscriptionModelV4) {
+  provide({ transcriptionModels: { [TRANSCRIPTION_MODEL]: model } });
+}
+
+function provide(
+  models: NonNullable<ConstructorParameters<typeof MockProviderV4>[0]>,
+) {
   vi.stubEnv("AI_PROVIDER", "gateway");
   vi.stubEnv("AI_GATEWAY_API_KEY", "test-key");
 
   const previous = globalThis.AI_SDK_DEFAULT_PROVIDER;
-  globalThis.AI_SDK_DEFAULT_PROVIDER = new MockProviderV4({
-    languageModels: { [MODEL]: routedByTask(new Map(Object.entries(models))) },
-  });
+  globalThis.AI_SDK_DEFAULT_PROVIDER = new MockProviderV4(models);
   onTestFinished(() => {
     globalThis.AI_SDK_DEFAULT_PROVIDER = previous;
     vi.unstubAllEnvs();

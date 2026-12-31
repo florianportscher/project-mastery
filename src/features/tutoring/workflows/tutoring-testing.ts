@@ -131,6 +131,10 @@ export function createTutoringDb({ owner }: { owner?: string } = {}) {
         }
         return true;
       },
+      given_up_solution: ({ task_id }, tables) =>
+        tables.tasks.find(
+          ({ id, given_up_at }) => id === task_id && given_up_at,
+        )?.solution ?? null,
     },
     foreignKeys: { ai_task_settings: { owner: "profiles" } },
     primaryKeys: {
@@ -174,6 +178,11 @@ export function createTutoringDb({ owner }: { owner?: string } = {}) {
         verdict: null,
         mistake: null,
         feedback: null,
+        solution: "",
+        material_ids: [],
+        earlier: [],
+        helped: false,
+        given_up_at: null,
       }),
     },
   });
@@ -391,7 +400,7 @@ export const beginTopic = (db: TutoringDb, step: string) =>
   });
 
 /** A task of the topic t1 with an answer that waits for its verdict. */
-export const handIn = (db: TutoringDb, answer: string) =>
+export const handIn = (db: TutoringDb, answer: string, over: FakeRow = {}) =>
   db.tables.tasks.push({
     id: "task-1",
     owner: STUDENT,
@@ -403,7 +412,14 @@ export const handIn = (db: TutoringDb, answer: string) =>
     material_ids: [] as string[],
     figures: [],
     answer,
+    verdict: null,
+    mistake: null,
+    feedback: null,
+    earlier: [],
+    helped: false,
+    given_up_at: null,
     created_at: new Date().toISOString(),
+    ...over,
   });
 
 /** Changes these fields of a stored JSON file. */

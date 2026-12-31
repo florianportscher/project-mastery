@@ -7,7 +7,7 @@ import {
 } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { chapterPassages } from "@/features/tutoring/domain/chapter";
-import type { TopicState } from "@/features/tutoring/types";
+import type { TaskView, TopicState } from "@/features/tutoring/types";
 import { Topic } from "./topic";
 
 vi.mock("next/navigation", () => ({
@@ -18,7 +18,12 @@ const actions = vi.hoisted(() => ({
   answerTask: vi.fn(),
   requestChapter: vi.fn(),
   retryTopic: vi.fn(),
-  finishReading: vi.fn(),
+  beginExplaining: vi.fn(),
+  readAgain: vi.fn(),
+  requestTask: vi.fn(),
+  giveUpTask: vi.fn(),
+  noteChapterOpened: vi.fn(),
+  leaveTopic: vi.fn(),
   askTutor: vi.fn(),
   retryQuestion: vi.fn(),
   markPassage: vi.fn(),
@@ -57,7 +62,7 @@ const fresh: TopicState = {
   working: false,
   progress: null,
   failure: null,
-  task: null,
+  tasks: [],
   questions: { working: false, chat: [] },
   chapter: null,
   documents: [{ materialId: "m1", name: "Script", closedPages: [] }],
@@ -65,8 +70,9 @@ const fresh: TopicState = {
   newPages: [],
   isGone: false,
 };
-const task = {
+const task: TaskView = {
   id: "task-1",
+  kind: "try",
   text: "Compute it.",
   source: null,
   answer: null,
@@ -74,6 +80,9 @@ const task = {
   figures: [],
   feedback: null,
   helped: false,
+  earlier: [],
+  isGivenUp: false,
+  solution: null,
 };
 const show = (state: Partial<TopicState>) =>
   render(<Topic courseId="c1" topicId="t3" state={{ ...fresh, ...state }} />);
@@ -129,7 +138,7 @@ test("says what is missing before a topic can begin", () => {
 
 test("an answer is sent once and stays in the field when that fails", async () => {
   actions.answerTask.mockResolvedValue({ ok: false, message: "Too busy." });
-  show({ step: "try", task });
+  show({ step: "try", tasks: [task] });
   const check = button("Check my answer");
   expect(check).toBeDisabled();
   const field = screen.getByRole("textbox", { name: "Your answer" });
@@ -150,7 +159,9 @@ test("shows the feedback while the chapter is written", () => {
     step: "chapter",
     working: true,
     progress: "Planning and calculating",
-    task: { ...task, answer: "4", verdict: "wrong", feedback: "Not the sum." },
+    tasks: [
+      { ...task, answer: "4", verdict: "wrong", feedback: "Not the sum." },
+    ],
   });
   expect(screen.getByText("Not solved")).toBeVisible();
   expect(screen.getByText("Not the sum.")).toBeVisible();
@@ -161,7 +172,7 @@ test("shows the feedback while the chapter is written", () => {
 test("a solved topic leads on, and its chapter can still be read", () => {
   show({
     step: "solved",
-    task: { ...task, answer: "2", verdict: "correct", feedback: "Right." },
+    tasks: [{ ...task, answer: "2", verdict: "correct", feedback: "Right." }],
   });
   expect(screen.getByRole("link", { name: "Next topic" })).toHaveAttribute(
     "href",
@@ -234,12 +245,14 @@ test("while a passage is changed the rest can be read, not marked", () => {
 test("a task that needs a figure shows it under its text", () => {
   show({
     step: "try",
-    task: {
-      ...task,
-      figures: [
-        { document: "Script", page: 5, materialId: "m1", pictures: [] },
-      ],
-    },
+    tasks: [
+      {
+        ...task,
+        figures: [
+          { document: "Script", page: 5, materialId: "m1", pictures: [] },
+        ],
+      },
+    ],
   });
 
   const card = within(screen.getByRole("region", { name: "Task" }));
@@ -304,17 +317,17 @@ test("a reply that failed can be asked for again", async () => {
 
 test("says before the first question that it makes the task one with help", () => {
   const warning = /it counts as solved with help/;
-  const { unmount } = show({ step: "try", task });
+  const { unmount } = show({ step: "try", tasks: [task] });
   expect(screen.getByText(warning)).toBeVisible();
   unmount();
-  show({ step: "try", task: { ...task, helped: true } });
+  show({ step: "try", tasks: [{ ...task, helped: true }] });
   expect(screen.queryByText(warning)).toBeNull();
 });
 
 test("a task solved with help doesn't finish the topic", async () => {
   show({
     step: "helped",
-    task: { ...task, answer: "2", verdict: "correct", helped: true },
+    tasks: [{ ...task, answer: "2", verdict: "correct", helped: true }],
   });
   expect(screen.getByText("Solved with help")).toBeVisible();
   expect(screen.getByText(/this topic isn't finished yet/)).toBeVisible();
@@ -329,4 +342,121 @@ test("a topic without pages can be asked about but not begun", () => {
   show({ isGone: true });
   expect(screen.queryByRole("button", { name: "Give me a task" })).toBeNull();
   expect(screen.getByRole("textbox", { name: "Your question" })).toBeVisible();
+});
+
+const practise: TaskView = { ...task, id: "task-2", kind: "practise" };
+const explaining: TaskView = {
+  ...task,
+  id: "said",
+  kind: "explain",
+  text: "What is typical?",
+};
+const isChapterThere = () =>
+  screen.queryByRole("article", { name: "Chapter" }) !== null;
+
+test("the chapter is gone while the Student explains it", async () => {
+  const { unmount } = show(reading);
+  fireEvent.click(button("I have read it"));
+  await waitFor(() => expect(actions.beginExplaining).toHaveBeenCalledOnce());
+  unmount();
+
+  show({
+    ...reading,
+    step: "explain",
+    tasks: [
+      {
+        ...explaining,
+        earlier: [
+          {
+            answer: "The sum",
+            verdict: "wrong",
+            feedback: "And with 4 and 6?",
+          },
+        ],
+      },
+    ],
+  });
+  expect(isChapterThere()).toBe(false);
+  expect(screen.getByText("The sum")).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent("And with 4 and 6?");
+  fireEvent.click(button("Skip it, give me a task"));
+  await waitFor(() => expect(actions.requestTask).toHaveBeenCalledOnce());
+});
+
+test("an open task says that the chapter is help, and counts it before it opens", async () => {
+  show({ ...reading, step: "practise", tasks: [practise] });
+  expect(isChapterThere()).toBe(false);
+  expect(
+    screen.getAllByText(/counts as solved with help/).length,
+  ).toBeGreaterThan(0);
+
+  fireEvent.click(button("Open the chapter"));
+
+  await waitFor(() => expect(isChapterThere()).toBe(true));
+  expect(actions.noteChapterOpened).toHaveBeenCalledExactlyOnceWith(topic);
+});
+
+test("the chapter stays shut while an answer to the task is checked", () => {
+  show({
+    ...reading,
+    step: "practise",
+    working: true,
+    tasks: [{ ...practise, answer: "2" }],
+  });
+  expect(button("Open the chapter")).toBeDisabled();
+});
+
+test("leaving a task open is no way around that", () => {
+  show({ ...reading, step: "read", tasks: [practise] });
+  expect(isChapterThere()).toBe(false);
+  expect(button("Go on with your task")).toBeVisible();
+});
+
+test("a wrong answer can be corrected, or the solution be shown", async () => {
+  const wrong = {
+    ...practise,
+    helped: true,
+    earlier: [
+      { answer: "4", verdict: "wrong" as const, feedback: "Not the sum." },
+    ],
+  };
+  show({ step: "practise", tasks: [wrong] });
+  expect(screen.getByText("Not the sum.")).toBeVisible();
+  expect(screen.getByRole("textbox", { name: "Your answer" })).toBeVisible();
+  fireEvent.click(button(/show me the solution/));
+  await waitFor(() =>
+    expect(actions.giveUpTask).toHaveBeenCalledWith({
+      ...topic,
+      taskId: "task-2",
+    }),
+  );
+});
+
+test("a task that was given up shows its solution and offers another", async () => {
+  show({
+    step: "practise",
+    tasks: [{ ...practise, isGivenUp: true, solution: "Add and halve." }],
+  });
+  expect(screen.getByText("Add and halve.")).toBeVisible();
+  expect(screen.queryByRole("textbox", { name: "Your answer" })).toBeNull();
+  fireEvent.click(button("Give me another task"));
+  await waitFor(() => expect(actions.requestTask).toHaveBeenCalledOnce());
+});
+
+test("what was said to the explanation can be read while a task is looked for", () => {
+  show({
+    ...reading,
+    step: "practise",
+    working: true,
+    tasks: [
+      {
+        ...explaining,
+        answer: "x",
+        verdict: "correct",
+        feedback: "That's it.",
+      },
+    ],
+  });
+  expect(screen.getByText("That's it.")).toBeVisible();
+  expect(screen.getByText("Your tutor is working")).toBeVisible();
 });

@@ -132,6 +132,46 @@ test("while a task is open, no solution is in anything the tutor is sent", async
   expect(closed[1]).toContain("PRINTED SOLUTION");
 });
 
+test.each(["practise", "read"])(
+  "a new task stays open for the tutor at the step %s",
+  async (step) => {
+    beginTopic(db, step);
+    handIn(db, "", {
+      kind: "practise",
+      answer: null,
+      earlier: [{ answer: "4", verdict: "wrong", feedback: "Not the sum." }],
+    });
+    const [sent] = await ask("How?", ["Think."]);
+    expect(sent).toContain("THE TASK, STILL OPEN");
+    expect(sent).toContain("Not the sum.");
+    expect(sent).not.toContain("THE SOLUTION");
+  },
+);
+
+test("the tutor knows that they explain from memory, and when they gave up", async () => {
+  beginTopic(db, "explain");
+  handIn(db, "", { kind: "explain", answer: null, solution: "" });
+  const [explaining] = await ask("Help?", ["What do you remember?"]);
+  expect(explaining).toContain("They explain this topic from memory");
+
+  Object.assign(
+    db.tables.sessions.find(({ kind }) => kind === "topic")!,
+    {
+      step: "practise",
+      working: false,
+    },
+  );
+  handIn(db, "", {
+    id: "task-2",
+    kind: "practise",
+    answer: null,
+    given_up_at: new Date().toISOString(),
+  });
+  const [given] = await ask("Why?", ["Because."]);
+  expect(given).toContain("THE TASK, NO LONGER OPEN");
+  expect(given).toContain("THE SOLUTION is 2");
+});
+
 test("what a tool has shown is out of the conversation once a task is open", async () => {
   seedPlan(db, []);
   printSolution();

@@ -43,7 +43,7 @@ From the maintainer's first session: show a cutout of a figure, not the whole pa
 ## Decided by the maintainer (29 December 2026)
 
 - A Course may cost $5 (`AI_COURSE_LIMIT_USD`).
-- Every call uses `meta/muse-ember-1.1`, and the app knows no other model. So chapters are checked by the same model that wrote them, although only a stronger one found their serious errors in the prototype.
+- Every call uses `meta/muse-ember-1.1`, and the app knows no other model (dictation has its own since 31 December 2026). So chapters are checked by the same model that wrote them, although only a stronger one found their serious errors in the prototype.
 - The memory of a Course stays plain text, one row per file (`course_files`). Only answered tasks get a table, so that due reviews and statistics are easy.
 - No old exam is locked by itself. The tutor asks in the briefing which one is worth most as a rehearsal at the end; the Student can keep one, several or none.
 - A developer flag per user opens a view of everything underneath, readable for a human: what went into a model, what came out, what happened before what, what is stored, what it cost. It shows only that user's own data, and covers solutions and the locked old exam until they are uncovered.
@@ -125,7 +125,7 @@ Money doesn't decide this: a round of looking something up takes about 2 seconds
 
 ## Order
 
-One session and one pull request each, or a few small ones. **Next:** step 3.4.
+One session and one pull request each, or a few small ones. **Next:** photos of handwriting (small), then step 4.
 
 1. **Developer view** (`features/developer`). **Built.** Runs, AI calls, events, both costs, and for the own account another prompt, model or effort per task from the next call on (`ai_task_settings`, applied in `meteredStream`). "Clear data" takes a course back to an earlier step (`clear_course_data`): a later step that stores something of its own adds it there. Every new task of the tutoring shows up by itself; its answers are covered as a whole until its own open labels are in `OPEN_LABELS`, a new kind of run needs its name (`RUN_TITLES`), and the task's defaults go into `task-defaults.ts`. The types demand its explanation (`task-texts.ts`); its place in a run's steps goes into that run's story (`preparation-story.ts`, `parse-story.ts`), and the story's test fails while a call has no step. Sessions and topics have no story yet, only the explanation of each call.
 2. **Daily backup of staging** (`tools/staging-backup`, [ADR 0035](adr/0035-daily-backup-of-staging.md)). **Built.** A timer copies it to the maintainer's VM every day, never to GitHub, and `restore` puts a backup back.
@@ -137,7 +137,12 @@ One session and one pull request each, or a few small ones. **Next:** step 3.4.
       - **Decided on 31 December 2026:** any question asked while the task is open, or still being looked for, counts as help, and solving it then doesn't finish the topic (step `helped`). Of the open task the tutor only gives hints, and it isn't sent a solution. For other exercises it gives a hint first and the whole solution when asked again.
       - Its replies have no separate check: it names the page, calculates with Python, or says that something isn't in the material.
       - Not built: what a Student asked has no effect on the chapter yet.
-   4. Explaining from memory, and new tasks with feedback. A topic is finished after one task solved without help. Until then a chapter that was read, or a task solved with help, counts as done when the next topic is chosen (`nextTopic`).
+   4. Explaining from memory, and new tasks with feedback. **Built.** After the chapter the topic goes through the steps `explain` and `practise`; all of it are rows in `tasks`, told apart by `kind`.
+      - **Explaining** (`check_explanation`): the chapter is out of sight, the tutor asks back at most twice (`MAX_EXPLANATIONS`), and the same turn then finds the new task, while the Student reads what was said.
+      - **A new task** (`next_task`) knows the chapter and everything done in the topic. It stays open after a wrong answer: the answer moves to `tasks.earlier`, and all of them are judged together. Giving it up shows the prepared solution, which the database hands out only then (`given_up_solution`).
+      - **Decided on 31 December 2026:** explaining can be skipped, and gaps never block the topic, they shape the next task. A corrected answer counts as solved with help, and so does a task during which the chapter was opened. The chapter stays shut while an answer is checked, and a task that is left open keeps these rules. An answer that was only unclear costs nothing.
+      - **Dictation** (`features/dictation`) in every text field of more than one line. Browsers record WebM, which the model doesn't read, so the server rewraps it ([notes](agents/notes/dictation.md)).
+      - A topic is finished after one task solved without help. Until then a topic that was left after its chapter, or a task solved with help, counts as done when the next topic is chosen (`nextTopic`). Step 4 has to bring these back.
 4. **Reviews, practice, the old exam and the calculated plan.** They never ran with real replies in the prototype.
 5. A course that doesn't calculate, and one with slides only.
 
@@ -148,7 +153,6 @@ Working parts that nothing uses now are in the tag [`before-rebuild-2026-12-27`]
 - the pane that opens a cited page beside the text (`source-pane`); a chapter opens it in a dialog
 - streaming replies with stop, retry and error messages (`features/brief/server/handler.ts`), and the chat components in `components/ai-elements`
 - metered calls that return text or objects without streaming, and the 80% notice of the Daily limit (`features/usage`)
-- dictation (`features/dictation`)
 - days in the Student's time zone (`lib/time-zone*`)
 - the graph with React Flow and ELK
 - the waiting and error states, and the page frame with a footer or a full canvas (`components/`)

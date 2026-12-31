@@ -3,9 +3,11 @@ import {
   caseMessage,
   checkMessage,
   correctMessage,
+  explanationMessage,
   factsMessage,
   findingsText,
   lengthProblem,
+  nextTaskMessage,
   passageAgain,
   passageMessage,
   planMessage,
@@ -34,33 +36,37 @@ import { block, fields, isNone } from "@/features/tutoring/domain/marked-text";
 import {
   callStep,
   failTopic,
-  giveTask,
-  loadAnswer,
   openChapter,
   openTopic,
   storeChapter,
   storePassage,
-  storeVerdict,
   takeSources,
   type MarkedPassage,
   type TopicTask,
-  type Verdict,
 } from "@/features/tutoring/workflows/topic-steps";
+import {
+  giveTask,
+  loadAnswer,
+  storeVerdict,
+  type AfterVerdict,
+  type Verdict,
+} from "@/features/tutoring/workflows/task-steps";
 import type { PagePicture } from "@/features/tutoring/workflows/page-pictures";
 import type { Turn } from "@/features/tutoring/workflows/turn-steps";
 
 /** What the Student waits for on a topic's page. */
 export type TopicJob =
+  /** Find a first or a next task, by the step of the topic. */
   | { kind: "task" }
-  /** Check the answer, then write the chapter unless it was right. */
+  /** Judge the answer, then go on with what comes after it. */
   | { kind: "answer" }
   | { kind: "chapter" }
   | ({ kind: "passage" } & MarkedPassage);
 
 /**
- * The tutor's work on one topic: finds a task, checks the answer to it,
- * writes the chapter for this Student or changes a passage they marked
- * (docs/rebuild.md). It works on the turn it was started for and changes
+ * The tutor's work on one topic: finds a task, checks the answer to it or what
+ * the Student explained, writes the chapter for them or changes a passage they
+ * marked (docs/rebuild.md). It works on the turn it was started for and changes
  * nothing when a later one has begun.
  */
 export async function learnTopic(
@@ -75,8 +81,9 @@ export async function learnTopic(
       case "task":
         return await findTask(run);
       case "answer": {
-        const isSolved = await checkAnswer(run);
-        return isSolved ? undefined : await writeChapter(run);
+        const after = await checkAnswer(run);
+        if (after === "chapter") return await writeChapter(run);
+        return after === "next task" ? await findTask(run) : undefined;
       }
       case "chapter":
         return await writeChapter(run);
@@ -167,7 +174,10 @@ async function findTask(run: Turn): Promise<void> {
   const texts = present(await openTopic(run, "Finding a task for you"));
   let flaw = "";
   for (let attempt = 1; attempt <= 2; attempt++) {
-    const found = await ask(run, "try_task", tryMessage(texts, flaw), {
+    const [call, message] = texts.isPractising
+      ? (["next_task", nextTaskMessage(texts, flaw)] as const)
+      : (["try_task", tryMessage(texts, flaw)] as const);
+    const found = await ask(run, call, message, {
       pictures: as("exercise", texts.figures.shown),
       usable: (text) => block(text, "TASK"),
     });
@@ -204,25 +214,43 @@ async function findTask(run: Turn): Promise<void> {
   throw new Stopped("No good task was found for this topic.");
 }
 
+/** What the two judging calls answer, as it is stored. */
+const VERDICTS = {
+  correct: "correct",
+  wrong: "wrong",
+  unclear: "unclear",
+  complete: "correct",
+  false: "wrong",
+  gap: "unclear",
+} as const satisfies Record<string, Verdict["verdict"]>;
+
 function verdictOf(answer: string): Verdict | null {
-  const { verdict = "", mistake = "" } = fields(block(answer, "VERDICT"), [
-    "verdict",
-    "place",
-    "mistake",
-    "right",
-  ]);
-  const feedback = block(answer, "TO THE STUDENT");
-  const found = (["correct", "wrong", "unclear"] as const).find((each) =>
-    new RegExp(`^\\W*${each}\\b`, "i").test(verdict),
+  const { verdict: word = "", mistake = "" } = fields(
+    block(answer, "VERDICT"),
+    ["verdict", "place", "mistake", "right"],
   );
-  return found && feedback
-    ? { verdict: found, mistake: isNone(mistake) ? "" : mistake, feedback }
+  const feedback = block(answer, "TO THE STUDENT");
+  const verdict = Object.entries(VERDICTS).find(([each]) =>
+    new RegExp(`^\\W*${each}\\b`, "i").test(word),
+  )?.[1];
+  return verdict && feedback
+    ? { verdict, mistake: isNone(mistake) ? "" : mistake, feedback }
     : null;
 }
 
-/** Judges the answer; whether it was right. */
-async function checkAnswer(run: Turn): Promise<boolean> {
+/** Judges the answer to a task, or what the Student explained. */
+async function checkAnswer(run: Turn): Promise<AfterVerdict> {
   const task = present(await loadAnswer(run));
+  if (task.kind === "explain") {
+    const texts = present(await openTopic(run, "Listening to you"));
+    const heard = await ask(
+      run,
+      "check_explanation",
+      explanationMessage(texts, task),
+      { usable: verdictOf },
+    );
+    return storeVerdict(run, task.id, verdictOf(heard)!);
+  }
   const texts = present(await openTopic(run, "Checking your answer"));
   const checked = await ask(run, "check_answer", checkMessage(texts, task), {
     pictures: [
@@ -231,9 +259,7 @@ async function checkAnswer(run: Turn): Promise<boolean> {
     ],
     usable: verdictOf,
   });
-  const verdict = verdictOf(checked)!;
-  await storeVerdict(run, task.id, verdict);
-  return verdict.verdict === "correct";
+  return storeVerdict(run, task.id, verdictOf(checked)!);
 }
 
 async function writeChapter(run: Turn): Promise<void> {

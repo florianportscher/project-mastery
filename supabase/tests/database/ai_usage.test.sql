@@ -3,13 +3,18 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(9);
+select plan(14);
 
 -- Two Students. The signup trigger creates their profiles.
 insert into auth.users (id, email)
 values
   ('11111111-1111-1111-1111-111111111111', 'alice@example.com'),
   ('22222222-2222-2222-2222-222222222222', 'bob@example.com');
+
+insert into public.courses (id, owner, name)
+values
+  ('aaaaaaaa-0000-4000-8000-000000000001', '11111111-1111-1111-1111-111111111111', 'Hers'),
+  ('bbbbbbbb-0000-4000-8000-000000000001', '22222222-2222-2222-2222-222222222222', 'His');
 
 insert into public.ai_usage (owner, task, model_id, input_tokens, output_tokens, cost_usd)
 values
@@ -48,6 +53,27 @@ select throws_ok(
 );
 select throws_ok('update public.ai_usage set cost_usd = 0', '42501', null, 'a Student cannot change usage');
 select throws_ok('delete from public.ai_usage', '42501', null, 'a Student cannot delete usage');
+
+-- A dictation is recorded by the Student's own request, through a function.
+select lives_ok(
+  $$select public.record_dictation('m', 0.01, now(), '{}', '{}', 'aaaaaaaa-0000-4000-8000-000000000001')$$,
+  'a Student records what they dictated');
+select results_eq(
+  $$select owner, task, cost_usd from public.ai_usage where model_id = 'm'$$,
+  $$values ('11111111-1111-1111-1111-111111111111'::uuid, 'transcribe', 0.01::numeric)$$,
+  'as their own');
+select throws_ok(
+  $$select public.record_dictation('m', -1, now(), '{}', '{}')$$,
+  '23514', null, 'which cannot win back money');
+select public.record_dictation('other', 0, now(), '{}', '{}', 'bbbbbbbb-0000-4000-8000-000000000001');
+select results_eq(
+  $$select course_id from public.ai_usage where model_id = 'other'$$,
+  $$values (null::uuid)$$, 'nor count for another''s Course');
+set local role anon;
+set local request.jwt.claims = '{"role": "anon"}';
+select throws_ok(
+  $$select public.record_dictation('m', 0, now(), '{}', '{}')$$,
+  '42501', null, 'anon records nothing');
 
 -- Deleting the account removes its usage only.
 reset role;

@@ -2,8 +2,14 @@ import "server-only";
 import { getAiEnv } from "./env";
 import { routeToMockModels } from "./mock-provider";
 
-/** The model of every call, resolved through AI Gateway. */
+/** The model of every call but dictation, resolved through AI Gateway. */
 export const MODEL = "meta/muse-ember-1.1";
+
+/**
+ * What a Student says, as text (docs/agents/notes/dictation.md). No kind of
+ * AI work below: it has no prompt, no effort and no tokens.
+ */
+export const TRANSCRIPTION_MODEL = "microsoft/mai-transcribe-2.5";
 
 /**
  * The kinds of AI work (ADR 0005). Feature code asks for a task through
@@ -51,6 +57,10 @@ export const AI_TASKS = [
   "chapter_passage",
   /** One reply to what a Student asks about a topic. */
   "answer_question",
+  /** What a Student explained from memory, judged and asked further. */
+  "check_explanation",
+  /** A new task after the chapter, unlike what the Student has seen. */
+  "next_task",
 ] as const;
 
 export type AiTask = (typeof AI_TASKS)[number];
@@ -67,10 +77,16 @@ const AI_MAX_RETRIES = 3;
  *
  *   streamText({ ...aiTask("ingest"), instructions, messages })
  */
-export function aiTask(task: AiTask) {
+export const aiTask = (task: AiTask) => callSettings(MODEL, task);
+
+/** The same for `transcribe`. */
+export const transcriptionCall = () =>
+  callSettings(TRANSCRIPTION_MODEL, "transcribe");
+
+function callSettings(model: string, task: AiTask | "transcribe") {
   if (getAiEnv().AI_PROVIDER === "mock") routeToMockModels();
   return {
-    model: MODEL,
+    model,
     maxRetries: AI_MAX_RETRIES,
     providerOptions: {
       gateway: {

@@ -684,8 +684,10 @@ export type Database = {
           answered_at: string | null;
           course_id: string;
           created_at: string;
+          earlier: NonNullable<Json>;
           feedback: string | null;
           figures: NonNullable<Json>;
+          given_up_at: string | null;
           helped: boolean;
           id: string;
           kind: string;
@@ -704,15 +706,17 @@ export type Database = {
           answered_at?: string | null;
           course_id: string;
           created_at?: string;
+          earlier?: NonNullable<Json>;
           feedback?: string | null;
           figures?: NonNullable<Json>;
+          given_up_at?: string | null;
           helped?: boolean;
           id?: string;
           kind: string;
           material_ids?: string[];
           mistake?: string | null;
-          owner: string;
-          solution: string;
+          owner?: string;
+          solution?: string;
           source?: string | null;
           text: string;
           topic: string;
@@ -723,8 +727,10 @@ export type Database = {
           answered_at?: string | null;
           course_id?: string;
           created_at?: string;
+          earlier?: NonNullable<Json>;
           feedback?: string | null;
           figures?: NonNullable<Json>;
+          given_up_at?: string | null;
           helped?: boolean;
           id?: string;
           kind?: string;
@@ -763,11 +769,25 @@ export type Database = {
         Args: { course_id: string; what: string };
         Returns: string;
       };
+      given_up_solution: { Args: { task_id: string }; Returns: string };
       move_material: {
         Args: { p_direction: string; p_material_id: string };
         Returns: boolean;
       };
       queue_material_parse: { Args: { material_id: string }; Returns: boolean };
+      record_dictation: {
+        Args: {
+          cost_usd: number;
+          course_id?: string;
+          failure?: string;
+          gateway_cost_usd?: number;
+          model_id: string;
+          request: Json;
+          response: Json;
+          started_at: string;
+        };
+        Returns: undefined;
+      };
       record_parse_start_failure: {
         Args: { material_id: string };
         Returns: boolean;
