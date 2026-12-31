@@ -275,14 +275,15 @@ describe("the record of a real run", () => {
 
   test("a chapter leaves no call without a step that explains it", async () => {
     beginTopic(db, "chapter");
-    useAnswers({
+    const answers = {
       chapter_sources: ["=== USE ===\nD1.1 | core | it"],
       chapter_case: ["=== CASE ===\ntold: apples"],
       chapter_plan: ["=== PARTS ===\npart: How many?"],
       chapter_write: ["=== CHAPTER ===\n# Mean\n\nAna has 2 apples."],
       chapter_reader: ["=== PROBLEMS ===\nnone"],
       chapter_facts: ["=== PROBLEMS ===\nnone"],
-    });
+    };
+    useAnswers(answers);
     await learnTopic(SESSION, 1, { kind: "chapter" });
     const { steps } = storyOf("topic");
     expect(db.tables.ai_usage.length).toBeGreaterThan(0);
