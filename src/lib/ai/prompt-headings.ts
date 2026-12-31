@@ -55,6 +55,7 @@ const PROMPT_HEADINGS = new Set([
   "THE STUDENT ASKS",
   // The preparation of a Course.
   "TOPICS",
+  "WHAT THE OLD EXAMS ASK",
   "TOPICS SO FAR",
   "WHAT THE STUDENT WANTS CHANGED",
   "ANNOUNCED, NO MATERIAL YET",
