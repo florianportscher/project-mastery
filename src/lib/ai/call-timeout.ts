@@ -7,7 +7,7 @@
 export const CALL_TIMEOUT_MS = 170_000;
 
 /** How long a step may run, with a margin under Vercel's 300 seconds. */
-const STEP_LIMIT_MS = 290_000;
+export const STEP_LIMIT_MS = 290_000;
 
 /**
  * Whether a step that started at `stepStartedAt` (from `Date.now()`) may

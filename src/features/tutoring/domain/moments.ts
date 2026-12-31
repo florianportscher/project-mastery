@@ -159,7 +159,10 @@ export function momentsOf(
                 ahead.filter(
                   ({ startedAt, finishedAt }) =>
                     time(startedAt) < end &&
-                    (finishedAt === null || time(finishedAt) > start),
+                    // One without an end is only known to have begun.
+                    (finishedAt === null
+                      ? time(startedAt) >= start
+                      : time(finishedAt) > start),
                 ),
                 stepOf,
               ),

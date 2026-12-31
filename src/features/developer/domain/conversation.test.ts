@@ -13,6 +13,8 @@ const call = (from: number, to: number | null, finishReason = "tool-calls") =>
 
 test("the time of tools counts, a day in which nothing ran is a pause", () => {
   expect(workedText([call(0, 10), call(15, 20, "stop")])).toBe("20.0 s");
+  // Several slow runs of Python in one answer.
+  expect(workedText([call(0, 10), call(270, 280, "stop")])).toBe("4 min 40 s");
   const day = 24 * 3600;
   expect(workedText([call(0, 10), call(day + 10, day + 20, "stop")])).toBe(
     "20.0 s, and a pause of 24 h",

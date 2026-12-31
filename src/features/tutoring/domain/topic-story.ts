@@ -192,9 +192,9 @@ export function topicStory(
   const idOf = (part: Part, step: string) => `${part}-${step.replace("@", "")}`;
   const hasCase = calls.some(({ task }) => task === "chapter_case");
   const textOf = (part: Part, task: string): StepText => ({
-    ...((hasCase && WITH_CASE[task]) ||
-      (tutoringTaskText(task) ?? unknownText(task))),
+    ...(tutoringTaskText(task) ?? unknownText(task)),
     ...(task === "chapter_sources" ? SOURCES[part] : {}),
+    ...(hasCase ? WITH_CASE[task] : {}),
   });
   const moments = momentsOf(events, calls, ({ id, task }) => {
     const part = partOf.get(id)!;

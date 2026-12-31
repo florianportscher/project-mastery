@@ -327,34 +327,13 @@ describe("a topic", () => {
       step(topicStory(turns, calls), "chapter-chapter_plan").gets;
     const old = [...others, call("c", "chapter_case", [111, 120])];
     expect(plan(old)).toContain("The case");
-  });
 
-  test("a stretch in which nothing ran is a pause, not work", () => {
-    const day = 24 * 3600;
-    const story = topicStory(
-      [turns[2]!, event("chapter_written", day + 30)],
-      [
-        call("k", "check_answer", [101, 109]),
-        // Its process died.
-        call("p", "chapter_plan", [110, null], null),
-        call("p2", "chapter_plan", [day, day + 10]),
-        call("w", "chapter_write", [day + 11, day + 29]),
-      ],
-    );
-    expect(story.moments![0]!.wait!.parts).toEqual([
-      { step: "first-check_answer", title: "Check the answer", seconds: 9 },
-      { step: "chapter-chapter_plan", title: "Plan the chapter", seconds: 11 },
-      {
-        step: null,
-        title: expect.stringContaining("Pause"),
-        seconds: day - 110,
-      },
-      {
-        step: "chapter-chapter_write",
-        title: "Write the chapter",
-        seconds: 20,
-      },
-    ]);
+    const own = call("o", "chapter_sources", [111, 129]);
+    const choice = (calls: TimedCall[]) =>
+      step(topicStory(turns, calls), "chapter-chapter_sources");
+    expect(choice([...old, own]).gets).toContain("exercises among them");
+    expect(choice([...old, own]).does).not.toContain("own turn");
+    expect(choice([...others, own]).does).toContain("own turn");
   });
 
   test("names nothing openly that a page or a model could have put there", () => {

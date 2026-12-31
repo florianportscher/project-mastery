@@ -28,6 +28,13 @@ const RETIRED: Partial<Record<string, StepText>> = {
  * was built on one case, and its facts were always checked.
  */
 export const WITH_CASE: Partial<Record<string, StepText>> = {
+  chapter_sources: {
+    title: "Choose the passages for the chapter",
+    does: "Picked the passages of the materials the chapter would rest on, and could search and open pages for it.",
+    gets: "The topic, the student with what they had tried, the topic's passages with its exercises among them, and a list of everything else in the materials.",
+    gives: "The passages and pictures to use.",
+    then: "Later calls saw only these passages. Stored in course_files next to the chapter.",
+  },
   chapter_plan: {
     title: "Plan the chapter",
     does: "Worked out everything the chapter says and calculated every number with Python, before any of it was written as text.",
@@ -66,7 +73,7 @@ export const SOURCES: Partial<Record<Part, Partial<StepText>>> = {
     then: "Kept for the chapter. If the materials or the plan have changed by then, the chapter's own turn chooses again.",
   },
   chapter: {
-    does: "Picks the passages of the materials the chapter will rest on, and can search and open pages for it. In this run the student waited for it, because no choice from before could be used.",
+    does: "Picks the passages of the materials the chapter will rest on, and can search and open pages for it. It ran in the chapter's own turn, after the first task, so the student waited for it.",
     gets: "The topic, the student, the passages of the topic, the exercises that test it, and a list of everything else in the materials.",
     then: "Later calls see only these passages. Stored in course_files next to the chapter.",
   },

@@ -1,3 +1,5 @@
+import { STEP_LIMIT_MS } from "@/lib/ai/call-timeout";
+
 /**
  * A run explained to somebody who has never seen the code. Each feature
  * writes the texts of its own steps next to the code they describe and fills
@@ -106,10 +108,10 @@ export function spanText(seconds: number): string {
 }
 
 /**
- * The longest that the tools between two calls plausibly take, in seconds. In
- * a longer gap the work had stopped, or waited for something.
+ * The longest that the tools between two calls can take, in seconds: they run
+ * in one step. In a longer gap the work had stopped, or waited for something.
  */
-export const LONGEST_GAP = 180;
+export const LONGEST_GAP = STEP_LIMIT_MS / 1000;
 
 /** How long the Student waited in all, and out of how much time. */
 export function waitText(moments: readonly StoryMoment[]): string {
