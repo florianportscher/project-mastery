@@ -112,7 +112,7 @@ Write in the language of the materials.`;
 
 /**
  * Puts the lectures in order and finds what is taught twice or announced, and
- * which topics build on which. On 58 topics it took up to 6,700 tokens.
+ * which topics build on which. On 58 topics it took up to 10,200 tokens.
  */
 export const joinPartsCallSettings = () => ({
   ...aiTask("join_parts"),
