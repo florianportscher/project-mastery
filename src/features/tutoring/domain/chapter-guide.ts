@@ -4,7 +4,7 @@ import {
   weightOf,
   type CourseMap,
 } from "@/features/tutoring/domain/course-map";
-import { block, isNone } from "@/features/tutoring/domain/marked-text";
+import { block } from "@/features/tutoring/domain/marked-text";
 
 /**
  * What the plan of a chapter decides beyond its text: whether the topic only
@@ -39,10 +39,13 @@ export const canBeOverview = (map: CourseMap, topicId: string): boolean => {
 };
 
 export function guideOf(plan: string, mayBeOverview: boolean): ChapterGuide {
+  // Before each question stands what it must not give away. So of a line that
+  // doesn't end in a question nothing is shown.
   const questions = block(plan, "QUESTIONS TO EXPLAIN ALONG")
     .split("\n")
+    .map((line) => line.split(/\s\|\s/).at(-1)!)
     .map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, "").trim())
-    .filter((line) => !isNone(line))
+    .filter((line) => line.endsWith("?"))
     .slice(0, MOST_QUESTIONS);
   return {
     isOverview: mayBeOverview && /^\W*overview\b/i.test(block(plan, "KIND")),

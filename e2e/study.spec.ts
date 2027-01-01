@@ -255,6 +255,9 @@ test("a Student tries a task, reads its chapter, explains it and solves a new ta
   const words = explain.getByRole("textbox", { name: "Your answer" });
   await expect(words).toBeVisible();
   await expect(chapter).toBeHidden();
+  await expect(
+    explain.getByRole("list", { name: "Questions to explain along" }),
+  ).toContainText("Mock question: how does it go on?");
   await words.fill("One adds.");
   await explain.getByRole("button", { name: "That's my explanation" }).click();
   await expect(explain).toContainText("and when is it used?", {

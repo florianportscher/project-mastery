@@ -309,7 +309,7 @@ const lengthText = (isBrief: boolean, isOverview: boolean) => {
   const [least, most] = wordsFor({ isOverview, isBrief });
   const length = `${least} to ${most} words`;
   if (isOverview)
-    return `This topic is an overview: a short tour of ${length}.`;
+    return `This topic is an overview: a short tour of ${length}. If the passages hold only a few sentences on it, it is as short as they are: nothing is stretched, and what they don't say is no subject.`;
   return isBrief
     ? `This topic is treated briefly: all of its ideas, each in a few whole sentences. An example, a derivation or more room only for what the student got wrong and for what the exercises ask. Altogether ${length}.`
     : `The chapter has as many words as the topic needs, mostly ${length}.`;

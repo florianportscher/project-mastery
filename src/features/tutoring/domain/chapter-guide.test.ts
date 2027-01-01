@@ -19,13 +19,19 @@ ${questions}`;
 describe("the guide of a chapter", () => {
   test("has the questions without their marks, at most four", () => {
     expect(
-      guideOf(plan("full", "1. A?\n- B?\n\nC?\nD?\nE?"), true).questions,
+      guideOf(
+        plan("full", "1. A?\n- B?\n\nits | idea | C?\n4. idea | D?\nE?"),
+        true,
+      ).questions,
     ).toEqual(["A?", "B?", "C?", "D?"]);
   });
 
-  test.each(["none", "Only one?", ""])("has none for %j", (said) => {
-    expect(guideOf(plan("full", said), true).questions).toEqual([]);
-  });
+  test.each(["none", "Only one?", "", "A? | the answer\nB?", "the answer\nB?"])(
+    "has none for %j",
+    (said) => {
+      expect(guideOf(plan("full", said), true).questions).toEqual([]);
+    },
+  );
 
   test("is an overview only where the topic may be one", () => {
     expect(guideOf(plan("`overview`", ""), true).isOverview).toBe(true);

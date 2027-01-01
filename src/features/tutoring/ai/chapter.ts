@@ -99,7 +99,11 @@ Only with HOW TO ANSWER, otherwise none. A new task of the exam's kind, in the w
 === LEFT OUT ===
 What of the topic isn't in the chapter, in a few words with its page. Or none.
 === QUESTIONS TO EXPLAIN ALONG ===
-After reading, the student explains the topic from memory in one piece. Two to four questions stand beside the empty page so that no main part is forgotten, one for each main part, in its order, one per line. They must not make remembering easier. So each is one short question about the subject, of at most fifteen words, that names only what its part is about, in everyday words: never a term the student should recall, never how many things there are, never a piece of the answer or a list of its kinds. "Why is a rare illness unlikely even after a positive test?" gives the answer away, because it says that it is; "What does a positive test tell you, and what does that depend on?" doesn't. They address the student (German "du").`;
+After reading, the student explains the topic from memory in one piece. Two to four questions stand beside the empty page so that no main part is forgotten, one for each main part, in its order, one per line, and each can be answered from the chapter. None if the topic has only one part. They must not make remembering easier. So write first what the student has to come up with themselves, and then a question that holds none of it:
+
+<the main idea of the part, with its terms, symbols, rules and reasons> | <the question>
+
+The question is short, at most fifteen words, in everyday words, and addresses the student (German "du"). Who knows the answer sees at once what is asked: it is a plain question about the subject, no riddle and no scene. But it uses nothing that only the chapter tells: no term, symbol or step that is learned here, no person or number of its examples, not how many things there are, no list of its kinds. "Why do you multiply by the share of healthy people?" gives away what one does; "How do you get from the test to the answer?" doesn't. "Why is a rare illness unlikely even after a positive test?" gives away that it is; "What does a positive test tell you, and what does that depend on?" doesn't.`;
 
 /** A plan from another subject; the writer sees the chapter that came of it. */
 const PLAN_EXAMPLE = `=== KIND ===
@@ -167,9 +171,9 @@ Result: South has the comparative advantage in tables, North in chairs.
 === LEFT OUT ===
 Trade with more than two goods (trade-notes p. 5)
 === QUESTIONS TO EXPLAIN ALONG ===
-What happens when two people share the work, and where does that come from?
-How do you find out who should do what?
-Who has what of it in the end?`;
+even the slower one adds something, because the minutes saved are worth more than those spent | Is somebody of use who is worse at everything, and where does that come from?
+the lower opportunity cost decides, not the speed | How do you find out who should do what?
+the price lies between the two costs and shares the gain | Who has something of it in the end?`;
 
 const PLAN_INSTRUCTIONS = `${PLAN_FORM}
 
