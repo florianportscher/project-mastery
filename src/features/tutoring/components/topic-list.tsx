@@ -105,11 +105,9 @@ function AskedLine({ asked }: { asked: Asked | null }) {
   if (!asked) return null;
   const { exams, ofExams, exercises, small } = asked;
   const inExams =
-    ofExams === 1
-      ? `${exams === 0 ? "Not in" : "In"} the old exam`
-      : exams === 0
-        ? "Not in the old exams"
-        : `In ${exams} of ${ofExams} old exams`;
+    exams > 0
+      ? `In ${examsText(asked)}`
+      : `Not in the old ${ofExams === 1 ? "exam" : "exams"}`;
   const parts = [
     ofExams > 0 && inExams,
     exercises > 0 &&
@@ -119,6 +117,25 @@ function AskedLine({ asked }: { asked: Asked | null }) {
   if (parts.length === 0) return null;
   return (
     <span className="text-xs text-muted-foreground">{parts.join(" · ")}</span>
+  );
+}
+
+/** Such as "3 of 4 old exams". */
+const examsText = ({ exams, ofExams }: Asked) =>
+  ofExams === 1 ? "the old exam" : `${exams} of ${ofExams} old exams`;
+
+/**
+ * Such as "Foundation for 5 topics · what builds on it is in 3 of 3 old
+ * exams": a topic that is hardly asked by itself can carry the ones that are.
+ */
+function FoundationLine({ foundation }: Pick<TopicItem, "foundation">) {
+  if (!foundation) return null;
+  const { topics, asked } = foundation;
+  return (
+    <span className="text-xs">
+      Foundation for {topics === 1 ? "1 topic" : `${topics} topics`}
+      {asked.exams > 0 && ` · what builds on it is in ${examsText(asked)}`}
+    </span>
   );
 }
 
@@ -158,6 +175,7 @@ function TopicEntry({
         </Link>
         <Line className="text-sm text-muted-foreground">{topic.question}</Line>
         <AskedLine asked={topic.asked} />
+        <FoundationLine foundation={topic.foundation} />
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-start sm:gap-3">
         {topic.hasNewMaterial && (

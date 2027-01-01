@@ -33,6 +33,7 @@ const useAnswers = (list: Parameters<typeof answersModel>[0]) => {
 const plan = (over: object = {}) => ({
   tool: "plan",
   input: {
+    new_in_exam: [],
     exam_date: "2027-03-01",
     hours_per_week: 6,
     goal: "Pass",
@@ -385,4 +386,22 @@ test("a reply to an earlier turn changes nothing", async () => {
   await tutorTurn(SESSION, 1);
   expect(prompts).toHaveLength(0);
   expect(session()).toMatchObject({ working: true, chat: [] });
+});
+
+test("what prepares for something new in the exam is not planned briefly", async () => {
+  const isNew = { what: "Reading code", topics: ["t2"] };
+  const prompts = useAnswers([
+    plan({ new_in_exam: [{ ...isNew, topics: ["t9"] }] }),
+    plan({ new_in_exam: [isNew] }),
+    plan({ new_in_exam: [isNew], briefly: [] }),
+    "Here is your plan.",
+  ]);
+  await tutorTurn(SESSION, 1);
+  expect(prompts[1]).toContain("Not saved: t9 is no id of this course");
+  expect(prompts[2]).toContain("Not saved: t2 prepares for what is new");
+  // The tutor tells the Student what it is.
+  expect(prompts[3]).toContain(
+    "New in the exam: Reading code (prepared for by: Variance)",
+  );
+  expect(JSON.parse(fileOf(db, "plan.json")!)).toMatchObject({ briefly: [] });
 });

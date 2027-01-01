@@ -370,6 +370,7 @@ describe("the briefing", () => {
             {
               title: "Mean",
               asked: { exams: 1, ofExams: 1 },
+              foundation: { topics: 1, asked: { exams: 0, ofExams: 1 } },
               mode: "in depth",
             },
             { title: "Variance", asked: { exams: 0 }, mode: "left out" },

@@ -57,6 +57,7 @@ const topic = {
   title: "Mean",
   question: "What is typical?",
   asked: null,
+  foundation: null,
   mode: null,
   step: null,
   hasNewMaterial: false,
@@ -247,6 +248,39 @@ test("one old exam needs no number, and exercises count without any", () => {
   expect(screen.getByText("3 exercises")).toBeVisible();
   // A quick check alone doesn't look like a real exercise.
   expect(screen.getByText("1 small exercise")).toBeVisible();
+});
+
+test("a topic that others build on says so, with how often those are asked", () => {
+  const on = (id: string, topics: number, exams: number, ofExams: number) => ({
+    ...topic,
+    id,
+    asked: { exams: 0, ofExams, exercises: 0, small: 1 },
+    foundation: { topics, asked: { exams, ofExams, exercises: 2, small: 0 } },
+  });
+  show({
+    ...ready,
+    hasOldExam: true,
+    sections: [
+      {
+        ...lecture,
+        topics: [
+          on("t1", 5, 3, 3),
+          on("t2", 1, 1, 1),
+          on("t3", 2, 0, 3),
+          topic,
+        ],
+      },
+    ],
+  });
+  const texts = screen
+    .getAllByText(/^Foundation/)
+    .map(({ textContent }) => textContent);
+  expect(texts).toEqual([
+    "Foundation for 5 topics · what builds on it is in 3 of 3 old exams",
+    "Foundation for 1 topic · what builds on it is in the old exam",
+    // No old exam asks for what builds on it, so none is named.
+    "Foundation for 2 topics",
+  ]);
 });
 
 test("before planning it says that the tutor asks what is relevant", () => {

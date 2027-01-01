@@ -41,6 +41,12 @@ export type TopicItem = {
   question: string;
   /** How often it is asked; null until the plan is confirmed. */
   asked: Asked | null;
+  /**
+   * How many topics directly build on it, and how often everything is asked
+   * that does, also through others. Null when nothing does, and until the plan
+   * is confirmed.
+   */
+  foundation: { topics: number; asked: Asked } | null;
   mode: string | null;
   /** How far the Student is; null for a topic they have not begun. */
   step: TopicStep | null;

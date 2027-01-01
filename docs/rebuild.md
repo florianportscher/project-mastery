@@ -78,6 +78,8 @@ It exists for the tutor and makes five things. Everything else is made when a to
 **What the Student sees** (decided on the same day):
 
 - How often a topic is asked is shown only once the plan is confirmed, because the Student first says which old exams and exercise sheets are relevant (31 December 2026). It is a count, "In 3 of 4 old exams · 5 exercises · 2 small ones", and no share of points, which many exams and most sheets don't print. Only the tutor sees points.
+- A topic that others directly build on says so below that, also once the plan is confirmed: "Foundation for 5 topics · what builds on it is in 3 of 3 old exams". The first number counts direct links, the second follows them to the end. The calls about a topic are told the same (1 January 2027).
+- What the materials announce for the coming exam goes before the old exams in the briefing, because those can't show what is new. The tutor's plan names it first (`new_in_exam`), and code refuses a plan that treats a topic named there briefly or leaves it out (1 January 2027).
 - What an exercise is worth depends on the exercise and not on where it stands. The Student sees the groups in the briefing, with their size and what is suggested, and can change what each counts (31 December 2026).
 - The topics are grouped by lecture.
 - A lecture that a printed plan announces and that isn't uploaded stands in the list as "no material yet", with how often it is asked. No topic is invented from exam questions. Those that fit nowhere get one line: "not covered by your materials".
