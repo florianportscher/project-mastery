@@ -7,6 +7,10 @@ import {
   type ChapterPassage,
 } from "@/features/tutoring/domain/chapter";
 import {
+  chapterGuideFile,
+  readGuide,
+} from "@/features/tutoring/domain/chapter-guide";
+import {
   isOpenPage,
   isTaught,
   newPlaces,
@@ -156,6 +160,7 @@ export async function getTopicState(
   if (!map || !topic) return null;
   const chapterName = chapterFile(topicId);
   const notesName = chapterNotesFile(topicId);
+  const guideName = chapterGuideFile(topicId);
   const [session, questions, { steps, seen }, tasks, files] = await Promise.all(
     [
       supabase
@@ -174,7 +179,7 @@ export async function getTopicState(
         .maybeSingle(),
       getTopicsBegun(supabase, courseId),
       getTasks(supabase, courseId, topicId, { map, plan }),
-      readFiles(supabase, courseId, [chapterName, notesName]),
+      readFiles(supabase, courseId, [chapterName, notesName, guideName]),
     ],
   );
   if (session.error) failed("Loading the topic's session", session.error);
@@ -204,6 +209,7 @@ export async function getTopicState(
       notes: notesSchema.parse(JSON.parse(files[notesName] ?? "[]")),
       figures: await figuresOf(supabase, passages, documents),
     },
+    guide: readGuide(files[guideName]),
     documents: documents.map(({ materialId, name, closedPages }) => ({
       materialId,
       name,

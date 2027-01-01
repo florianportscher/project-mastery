@@ -15,6 +15,7 @@ import {
   STUDENT,
   useAnswers,
 } from "@/features/tutoring/workflows/tutoring-testing";
+import type { CourseMap } from "@/features/tutoring/domain/course-map";
 import type { AiTask } from "@/lib/ai/models";
 import { silenceLogs } from "@/lib/log-testing";
 import { markAdminClient, type Supabase } from "@/lib/supabase/types";
@@ -45,9 +46,7 @@ const CHAPTER = `# The mean
 
 Ana and Ben share 4 apples. [[Script p. 1]]
 
-Each gets 3.
-
->> Share evenly.`;
+Each gets 3.`;
 const chapterAnswers = (over: Partial<Record<AiTask, Answers>> = {}) => ({
   chapter_sources: [
     "=== USE ===\nD1.1 | core | the definition\n=== MISSING ===\n- why halve?",
@@ -288,15 +287,85 @@ describe("a chapter", () => {
     expect(fileOf(db, "chapters/t1.md")).toBe(better);
   });
 
-  test("small findings change nothing", async () => {
+  test.each([
+    ["are corrected", "Each gets 2."],
+    ["stay when the correction breaks a formula", "Each gets $\\frac{4}$."],
+  ])("small findings and cuts %s, without a second version", async (_, now) => {
     begin("chapter");
+    const cut = '=== CUT ===\n- "Ana and Ben" | said twice';
     const sent = useAnswers(
-      chapterAnswers({ chapter_reader: [found("Each gets 3.", "small")] }),
+      chapterAnswers({
+        chapter_reader: [`${found("Each gets 3.", "small")}\n${cut}`],
+        chapter_correct: [
+          `=== REPLACE ===\nEach gets 3.\n=== WITH ===\n${now}`,
+        ],
+      }),
     );
 
     await learnTopic(SESSION, 1, { kind: "chapter" });
 
     expect(sent.chapter_write).toHaveLength(1);
+    expect(sent.chapter_correct[0]).toContain("quote: Ana and Ben");
+    expect(fileOf(db, "chapters/t1.md")).toBe(
+      now.includes("$") ? CHAPTER : CHAPTER.replace("Each gets 3.", now),
+    );
+  });
+
+  const OVERVIEW =
+    "=== KIND ===\noverview\n=== PARTS ===\npart: What is there?\nfacts: THE PLANNER'S SENTENCE\nshow: none\n=== QUESTIONS TO EXPLAIN ALONG ===\n1. What is there?\n- What is it for?";
+  const guide = () =>
+    JSON.parse(fileOf(db, "chapters/t1-guide.json")!) as unknown;
+
+  test("of an overview has no reader, and its questions are kept", async () => {
+    begin("chapter");
+    const sent = useAnswers(chapterAnswers({ chapter_plan: [OVERVIEW] }));
+
+    await learnTopic(SESSION, 1, { kind: "chapter" });
+
+    expect(sent.chapter_reader).toEqual([]);
+    expect(sent.chapter_write[0]).toContain("400 to 600 words");
+    expect(sent.chapter_write[0]).toContain("part: What is there?");
+    expect(sent.chapter_write[0]).not.toContain("THE PLANNER'S SENTENCE");
+    expect(guide()).toEqual({
+      isOverview: true,
+      questions: ["What is there?", "What is it for?"],
+    });
+  });
+
+  test("with an exercise that counts fully is no overview, whatever the plan says", async () => {
+    const map = JSON.parse(fileOf(db, "map.json")!) as CourseMap;
+    const [exam, question] = [map.parts[1]!, map.questions[0]!];
+    changeFile(db, "map.json", {
+      parts: [...map.parts, { ...exam, id: "P3", kind: "exercises" }],
+      questions: [...map.questions, { ...question, id: "q2", part: "P3" }],
+    });
+    begin("chapter");
+    const sent = useAnswers(chapterAnswers({ chapter_plan: [OVERVIEW] }));
+
+    await learnTopic(SESSION, 1, { kind: "chapter" });
+
+    expect(sent.chapter_plan[0]).toContain("it is no overview");
+    expect(sent.chapter_reader).toHaveLength(1);
+    expect(guide()).toMatchObject({ isOverview: false });
+  });
+
+  test("that is treated briefly has no reader, but is cut when it is too long", async () => {
+    changeFile(db, "plan.json", { briefly: ["t1"] });
+    begin("chapter");
+    const long = `${CHAPTER}\n\n${"word ".repeat(900)}`;
+    const sent = useAnswers(
+      chapterAnswers({
+        chapter_write: [
+          `=== CHAPTER ===\n${long}`,
+          `=== CHAPTER ===\n${CHAPTER}\n\n${"word ".repeat(600)}`,
+        ],
+      }),
+    );
+
+    await learnTopic(SESSION, 1, { kind: "chapter" });
+
+    expect(sent.chapter_reader).toEqual([]);
+    expect(sent.chapter_write[1]).toContain("500 to 800 words");
   });
 
   test("has no check of its facts unless a developer switches it on", async () => {

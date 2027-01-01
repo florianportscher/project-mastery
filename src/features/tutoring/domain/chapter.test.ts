@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   applyRepairs,
   chapterPassages,
+  cutsOf,
   formProblems,
   markUncertain,
   problemsOf,
@@ -44,7 +45,8 @@ describe("the passages of a chapter", () => {
       { kind: "text", text: "# When to swap" },
       { kind: "text", text: expect.stringContaining("[[Trade notes p. 3]]") },
       { kind: "text", text: "$$\n\\frac{20}{10} = 2\n$$" },
-      { kind: "key", text: "Ask who gives up less." },
+      // Highlighted in a chapter from before, and a normal sentence now.
+      { kind: "text", text: "Ask who gives up less." },
       {
         kind: "question",
         question: "Does it stop?",
@@ -189,4 +191,25 @@ Something`;
     ).toEqual(["text", "question"]);
     expect(formProblems(marked)).toEqual([]);
   });
+});
+
+test("a figure stands alone, also when the writer went on beside it", () => {
+  expect(tidyChapter("Look:\n[[show: Notes p. 4]] The curve falls.")).toBe(
+    "Look:\n\n[[show: Notes p. 4]]\n\nThe curve falls.",
+  );
+});
+
+test("what the reader could do without becomes problems for the correction", () => {
+  const cuts = cutsOf(
+    '=== CUT ===\n- "In other words, a cake" | says it twice\n2. The a | b table | not needed\nnone',
+  );
+  expect(cuts.map(({ quote }) => quote)).toEqual([
+    "In other words, a cake",
+    "The a | b table",
+  ]);
+  expect(cuts[0]).toMatchObject({
+    problem: expect.stringContaining("says it twice"),
+    serious: false,
+  });
+  expect(cutsOf("=== CUT ===\nnone")).toEqual([]);
 });

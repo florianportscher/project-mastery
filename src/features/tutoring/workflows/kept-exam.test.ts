@@ -405,7 +405,10 @@ test("work that ends after a new version came names the pages as they are now", 
   expect(JSON.parse(fileOf(db, "chapters/t1-notes.json")!)).toEqual([
     expect.objectContaining({ reply: "Yes.", changed: true }),
   ]);
-  await storeChapter(run("t2"), "Variance [[Script p. 2]].", moves);
+  await storeChapter(run("t2"), "Variance [[Script p. 2]].", moves, {
+    isOverview: false,
+    questions: [],
+  });
   expect(fileOf(db, "chapters/t2.md")).toBe("Variance [[Script p. 3]].");
 });
 

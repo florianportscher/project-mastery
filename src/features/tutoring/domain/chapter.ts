@@ -4,10 +4,11 @@ import { parseDrawing, type Drawing } from "@/features/tutoring/domain/drawing";
 import { block, fields, isNone } from "@/features/tutoring/domain/marked-text";
 
 /**
- * A chapter is Markdown with a few forms of its own: `>> ` before a key
- * sentence, `:::ask` with a question and its answer, ```draw with data to
- * draw, `[[Script p. 5]]` for a place in the Materials, `[[show: Script p. 5]]`
- * for its figures and `[[uncertain]]` after what stayed open.
+ * A chapter is Markdown with a few forms of its own: `:::ask` with a question
+ * and its answer, ```draw with data to draw, `[[Script p. 5]]` for a place in
+ * the Materials, `[[show: Script p. 5]]` for its figures and `[[uncertain]]`
+ * after what stayed open. Chapters from before have `>> ` before a sentence
+ * that was highlighted then, and is a normal one now.
  */
 
 /** The database function `clear_course_data` knows this name too. */
@@ -45,7 +46,7 @@ const UNCERTAIN = "[[uncertain]]";
 const DRAWING = /^```draw[ \t]+(\w+)[^\n]*\n([\s\S]*?)\n?```[ \t]*$/;
 
 type ChapterPart =
-  | { kind: "text" | "key"; text: string }
+  | { kind: "text"; text: string }
   | { kind: "question"; question: string; answer: string }
   | { kind: "drawing"; drawing: Drawing }
   | { kind: "figure"; document: string; page: number };
@@ -112,6 +113,8 @@ export function tidyChapter(text: string): string {
         /^[ \t]*\\\[[ \t]*$([\s\S]*?)^[ \t]*\\\][ \t]*$/gm,
         (_, formula: string) => `$$$$${formula}$$$$`,
       )
+      // A figure stands alone, and what was written beside it under it.
+      .replace(/^[ \t]*(\[\[show:[^\]\n]*\]\])[ \t]*(.*)$/gm, "\n$1\n\n$2")
       .replace(/\n{3,}/g, "\n\n")
       .trim(),
   );
@@ -193,8 +196,7 @@ function partOf(text: string): ChapterPart {
   }
   const place = placeOf(/^\[\[show:(.*?)\]\]$/.exec(text)?.[1] ?? "");
   if (place) return { kind: "figure", ...place };
-  if (text.startsWith(">> ")) return { kind: "key", text: text.slice(3) };
-  return { kind: "text", text };
+  return { kind: "text", text: text.replace(/^>> /, "") };
 }
 
 /** The passages to show; a drawing that cannot be drawn is left out. */
@@ -254,6 +256,26 @@ export function problemsOf(answer: string): Problem[] {
       serious: /serious/i.test(weight),
     }));
 }
+
+/** What the reader could do without, under `=== CUT ===`, one in a line. */
+export const cutsOf = (answer: string): Problem[] =>
+  block(answer, "CUT")
+    .split("\n")
+    .map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, ""))
+    .filter((line) => line.includes(" | "))
+    .map((line) => {
+      const at = line.lastIndexOf(" | ");
+      return {
+        quote: line
+          .slice(0, at)
+          .replace(/^["“„]|["”“]$/g, "")
+          .trim(),
+        problem: `The student could do without what begins here. ${line.slice(at + 3).trim()}`,
+        correct:
+          "nothing: delete it in whole sentences, so that what stays still reads as one text",
+        serious: false,
+      };
+    });
 
 const MATH =
   /\$\$([\s\S]+?)\$\$|(?<![\\$\w])\$(?!\s)([^$\n]+?)(?<![\s\\])\$(?!\d)/g;

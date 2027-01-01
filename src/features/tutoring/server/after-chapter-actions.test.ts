@@ -224,3 +224,29 @@ test("trying again looks for the task after one that is over, and clears a faile
   expect(session().failure).toBeNull();
   expect(jobs()).toEqual(["task"]);
 });
+
+test("a topic finished by explaining it can have a task, and stays finished", async () => {
+  await at("solved");
+  handIn(db, "Add and halve", { kind: "explain", verdict: "correct" });
+  // A full topic is finished by a task, and needs no other one.
+  expect((await requestTask(input)).ok).toBe(false);
+  db.tables.course_files.push({
+    course_id: COURSE,
+    owner: STUDENT,
+    name: "chapters/t1-guide.json",
+    content: JSON.stringify({ isOverview: true, questions: ["What is it?"] }),
+  });
+  expect((await page()).guide).toMatchObject({ questions: ["What is it?"] });
+
+  expect((await requestTask(input)).ok).toBe(true);
+  expect(jobs()).toEqual(["task"]);
+  expect(session().step).toBe("practise");
+  rest();
+  giveTask();
+  await leaveTopic(input);
+  expect(session().step).toBe("solved");
+  // The one that was left is gone on with.
+  await requestTask(input);
+  expect(session().step).toBe("practise");
+  expect(jobs()).toEqual(["task"]);
+});

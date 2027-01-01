@@ -51,6 +51,7 @@ A topic is one question that a student learns to answer in one session of about 
 - An idea that is only mentioned, a motivation, a history or an outlook joins the topic it leads to. Many pages of it are still one topic.
 - A summary, a recap or a self-test belongs to the topic it repeats. One that repeats several topics is set aside.
 - Topics stand in the order of the material.
+- The question of a topic can be answered from its own passages alone, and the answer takes in all that they teach. Passages that show what there is ask "What is there, and how does one tell it apart?", and not how well it works, when they don't say so.
 - A sheet of exercises, an exam or a document of solutions has no topics, also when it explains something in between.
 
 Every passage stands in exactly one topic, or in "aside" with the reason. Set aside only what holds nothing to learn about the subject.

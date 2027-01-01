@@ -106,16 +106,16 @@ export const TUTORING_TASK_TEXTS: Record<
   },
   chapter_plan: {
     title: "Plan the chapter",
-    does: "Lists what the passages teach, puts the whole topic in order and works out every part, calculating every number with Python. What the student got wrong gets its place in the part it belongs to.",
+    does: "Decides whether the topic only introduces a field (an overview) or is a full one. Lists what the passages teach, puts the whole topic in order and works out every part as notes, calculating every number with Python. What the student got wrong gets its place in the part it belongs to.",
     gets: "The course with the topic's place in it, the topic, the passages, exercises, and the student with their mistake if there is one.",
     gives:
-      "The opening, the parts with their explanations and examples, an exam-like task with its solution, and what is left out, with its page.",
-    then: "The next call writes the chapter from it.",
+      "The opening, the parts with their facts, examples and figures, steps and an exam-like task where the exercises ask for them, what is left out, with its page, and two to four questions to explain the topic along.",
+    then: "The next call writes the chapter from it. Our code allows no overview for a topic with an exercise that counts fully. The questions are stored next to the chapter and stand beside the field when the student explains it.",
   },
   chapter_write: {
     title: "Write the chapter",
-    does: "Turns the plan into an explanation for this student. It writes a second version only if the reading as the student finds a serious problem.",
-    gets: "The course with the topic's place in it, the plan, the passages and the student. For the second version also the first one and what was hard to follow.",
+    does: "Turns the plan into an explanation for this student. It writes a second version only if the reading as the student finds a serious problem, a formula or drawing doesn't work, or the chapter is clearly too long.",
+    gets: "The course with the topic's place in it, the plan, the passages and the student with the length. The plan of an overview comes without its facts, so that the writer finds words of its own. For the second version also the first one and what was hard to follow.",
     gives: "The chapter as text with formulas, questions and drawings.",
     then: "Another call reads it as the student. Our code adds a missing header to a table.",
   },
@@ -124,7 +124,7 @@ export const TUTORING_TASK_TEXTS: Record<
     does: "Says what the topic is about and solves an exercise with nothing but the chapter. Then it checks whether every idea of the plan is explained or named as left out, whether the text hangs together, and where this student would get stuck.",
     gets: "The course with the topic's place in it, the chapter, the student, what the plan says it should teach, and exercises.",
     gives: "The places that are hard to follow.",
-    then: "If one of them is serious, the chapter is written again.",
+    then: "If one of them is serious, the chapter is written again. Small ones, and what the student could do without, go to the call that corrects. An overview and a topic that is treated briefly have no reader.",
   },
   chapter_facts: {
     title: "Check the chapter's facts",
@@ -135,10 +135,10 @@ export const TUTORING_TASK_TEXTS: Record<
   },
   chapter_correct: {
     title: "Correct the chapter",
-    does: "Judges the reported problems and repairs the passages where they are right. It runs only when our code found something that can't be shown, such as a broken formula, or when the check of the facts is switched on and found something.",
+    does: "Judges the reported problems and repairs the passages where they are right. It runs when the reader found only small things, when our code found something that can't be shown, such as a broken formula, or when the check of the facts is switched on and found something.",
     gets: "The chapter, the passages and the reported problems.",
     gives: "For each problem a repair, or why there is none.",
-    then: "Our code puts the repairs into the chapter, which is stored in course_files.",
+    then: "Our code puts the repairs into the chapter, unless they break a formula, a question or a drawing, and stores it in course_files.",
   },
   chapter_passage: {
     title: "Answer a marked passage",
@@ -157,17 +157,17 @@ export const TUTORING_TASK_TEXTS: Record<
   check_explanation: {
     title: "Listen to the explanation",
     does: "Judges what the student explains from memory after the chapter, and asks back about a false belief or the biggest gap, at most twice.",
-    gets: "The topic, its passages, the chapter, what was said before, and what the student says now.",
+    gets: "The topic, its passages, the chapter, the questions beside the student's field, what was said before, and what the student says now.",
     gives:
-      "Complete, false or gap, what is false or missing, and what the student reads.",
-    then: "Stored with the explanation in tasks. What was false or missing goes to the call that chooses the next task. It never finishes or blocks the topic.",
+      "For each of these questions the student's words that answer it, then complete, false or gap, what is false or missing, and what the student reads.",
+    then: "Stored with the explanation in tasks. What was false or missing goes to the call that chooses the next task. A complete explanation finishes an overview. Otherwise it never finishes or blocks the topic.",
   },
   next_task: {
     title: "Choose a new task",
-    does: "Picks an exercise from the materials, or makes one up, that looks different from the chapter and shows whether the student has what was missing.",
+    does: "Picks an exercise from the materials, or makes one up, that asks for something the chapter and earlier tasks didn't, and shows whether the student has what was missing.",
     gets: "The topic, the student, its passages and exercises with their figures, the chapter, and everything the student did in the topic so far.",
     gives:
-      "One task, what solving it shows, where it comes from, and the figures to show with it.",
+      "What the chapter and earlier tasks asked for, one task and what is new in it, what solving it shows, where it comes from, and the figures to show with it.",
     then: "Another call solves it before the student sees it. Solving it without help finishes the topic.",
   },
 };

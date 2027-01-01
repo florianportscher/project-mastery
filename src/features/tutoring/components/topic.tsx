@@ -76,6 +76,11 @@ export function Topic({ courseId, topicId, state }: TopicProps) {
         step,
         tasks.some(({ kind }) => kind !== "try"),
       );
+  const isExplained =
+    state.guide?.isOverview === true &&
+    tasks.some(
+      ({ kind, verdict }) => kind === "explain" && verdict === "correct",
+    );
   const isReading = chapter !== null && place === "open";
   // What was done before stands folded in one place, so that what counts now
   // is always near the top.
@@ -178,6 +183,7 @@ export function Topic({ courseId, topicId, state }: TopicProps) {
         run(() => answerTask({ ...input, taskId: task.id, answer }), sent)
       }
       actions={whileOpen(task)}
+      questions={state.guide?.questions}
     />
   );
 
@@ -229,6 +235,7 @@ export function Topic({ courseId, topicId, state }: TopicProps) {
             key={`chapter-${last?.id}`}
             isFolded={place === "folded"}
             isHelp={unsolved?.answer === null && !unsolved.helped}
+            isFinished={isExplained}
             // An answer that is being checked may have to be tried again.
             isLocked={pending || (working && Boolean(unsolved?.answer))}
             onHelp={(opened) => run(() => noteChapterOpened(input), opened)}
@@ -286,8 +293,10 @@ export function Topic({ courseId, topicId, state }: TopicProps) {
           <Ending label="Not solved">
             <p>
               Go through the solution, and ask your tutor what you don&apos;t
-              understand. Then try another task: solving one without help
-              finishes the topic.
+              understand.{" "}
+              {isExplained
+                ? "The topic stays finished."
+                : "Then try another task: solving one without help finishes the topic."}
             </p>
             {nextTask("Give me another task")}
             {toChapter("Read the chapter")}
@@ -334,9 +343,19 @@ export function Topic({ courseId, topicId, state }: TopicProps) {
           </Ending>
         )}
         {step === "solved" && !working && (
-          <Ending label="Solved">
-            <p>You solved it without help, so this topic is finished.</p>
+          <Ending label={isExplained ? "Explained" : "Solved"}>
+            <p>
+              {isExplained
+                ? "You explained it from memory. This topic only introduces its subject, so it is finished."
+                : "You solved it without help, so this topic is finished."}
+            </p>
             {onward}
+            {isExplained &&
+              !state.isGone &&
+              nextTask(
+                unsolved ? "Go on with your task" : "Give me a task anyway",
+                "outline",
+              )}
             {toChapter("Read the chapter anyway")}
           </Ending>
         )}
@@ -380,6 +399,7 @@ function Ending({
 function FoldedChapter({
   isFolded,
   isHelp,
+  isFinished,
   isLocked,
   onHelp,
   children,
@@ -387,6 +407,8 @@ function FoldedChapter({
   isFolded: boolean;
   /** Whether opening it now makes the open task one solved with help. */
   isHelp: boolean;
+  /** Whether the topic stays finished, however the task goes. */
+  isFinished: boolean;
   isLocked: boolean;
   /** Counts it as help, and calls `opened` once that is noted. */
   onHelp: (opened: () => void) => void;
@@ -412,7 +434,7 @@ function FoldedChapter({
         {isHelp && !isOpen && (
           <p className="text-xs text-muted-foreground">
             If you open it before your task is solved, it counts as solved with
-            help and doesn&apos;t finish the topic.
+            help{isFinished ? "." : " and doesn't finish the topic."}
           </p>
         )}
       </div>

@@ -57,7 +57,7 @@ export const cutTopicsSchema = z.object({
       question: z
         .string()
         .describe(
-          "The question it answers, in plain words that somebody who hasn't learned it understands.",
+          "The question that its passages answer, in plain words that somebody who hasn't learned it understands. It asks for nothing they don't say.",
         ),
       passages: z.array(range).describe("All its passages, by their numbers."),
       terms: z

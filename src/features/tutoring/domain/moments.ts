@@ -22,6 +22,7 @@ const dataSchema = z.object({
   with: z.string().optional(),
   verdict: z.string().optional(),
   helped: z.boolean().optional(),
+  finished: z.boolean().optional(),
   words: z.number().optional(),
   uncertain: z.number().optional(),
 });

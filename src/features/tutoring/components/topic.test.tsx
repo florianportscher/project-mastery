@@ -65,6 +65,7 @@ const fresh: TopicState = {
   tasks: [],
   questions: { working: false, chat: [] },
   chapter: null,
+  guide: null,
   documents: [{ materialId: "m1", name: "Script", closedPages: [] }],
   next: { id: "t4", title: "Mode" },
   newPages: [],
@@ -493,4 +494,35 @@ test("a note on a passage that failed leaves every way open", () => {
   });
   expect(button("Give me another task")).toBeEnabled();
   expect(screen.getByRole("link", { name: "Next topic" })).toBeVisible();
+});
+
+test("questions stand beside the field so that no part is forgotten", () => {
+  show({
+    ...reading,
+    step: "explain",
+    guide: { isOverview: false, questions: ["What goes in?", "What for?"] },
+    tasks: [explaining],
+  });
+  const along = screen.getByRole("list", {
+    name: "Questions to explain along",
+  });
+  expect(within(along).getAllByRole("listitem")).toHaveLength(2);
+  expect(screen.getAllByRole("textbox", { name: "Your answer" })).toHaveLength(
+    1,
+  );
+});
+
+test("an overview that was explained is finished, and a task is a choice", async () => {
+  show({
+    ...reading,
+    step: "solved",
+    guide: { isOverview: true, questions: [] },
+    tasks: [
+      { ...explaining, answer: "x", verdict: "correct", feedback: "Yes." },
+    ],
+  });
+  expect(screen.getByRole("region", { name: "Explained" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Next topic" })).toBeVisible();
+  fireEvent.click(button("Give me a task anyway"));
+  await waitFor(() => expect(actions.requestTask).toHaveBeenCalledWith(topic));
 });

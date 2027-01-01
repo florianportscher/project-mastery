@@ -5,6 +5,11 @@ import {
   type Problem,
 } from "@/features/tutoring/domain/chapter";
 import {
+  outlineOf,
+  wordsFor,
+  type ChapterGuide,
+} from "@/features/tutoring/domain/chapter-guide";
+import {
   examShare,
   knowsShares,
   sectionsOf,
@@ -40,6 +45,10 @@ export type TopicTexts = {
   done: string;
   chapter: string;
   brief: boolean;
+  /** Whether the topic may be one that only introduces a field. */
+  mayBeOverview: boolean;
+  /** What stands beside the field while they explain it from memory. */
+  questions: readonly string[];
 };
 
 /** A task the Student tried before the chapter is written. */
@@ -199,6 +208,9 @@ ${orNone(texts.lecture)}
 THE CHAPTER THEY READ
 ${orNone(texts.chapter)}
 
+THE QUESTIONS BESIDE THEIR PAGE
+${orNone(texts.questions.join("\n"))}
+
 WHAT WAS SAID BEFORE
 ${orNone(earlierAnswers(earlier))}
 
@@ -293,15 +305,27 @@ export type ChapterSources = {
   moves: number;
 };
 
-const readerText = ({ student, brief }: TopicTexts) =>
+const lengthText = (isBrief: boolean, isOverview: boolean) => {
+  const [least, most] = wordsFor({ isOverview, isBrief });
+  const length = `${least} to ${most} words`;
+  if (isOverview)
+    return `This topic is an overview: a short tour of ${length}.`;
+  return isBrief
+    ? `This topic is treated briefly: all of its ideas, each in a few whole sentences. An example, a derivation or more room only for what the student got wrong and for what the exercises ask. Altogether ${length}.`
+    : `The chapter has as many words as the topic needs, mostly ${length}.`;
+};
+
+const readerText = ({ student, brief }: TopicTexts, isOverview = false) =>
   `THE STUDENT
-${student}${brief ? "\n\nThis topic is treated briefly: all of its ideas, each in a few whole sentences. An example, a derivation or more room only for what the student got wrong and for what the exercises ask. Altogether about 500 to 800 words." : ""}`;
+${student}
+
+${lengthText(brief, isOverview)}`;
 
 export const planMessage = (texts: TopicTexts, sources: ChapterSources) =>
   `${texts.around}
 
 THE TOPIC
-${texts.topic}
+${texts.topic}${texts.mayBeOverview ? "" : "\nIt has exercises that are real work, so it is no overview."}
 
 PASSAGES
 ${sources.pages}
@@ -318,15 +342,16 @@ export const writeMessage = (
   texts: TopicTexts,
   sources: ChapterSources,
   plan: string,
+  { isOverview }: Pick<ChapterGuide, "isOverview">,
 ) => `${texts.around}
 
 PLAN
-${plan}
+${isOverview ? outlineOf(plan) : plan}
 
 PASSAGES
 ${sources.pages}
 
-${readerText(texts)}`;
+${readerText(texts, isOverview)}`;
 
 export const readerMessage = (
   texts: TopicTexts,
@@ -365,7 +390,7 @@ export const findingsText = (problems: readonly Problem[]) =>
 export const writeAgain = (
   problems: string,
   cut: string,
-) => `A reader has tested this chapter as the student. Now write it again, complete, from the first line to the last.
+) => `This chapter was tested before the student reads it. Now write it again, complete, from the first line to the last.
 
 THE READER'S FINDINGS
 ${problems}
@@ -381,19 +406,20 @@ ${cut}
 
 Return only the chapter, in the same form, under === CHAPTER ===.`;
 
-/** The most words of a chapter before it has to be cut. */
-const mostWords = (brief: boolean) => (brief ? 1_000 : 1_500);
-
-/** A chapter that this Student would not read to its end. */
-export function lengthProblem(chapter: string, brief: boolean): Problem[] {
+/** A chapter that is clearly longer than it was meant to be. */
+export function lengthProblem(
+  chapter: string,
+  [least, most]: [number, number],
+): Problem[] {
   const words = wordCount(chapter);
-  return words <= mostWords(brief)
+  // A few words too many are not worth a second version.
+  return words <= 1.1 * most
     ? []
     : [
         {
           quote: chapter.split("\n")[0]!,
           problem: `The chapter has ${words} words. This student gets tired before the end.`,
-          correct: `about ${brief ? 750 : 1_200} words. Drop second examples, repetitions and side issues, and name a side issue that goes in the last line. What remains keeps every step and its whole sentences`,
+          correct: `${least} to ${most} words. Drop second examples, repetitions and side issues, and name a side issue that goes in the last line. What remains keeps every step and its whole sentences`,
           serious: true,
         },
       ];
