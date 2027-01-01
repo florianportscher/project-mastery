@@ -1,24 +1,23 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { LocalTime } from "@/components/local-time";
 import { PageFrame } from "@/components/page-frame";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BackLink } from "@/features/developer/components/back-link";
+import { ConversationLine } from "@/features/developer/components/conversation-line";
 import { CostTable } from "@/features/developer/components/cost-table";
 import { EventLine } from "@/features/developer/components/event-line";
 import { Section } from "@/features/developer/components/section";
 import { StoryView } from "@/features/developer/components/story-view";
-import { costLines, exactCostText } from "@/features/developer/domain/costs";
-import {
-  durationText,
-  runTitle,
-  title,
-} from "@/features/developer/domain/event-text";
-import type { CallRecord, Run } from "@/features/developer/types";
+import { costLines } from "@/features/developer/domain/costs";
+import { runTitle, title } from "@/features/developer/domain/event-text";
+import type {
+  CallRecord,
+  Run,
+  TimelineEntry,
+} from "@/features/developer/types";
 import {
   attemptPath,
-  callPath,
   DEVELOPER_PATH,
   runTopicsPath,
 } from "@/lib/developer-paths";
@@ -63,7 +62,7 @@ export function RunView({
       {attempt && attempts.length > 1 && (
         <Attempts runId={run.id} attempts={attempts} shown={attempt.number} />
       )}
-      {story && <StoryView story={story} calls={run.calls} />}
+      {story && <StoryView story={story} record={run} />}
       {calls.length > 0 && (
         <Section title="Cost">
           <CostTable
@@ -74,7 +73,7 @@ export function RunView({
       )}
       <Section
         title="What happened"
-        description="Every event and AI call by time, the oldest first."
+        description="Every event and AI conversation by time, the oldest first."
       >
         {story && run.timeline.length > 0 ? (
           <details>
@@ -143,14 +142,17 @@ function Timeline({ run }: { run: Run }) {
       aria-label="Timeline"
       className="flex flex-col divide-y rounded-xl border bg-card"
     >
-      {run.timeline.map((entry) =>
-        entry.kind === "event" ? (
-          <li key={entry.event.id}>
-            <EventLine event={entry.event} />
+      {linesOf(run).map((line) =>
+        line.kind === "event" ? (
+          <li key={line.event.id}>
+            <EventLine event={line.event} />
           </li>
         ) : (
-          <li key={entry.call.id}>
-            <CallLine call={entry.call} />
+          <li key={line.calls[0]!.id}>
+            <CallsLine
+              line={line}
+              tools={toolsOf(run.conversations, line.calls)}
+            />
           </li>
         ),
       )}
@@ -158,40 +160,71 @@ function Timeline({ run }: { run: Run }) {
   );
 }
 
-function CallLine({ call }: { call: CallRecord }) {
-  return (
-    <Link
-      href={callPath(call.id)}
-      className="flex flex-col gap-x-4 gap-y-0.5 px-4 py-2.5 text-sm transition-colors hover:bg-muted/40 sm:flex-row"
-    >
-      <span className="w-36 shrink-0 text-muted-foreground">
-        <LocalTime at={call.startedAt} />
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex flex-wrap items-center gap-2 font-medium">
-          <Badge variant="secondary">AI call</Badge>
-          {title(call.task)}
-          <span className="font-normal text-muted-foreground">
-            {call.modelId}
-          </span>
-        </span>
-        {call.failure && (
-          <span className="break-words text-destructive">{call.failure}</span>
-        )}
-      </div>
-      <CallFacts call={call} />
-    </Link>
+type CallsOfOne = {
+  kind: "calls";
+  /** The call their conversation began with. */
+  first: string;
+  calls: CallRecord[];
+};
+
+/** The timeline, in which calls right after each other in a chat are one. */
+function linesOf({ timeline, conversations }: Run) {
+  const firstOf = new Map(
+    conversations.flatMap(({ calls }) => calls.map((id) => [id, calls[0]!])),
   );
+  const lines: Array<(TimelineEntry & { kind: "event" }) | CallsOfOne> = [];
+  for (const entry of timeline) {
+    if (entry.kind === "event") {
+      lines.push(entry);
+      continue;
+    }
+    const first = firstOf.get(entry.call.id) ?? entry.call.id;
+    const last = lines.at(-1);
+    if (last?.kind === "calls" && last.first === first) {
+      last.calls.push(entry.call);
+    } else lines.push({ kind: "calls", first, calls: [entry.call] });
+  }
+  return lines;
 }
 
-function CallFacts({ call }: { call: CallRecord }): ReactNode {
+const toolsOf = (
+  conversations: Run["conversations"],
+  calls: CallRecord[],
+): string[] =>
+  conversations
+    .flatMap(({ tools }) => tools)
+    .filter(({ call }) => calls.some(({ id }) => id === call))
+    .map(({ name }) => name);
+
+function CallsLine({
+  line: { first, calls },
+  tools,
+}: {
+  line: CallsOfOne;
+  tools: string[];
+}) {
+  const [call] = calls;
+  const sum = (of: (each: CallRecord) => number) =>
+    calls.reduce((total, each) => total + of(each), 0);
   return (
-    <span className="shrink-0 text-muted-foreground tabular-nums">
-      {durationText(call)} · {call.inputTokens} in · {call.outputTokens} out ·{" "}
-      <span className="text-foreground">
-        {call.estimated && "about "}
-        {exactCostText(call.costUsd)}
+    <ConversationLine first={first} calls={calls} tools={tools}>
+      <span className="flex flex-col gap-x-4 gap-y-0.5 px-1 sm:flex-row">
+        <span className="w-36 shrink-0 text-muted-foreground">
+          <LocalTime at={call!.startedAt} />
+        </span>
+        <span className="flex min-w-0 flex-wrap items-center gap-2 font-medium">
+          <Badge variant="secondary">AI</Badge>
+          {title(call!.task)}
+          <span className="font-normal text-muted-foreground">
+            {[...new Set(calls.map(({ modelId }) => modelId))].join(", then ")}{" "}
+            · {sum(({ inputTokens }) => inputTokens)} in ·{" "}
+            {sum(({ outputTokens }) => outputTokens)} out
+          </span>
+          {call!.id !== first && (
+            <span className="font-normal text-muted-foreground">goes on</span>
+          )}
+        </span>
       </span>
-    </span>
+    </ConversationLine>
   );
 }

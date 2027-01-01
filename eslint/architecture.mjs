@@ -212,7 +212,7 @@ export const architecture = [
                     element: {
                       type: "lib",
                       fileInternalPath:
-                        "{run-story,ai/{recorded-call,cost,call-timeout}}.ts",
+                        "{run-story,ai/{recorded-call,conversations,cost,call-timeout}}.ts",
                     },
                   },
                 ],

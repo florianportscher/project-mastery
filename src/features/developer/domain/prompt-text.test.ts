@@ -34,3 +34,9 @@ test("lines with the same columns become a table, others keep their breaks", () 
   );
   expect(readable("a | b | c")).toBe("a | b | c");
 });
+
+test("the named parts of an answer become its headings", () => {
+  expect(readable("=== THE CASE ===\nApples.\n=== CUT ===\nnone")).toBe(
+    "**The case**  \nApples.  \n\n**Cut**  \nnone",
+  );
+});

@@ -16,7 +16,10 @@ export type ContentPart =
   /** The model's reasoning, where the provider lets us read it. */
   | { kind: "reasoning"; text: string }
   /** The start of an answer that broke off or is no valid JSON. */
-  | { kind: "broken"; text: string };
+  | { kind: "broken"; text: string }
+  /** A tool that the model asked for, and what it got back. */
+  | { kind: "tool-call"; id: string; name: string; input: Json }
+  | { kind: "tool-result"; id: string; name: string; output: Json };
 
 export type SentMessage = { role: string; parts: ContentPart[] };
 
@@ -44,10 +47,39 @@ export function sentMessages(request: Json): SentMessage[] {
   }));
 }
 
+const word = (value: Json | undefined) =>
+  typeof value === "string" ? value : "";
+
+/** The forms that a part has in a message and in an answer alike. */
+function toolPart(part: JsonObject): ContentPart | null {
+  const of = { id: word(part.toolCallId), name: word(part.toolName) };
+  if (part.type === "tool-call") {
+    return { kind: "tool-call", ...of, input: part.input ?? null };
+  }
+  if (part.type === "tool-error") {
+    const output = part.error ?? "It failed.";
+    return { kind: "tool-result", ...of, output };
+  }
+  if (part.type !== "tool-result") return null;
+  // A message wraps it: { type: "text", value: "…" }.
+  const { output = null } = part;
+  const isWrapped = isObject(output) && "type" in output && "value" in output;
+  return {
+    kind: "tool-result",
+    ...of,
+    output: isWrapped ? (output.value ?? null) : output,
+  };
+}
+
 function sentPart(part: Json): ContentPart {
   if (isObject(part)) {
+    const tool = toolPart(part);
+    if (tool) return tool;
     if (part.type === "text" && typeof part.text === "string") {
       return { kind: "text", text: part.text };
+    }
+    if (part.type === "reasoning" && typeof part.text === "string") {
+      return { kind: "reasoning", text: part.text };
     }
     if (part.type === "file" || part.type === "image") {
       const data = part.data ?? part.image;
@@ -96,6 +128,8 @@ export function answerParts(
             : { kind: "text", text: part.text };
         }
       }
+      const tool = isObject(part) ? toolPart(part) : null;
+      if (tool) return tool;
       return { kind: "value", value: part };
     });
 }
@@ -125,10 +159,12 @@ export function requestSettings(request: Json) {
 export type RecordedCall = {
   id: string;
   task: string;
-  /** All text it was sent, without its instructions. */
+  /** All text it was sent, without its instructions and tools. */
   sent: string;
   /** Its answer: structured output as JSON, else text. Null when unusable. */
   answer: Json | null;
+  /** The tools it asked for, one entry each time. */
+  tools: string[];
 };
 
 export function recordedCall(
@@ -136,9 +172,10 @@ export function recordedCall(
   contents: { request: Json; response: Json | null } | undefined,
 ): RecordedCall {
   const { id, task, failure } = call;
-  if (!contents) return { id, task, sent: "", answer: null };
+  if (!contents) return { id, task, sent: "", answer: null, tools: [] };
   const { request, response } = contents;
-  const last = answerParts(response, requestSettings(request)).findLast(
+  const parts = answerParts(response, requestSettings(request));
+  const last = parts.findLast(
     ({ kind }) => kind === "value" || kind === "text",
   );
   const answer =
@@ -155,8 +192,18 @@ export function recordedCall(
       .flatMap((part) => (part.kind === "text" ? part.text : []))
       .join("\n\n"),
     answer: failure === null ? answer : null,
+    tools: parts.flatMap((part) =>
+      part.kind === "tool-call" ? part.name : [],
+    ),
   };
 }
+
+/** A heading of our prompts, which set them in capitals. */
+const HEADING = /^[A-Z][A-Z0-9 ,'’()-]{4,}$/;
+
+/** Whether a line is one; in capitals inside a text, as on a slide, it isn't. */
+export const isHeading = (line: string, before: string) =>
+  HEADING.test(line) && before.trim() === "";
 
 /**
  * The columns of a line that our prompts write as `a3 | title | question`. A

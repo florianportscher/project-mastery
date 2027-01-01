@@ -48,7 +48,8 @@ const db = fakeSupabase({
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db }));
 
-const { getCall, getOverview, getRun, getRunTopics } = await import("./record");
+const { getCall, getConversation, getOverview, getRun, getRunTopics } =
+  await import("./record");
 
 test("the overview lists runs by their latest activity, deleted ones too", async () => {
   const { runs, events, courseNames } = await getOverview();
@@ -113,6 +114,7 @@ test("an unknown or malformed id gives nothing", async () => {
   expect(await getRun("x")).toBeNull();
   expect(await getCall(unknown)).toBeNull();
   expect(await getCall("x")).toBeNull();
+  expect(await getConversation(unknown)).toBeNull();
 });
 
 test("a call whose contents were deleted is still there", async () => {
@@ -229,4 +231,63 @@ test("a preparation of an earlier version shows only what happened", async () =>
   const run = await getRun(OLD);
   expect(run?.story).toBeNull();
   expect(run?.timeline).toHaveLength(2);
+});
+
+test("a topic's run has its story and its conversations, also for a later call", async () => {
+  const TOPIC = "aaaaaaaa-5000-4000-8000-000000000001";
+  const id = (last: number) => `bbbbbbbb-0000-4000-8000-00000000000${last}`;
+  const row = (last: number, second: number, task = "chapter_plan") => ({
+    ...call(id(last), TOPIC, `2026-12-31T10:00:0${second}Z`),
+    finished_at: `2026-12-31T10:00:0${second + 1}Z`,
+    run_kind: "topic",
+    course_id: COURSE,
+    task,
+  });
+  const ask = { role: "user", content: "Plan it." };
+  const said = (text: string) => [{ type: "text", text }];
+  db.tables.ai_usage.push(row(1, 1), row(2, 3), row(3, 5, "solve"));
+  db.tables.events.push({
+    ...event("t1", TOPIC, "try_skipped", "2026-12-31T10:00:00Z"),
+    run_kind: "topic",
+  });
+  db.tables.ai_call_contents.push(
+    {
+      call_id: id(1),
+      request: { messages: [ask] },
+      response: { steps: [{ content: said("A plan") }] },
+    },
+    {
+      call_id: id(2),
+      request: {
+        messages: [
+          ask,
+          { role: "assistant", content: said("A plan") },
+          { role: "user", content: "Shorter." },
+        ],
+      },
+      response: { steps: [{ content: said("Plan") }] },
+    },
+  );
+
+  const run = await getRun(TOPIC);
+  expect(run?.conversations.map(({ calls }) => calls)).toEqual([
+    [id(1), id(2)],
+    [id(3)],
+  ]);
+  expect(run?.story?.steps.map(({ title }) => title)).toContain(
+    "Plan the chapter",
+  );
+
+  const conversation = await getConversation(id(2));
+  expect(conversation).toMatchObject({
+    text: { title: "Plan the chapter" },
+    calls: [
+      { call: { id: id(1) }, after: null },
+      { call: { id: id(2) }, after: id(1), known: 2 },
+    ],
+  });
+  // Its contents were deleted, and it is still there.
+  expect(await getConversation(id(3))).toMatchObject({
+    calls: [{ call: { id: id(3) }, contents: null }],
+  });
 });

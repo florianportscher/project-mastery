@@ -52,7 +52,7 @@ test("a developer's own model, effort and prompt count from the next AI call on"
     .click();
 
   await expect(page.getByLabel("Facts")).toContainText("Effortlow");
-  const sent = page.getByRole("region", { name: "What went in" });
+  const sent = page.getByRole("region", { name: "What was said" });
   await sent.getByText("Instructions", { exact: true }).click();
   await expect(sent.getByText("My own prompt.")).toBeVisible();
 });

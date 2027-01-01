@@ -189,7 +189,7 @@ it("prints what arrived of a call that broke off, and what tools gave", async ()
       { content: [{ type: "text", text: "{}" }] },
     ],
   });
-  expect(await trace(["call", CALL])).toContain('"toolName": "python"');
+  expect(await trace(["call", CALL])).toContain("(python gave back) 4");
 });
 
 it("doesn't pass the latest topics off as those of an earlier attempt", async () => {
@@ -203,4 +203,76 @@ it("doesn't pass the latest topics off as those of an earlier attempt", async ()
   await expect(trace([RUN, "materials", "--attempt", "1"])).rejects.toThrow(
     "only of the latest",
   );
+});
+
+/** A chapter's plan that ran Python, and was then asked for a shorter one. */
+const topicRun = () => {
+  const code = "print(2 + 2)";
+  const ask = { role: "user", content: "THE TOPIC\nMean" };
+  const tool = { toolCallId: "t1", toolName: "python" };
+  const wants = [{ type: "tool-call", ...tool, input: { code } }];
+  const second = CALL.replace("c1", "c2");
+  const row = (id: string, minute: number) => ({
+    ...usage,
+    id,
+    task: "chapter_plan",
+    run_kind: "topic",
+    created_at: `2026-12-20T10:0${minute}:10Z`,
+    finished_at: `2026-12-20T10:0${minute}:20Z`,
+  });
+  const results = [
+    {
+      type: "tool-result",
+      ...tool,
+      output: { type: "text", value: "It is 4" },
+    },
+  ];
+  const held = [
+    {
+      call_id: CALL,
+      request: { messages: [ask] },
+      response: { steps: [{ content: wants }] },
+    },
+    {
+      call_id: second,
+      request: {
+        messages: [
+          ask,
+          { role: "assistant", content: wants },
+          { role: "tool", content: results },
+        ],
+      },
+      response: { steps: [{ content: [{ type: "text", text: "The plan" }] }] },
+    },
+  ];
+  local.mockImplementation(async (query) => {
+    if (query.includes("public.ai_call_contents")) {
+      return held.filter(
+        ({ call_id }) => query.includes(" in (") || query.includes(call_id),
+      );
+    }
+    return query.includes("public.events")
+      ? [
+          { ...event("try_skipped", 0, {}), run_kind: "topic" },
+          { ...event("chapter_written", 2, { words: 9 }), run_kind: "topic" },
+        ]
+      : [row(CALL, 1), row(second, 1)];
+  });
+  return { second, code };
+};
+
+it("tells a topic with its waits, and calls that go on in one line", async () => {
+  const { second } = topicRun();
+  const text = await trace([RUN]);
+  expect(text).toContain("The student waited 2 min of 2 min");
+  expect(text).toContain("(The chapter, chapter_plan)");
+  expect(text).toMatch(new RegExp(`- ${CALL} \\+ ${second} .*→ 2 words`));
+});
+
+it("prints tools and what they gave in what a call was sent", async () => {
+  const { second, code } = topicRun();
+  const text = await trace(["call", second]);
+  const [, sent = ""] = text.split("## What went in");
+  expect(sent).toContain(`(asks the tool python) ${code}`);
+  expect(sent).toContain("(python gave back) It is 4");
 });

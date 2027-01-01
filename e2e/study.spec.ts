@@ -305,11 +305,14 @@ test("a Student tries a task, reads its chapter, explains it and solves a new ta
     .first()
     .click();
   await page
-    .getByRole("link", { name: /chapter plan/i })
-    .nth(1)
+    .getByRole("region", { name: "Plan the chapter" })
+    .getByRole("link", { name: /2 calls.*python once/ })
     .click();
-  await page.getByText("The course content it was sent is covered").click();
-  await expect(page.getByText(/Python says 4/).first()).toBeVisible();
+  // Both calls are one conversation, with the result where it was asked for.
+  const result = page.getByText(/^Python says 4/);
+  await expect(result).toBeHidden();
+  await page.getByText("Its answer, which asks for python, is covered").click();
+  await expect(result).toBeVisible();
 
   // Cleared, the topic can be learned again under the same plan.
   await page.goto("/developer/clear");

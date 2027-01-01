@@ -1,21 +1,23 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { requireDeveloper } from "@/features/auth/server";
-import { CallView } from "@/features/developer";
-import { getCall } from "@/features/developer/server";
-import { callPath } from "@/lib/developer-paths";
+import { ConversationView } from "@/features/developer";
+import { getConversation } from "@/features/developer/server";
+import { callPath, conversationPath } from "@/lib/developer-paths";
 
 export const metadata: Metadata = {
-  title: "AI call",
+  title: "AI conversation",
 };
 
-export default async function CallPage({
+export default async function ConversationPage({
   params,
 }: PageProps<"/developer/calls/[callId]">) {
   const { callId } = await params;
   await requireDeveloper(callPath(callId));
-  const detail = await getCall(callId);
-  if (!detail) notFound();
+  const conversation = await getConversation(callId);
+  if (!conversation) notFound();
+  const first = conversation.calls[0]!.call.id;
+  if (first !== callId) redirect(conversationPath(first, callId));
 
-  return <CallView detail={detail} />;
+  return <ConversationView conversation={conversation} />;
 }

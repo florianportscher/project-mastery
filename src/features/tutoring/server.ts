@@ -37,6 +37,8 @@ export {
   preparationStory,
   type Attempt,
 } from "./domain/preparation-story";
+export { tutoringStory } from "./domain/session-story";
+export { tutoringTaskText } from "./domain/topic-story";
 export { namesSent } from "./domain/preparation-calls";
 export { TUTORING_TASK_TEXTS } from "./domain/task-texts";
 export {

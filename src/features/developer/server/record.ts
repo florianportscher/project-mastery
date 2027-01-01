@@ -4,6 +4,7 @@ import { TASK_TEXTS } from "@/features/developer/server/task-defaults";
 import type {
   CallDetail,
   CallRecord,
+  Conversation,
   EventRecord,
   Overview,
   Run,
@@ -21,8 +22,11 @@ import {
   preparationStory,
   readCourseFiles,
   topicsByMaterial,
+  tutoringStory,
+  tutoringTaskText,
 } from "@/features/tutoring/server";
-import { recordedCall, type RecordedCall } from "@/lib/ai/recorded-call";
+import { conversationsOf, openingsOf } from "@/lib/ai/conversations";
+import { recordedCall } from "@/lib/ai/recorded-call";
 import type { StepText } from "@/lib/run-story";
 import { allRows } from "@/lib/supabase/all-rows";
 import type { Tables } from "@/lib/supabase/database.types";
@@ -246,15 +250,25 @@ export async function getRun(
     ({ id }) =>
       !attempt || attempt.calls.includes(id) || attempt.reused.includes(id),
   );
-  const isExplained = kind === "parse" || attempt !== null;
-  const [name, recorded, files] = await Promise.all([
+  const [name, contents, files] = await Promise.all([
     kind === "parse" ? (material.data?.name ?? null) : courseName(courseId),
-    isExplained ? withContents(supabase, told) : [],
+    contentsOf(supabase, told),
     // Only the topics of the last preparation are stored.
     attempts.at(-1)?.outcome === "ready"
       ? readCourseFiles(supabase, runId)
       : null,
   ]);
+  const conversations = conversationsOf(
+    told.map((call) => ({ ...call, contents: contents.get(call.id) ?? null })),
+  );
+  const openings = openingsOf(conversations);
+  const recorded = told.map((call) => ({
+    ...recordedCall(call, contents.get(call.id)),
+    startedAt: call.startedAt,
+    finishedAt: call.finishedAt,
+    opening: openings.get(call.id)!,
+  }));
+  const toolsOf = new Map(recorded.map(({ id, tools }) => [id, tools]));
   return {
     id: runId,
     kind,
@@ -266,8 +280,14 @@ export async function getRun(
       ? preparationStory(attempt, recorded)
       : kind === "parse" && timeline.length > 0
         ? parseStory(events, recorded)
-        : null,
+        : tutoringStory(kind, events, recorded),
     calls: Object.fromEntries(told.map((call) => [call.id, call])),
+    conversations: conversations.map((conversation) => ({
+      calls: conversation.map(({ id }) => id),
+      tools: conversation.flatMap(({ id: call }) =>
+        (toolsOf.get(call) ?? []).map((name) => ({ call, name })),
+      ),
+    })),
     attempts,
     attempt,
     hasTopics: Boolean(files?.map),
@@ -277,11 +297,13 @@ export async function getRun(
 /** Few enough ids for one request's URL. */
 const CALLS_PER_REQUEST = 100;
 
-/** The calls with what they were sent and answered. */
-async function withContents(
+type Contents = NonNullable<CallDetail["contents"]>;
+
+/** What the calls were sent and answered, by their ids. */
+async function contentsOf(
   supabase: Supabase,
   calls: CallRecord[],
-): Promise<RecordedCall[]> {
+): Promise<Map<string, Contents>> {
   const parts = Array.from(
     { length: Math.ceil(calls.length / CALLS_PER_REQUEST) },
     (_, at) =>
@@ -298,13 +320,12 @@ async function withContents(
         ),
     ),
   );
-  const byCall = new Map(
+  return new Map(
     loaded.flatMap(({ data, error }) => {
       if (error) failed("Loading what the AI calls held", error);
-      return data.map((row) => [row.call_id, row] as const);
+      return data.map(({ call_id, ...contents }) => [call_id, contents]);
     }),
   );
-  return calls.map((call) => recordedCall(call, byCall.get(call.id)));
 }
 
 /** A Course's stored topics beside its Materials, or null without topics. */
@@ -357,12 +378,48 @@ export async function getCall(callId: string): Promise<CallDetail | null> {
   if (call.error) failed("Loading the AI call", call.error);
   if (contents.error) failed("Loading what the AI call held", contents.error);
   if (!call.data) return null;
-  const record = toCall(call.data);
+  return { call: toCall(call.data), contents: contents.data };
+}
+
+/** The conversation that a call belongs to, with everything it held. */
+export async function getConversation(
+  callId: string,
+): Promise<Conversation | null> {
+  const detail = await getCall(callId);
+  if (!detail) return null;
+  const { task, runId } = detail.call;
+  const supabase = await createClient();
+  // A conversation never leaves its run and its task.
+  const rows = runId
+    ? await allRows("Loading the conversation's AI calls", (from, to) =>
+        supabase
+          .from("ai_usage")
+          .select(CALL_COLUMNS)
+          .eq("run_id", runId)
+          .eq("task", task)
+          .order("created_at")
+          .order("id")
+          .range(from, to),
+      )
+    : [];
+  const calls = rows.map(toCall);
+  const contents = await contentsOf(supabase, calls);
+  const details = calls.map((call) => ({
+    call,
+    contents: contents.get(call.id) ?? null,
+  }));
+  const found = conversationsOf(
+    details.map((each) => ({ ...each.call, contents: each.contents })),
+  ).find((conversation) => conversation.some(({ id }) => id === callId));
   const texts: Partial<Record<string, StepText>> = TASK_TEXTS;
   return {
-    call: record,
-    contents: contents.data,
-    text: texts[record.task] ?? null,
-    names: contents.data ? namesSent(recordedCall(record, contents.data)) : {},
+    calls: found?.map(({ id, ...place }) => ({
+      ...details.find(({ call }) => call.id === id)!,
+      ...place,
+    })) ?? [{ ...detail, after: null, again: false, known: 0 }],
+    text: texts[task] ?? tutoringTaskText(task),
+    names: detail.contents
+      ? namesSent(recordedCall(detail.call, detail.contents))
+      : {},
   };
 }

@@ -19,6 +19,7 @@ const developerPages = [
   ["a run's topics", (id: string) => `/developer/runs/${id}/topics`],
   ["a topic's origin", (id: string) => `/developer/runs/${id}/topics/t1`],
   ["an AI call", (id: string) => `/developer/calls/${id}`],
+  ["a call's record", (id: string) => `/developer/calls/${id}/record`],
 ] as const;
 
 test.describe("signed out", () => {

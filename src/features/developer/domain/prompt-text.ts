@@ -1,9 +1,8 @@
-import { sentColumns } from "@/lib/ai/recorded-call";
+import { title } from "@/features/developer/domain/event-text";
+import { isHeading, sentColumns } from "@/lib/ai/recorded-call";
 
 /** A part of a prompt under one of the headings it sets in capitals. */
 type PromptBlock = { title: string | null; text: string };
-
-const HEADING = /^[A-Z][A-Z0-9 ,'’()-]{4,}$/;
 
 /** A prompt in its parts: our prompts set their headings in capitals. */
 export function promptBlocks(sent: string): PromptBlock[] {
@@ -12,10 +11,9 @@ export function promptBlocks(sent: string): PromptBlock[] {
   ];
   let before = "";
   for (const line of sent.split("\n")) {
-    // A line in capitals inside a text, such as on a slide, is no heading.
-    const isHeading = HEADING.test(line) && before.trim() === "";
+    const isTitle = isHeading(line, before);
     before = line;
-    if (isHeading) blocks.push({ title: line, lines: [] });
+    if (isTitle) blocks.push({ title: line, lines: [] });
     else blocks.at(-1)!.lines.push(line);
   }
   return blocks
@@ -63,7 +61,10 @@ export function readable(text: string): string {
       out.push("");
     }
     // Two spaces keep the line break.
+    const part = line.match(/^={3,}\s*(.+?)\s*={3,}$/);
     if (page) out.push(`**${page[1]}**  `);
+    // How our prompts let a model name the parts of its answer.
+    else if (part) out.push("", `**${title(part[1]!)}**  `);
     else if (ENTRY.test(line)) out.push(`**${line}**  `);
     else out.push(line.trim() ? `${line}  ` : "");
   }
