@@ -105,8 +105,14 @@ export const usual = {
     ],
     // Test, Mean, Variance. The last one needs none that comes after it.
     needs: [
-      { topic: 1, needs: [3] },
-      { topic: 3, needs: [2, 1] },
+      { topic: 1, needs: [{ uses: "variance", topic: 3 }] },
+      {
+        topic: 3,
+        needs: [
+          { uses: "mean", topic: 2 },
+          { uses: "test", topic: 1 },
+        ],
+      },
     ],
   }),
   place_questions: () => ({

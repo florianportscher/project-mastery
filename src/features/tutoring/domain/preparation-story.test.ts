@@ -231,8 +231,8 @@ test("the numbers in an answer have the names they were sent with", async () => 
   const names = (task: string) =>
     namesSent(recorded().find((call) => call.task === task)!);
   expect(names("join_parts")).toMatchObject({
-    "topic 1": "Test: What is Test?",
-    "again 2": "Mean: What is Mean?",
+    "topic 1": "Test: What is Test? (Test)",
+    "again 2": "Mean: What is Mean? (Mean)",
   });
   expect(names("place_questions")).toMatchObject({
     "topic 2": expect.stringContaining("Variance"),

@@ -112,6 +112,32 @@ test("a late file is taken in without losing anything", async () => {
   expect(db.tables.preparations[0]!.material_ids).toHaveLength(4);
 });
 
+test("an update finds anew what builds on what, and the topics stay", async () => {
+  addLectureAndSolutions(db);
+  giveAnswers();
+  await prepare();
+  const before = map();
+  expect(before.topics.map(({ needs }) => needs)).toEqual([[], ["t1"], ["t2"]]);
+
+  upload(NEW, { name: "Slides" }, ["The mode."]);
+  giveAnswers({
+    join_parts: () => ({
+      order: [2, 1, 3],
+      same: [],
+      announced: [],
+      // By the names of the files: Test, Mean, Variance, and the new one.
+      needs: [{ topic: 1, needs: [{ uses: "mean", topic: 2 }] }],
+    }),
+  });
+  await prepare();
+
+  // The new topic is the fourth, and the others keep all but their links.
+  const links: Record<string, string[]> = { t3: ["t1"] };
+  expect(map().topics.slice(0, 3)).toEqual(
+    before.topics.map((topic) => ({ ...topic, needs: links[topic.id] ?? [] })),
+  );
+});
+
 test("a topic that a later file teaches again gets its pages as new", async () => {
   giveAnswers();
   await prepare();

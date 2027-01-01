@@ -221,8 +221,8 @@ const ANSWERS: Record<
   find_parts: read(foundPartsSchema, partsText),
   cut_topics: read(cutTopicsSchema, topicCount),
   list_tasks: read(listTasksSchema, questionCount),
-  // An older run was not asked what builds on what.
-  join_parts: read(joinPartsSchema.partial({ needs: true }), joinText),
+  // An older run was not asked what builds on what, or for numbers alone.
+  join_parts: read(joinPartsSchema.omit({ needs: true }), joinText),
   place_questions: read(placeQuestionsSchema, placedText),
   group_exercises: read(groupExercisesSchema, groupedText),
   grade_exercises: read(gradeExercisesSchema, gradedText),

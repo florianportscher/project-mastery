@@ -34,10 +34,10 @@ export const TUTORING_TASK_TEXTS: Record<
   join_parts: {
     title: "Put the lectures in order",
     does: "Says in which order a student learns the lectures, which topics two of them teach twice, which lectures a printed plan announces that aren't uploaded, and which earlier topics each topic builds on.",
-    gets: "The title of each lecture, what it prints about its place in the course, and its topics, one line each.",
+    gets: "The title of each lecture, what it prints about its place in the course, and its topics with their terms, one line each.",
     gives:
-      "The order, pairs of equal topics, announced lectures, and up to three topics that each one directly needs.",
-    then: "Our code numbers the topics t1, t2, … and joins equal ones. It drops a needed topic that is taught later. A single lecture without a printed plan needs no call.",
+      "The order, pairs of equal topics, announced lectures, and up to three topics that each one directly needs, each with the term, method or formula it uses from there.",
+    then: "Our code numbers the topics t1, t2, … and joins equal ones. It drops a needed topic that is taught later, or without a word on what is used from it. A single lecture without a printed plan needs no call.",
   },
   place_questions: {
     title: "Find the topic of each question",

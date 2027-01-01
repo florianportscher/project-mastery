@@ -108,7 +108,12 @@ const JOIN_INSTRUCTIONS = `You put the materials of one university course in the
 - Of a material whose file was deleted only the topics are left. Often a newer file teaches them again: name every such pair of topics as the same.
 - The numbers of the files and the order in which you get them mean nothing.
 
-Then name for each topic the topics it builds on: those without which a student can't follow it or solve its tasks, because it uses their method, formula or term. Name only the direct ones: what one of them builds on itself is known through it. A topic that is only related, that comes earlier or that gives an overview is none. Most topics have one or two, and some have none.
+Then go through the topics one by one and find what each builds on. Ask what a student has to be able to do or calculate already to follow this topic and solve its tasks, and which earlier topic teaches exactly that. Say what it is and what the later topic does with it, then name the topic that teaches it. In parentheses after a topic stand some of the terms that are learned in it. They help you to find a link and prove none: the same word can mean something else in another topic, and a later topic often calculates with a quantity of an earlier one without naming it.
+
+- Where you can't name one that the later topic really works with, there is no link. An introduction, a history or an overview only mentions things and teaches none of them, so nothing builds on it. Neither does a topic build on one that is only related or comes earlier.
+- When several topics teach it, take the one that teaches it in the form the later topic works with, mostly the last one before it.
+- Name only the direct ones: what one of them builds on itself is known through it.
+- Most topics have one or two, and some have none.
 
 Write in the language of the materials.`;
 
