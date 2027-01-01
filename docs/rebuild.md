@@ -121,6 +121,7 @@ Known limits:
 - A map from before there were exercise groups gets them with its next update or change of topics. Until then every exercise counts fully.
 - A renamed Material keeps its old name on the Study page and in page links, because chapters name pages by it.
 - When a file is replaced, an earlier wish for the topics of its lecture has to be repeated.
+- What builds on what differs a little from run to run: of 3 on the real course, one missed a link that only a calculation shows, and one built two topics on the introduction of a chapter (#727).
 
 ### Who decides what a call sees
 
