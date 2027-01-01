@@ -45,6 +45,7 @@ One call proves little here, so ask three times (`--times 3`).
 ## Judging and tutoring
 
 - **It holds on to the prepared solution.** Where several results can be defended (law, marketing) it rejected 2 of 4 right answers.
+- **Asked whether an exercise is like an exam's, it says yes** (about 60 of 66), because every exam has small questions too. Asked first for the minutes of work (`grade_exercises`), it told quick checks from calculations.
 - **It sees more than it says.** Its reasoning found how a mistake had come about, and its verdict said "slip". Ask for the cause in a field of its own.
 - **An explanation in spoken words** (`check_explanation`, 3 calls on invented German): it found the one false belief in otherwise right sentences, quoted it and asked back without giving the answer, passed everyday words without a formula, and held no misheard term against the student.
 - **It gives the way away:** 8 of 8 replies held the correction; told to quote the wrong step and stop there, 0 of 4. A solution in its input finds its way out, and a ban doesn't hold it back.

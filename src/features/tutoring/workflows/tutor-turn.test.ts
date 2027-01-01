@@ -2,9 +2,12 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   answersModel,
+  changeFile,
   COURSE,
+  courseMap,
   createTutoringDb,
   fileOf,
+  seedPlan,
   seedPrepared,
   SESSION,
   STUDENT,
@@ -40,6 +43,7 @@ const plan = (over: object = {}) => ({
     known: [],
     keep_for_end: ["P2"],
     not_relevant: [],
+    exercise_groups: [],
     ...over,
   },
 });
@@ -96,6 +100,8 @@ test("a plan is saved unconfirmed with what the Student keeps, and summed up", a
     known: [],
     keptParts: ["P2"],
     notRelevant: [],
+    groupWeights: {},
+    wholeGroups: [],
     keptSince: expect.any(String),
     confirmed: false,
   });
@@ -227,6 +233,90 @@ test("the same exam once more is not relevant either, and nothing says that a ke
   expect(JSON.parse(fileOf(db, "plan.json")!)).toMatchObject({
     notRelevant: ["P3"],
   });
+});
+
+test("what the Student decides about a group of exercises is kept with the plan", async () => {
+  const [exam] = courseMap.questions;
+  changeFile(db, "map.json", {
+    groups: [
+      { id: "G1", name: "Quick checks", weight: "little" },
+      { id: "G2", name: "Empty by now", weight: "little" },
+    ],
+    questions: [
+      exam,
+      { ...exam, id: "q2", part: "P1", label: "Check", group: "G1" },
+    ],
+  });
+  const prompts = useAnswers([
+    plan({ exercise_groups: [{ id: "G7", counts: "none" }] }),
+    plan({ exercise_groups: [{ id: "G1", counts: "none" }] }),
+    "Done.",
+  ]);
+  await tutorTurn(SESSION, 1);
+  expect(prompts[1]).toContain("Not saved: G7 is no id of this course");
+  expect(prompts[1]).toContain("exercise groups G1");
+  expect(prompts[2]).toContain("Quick checks not at all");
+  expect(JSON.parse(fileOf(db, "plan.json")!)).toMatchObject({
+    groupWeights: { G1: "none" },
+  });
+});
+
+test("a decision about a group holds until the Student takes it back", async () => {
+  const [exam] = courseMap.questions;
+  changeFile(db, "map.json", {
+    groups: [
+      { id: "G1", name: "Quick checks", weight: "little" },
+      { id: "G2", name: "Empty by now", weight: "little" },
+    ],
+    questions: [
+      exam,
+      { ...exam, id: "q2", part: "P1", label: "Check", group: "G1" },
+    ],
+  });
+  seedPlan(db, []);
+  changeFile(db, "plan.json", { groupWeights: { G1: "full", G2: "none" } });
+  const weights = () => JSON.parse(fileOf(db, "plan.json")!).groupWeights;
+  // The tutor names none of them, and can't know the second one.
+  useAnswers([plan(), "Done."]);
+  await tutorTurn(SESSION, 1);
+  expect(weights()).toEqual({ G1: "full", G2: "none" });
+
+  Object.assign(session(), { working: true });
+  useAnswers([
+    plan({ exercise_groups: [{ id: "G1", counts: "as_suggested" }] }),
+    "Done.",
+  ]);
+  await tutorTurn(SESSION, 1);
+  expect(weights()).toEqual({ G2: "none" });
+});
+
+test("whether a decision is about exercises with nothing to solve is kept as it was made", async () => {
+  const [exam] = courseMap.questions;
+  const idea = { ...exam, part: "P1", group: "G1", weight: "none" };
+  const seedMap = (others: object[]) =>
+    changeFile(db, "map.json", {
+      groups: [{ id: "G1", name: "Ideas", weight: "none" }],
+      questions: [exam, { ...idea, id: "q2", label: "Idea 1" }, ...others],
+    });
+  const decision = (counts: string) => [
+    plan({ exercise_groups: [{ id: "G1", counts }] }),
+    "Done.",
+  ];
+  const saved = async () => {
+    Object.assign(session(), { working: true });
+    await tutorTurn(SESSION, 1);
+    return JSON.parse(fileOf(db, "plan.json")!).wholeGroups;
+  };
+  seedMap([]);
+  useAnswers(decision("little"));
+  expect(await saved()).toEqual(["G1"]);
+  // A real one joins, and the tutor sends the same decision once more.
+  seedMap([{ ...idea, id: "q3", label: "Check 1", weight: "little" }]);
+  useAnswers(decision("little"));
+  expect(await saved()).toEqual(["G1"]);
+  // Another decision is about what is there now.
+  useAnswers(decision("full"));
+  expect(await saved()).toEqual([]);
 });
 
 test("a plan with a made-up topic or exam is refused and can be corrected", async () => {

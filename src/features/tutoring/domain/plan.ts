@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   closedPages,
+  WEIGHTS,
   isTaught,
   type CourseMap,
   type Topic,
@@ -32,6 +33,16 @@ export const planSchema = z.object({
    * comes from them. Every other one counts, also one that comes later.
    */
   notRelevant: z.array(z.string()).default([]),
+  /**
+   * What the groups of exercises count, by their id, where the Student decided
+   * about one. Every other one counts as the map suggests.
+   */
+  groupWeights: z.record(z.string(), z.enum(WEIGHTS)).default({}),
+  /**
+   * The groups in which nothing was to solve when the Student decided about
+   * them: there the decision is also about such exercises.
+   */
+  wholeGroups: z.array(z.string()).default([]),
   /** When the last kept one was added, or null when none is kept. */
   keptSince: z.iso.datetime().nullable(),
   confirmed: z.boolean(),
@@ -62,6 +73,8 @@ export function planForQuestions(
     leftOut: [],
     known: [],
     notRelevant: [],
+    groupWeights: {},
+    wholeGroups: [],
     keptSince: null,
     confirmed: false,
     ...plan,

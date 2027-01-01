@@ -10,6 +10,10 @@ import {
   type Question,
   type Topic,
 } from "@/features/tutoring/domain/course-map";
+import {
+  groupText,
+  groupViews,
+} from "@/features/tutoring/domain/exercise-groups";
 import { modeOf, nextTopic } from "@/features/tutoring/domain/plan";
 import {
   askedIn,
@@ -140,6 +144,11 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
             repeats === null || !plan.notRelevant.includes(repeats),
         )
         .map(({ title }) => title),
+      exercises: groupViews(relevant, plan.groupWeights).map((group) => ({
+        name: group.name,
+        count: group.exercises.length,
+        counts: groupText(group),
+      })),
     },
     briefing: session.data && toConversation(session.data),
   };

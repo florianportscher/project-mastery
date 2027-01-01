@@ -150,6 +150,47 @@ test("a topic has its lecture, its tasks and their printed solutions apart", () 
   expect(found.solutions.map(({ id }) => id)).toEqual(["D1.4"]);
 });
 
+test("the best exercises come first, and one with nothing to solve is apart", () => {
+  const [exercise, examQuestion] = map.questions;
+  const graded = (weight: "little" | "none"): CourseMap => ({
+    ...map,
+    groups: [{ id: "G1", name: "Checks", weight }],
+    questions: [{ ...exercise!, group: "G1" }, examQuestion!],
+  });
+  const ids = (weight: "little" | "none") => {
+    const { exercises, openers } = passagesFor(
+      map.topics[1]!,
+      graded(weight),
+      passages,
+    );
+    return [exercises, openers].map((all) => all.map(({ id }) => id));
+  };
+  expect(ids("little")).toEqual([["D2.1", "D1.3"], []]);
+  expect(ids("none")).toEqual([["D2.1"], ["D1.3"]]);
+  // What the slide explains inside such an exercise goes on being taught.
+  const [first, content, last] = [1, 2, 3].map((number) => ({
+    ...passages.find(({ id }) => id === "D1.3")!,
+    id: `X.${number}`,
+    number: 10 + number,
+    label: number === 2 ? ("content" as const) : ("exercise" as const),
+  }));
+  const spanning = at("D1", 11, 13);
+  const found = passagesFor(
+    { id: "t2", places: [spanning] },
+    {
+      groups: [],
+      questions: [
+        { ...exercise!, topic: "t2", place: spanning, weight: "none" },
+      ],
+    },
+    [first!, { ...content!, label: "content" }, last!],
+  );
+  expect(found.lecture.map(({ id }) => id)).toEqual(["X.2"]);
+  expect(found.openers.map(({ id }) => id)).toEqual(["X.1", "X.3"]);
+  expect(contents(graded("little"), [])).toContain("Compute it | task");
+  expect(contents(graded("none"), [])).toContain("Compute it | to think about");
+});
+
 test("in a document of solutions every passage is one", () => {
   const solutions = { ...map.parts[1]!, kind: "solutions" as const };
   const open = openPassages(

@@ -20,6 +20,7 @@ import {
   openPassages,
   organisation,
 } from "@/features/tutoring/domain/passages";
+import { decidedGroups } from "@/features/tutoring/domain/exercise-groups";
 import { withTwins } from "@/features/tutoring/domain/relevance";
 import { isBefore, replyCutoff } from "@/features/tutoring/domain/session";
 import {
@@ -270,6 +271,7 @@ export async function openBriefing(input: {
             today(),
             wasSaid(text) ? null : text,
             withTwins(map, plan?.notRelevant ?? []),
+            decidedGroups(map, plan),
           ),
       });
   // A second press while the first one's reply is on its way.

@@ -10,10 +10,12 @@ import {
   partsToCheck,
 } from "@/features/tutoring/domain/checked-map";
 import {
+  closedParts,
   MAP_FILE,
   uncovered,
   type CourseMap,
   type Move,
+  type Question,
   type SourceDocument,
 } from "@/features/tutoring/domain/course-map";
 import {
@@ -32,6 +34,11 @@ import {
   pagesNow,
   withTopicIds,
 } from "@/features/tutoring/domain/new-version";
+import {
+  exercisesOf,
+  type Exercise,
+} from "@/features/tutoring/domain/exercise-groups";
+import { withTwins } from "@/features/tutoring/domain/relevance";
 import {
   deleteAnswers,
   deleteCourseAnswers,
@@ -231,6 +238,77 @@ export async function continueTopics(
   );
 }
 
+/**
+ * The exercises to sort, the questions of old exams that they are measured
+ * by, and whether that is another measure than the last one. An exam that the
+ * Student keeps for the end or called not relevant is none, also when it came
+ * back in another file. A sheet that prints a kept one is left out: its
+ * exercises are sorted with the first update after it is open.
+ */
+export async function exercisesToSort(
+  run: Preparation,
+  found: CourseMap,
+): Promise<{
+  exercises: Exercise[];
+  exams: Question[];
+  gradeAgain: boolean;
+} | null> {
+  "use step";
+  const admin = createAdminClient();
+  const course = await openCourse(admin, run);
+  if (!course) return null;
+  const { map: before, plan } = await readCourseFiles(admin, course.id);
+  // Without a map from before, a plan names other parts.
+  const { keptParts: kept = [], notRelevant = [] } = (before && plan) ?? {};
+  let map = found;
+  if (before && kept.length + notRelevant.length > 0) {
+    const checked = checkedMap(
+      found,
+      await loadToCheck(admin, course, found),
+      before,
+    );
+    map = withWork(checked, before, { begun: new Set(), kept });
+  }
+  const closed = closedParts(map, kept);
+  const aside = [...closed, ...withTwins(map, [...kept, ...notRelevant])];
+  const exams = map.parts.filter(
+    (part) => part.kind === "exam" && !part.gone && !aside.includes(part),
+  );
+  return {
+    // By its place, because a part that came back has another id here.
+    exercises: exercisesOf(found).filter(
+      ({ part }) =>
+        !closed.some(
+          ({ place }) =>
+            place.document === part.place.document &&
+            place.from === part.place.from,
+        ),
+    ),
+    exams: map.questions.filter(({ part }) =>
+      exams.some(({ id }) => id === part),
+    ),
+    gradeAgain:
+      before !== null &&
+      (before.gradeAgain === true ||
+        exams.some(({ id }) => !before.parts.some((part) => part.id === id))),
+  };
+}
+
+/** The passages that `checkedMap` compares. */
+async function loadToCheck(
+  admin: AdminSupabase,
+  course: Course,
+  found: CourseMap,
+) {
+  const wanted = partsToCheck(found).map(({ place }) => place.document);
+  const passages = await Promise.all(
+    found.documents
+      .filter(({ id }) => wanted.includes(id))
+      .map((document) => loadDocument(admin, course, document)),
+  );
+  return passages.flat();
+}
+
 /** Stores the map with all that must not get lost, and ends the work. */
 export async function finishPreparation(
   run: Preparation,
@@ -240,13 +318,8 @@ export async function finishPreparation(
   const admin = createAdminClient();
   const course = await openCourse(admin, run);
   if (!course) return;
-  const wanted = partsToCheck(found).map(({ place }) => place.document);
   const [passages, { map: before }, materials] = await Promise.all([
-    Promise.all(
-      found.documents
-        .filter(({ id }) => wanted.includes(id))
-        .map((document) => loadDocument(admin, course, document)),
-    ),
+    loadToCheck(admin, course, found),
     readCourseFiles(admin, course.id),
     loadMaterials(admin, course),
   ]);
@@ -260,7 +333,7 @@ export async function finishPreparation(
     ...(before ? await newMoves(admin, course, before, found, materials) : []),
   ];
   const checked = {
-    ...checkedMap(found, passages.flat(), before),
+    ...checkedMap(found, passages, before),
     moves,
   };
   let map: CourseMap = checked;

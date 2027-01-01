@@ -4,6 +4,8 @@ import type { FileTopic } from "@/features/tutoring/domain/file-parts";
 import {
   cutTopicsSchema,
   foundPartsSchema,
+  gradeExercisesSchema,
+  groupExercisesSchema,
   joinPartsSchema,
   listTasksSchema,
   matchSolutionsSchema,
@@ -131,6 +133,39 @@ export const placeQuestionsCallSettings = () => ({
   maxOutputTokens: 8_000,
   instructions: PLACE_INSTRUCTIONS,
   output: Output.object({ schema: placeQuestionsSchema }),
+});
+
+const GROUP_INSTRUCTIONS = `You sort the exercises of a university course for a private tutor, who shows the groups to the student. The student then decides for each group as a whole whether it is worth solving before the exam. You get the groups so far and the exercises, one line each under the sheet or the lecture they stand in.
+
+Sort them into groups that a student of this course would recognise, by where they stand and what sort they are, such as the exercise sheets, the self-tests at the end of a lecture, the quick checks on the slides. What holds nothing to solve, such as collecting ideas or an open discussion, and what is real work with a pen don't share a group. Two to four groups are mostly enough, and one when all are of the same sort. Name a group in the words the course itself prints, in its language, by its sort and never by what a single exercise asks. The name doesn't judge how useful the group is.
+
+When there are groups so far, use them, and add another one only for a sort of exercise that fits none of them.`;
+
+/** Finds the groups of the exercises. */
+export const groupExercisesCallSettings = () => ({
+  ...aiTask("group_exercises"),
+  reasoning: "low" as const,
+  maxOutputTokens: 8_000,
+  instructions: GROUP_INSTRUCTIONS,
+  output: Output.object({ schema: groupExercisesSchema }),
+});
+
+const GRADE_INSTRUCTIONS = `You grade the exercises of a university course for a private tutor, who wants to know which of them are worth solving before the exam. You get the exercises, one line each under the sheet or the lecture they stand in, and some of what the old exams ask.
+
+For every exercise first estimate how many minutes a student who has learned the topic writes on it. Several short questions under one label stay short questions: take the longest of them, not their sum. Then say what the exercise counts:
+- full: real work with a pen, about five minutes or more, in steps that build on each other: calculating by hand, deriving, applying a method to given data, solving or arguing a case, a complete written answer.
+- little: one thought, answered in a sentence or two or in one step, such as a quick check, a quiz or a question of a self-test. The exam may have small questions like it, but it is no practice for its larger tasks. Also a long one of a kind that this exam can't ask, such as a program to hand in when the exam is written on paper.
+- none: there is nothing to solve, because no answer to it could be wrong: collecting ideas, naming one's own associations or experiences, an open discussion, a question that only leads to the next slide.
+
+Where an exercise stands decides nothing: a calculation by hand on a slide counts full, and a short question on a sheet counts little. Only when the old exams hold nothing but short questions, such as multiple choice, a short question like theirs counts full. Without an old exam go by the work alone.`;
+
+/** Finds what each exercise is worth. */
+export const gradeExercisesCallSettings = () => ({
+  ...aiTask("grade_exercises"),
+  reasoning: "low" as const,
+  maxOutputTokens: 10_000,
+  instructions: GRADE_INSTRUCTIONS,
+  output: Output.object({ schema: gradeExercisesSchema }),
 });
 
 const SOLUTIONS_INSTRUCTIONS = `You connect printed solutions with the questions they solve. You get the questions of the exercise sheets and old exams of a course, each with a number, and then the passages of one document with solutions.

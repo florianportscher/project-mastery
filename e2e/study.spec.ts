@@ -81,6 +81,7 @@ test("a Student prepares a Course, plans it with the tutor and confirms the plan
     known: [],
     keep_for_end: ["P2"],
     not_relevant: [],
+    exercise_groups: [],
   };
   const answer = page.getByRole("textbox", { name: "Your answer" });
   await answer.fill(`/mock plan ${JSON.stringify(plan)}`);
@@ -193,6 +194,7 @@ test("a Student tries a task, reads its chapter, explains it and solves a new ta
     known: [],
     keep_for_end: [],
     not_relevant: [],
+    exercise_groups: [],
   };
   const message = page.getByRole("textbox", { name: "Your answer" });
   await message.fill(`/mock plan ${JSON.stringify(plan)}`);

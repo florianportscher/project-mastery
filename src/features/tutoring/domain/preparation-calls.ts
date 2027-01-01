@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PART_KINDS } from "@/features/tutoring/domain/course-map";
+import { PART_KINDS, WEIGHTS } from "@/features/tutoring/domain/course-map";
 import type { RecordedCall } from "@/lib/ai/recorded-call";
 
 /**
@@ -177,6 +177,45 @@ export const matchSolutionsSchema = z.object({
   ),
 });
 
+export const groupExercisesSchema = z.object({
+  groups: z
+    .array(
+      z.object({
+        group: z.string().describe("Its letter: A, B, C, …"),
+        name: z
+          .string()
+          .describe(
+            "What sort of exercises they are and where they stand, in at most five words of the course, plural.",
+          ),
+      }),
+    )
+    .describe("The groups that are not among the groups so far."),
+  sorted: z
+    .array(
+      z.object({
+        exercise: z.number().int(),
+        group: z.string().describe("The letter of its group."),
+      }),
+    )
+    .describe("Every exercise once, in their order."),
+});
+
+/** No free text: the call sees old exams that the Student may still keep. */
+export const gradeExercisesSchema = z.object({
+  graded: z
+    .array(
+      z.object({
+        exercise: z.number().int(),
+        minutes: z
+          .number()
+          .int()
+          .describe("For the longest of its questions, estimated."),
+        counts: z.enum(WEIGHTS),
+      }),
+    )
+    .describe("Every exercise once, in their order."),
+});
+
 /** The tasks of a preparation, in the order they run. */
 export const PREPARATION_TASKS = [
   "find_parts",
@@ -184,6 +223,8 @@ export const PREPARATION_TASKS = [
   "list_tasks",
   "join_parts",
   "place_questions",
+  "group_exercises",
+  "grade_exercises",
   "match_solutions",
 ] as const;
 export type PreparationTask = (typeof PREPARATION_TASKS)[number];
@@ -204,6 +245,7 @@ const HEADINGS: Record<string, string[]> = {
   topic: ["TOPICS", "ANNOUNCED, NO MATERIAL YET"],
   again: ["TOPICS"],
   question: ["QUESTIONS"],
+  exercise: ["EXERCISES"],
 };
 
 /**
@@ -214,7 +256,15 @@ export function namesSent({
   task,
   sent,
 }: Pick<RecordedCall, "task" | "sent">): Record<string, string> {
-  if (!["join_parts", "place_questions", "match_solutions"].includes(task)) {
+  if (
+    ![
+      "join_parts",
+      "place_questions",
+      "group_exercises",
+      "grade_exercises",
+      "match_solutions",
+    ].includes(task)
+  ) {
     return {};
   }
   const names: Record<string, string> = {};

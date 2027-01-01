@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
-import type { CourseMap, Part, Question } from "./course-map";
-import { askedIn, relevantMap, setAsideParts, taskCount } from "./relevance";
+import type { CourseMap, Part, Question, Weight } from "./course-map";
+import { taskCount } from "./exercise-groups";
+import { askedIn, relevantMap, setAsideParts } from "./relevance";
 
 const at = (document: string, from: number, to = from) => ({
   document,
@@ -79,11 +80,13 @@ test("an exam counts once and an exercise as a whole task", () => {
     exams: 2,
     ofExams: 2,
     exercises: 3,
+    small: 0,
   });
   expect(askedIn(map, () => false)).toEqual({
     exams: 0,
     ofExams: 2,
     exercises: 0,
+    small: 0,
   });
   const labels = (...all: string[]) =>
     taskCount(all.map((label) => question("P4", label, 1)));
@@ -92,14 +95,65 @@ test("an exam counts once and an exercise as a whole task", () => {
   expect(labels("Exercise 3.1 (a)", "Exercise 3.1 (b)", "Exercise 3.2")).toBe(
     2,
   );
+  // Here the number is that of a question.
+  expect(
+    labels("Now you: a round by hand 1.", "Now you: a round by hand 2."),
+  ).toBe(1);
+  expect(labels("Übung Nr. 3 a)", "Übung Nr. 4")).toBe(2);
+  expect(
+    labels("Quick check: Which one? 1.", "Quick check: Which one? 2."),
+  ).toBe(1);
+  for (const two of [
+    ["Exercise #1", "Exercise #2"],
+    ["Task (1)", "Task (2)"],
+    ["Check your knowledge 1", "Check your knowledge 2"],
+    ["Multiple choice question 1", "Multiple choice question 2"],
+    ["Task: 1", "Task: 2"],
+  ]) {
+    expect(labels(...two)).toBe(2);
+  }
+  expect(labels("Task (1) a", "Task 1 b")).toBe(1);
+});
+
+test("an exercise counts as its group does, and nothing to solve counts nowhere", () => {
+  const graded: CourseMap = {
+    ...map,
+    groups: [{ id: "G1", name: "Quick checks", weight: "little" }],
+    questions: [
+      { ...question("P1", "Check", 1), group: "G1" },
+      { ...question("P1", "By hand", 2), group: "G1", weight: "full" },
+      { ...question("P1", "Ideas", 3), group: "G1", weight: "none" },
+      question("P4", "Not graded", 1),
+    ],
+  };
+  const count = (groupWeights: Record<string, Weight>) => {
+    const relevant = relevantMap(graded, {
+      notRelevant: [],
+      groupWeights,
+      wholeGroups: [],
+    });
+    const { exercises, small } = askedIn(relevant, () => true);
+    return [exercises, small];
+  };
+  expect(count({})).toEqual([2, 1]);
+  // Also the one that counted fully, when the Student says what was suggested.
+  expect(count({ G1: "little" })).toEqual([1, 2]);
+  // The Student decides about all of them, but ideas become no task.
+  expect(count({ G1: "full" })).toEqual([3, 0]);
+  expect(count({ G1: "none" })).toEqual([1, 0]);
 });
 
 test("what isn't relevant counts nowhere, nor does the same exam once more", () => {
-  const relevant = relevantMap(map, { notRelevant: ["P3", "P4"] });
+  const relevant = relevantMap(map, {
+    notRelevant: ["P3", "P4"],
+    groupWeights: {},
+    wholeGroups: [],
+  });
   expect(askedIn(relevant, () => true)).toEqual({
     exams: 1,
     ofExams: 1,
     exercises: 1,
+    small: 0,
   });
   expect(relevantMap(map, null)).toBe(map);
 });

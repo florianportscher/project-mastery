@@ -447,7 +447,8 @@ export const seedPlan = (db: TutoringDb, keptParts: string[]) =>
       leftOut: [],
       known: [],
       keptParts,
-      keptSince: keptParts.length > 0 ? "2027-01-01T00:00:00Z" : null,
+      // After everything a test makes, whenever it runs.
+      keptSince: keptParts.length > 0 ? "2100-01-01T00:00:00Z" : null,
       confirmed: true,
     }),
   });

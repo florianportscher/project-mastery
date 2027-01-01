@@ -46,6 +46,21 @@ export const TUTORING_TASK_TEXTS: Record<
     gives: "One topic for each question, or none.",
     then: "How much a topic counts in the exam is calculated from this. A question without a topic counts as not covered by the materials: it makes no new topic.",
   },
+  group_exercises: {
+    title: "Sort the exercises into groups",
+    does: "Sorts all exercises of the sheets and lectures into a few groups that the student knows, such as the quick checks on the slides.",
+    gets: "One line for each exercise that has no group yet, up to 100 at a time, and the groups so far. Nothing of an old exam, because the student reads the names.",
+    gives: "The names of new groups, and the group of each exercise.",
+    then: "The student sees the groups in the briefing and says what they should count. An exercise keeps its group in later updates, so that this holds. A sheet that prints an exam the student keeps for the end is left out until it is open. At most eight groups hold exercises: one of a group too many joins the group of the nearest one.",
+  },
+  grade_exercises: {
+    title: "Grade the exercises",
+    does: "Says what each exercise of the sheets and lectures counts: fully, a little, or not at all because there is nothing to solve.",
+    gets: "One line for each exercise, up to 100 at a time, and up to 60 questions of the old exams to compare with. Not the pages, and no exam that the student keeps for the end or called not relevant.",
+    gives:
+      "For each exercise the minutes it takes and what it counts, no text.",
+    then: "What most exercises of a group count is suggested to the student in the briefing, and they can change it. Our code counts with it in the topic list and puts the best exercises first when a task is chosen. After an update only new exercises are graded, or all of them when an old exam is new. Without a usable answer they count as before, and the next update asks again.",
+  },
   match_solutions: {
     title: "Find the question of each solution",
     does: "Says which question each printed solution of a document of solutions solves, also when the question stands in another file.",

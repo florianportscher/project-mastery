@@ -70,6 +70,8 @@ export type PlanView = Pick<
   kept: string[];
   /** The titles of the old exams and sheets that don't count. */
   notRelevant: string[];
+  /** The groups of exercises, with their size and what they count. */
+  exercises: Array<{ name: string; count: number; counts: string }>;
 };
 
 export type StudyState = {

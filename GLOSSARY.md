@@ -30,11 +30,13 @@ The words the product, the code and the agents use. The rebuild adds its own wor
 
 **New material**: passages that a later Material added to a topic the Student has begun. The topic shows it until the Student says that they have seen it, and stays finished.
 
-**Plan**: what comes out of the briefing and the Student confirms: exam date, time, goal, which topics are taught in depth, briefly or not at all, which old exams and exercise sheets are not relevant, and which old exams are kept for the end.
+**Plan**: what comes out of the briefing and the Student confirms: exam date, time, goal, which topics are taught in depth, briefly or not at all, which old exams and exercise sheets are not relevant, what each exercise group counts, and which old exams are kept for the end.
 
 **Kept for the end**: of an old exam, that the Student wants it as a rehearsal, so the tutor uses none of its tasks before. _Avoid_: locked, in texts of the app.
 
 **Not relevant**: of an old exam or an exercise sheet, that the Student said it tells nothing about their exam. It counts for no topic, and no task comes from it, but the tutor still answers questions about it. Every other one counts. _Avoid_: ignored, excluded.
+
+**Exercise group**: exercises of the same sort in the sheets and lectures of a Course, such as the quick checks on the slides, named in the words of the Course. The preparation suggests what a group counts and the Student decides: fully (a real task, taken first), a little (a quick check) or not at all. A single exercise can count otherwise than its group. One with nothing to solve, such as collecting ideas, is never given as a task. The tasks of old exams are in no group. _Avoid_: class, category, quality.
 
 **First try**: the task a Student may try before the chapter on a topic. Who solves it without help has finished the topic.
 

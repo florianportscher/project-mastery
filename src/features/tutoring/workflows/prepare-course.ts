@@ -3,6 +3,15 @@ import type {
   Part,
   SourceDocument,
 } from "@/features/tutoring/domain/course-map";
+import {
+  exercisePortions,
+  exercisesOf,
+  groupNames,
+  withGroups,
+  type Exercise,
+  type Graded,
+  type Grouped,
+} from "@/features/tutoring/domain/exercise-groups";
 import type { FilePart } from "@/features/tutoring/domain/file-parts";
 import {
   connected,
@@ -13,6 +22,7 @@ import type { Answer } from "@/features/tutoring/workflows/ask-preparation";
 import {
   continueParts,
   continueTopics,
+  exercisesToSort,
   failPreparation,
   finishPreparation,
   openPart,
@@ -23,6 +33,8 @@ import type { Preparation } from "@/features/tutoring/workflows/preparation-load
 import {
   cutTopics,
   findParts,
+  gradeExercises,
+  groupExercises,
   joinParts,
   listTasks,
   matchSolutions,
@@ -35,7 +47,8 @@ import {
  * by itself: its lectures, sheets and exams, and their topics and tasks. The
  * others stay as the map knows them. Then a small step over all of them: the
  * order of the lectures, what is taught twice or announced, the topic of
- * every question and the question of every printed solution. An answer that
+ * every question, what every exercise is worth and the question of every
+ * printed solution. An answer that
  * is no use is asked for once more. A later attempt or a deleted Course stops
  * it quietly.
  */
@@ -65,14 +78,15 @@ export async function prepareCourse(
       );
     }
     const course = await askTwice(() => joinParts(run, documents, parts));
-    const [placed, solved] = await Promise.all([
+    const [placed, sorted, solved] = await Promise.all([
       placeAll(run, course, questionsToPlace(course)),
+      sortExercises(run, course),
       atOnce(
         course.parts.filter(({ kind }) => kind === "solutions"),
         (part) => askTwice(() => matchSolutions(run, course, part)),
       ),
     ]);
-    await finishPreparation(run, connected(course, placed, solved));
+    await finishPreparation(run, sorted(connected(course, placed, solved)));
   });
 }
 
@@ -110,15 +124,19 @@ export async function changeTopics(
       aside: cuts.flatMap(({ aside }) => aside),
       calls: { ...known.calls, cut_topics: cuts.map(({ call }) => call) },
     });
-    const placed = await placeAll(
-      run,
-      course,
-      questionsToPlace(course).map(({ part, questions }) => ({
-        part,
-        questions: questions.filter((id) => open.includes(id)),
-      })),
-    );
-    await finishPreparation(run, connected(course, placed, []));
+    const [placed, sorted] = await Promise.all([
+      placeAll(
+        run,
+        course,
+        questionsToPlace(course).map(({ part, questions }) => ({
+          part,
+          questions: questions.filter((id) => open.includes(id)),
+        })),
+      ),
+      // Those of a map from before there were groups.
+      sortExercises(run, course),
+    ]);
+    await finishPreparation(run, sorted(connected(course, placed, [])));
   });
 }
 
@@ -210,6 +228,82 @@ const placeAll = (
     },
   );
 
+/** The exercises in portions, and once more what the answers forgot. */
+async function askPortions<Found extends { questions: string[] }>(
+  wanted: Exercise[],
+  askOne: (
+    portion: Exercise[],
+    soFar: readonly Found[],
+  ) => Promise<Answer<{ found: Found[]; call: string }>>,
+  /** The first call by itself, so that the others know what it found. */
+  { firstAlone = false } = {},
+): Promise<{ found: Found[]; calls: string[] }> {
+  const found: Found[] = [];
+  const calls: string[] = [];
+  const askEach = async (portions: Exercise[][]) => {
+    const soFar = [...found];
+    const answers = await atOnce(portions, (portion) =>
+      askTwice(() => askOne(portion, soFar), { otherwise: null }),
+    );
+    for (const answer of answers) {
+      if (!answer) continue;
+      found.push(...answer.found);
+      calls.push(answer.call);
+    }
+  };
+  const portions = exercisePortions(wanted);
+  if (firstAlone) await askEach(portions.splice(0, 1));
+  if (!firstAlone || found.length > 0) await askEach(portions);
+  if (found.length > 0) {
+    const isOpen = ({ questions }: Exercise) =>
+      !found.some((each) => each.questions.includes(questions[0]!.id));
+    await askEach(exercisePortions(wanted.filter(isOpen)));
+  }
+  return { found, calls };
+}
+
+/**
+ * Finds the group of the exercises that have none, and what each new one is
+ * worth, or all of them when they are measured anew. An exercise without an
+ * answer counts as before, and the next update asks again: the topics are
+ * worth more than this, so nothing fails for it.
+ */
+async function sortExercises(
+  run: Preparation,
+  course: CourseMap,
+): Promise<(map: CourseMap) => CourseMap> {
+  if (exercisesOf(course).length === 0) return (map) => map;
+  const {
+    exercises: all,
+    exams,
+    gradeAgain,
+  } = here(await exercisesToSort(run, course));
+  const isUngraded = ({ questions }: Exercise) =>
+    questions.some(({ weight }) => !weight);
+  const toGrade = gradeAgain ? all : all.filter(isUngraded);
+  const [grouped, graded] = await Promise.all([
+    askPortions<Grouped>(
+      all.filter(({ questions }) => questions.some(({ group }) => !group)),
+      (portion, soFar) =>
+        groupExercises(run, portion, groupNames(course, soFar)),
+      { firstAlone: true },
+    ),
+    askPortions<Graded>(toGrade, (portion) =>
+      gradeExercises(run, portion, exams),
+    ),
+  ]);
+  const isMissing = gradeAgain && graded.found.length < toGrade.length;
+  return (map) => ({
+    ...withGroups(map, grouped.found, graded.found),
+    gradeAgain: isMissing || undefined,
+    calls: {
+      ...map.calls,
+      group_exercises: grouped.calls,
+      grade_exercises: graded.calls,
+    },
+  });
+}
+
 /**
  * Ends the preparation with a reason for the Student. With `startOver`, the
  * answers so far led to it, so the next attempt asks for all of them again.
@@ -231,14 +325,19 @@ function here<T>(value: T | null): T {
   return value;
 }
 
-/** The value of an answer, asked for once more when it was no use. */
+/**
+ * The value of an answer, asked for once more when it was no use. The work
+ * stops when that is no use either, unless there is an `otherwise`.
+ */
 async function askTwice<T>(
   ask: (isLast: boolean) => Promise<Answer<T>>,
+  fallback?: { otherwise: T },
 ): Promise<T> {
   let answer = await ask(false);
   if (answer.kind === "useless") answer = await ask(true);
   if (answer.kind === "value") return answer.value;
   if (answer.kind === "gone") throw new Superseded();
+  if (answer.kind === "useless" && fallback) return fallback.otherwise;
   throw new Stopped(
     answer.kind === "limit"
       ? answer.reason
