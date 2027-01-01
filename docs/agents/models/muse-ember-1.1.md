@@ -52,6 +52,7 @@ One call proves little here, so ask three times (`--times 3`).
 - **It answers the words and misses the purpose,** hurries to the next task, and skips steps that stand only in its instructions. What must happen belongs in code.
 - **Its notes are smoother than what happened:** 3 of 7 were right and complete.
 - **It plans without calculating** whether the time is enough.
+- **Told in the prompt to keep topics in depth for an announced kind of question,** it did in 1 of 3 plans, and its summary named it while the same plan cut the topic. With a field for it at the start of the tool (`new_in_exam`), 3 of 3 plans named it and kept what they listed. Which topics it lists differs, because it sees only their titles.
 
 ## Writing
 

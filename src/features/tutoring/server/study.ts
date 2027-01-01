@@ -2,6 +2,7 @@ import "server-only";
 import { getMaterialList } from "@/features/courses/server";
 import { isParseRunning } from "@/features/ingestion/server";
 import {
+  foundationOf,
   newPlaces,
   oldExams,
   sectionsOf,
@@ -101,6 +102,11 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
   // Before they say what is relevant, a number would claim too much.
   const asked = (is: (question: Question) => boolean) =>
     plan?.confirmed ? askedIn(relevant, is) : null;
+  const foundation = ({ id }: Topic) => {
+    const found = foundationOf(map.topics, id);
+    const above = found && asked(found.asksAbove);
+    return above && { topics: found.direct.length, asked: above };
+  };
   return {
     preparation: state,
     changes: {
@@ -117,6 +123,7 @@ export async function getStudyState(courseId: string): Promise<StudyState> {
       title: topic.title,
       question: topic.question,
       asked: asked((question) => question.topic === topic.id),
+      foundation: foundation(topic),
       mode: plan && modeOf(plan, topic),
       step: steps.get(topic.id) ?? null,
       hasNewMaterial: newPlaces(topic, seen.get(topic.id)).length > 0,

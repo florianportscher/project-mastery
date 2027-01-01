@@ -2,7 +2,7 @@ import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
 import {
-  dependents,
+  foundationOf,
   goneExams,
   oldExams,
   sectionsOf,
@@ -34,7 +34,9 @@ If there are relevant old exams, also ask which one is worth most as a rehearsal
 
 A lecture marked "no material yet" is announced by the plan of the course and isn't uploaded, mostly because it is still to come. When you sum up the plan, name these lectures, keep time for them, and ask for the material once the student has it.
 
-How much a topic counts comes from the relevant old exams first: in how many of them it is asked, and with how many of the points where points are printed. After that come the exercises: a topic with many of them matters to the lecturer. One that counts fully weighs more than several that count a little. Leave out what the student called not relevant when you weigh the topics. Without a relevant old exam nobody knows for sure what counts: say so, and go by the exercises and by what the material says about the exam.
+How much a topic counts comes first from what the materials say about the exam that is coming: what it covers, what it leaves out, and what is new in it. This goes before the old exams, because they can't show what is new. A kind of question or a subject that is announced and that the old exams don't have goes into \`new_in_exam\`, with the topics that prepare for it. They count fully and stay in depth, even if no old exam asks for them. When you sum up the plan, tell the student in one or two sentences what is new and which topics prepare for it. If nothing is announced, don't mention it.
+
+Then come the relevant old exams: in how many of them a topic is asked, and with how many of the points where points are printed. After that come the exercises: a topic with many of them matters to the lecturer. One that counts fully weighs more than several that count a little. Leave out what the student called not relevant when you weigh the topics. Without a relevant old exam nobody knows for sure what counts: say so, and go by the exercises and by what the material says about the exam.
 
 As soon as you can plan, call \`plan\`. A topic also counts through what builds on it: "foundation of" names the topics that need it, and how much the exams and exercises ask about everything that builds on it, directly or through others. A foundation of topics that count is worth as much as they are, although the exam hardly asks for it by itself. A short treatment is one idea on half a page, too little to build on for somebody to whom it is new: such a foundation stays in depth, also when the time is short, unless they say they know it. If the time is short for the goal, treat topics briefly or leave them out: those that count little in the exam and that nothing important builds on. Then say in a few lines what you will teach in depth, what only briefly, what you leave out and why, and which old exam is kept. They confirm with a button, or correct it; then you call \`plan\` again.
 
@@ -44,6 +46,25 @@ Write in the language the student writes in, and at the beginning in the languag
 export const AS_SUGGESTED = "as_suggested";
 
 export const planToolSchema = z.object({
+  // First, because a model decides what is brief from what it has written.
+  new_in_exam: z
+    .array(
+      z.object({
+        what: z
+          .string()
+          .describe(
+            "The announced kind of question or subject, in a few words",
+          ),
+        topics: z
+          .array(z.string())
+          .describe(
+            "Ids of the topics that prepare for it most, at most five: where the student learns to read or do what such a question shows. They stay in depth",
+          ),
+      }),
+    )
+    .describe(
+      "What the materials announce for the exam that is coming and the old exams don't have. Empty if they announce nothing new",
+    ),
   exam_date: z.string().describe("YYYY-MM-DD, or unknown"),
   hours_per_week: z.number().describe("0 if they don't know"),
   goal: z.string(),
@@ -185,11 +206,10 @@ export function briefingCourse({
   };
   // Followed to the end here, because a model loses count over many topics.
   const foundation = (id: string) => {
-    const direct = map.topics.filter(({ needs }) => needs.includes(id));
-    if (direct.length === 0) return "";
-    const all = dependents(map.topics, id);
-    const places = placesAsked(({ topic }) => topic !== null && all.has(topic));
-    return ` (foundation of: ${direct.map((topic) => topic.id).join(", ")}; what builds on it is asked in: ${places || "nothing"})`;
+    const found = foundationOf(map.topics, id);
+    if (!found) return "";
+    const places = placesAsked(found.asksAbove);
+    return ` (foundation of: ${found.direct.map((topic) => topic.id).join(", ")}; what builds on it is asked in: ${places || "nothing"})`;
   };
   const topics = sectionsOf(map).flatMap((section) =>
     "announced" in section

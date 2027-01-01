@@ -6,6 +6,7 @@ import {
 } from "@/features/tutoring/domain/chapter";
 import {
   examShare,
+  foundationOf,
   knowsShares,
   sectionsOf,
   type CourseMap,
@@ -55,6 +56,9 @@ export function topicText(map: CourseMap, { id, ...topic }: Topic): string {
   const isAsked = (question: Question) => question.topic === id;
   const share = Math.round(examShare(map, isAsked));
   const { exams, ofExams } = askedIn(map, isAsked);
+  const foundation = foundationOf(map.topics, id);
+  // Without a share of the points: a chapter repeats it to the Student.
+  const above = foundation && askedIn(map, foundation.asksAbove);
   return [
     topic.title,
     `Question: ${topic.question}`,
@@ -62,6 +66,16 @@ export function topicText(map: CourseMap, { id, ...topic }: Topic): string {
     ...(knowsShares(map)
       ? [
           `In the old exams: in ${exams} of ${ofExams}, about ${share}% of what they ask`,
+        ]
+      : []),
+    ...(foundation && above
+      ? [
+          `Foundation for later topics, which can't be understood without it: ${foundation.direct.map(({ title }) => title).join("; ")}`,
+          ...(above.ofExams > 0
+            ? [
+                `What builds on it, directly or through others, in the old exams: in ${above.exams} of ${above.ofExams}`,
+              ]
+            : []),
         ]
       : []),
   ].join("\n");

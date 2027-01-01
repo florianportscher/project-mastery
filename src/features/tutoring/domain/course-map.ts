@@ -271,6 +271,25 @@ export function dependents(
 }
 
 /**
+ * What builds on a topic, or null when nothing does. `direct` are the topics
+ * that need it themselves. `asksAbove` also picks the questions about those
+ * that need it through others, because without it a Student can't solve them
+ * either.
+ */
+export function foundationOf<T extends Pick<Topic, "id" | "needs">>(
+  topics: readonly T[],
+  id: string,
+): { direct: T[]; asksAbove: (question: Question) => boolean } | null {
+  const direct = topics.filter(({ needs }) => needs.includes(id));
+  if (direct.length === 0) return null;
+  const all = dependents(topics, id);
+  return {
+    direct,
+    asksAbove: ({ topic }) => topic !== null && all.has(topic),
+  };
+}
+
+/**
  * The passages of a topic that a later file brought to it after the Student
  * last saw all of it. Without a time they have not begun it, so that nothing
  * in it is newer than the rest.
