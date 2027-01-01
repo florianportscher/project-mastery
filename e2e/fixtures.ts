@@ -187,16 +187,21 @@ export async function seedCourse(
 
 /**
  * Stores a Material in a Student's Course with its file, as if they had
- * uploaded `file`, for tests that need existing Materials.
+ * uploaded `file` (a path or its content), for tests that need existing
+ * Materials.
  */
 export async function seedMaterial(
   owner: string,
   courseId: string,
-  { name, file, mediaType }: { name: string; file: string; mediaType: string },
+  {
+    name,
+    file,
+    mediaType,
+  }: { name: string; file: string | Buffer; mediaType: string },
 ): Promise<{ id: string }> {
   const id = randomUUID();
   const storagePath = `${owner}/${courseId}/${id}`;
-  const body = await readFile(file);
+  const body = typeof file === "string" ? await readFile(file) : file;
   const admin = adminClient();
   const upload = await admin.storage
     .from(MATERIALS_BUCKET)

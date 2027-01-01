@@ -8,7 +8,8 @@ import { useOpenedMaterial } from "@/features/courses/hooks/use-opened-material"
 /**
  * A Material's file: a PDF in the PDF viewer, at `page` when given, or an
  * image as an image. It loads from a short-lived link the server signs on
- * mounting, so key it by the Material to load another.
+ * mounting, so key it by the Material to load another. Its parent needs a
+ * definite height, which the file fills.
  */
 export function MaterialFile({
   materialId,
@@ -53,7 +54,7 @@ export function MaterialFile({
       className="h-full"
     />
   ) : (
-    <div className="relative h-[70dvh] w-full">
+    <div className="relative h-full w-full">
       {/* A signed Storage link: served as is, not optimized. */}
       <Image
         src={opened.url}

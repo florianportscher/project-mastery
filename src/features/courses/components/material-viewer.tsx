@@ -30,7 +30,7 @@ export function MaterialViewer({
     >
       <DialogContent
         aria-describedby={undefined}
-        className="flex max-h-[90dvh] flex-col sm:max-w-3xl"
+        className="flex h-[90dvh] flex-col sm:max-w-3xl"
       >
         {material && (
           <>
@@ -39,7 +39,9 @@ export function MaterialViewer({
                 {material.name}
               </DialogTitle>
             </DialogHeader>
-            <div className="h-[75dvh] min-h-0 flex-1 overflow-auto">
+            {/* The dialog has a height of its own, or the PDF viewer grows to
+                the height of all pages and cannot scroll to one. */}
+            <div className="min-h-0 flex-1 overflow-auto">
               {/* Keyed, so each Material starts loading afresh. */}
               <MaterialFile
                 key={material.id}

@@ -161,7 +161,7 @@ One session and one pull request each, or a few small ones. **Next:** the four p
 
 ## Next: after the second real topic
 
-The maintainer prepared their course again and studied the same topic on 1 January 2027, then decided what follows with Claude. Nothing of it is built. Build it in this order, one pull request each. Every point below is decided; where it says "check", the way is open.
+The maintainer prepared their course again and studied the same topic on 1 January 2027, then decided what follows with Claude. Number 1 is built. Build the rest in this order, one pull request each. Every point below is decided; where it says "check", the way is open.
 
 What the run showed, against the one of 31 December:
 
@@ -175,12 +175,9 @@ What the run showed, against the one of 31 December:
 
 "Far far better than before", said the maintainer, "but it reads somehow artificial". To look at it: `pnpm -s agent trace --staging` lists both topic runs, `trace <run> --staging` tells them and names their calls, and `try <call> --staging` repeats a call with the prompts of the checkout. It is real course material: nothing of it goes into this repo, an issue or a pull request.
 
-### 1. A page link opens its page
+### 1. A page link opens its page (built)
 
-- **Seen:** a link to a page in a chapter takes seconds and then shows page 1, while the bar below says "Page 15 of 90".
-- **Cause, reproduced with an invented PDF of 90 slides in the same dialog:** the scroll container in `pdf-viewer-core.tsx` grows to the height of all pages (38,000 pixels), and the box around it in `material-viewer.tsx` scrolls instead. So setting the container's `scrollTop` does nothing. The height of `h-full` has nothing to refer to there, because its parent is a flex item in a dialog that has only a `max-h`.
-- **Check:** as the container is as tall as the document, every page probably counts as near the viewport and is drawn at once. Measure the time to the cited page before and after, with a file of real size.
-- **Done when** a link lands on its page, in the dialog and in the other places that use `MaterialFile`, and a browser test holds it with a landscape PDF of many pages. jsdom has no layout, so a unit test can't.
+The dialog has a height of its own now, so the PDF viewer scrolls and draws only the pages near the cited one; `e2e/page-link.spec.ts` holds it. What is left of the wait is the download: PDF.js loads the whole file before it shows a page, because the answers of Supabase Storage don't let the browser read `Accept-Ranges` (no `Access-Control-Expose-Headers`), so it never asks for a part. That was seen on the local Supabase; on staging only an error answer was looked at, which lacks the header too. With an invented file of 21 MB at 50 Mbit/s the page came after 4.1 seconds instead of 5.1. That belongs to "Fast" in number 4.
 
 ### 2. Chapters that sound like a person, and questions to explain along
 
