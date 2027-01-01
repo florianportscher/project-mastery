@@ -177,7 +177,7 @@ What the run showed, against the one of 31 December:
 
 ### 1. A page link opens its page (built)
 
-The dialog has a height of its own now, so the PDF viewer scrolls and draws only the pages near the cited one; `e2e/page-link.spec.ts` holds it. What is left of the wait is the download: PDF.js loads the whole file before it shows a page, because the answers of Supabase Storage don't let the browser read `Accept-Ranges` (no `Access-Control-Expose-Headers`), so it never asks for a part. With an invented file of 21 MB at 50 Mbit/s the page came after 4.1 seconds instead of 5.1. That belongs to "Fast" in number 4.
+The dialog has a height of its own now, so the PDF viewer scrolls and draws only the pages near the cited one; `e2e/page-link.spec.ts` holds it. What is left of the wait is the download: PDF.js loads the whole file before it shows a page, because the answers of Supabase Storage don't let the browser read `Accept-Ranges` (no `Access-Control-Expose-Headers`), so it never asks for a part. That was seen on the local Supabase; on staging only an error answer was looked at, which lacks the header too. With an invented file of 21 MB at 50 Mbit/s the page came after 4.1 seconds instead of 5.1. That belongs to "Fast" in number 4.
 
 ### 2. Chapters that sound like a person, and questions to explain along
 
