@@ -108,6 +108,9 @@ export function PdfViewerCore({
   // Scroll position in pages (1.5 is half way down page 2), kept across a
   // change of page size such as a resize of the pane or a page's size arriving.
   const scrollPages = useRef(0);
+  // Where the viewer itself last scrolled to. The last pages cannot reach the
+  // top, so that position would name an earlier page than the one asked for.
+  const scrolledTo = useRef<number | null>(null);
   // The point a zoom keeps in place: where it sits in the viewport, and where
   // in the document, as a fraction of the page width and in pages from the top.
   const zoomAnchor = useRef<{
@@ -130,6 +133,7 @@ export function PdfViewerCore({
       if (!container) return;
       scrollPages.current = target - 1;
       container.scrollTop = pixelsAt(target - 1, tops);
+      scrolledTo.current = container.scrollTop;
     },
     [tops],
   );
@@ -152,8 +156,10 @@ export function PdfViewerCore({
       container.scrollLeft = pageLeft + anchor.pageX * pageWidth - anchor.viewX;
       container.scrollTop = pixelsAt(anchor.pages, tops) - anchor.viewY;
       scrollPages.current = Math.max(0, pagesAt(container.scrollTop, tops));
+      scrolledTo.current = null;
     } else {
       container.scrollTop = pixelsAt(scrollPages.current, tops);
+      scrolledTo.current = container.scrollTop;
     }
     layout.current = { width, pageWidth, tops };
   }, [tops, ready, width, pageWidth]);
@@ -222,6 +228,8 @@ export function PdfViewerCore({
   const onScroll = () => {
     const container = containerRef.current;
     if (!container || !ready) return;
+    if (container.scrollTop === scrolledTo.current) return;
+    scrolledTo.current = null;
     scrollPages.current = pagesAt(container.scrollTop, tops);
     const shown = clamp(
       Math.floor(scrollPages.current + 1 / 3) + 1,
