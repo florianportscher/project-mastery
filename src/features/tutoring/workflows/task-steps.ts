@@ -1,6 +1,10 @@
 import "server-only";
 import type { FigurePage } from "@/features/tutoring/domain/figures";
 import { MAX_EXPLANATIONS } from "@/features/tutoring/domain/session";
+import {
+  hasExplainedOverview,
+  isOverview,
+} from "@/features/tutoring/server/explained-overview";
 import { readCourseFiles } from "@/features/tutoring/server/course-files";
 import { moveTasks } from "@/features/tutoring/server/moved-pages";
 import type { EarlierAnswer } from "@/features/tutoring/types";
@@ -111,7 +115,8 @@ export type AfterVerdict = "chapter" | "next task" | "nothing";
  * - A later task stays open after it, so that they can try again. What they
  *   read about a wrong answer counts as help.
  * - An explanation stays open until it is right or was the last one, and then
- *   the same turn goes on with a new task.
+ *   the same turn goes on with a new task. One that is right finishes a topic
+ *   that only introduces a field.
  */
 export async function storeVerdict(
   run: Turn,
@@ -153,16 +158,23 @@ export async function storeVerdict(
       .eq("owner", session.owner);
     if (error) failed("Storing the verdict", error);
   }
-  const after: AfterVerdict = staysOpen
-    ? "nothing"
-    : kind === "explain"
-      ? // The Student may have left the topic meanwhile.
-        session.step === "read"
-        ? "nothing"
-        : "next task"
-      : verdict === "correct"
-        ? "nothing"
-        : "chapter";
+  const isRight = verdict === "correct";
+  const isFinished =
+    isRight &&
+    (kind === "explain"
+      ? await isOverview(admin, session)
+      : !helped || (await hasExplainedOverview(admin, session)));
+  const after: AfterVerdict =
+    staysOpen || isFinished
+      ? "nothing"
+      : kind === "explain"
+        ? // The Student may have left the topic meanwhile.
+          session.step === "read"
+          ? "nothing"
+          : "next task"
+        : verdict === "correct"
+          ? "nothing"
+          : "chapter";
   await loadTopic(
     admin,
     run,
@@ -170,15 +182,24 @@ export async function storeVerdict(
       ? { step: "practise" }
       : after === "chapter"
         ? { step: "chapter" }
-        : staysOpen || kind === "explain"
-          ? done
-          : { ...done, step: helped ? "helped" : "solved" },
+        : isFinished
+          ? { ...done, step: "solved" }
+          : staysOpen || kind === "explain"
+            ? done
+            : { ...done, step: "helped" },
   );
   await recordEvent(admin, {
     ...eventOf(session),
     type: "answer_checked",
     // Nor the mistake, which can give it away.
-    data: { topic: session.topic, kind, verdict, feedback, helped },
+    data: {
+      topic: session.topic,
+      kind,
+      verdict,
+      feedback,
+      helped,
+      finished: isFinished,
+    },
   });
   return after;
 }

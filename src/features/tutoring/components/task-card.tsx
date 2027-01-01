@@ -55,6 +55,7 @@ export function TaskCard({
   pending,
   onAnswer,
   actions,
+  questions = [],
 }: {
   courseId: string;
   task: TaskView;
@@ -67,6 +68,8 @@ export function TaskCard({
   onAnswer: (answer: string, sent: () => void) => void;
   /** What else the Student can do while it is open. */
   actions?: ReactNode;
+  /** What to explain along, so that no part is forgotten. */
+  questions?: readonly string[];
 }) {
   const [answer, setAnswer] = useState("");
   const [isSpeaking, setSpeaking] = useState(false);
@@ -81,9 +84,22 @@ export function TaskCard({
         <div className="flex flex-col gap-1">
           <Line className="font-medium">{task.text}</Line>
           <p className="text-sm text-muted-foreground">
-            Explain it without looking it up: what the answer is, why the idea
-            works, and when one uses it. Everyday words are fine.
+            {questions.length > 0
+              ? "Explain it in one piece, without looking it up. Everyday words are fine. These questions are there so that you don't forget a part:"
+              : "Explain it without looking it up: what the answer is, why the idea works, and when one uses it. Everyday words are fine."}
           </p>
+          {questions.length > 0 && (
+            <ul
+              aria-label="Questions to explain along"
+              className="list-disc pl-5 text-sm"
+            >
+              {questions.map((question) => (
+                <li key={question}>
+                  <Line>{question}</Line>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       ) : (
         <Markdown>{task.text}</Markdown>

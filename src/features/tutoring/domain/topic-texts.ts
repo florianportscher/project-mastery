@@ -132,7 +132,7 @@ export const OWN_TEXTS: Record<string, StepText & { by: "code" | "student" }> =
       by: "student",
       title: "The student explains it",
       does: "The student closes the chapter and explains the topic in their own words, by typing or speaking. The tutor asks back at most twice.",
-      gets: "The question of the topic, and what the tutor asked back.",
+      gets: "The question of the topic, a few questions beside the field so that no part is forgotten, and what the tutor asked back.",
       gives: "An explanation.",
       then: "Another call judges it. The student can also skip it.",
     },

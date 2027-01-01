@@ -209,12 +209,6 @@ function Passage({
   switch (part.kind) {
     case "text":
       return <PlacedText openPlace={openPlace}>{part.text}</PlacedText>;
-    case "key":
-      return (
-        <div className="border-l-2 border-brand pl-4 font-medium">
-          <PlacedText openPlace={openPlace}>{part.text}</PlacedText>
-        </div>
-      );
     case "question":
       return (
         <div className="flex flex-col gap-3 rounded-xl border bg-card p-4">

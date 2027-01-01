@@ -145,7 +145,7 @@ One session and one pull request each, or a few small ones. **Next:** the four p
       - **Changed after the maintainer's first real topic** (31 December 2026). That chapter took 200 seconds, went deep into one of 14 slides, began with an example without saying what the topic is, and read like notes. Now:
         - **The plan covers the whole topic.** It lists every idea of the passages and says which part explains it or that it is left out, which the chapter's last line names with the page. "Briefly" means all ideas in short form. The Student's mistake gets one part and isn't the subject.
         - **The chapter opens with the topic:** what it is about, how it follows from the course, why it matters, which question it answers. The step that looked for a case first (`chapter_case`) is gone; an example now comes where an idea needs one.
-        - **The plan speaks in whole sentences and has no word limit,** because the writer keeps its wording. To be changed: [that made the chapter sound artificial](#2-chapters-that-sound-like-a-person-and-questions-to-explain-along).
+        - **The plan has no word limit.** It spoke in whole sentences that the writer kept, which made the chapter sound artificial. Since 1 January 2027 it is [raw material for the writer](#2-chapters-that-sound-like-a-person-and-questions-to-explain-along-built).
         - **The passages are chosen while the Student tries the first task,** and again only if the Materials or the plan changed since (`chapters/<topic>-choice.json`).
         - **The check of the facts is off** (`OPTIONAL_TASKS`): it took a third of a chapter's price and time and found one small thing. A developer switches it on under "Models and prompts", also for another model. It is meant to come back with a better model that Courses can afford. Until then a chapter can hold a false sentence that nobody marked.
    3. Asking the tutor anything on a topic's page. **Built,** before the rest (decided on 30 December 2026). One conversation per topic (`sessions`, kind `question`, `answer-question.ts`), beside the work on the topic, so a Student can ask while a chapter is written.
@@ -154,17 +154,17 @@ One session and one pull request each, or a few small ones. **Next:** the four p
       - Its replies have no separate check: it names the page, calculates with Python, or says that something isn't in the material.
       - Not built: what a Student asked has no effect on the chapter yet.
    4. Explaining from memory, and new tasks with feedback. **Built.** After the chapter the topic goes through the steps `explain` and `practise`; all of it are rows in `tasks`, told apart by `kind`.
-      - **Explaining** (`check_explanation`): the chapter is out of sight, the tutor asks back at most twice (`MAX_EXPLANATIONS`), and the same turn then finds the new task, while the Student reads what was said.
+      - **Explaining** (`check_explanation`): the chapter is out of sight, the tutor asks back at most twice (`MAX_EXPLANATIONS`), and the same turn then finds the new task, while the Student reads what was said. An overview that is explained completely is finished instead.
       - **A new task** (`next_task`) knows the chapter and everything done in the topic. It stays open after a wrong answer: the answer moves to `tasks.earlier`, and all of them are judged together. Giving it up shows the prepared solution, which the database hands out only then (`given_up_solution`).
       - **Decided on 31 December 2026:** explaining can be skipped, and gaps never block the topic, they shape the next task. A corrected answer counts as solved with help, and so does a task during which the chapter was opened. The chapter stays shut while an answer is checked, and a task that is left open keeps these rules. An answer that was only unclear costs nothing.
       - **Dictation** (`features/dictation`) in every text field of more than one line. Browsers record WebM, which the model doesn't read, so the server rewraps it ([notes](agents/notes/dictation.md)).
-      - A topic is finished after one task solved without help. Until then a topic that was left after its chapter, or a task solved with help, counts as done when the next topic is chosen (`nextTopic`). Step 4 has to bring these back.
+      - A topic is finished after one task solved without help, an overview also by explaining it. Until then a topic that was left after its chapter, or a task solved with help, counts as done when the next topic is chosen (`nextTopic`). Step 4 has to bring these back.
 4. **Reviews, practice, the old exam and the calculated plan.** They never ran with real replies in the prototype.
 5. A course that doesn't calculate, and one with slides only.
 
 ## Next: after the second real topic
 
-The maintainer prepared their course again and studied the same topic on 1 January 2027, then decided what follows with Claude. Number 1 is built. Build the rest in this order, one pull request each. Every point below is decided; where it says "check", the way is open.
+The maintainer prepared their course again and studied the same topic on 1 January 2027, then decided what follows with Claude. Numbers 1 and 2 are built. Build the rest in this order, one pull request each. Every point below is decided; where it says "check", the way is open.
 
 What the run showed, against the one of 31 December:
 
@@ -182,31 +182,26 @@ What the run showed, against the one of 31 December:
 
 The dialog has a height of its own now, so the PDF viewer scrolls and draws only the pages near the cited one; `e2e/page-link.spec.ts` holds it. What is left of the wait is the download: PDF.js loads the whole file before it shows a page, because the answers of Supabase Storage don't let the browser read `Accept-Ranges` (no `Access-Control-Expose-Headers`), so it never asks for a part. That was seen on the local Supabase; on staging only an error answer was looked at, which lacks the header too. With an invented file of 21 MB at 50 Mbit/s the page came after 4.1 seconds instead of 5.1. That belongs to "Fast" in number 4.
 
-### 2. Chapters that sound like a person, and questions to explain along
+### 2. Chapters that sound like a person, and questions to explain along (built)
 
 **The chapter**
 
-- **The writer writes.** 56% of the chapter stood word for word in the plan, because the writer is told to keep the plan's sentences, and the plan squeezes them into blocks. The plan now gives facts, numbers, order, examples and reasons, and the wording is the writer's. Before, a plan in keywords led to a chapter in keywords: so the writer is told that the plan is raw material. Try two or three versions on the recorded input of that run and let the maintainer compare the finished chapters privately, without saying which is which, before the pull request.
-- **No highlighted sentences.** The form `>>` goes, from the prompts, their example and the page. The form asked for up to one per part, so each part got one that only repeated the text, and not always rightly. Stored chapters that hold one still have to open: show it as a normal sentence or leave it out.
-- **Not every topic is a recipe.** Each chapter ended with numbered steps and a worked example, which made an introduction sound like an exam. The plan now says which kind the topic is. An **overview** introduces a field and has nothing to calculate or derive: a short tour of 400 to 600 words in a lighter tone, which says where each idea comes back later in the course, as far as the material prints it. It has no list of steps and no worked example. Any other topic keeps both, if its exercises ask for a procedure. A topic with an exercise that counts fully is never an overview.
-- **Pictures of the material** (`[[show: …]]`) where a page has one that helps. This chapter had none although most of its pages had a figure.
-- **Length:** the code forces a second version only above 1,000 words (`mostWords`), so 981 went through. Bring limit and target together.
-- **The reader** (`chapter_reader`, 27 s) goes for a topic that is treated briefly and for an overview. For the others its small findings are applied too: it had proposed four sensible cuts, and the code threw them away because none was serious. Trap: its quotes are often half a sentence, so a cut by code can leave a broken one.
+- **The writer writes.** 56% of the chapter stood word for word in the plan. The instruction to keep its sentences was only half of the cause: the example chapter in the prompt was made of the sentences of the example plan, so it taught copying. Now the plan is notes, a scene is named for each part, and the writer sees one plan with a chapter in which hardly a sentence of it is left.
+- **No highlighted sentences.** The form `>>` is gone. A stored chapter that holds one shows it as a normal sentence.
+- **Two kinds of topic.** The plan says which one it is, and code allows no overview for a topic with an exercise that counts fully or that an old exam asks about (`canBeOverview`). An **overview** introduces a field: three or four stops in 400 to 600 words, without steps and without a worked example. The maintainer compared three chapters of one plan without knowing which was which, and chose the one whose writer got the whole plan, before one without its facts and one that was told aloud first. All three had the same structure, because that comes from the plan. Any other topic has steps and a worked example if its exercises ask for a procedure.
+- **Length:** 400 to 600 words for an overview, 500 to 800 briefly, 700 to 1,200 otherwise (`wordsFor`). The prompt and the code read the same numbers, and a second version is written from 10% above.
+- **The reader** (`chapter_reader`) is left out for an overview and a topic that is treated briefly. For the others its small findings and cuts go to `chapter_correct`, because its quotes are often half a sentence, so code can't cut by them. A correction that breaks a formula, a question or a drawing isn't taken.
 
-**The question of a topic**
-
-- `cut_topics` wrote a question that the pages don't answer, and the plan noticed it (`WHAT THEY LEAVE OPEN`). A topic's question has to be answerable from its own passages and cover what they teach. This counts from the next preparation on. An existing topic keeps its question, so the chapter has to answer the part that can be answered and say what the material leaves open.
+**The question of a topic** has to be answerable from its own passages and take in what they teach (`cut_topics`, from the next preparation on). An existing topic keeps its question: the chapter answers the part that can be answered and says what the material leaves open.
 
 **Explaining from memory**
 
-- **Two to four guiding questions** stand above the one text field from the start, below the topic's question, which alone was too coarse to think along. They are there so that the Student doesn't forget a part, and must not make remembering easier: each names a theme, never a term the Student should recall, never how many things there are, never a part of the answer. One field, because explaining how things hang together is the exercise.
-- The plan makes them, one for each main part, and they are stored next to the chapter (a file under `chapters/`, so that "Clear data" takes it along). A chapter from before has none and works as today.
-- **The listener judges by the same questions.** `check_explanation` called an explanation complete that left out half of the topic, after "it is no list" had been added to stop it from asking for one term after the other. Complete now means: the main idea of each guiding question is there and nothing is false. It still never asks for single terms.
-- **An overview is finished by a complete explanation,** also when the tutor had to ask back, without a new task. When the explanation is skipped or not complete at the end, a new task follows as today. The Student can ask for one anyway.
+- **Two to four guiding questions** stand above the one text field, below the topic's question, so that no part is forgotten. They must not make remembering easier: each names a theme, never a term to recall, how many things there are, or a part of the answer. One field, because explaining how things hang together is the exercise.
+- The plan makes them, and they are stored with the kind of the topic in `chapters/<topic>-guide.json`. A chapter from before has none and works as it did.
+- **The listener judges by the same questions.** It first writes down the Student's words for each of them. Complete means: the main idea of each is there and nothing is false. It still never asks for single terms.
+- **An overview is finished by a complete explanation,** also when the tutor had to ask back, and stays finished whatever follows. When the explanation is skipped or not complete at the end, a new task follows. The Student can ask for one anyway.
 
-**The new task**
-
-- `next_task` made nearly the chapter's worked example again, with another setting and the same question. "Looks different from the chapter's examples" wasn't enough. It has to differ in what is asked or in the case that is to be recognised, not only in its story. Compare on recorded calls of both runs: the one of 31 December was a good one.
+**The new task** has to ask for something else or need something else to be recognised than the chapter and earlier tasks, not only tell another story. `next_task` first lists what those ask for and then says what is new.
 
 ### 3. Answer fields that follow the task
 

@@ -4,11 +4,11 @@ import { aiTask } from "@/lib/ai/models";
 
 const EXPLANATION_INSTRUCTIONS = `A student has read a chapter on one topic of their course. Now they explain it from memory, with the chapter out of sight: which question it answers, why the idea works and when one uses it. You are a curious listener who knows the subject. You get the topic, the pages of the course about it, the chapter, what was said before, and what the student says now.
 
-What counts is the core: an answer to the question under THE TOPIC in their own words, with the main idea, its reason, and when one uses it. It is neither the chapter's examples nor the point it dwells on for this student. And it is no list: who has the idea needn't name every kind, term or example that the pages have, so never ask for those one by one. Everyday words, an example of their own, another order and gaps in detail are fine. A formula isn't needed. Judge everything they said together, not only the last answer: what was right before stays right, and what they corrected counts as corrected.
+What counts is the core. Mostly they have a few questions beside their empty page, which you get under THE QUESTIONS BESIDE THEIR PAGE: then the core is the main idea of each of them, with its reason, and an explanation that leaves one of them out is not complete, however good the rest is. Without such questions it is an answer to the question under THE TOPIC in their own words, with the main idea, its reason, and when one uses it. It is neither the chapter's examples nor the point it dwells on for this student. And it is no list: who has an idea needn't name every kind, term or example that the pages have, so never ask for those one by one. Everyday words, an example of their own, another order and gaps in detail are fine. A formula isn't needed. Judge everything they said together, not only the last answer: what was right before stays right, and what they corrected counts as corrected.
 
 They may have spoken it aloud and had it written down by a program. So never judge spelling, filler words, repetition or half sentences. A word that makes no sense but sounds like a term of the topic is that term, misheard. If a sentence can't be understood because of that, ask what they meant. It is no mistake.
 
-Go through what they said sentence by sentence and say which are true, which are false and which are too vague to tell. A false belief is the most important thing to find, even if the rest is good. Then look at what is missing from the core. "I don't know" means that it is missing.
+Go through what they said sentence by sentence and say which are true, which are false and which are too vague to tell. A false belief is the most important thing to find, even if the rest is good. Then go through the questions beside their page, and find for each the words with which they answer it, wherever they said them. What only repeats the question doesn't answer it. "I don't know" means that it is missing.
 
 - Complete: the core is there and nothing in it is false.
 - False: something they believe is false.
@@ -25,6 +25,8 @@ Then write to the student, as a good textbook would: precise, calm, two to four 
 
 After your work, end in this form:
 
+=== CORE ===
+<for each question beside their page, or for the core: the question, short | their own words that give its main idea, or missing>
 === VERDICT ===
 verdict: <complete, false, gap>
 place: <the student's exact words that are false, or ->
@@ -51,7 +53,7 @@ First decide what the task has to show:
 Then choose it:
 - Take an exercise of the material if one fits: copy it exactly and name its source. The best ones come first, and the last ones may be mere quick checks of one fact: rather than one of those, make one yourself. Of a task with many parts take the parts that belong to this topic, with everything of the task that they need.
 - If none fits, make one yourself: the kind of task the exam asks, with small numbers or a short case. Its source is "none".
-- It looks different from the chapter's examples and from every task they had: another situation, another starting point or another thing that is asked for. The same task with other numbers is not new.
+- It is new. First write under SEEN what the chapter's worked example, its questions and every task they had ask for, and in which case. Then ask for something else, or take a case in which something else has to be recognised: the way back from the result, a mistake to find, a choice to justify, a case at the border, a change and what follows from it. Another story or other numbers around the same question are not new: who remembers the example could fill them in.
 - After a task they didn't solve, or solved with help, take one that needs the same idea and is no harder. After one that went well it may join two steps.
 - It can be answered in about ten minutes and asks for one thing, or two that belong together. Common sense alone must not solve it.
 - The student types or speaks the answer into a text field. So never ask for a drawing, a proof of a page or a file. If the exercise asks for a drawing, ask for what the drawing shows.
@@ -63,6 +65,10 @@ Then choose it:
 
 Answer in this form and with nothing else:
 
+=== SEEN ===
+<one line for each: what it asks for | in which case>
+=== NEW ===
+<in one sentence, what this task asks for or makes them recognise that none of those does>
 === SHOWS ===
 <in one sentence, what solving it shows about this student>
 === TASK ===

@@ -6,6 +6,7 @@ import {
   readCourseFiles,
   readFiles,
 } from "@/features/tutoring/server/course-files";
+import { hasExplainedOverview } from "@/features/tutoring/server/explained-overview";
 import { getTasks } from "@/features/tutoring/server/topic";
 import type { TaskView } from "@/features/tutoring/types";
 import {
@@ -182,11 +183,13 @@ export async function explain(
 /**
  * Finds a new task: instead of explaining, after one that was solved with help
  * or given up, or in a topic that was left. One that is still open is gone on
- * with, and one whose answer was never judged is judged now.
+ * with, and one whose answer was never judged is judged now. A topic that was
+ * finished by explaining it can have one too, and stays finished.
  */
 export async function nextTask(
   supabase: Supabase,
   topic: TopicInput,
+  owner: string,
 ): Promise<ActionResult> {
   const task = await lastTask(supabase, topic);
   const isOpen = task !== null && isOpenTask(task);
@@ -195,14 +198,15 @@ export async function nextTask(
       supabase,
       topic,
       { step: "practise" },
-      { type: "task_requested", from: ["read"] },
+      { type: "task_requested", from: ["read", "solved"] },
     );
     return done;
   }
   return goOnWithTopic(supabase, topic, async ({ step }) => {
-    if (!["explain", "practise", "read", "helped"].includes(step)) {
-      return changedMeanwhile;
-    }
+    const canAsk =
+      ["explain", "practise", "read", "helped"].includes(step) ||
+      (step === "solved" && (await isExplained(supabase, topic, owner)));
+    if (!canAsk) return changedMeanwhile;
     if (task?.kind === "practise" && isWaiting(task)) {
       return {
         job: { kind: "answer" },
@@ -218,6 +222,27 @@ export async function nextTask(
       ...(isSkipped && { store: () => endTask(supabase, task.id) }),
     };
   });
+}
+
+const isExplained = (
+  supabase: Supabase,
+  { courseId, topicId }: TopicInput,
+  owner: string,
+) => hasExplainedOverview(supabase, { courseId, topic: topicId, owner });
+
+/** Leaves the topic for now, or for good when explaining it finished it. */
+export async function leave(
+  supabase: Supabase,
+  topic: TopicInput,
+  owner: string,
+): Promise<void> {
+  const step = (await isExplained(supabase, topic, owner)) ? "solved" : "read";
+  await noteInTopic(
+    supabase,
+    topic,
+    { step },
+    { type: "topic_left", from: ["chapter", "explain", "practise"] },
+  );
 }
 
 /** Ends a task that the Student can't solve, which shows its solution. */

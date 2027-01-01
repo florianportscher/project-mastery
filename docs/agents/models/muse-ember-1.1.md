@@ -57,7 +57,7 @@ One call proves little here, so ask three times (`--times 3`).
 
 ## Writing
 
-- **It writes down what it is given, in that order and those words.** Words of the instructions show up in the text. So the plan must already speak to the reader and hold the table that is to be printed.
+- **It writes down what it is given, in that order and those words.** Words of the instructions show up in the text. It also does what an example does and not what the rule beside it says: shown a plan and a chapter with the same sentences, it copied 56% of its plan. Show a pair in which the wording differs.
 - **A pair of input and good result, from another subject, beats rules:** 1 to 1.5 grades better to read with fewer rules.
 - **Say what to leave out, not how short to be.** Told to be short, it clips sentences. A limit meant for the chapter also shortened the plan, whose keywords the writer then copied.
 - **It builds on what comes first and biggest in its input.** With the student's mistake and one example at the start of the chain, 1 of 14 slides was taught. Asked to list first what every passage teaches and where it goes, it covered 13 and named the last as left out.

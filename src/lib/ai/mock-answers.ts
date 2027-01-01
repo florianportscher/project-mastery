@@ -186,14 +186,19 @@ none`,
 D1.1 | core | what it is
 === MISSING ===
 - why it holds`,
-  chapter_plan: () => `=== GAIN ===
+  chapter_plan: () => `=== KIND ===
+full
+=== GAIN ===
 Add small numbers.
 === WHAT THE PASSAGES TEACH ===
 Counting on | Script p. 1 | part 1
 === OPENING ===
 This topic is about adding.
 === PARTS ===
-part: What is two and two?`,
+part: What is two and two?
+=== QUESTIONS TO EXPLAIN ALONG ===
+Mock question: what does one begin with?
+Mock question: how does it go on?`,
   chapter_write: (sent) => {
     const place = /\[([^\]\n]+ p\. \d+)[^\]\n]*\]/.exec(sent)?.[1];
     return `=== CHAPTER ===
@@ -204,8 +209,6 @@ Ana has 2 apples and gets 2 more. ${place ? `[[${place}]]` : ""}
 $$
 2 + 2 = 4
 $$
-
->> Adding is counting on.
 
 :::ask What if she gets none?
 She keeps **2**.

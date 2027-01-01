@@ -2,6 +2,7 @@ import type {
   ChapterNote,
   ChapterPassage,
 } from "@/features/tutoring/domain/chapter";
+import type { ChapterGuide } from "@/features/tutoring/domain/chapter-guide";
 import type { Plan } from "@/features/tutoring/domain/plan";
 import type { Asked } from "@/features/tutoring/domain/relevance";
 import type { TopicStep } from "@/features/tutoring/domain/session";
@@ -166,6 +167,8 @@ export type TopicState = {
     notes: ChapterNote[];
     figures: Figure[];
   } | null;
+  /** What the plan of the chapter decided for explaining it from memory. */
+  guide: ChapterGuide | null;
   /** The Materials that a chapter can link to, but for the closed pages. */
   documents: Array<{
     materialId: string;

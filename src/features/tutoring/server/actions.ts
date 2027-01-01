@@ -57,6 +57,7 @@ import {
   giveUp,
   goToChapter,
   handInAnswer,
+  leave,
   nextTask,
   retryWork,
 } from "@/features/tutoring/server/topic-tasks";
@@ -496,8 +497,9 @@ export async function readAgain(input: TopicInput): Promise<ActionResult> {
 export async function requestTask(input: TopicInput): Promise<ActionResult> {
   const parsed = parseActionInput(topicActionSchema, input);
   if (!parsed.ok) return parsed;
-  if (!(await getUser())) return signedOut;
-  return nextTask(await createClient(), parsed.data);
+  const user = await getUser();
+  if (!user) return signedOut;
+  return nextTask(await createClient(), parsed.data, user.id);
 }
 
 /** Ends a task that the Student can't solve, and shows them its solution. */
@@ -528,13 +530,9 @@ export async function noteChapterOpened(
 export async function leaveTopic(input: TopicInput): Promise<ActionResult> {
   const parsed = parseActionInput(topicActionSchema, input);
   if (!parsed.ok) return parsed;
-  if (!(await getUser())) return signedOut;
-  await noteInTopic(
-    await createClient(),
-    parsed.data,
-    { step: "read" },
-    { type: "topic_left", from: ["chapter", "explain", "practise"] },
-  );
+  const user = await getUser();
+  if (!user) return signedOut;
+  await leave(await createClient(), parsed.data, user.id);
   return done;
 }
 

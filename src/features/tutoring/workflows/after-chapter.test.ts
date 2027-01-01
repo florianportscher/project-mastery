@@ -191,4 +191,70 @@ describe("an explanation", () => {
       expect(session()).toMatchObject({ step: "practise", working: false });
     },
   );
+
+  const guide = (isOverview: boolean) =>
+    db.tables.course_files.push({
+      course_id: COURSE,
+      owner: STUDENT,
+      name: "chapters/t1-guide.json",
+      content: JSON.stringify({ isOverview, questions: ["What goes in?"] }),
+    });
+
+  test("is judged by the questions beside the field", async () => {
+    guide(false);
+    beginTopic(db, "explain");
+    handIn(db, "One adds them", explaining);
+    const sent = useAnswers({ check_explanation: [said("gap")] });
+    await learnTopic(SESSION, 1, { kind: "answer" });
+    expect(sent.check_explanation[0]).toContain(
+      "THE QUESTIONS BESIDE THEIR PAGE\\nWhat goes in?",
+    );
+  });
+
+  test.each([[[]], [[before, before]]])(
+    "that is complete finishes an overview, however often the tutor asked back",
+    async (earlier) => {
+      guide(true);
+      beginTopic(db, "explain");
+      handIn(db, "Add and halve", { ...explaining, earlier });
+      useAnswers({ check_explanation: [said("complete")] });
+      await learnTopic(SESSION, 1, { kind: "answer" });
+      expect(session()).toMatchObject({ step: "solved", working: false });
+      expect(db.tables.tasks).toHaveLength(1);
+      expect(db.tables.events.at(-1)).toMatchObject({
+        data: { kind: "explain", finished: true },
+      });
+    },
+  );
+
+  test("with a gap at its end leads on from an overview too", async () => {
+    guide(true);
+    beginTopic(db, "explain");
+    handIn(db, "No idea", { ...explaining, earlier: [before, before] });
+    useAnswers({
+      check_explanation: [said("gap")],
+      next_task: [TASK],
+      solve: [SOLVED],
+    });
+    await learnTopic(SESSION, 1, { kind: "answer" });
+    expect(session()).toMatchObject({ step: "practise", working: false });
+  });
+
+  test("that finished an overview still does after a task solved with help", async () => {
+    guide(true);
+    beginTopic(db, "practise");
+    handIn(db, "Add", {
+      ...explaining,
+      verdict: "correct",
+      created_at: "2026-12-31T00:00:00.000Z",
+    });
+    handIn(db, "2", { id: "task-2", kind: "practise", helped: true });
+    useAnswers({
+      check_answer: [
+        "=== VERDICT ===\nverdict: correct\n=== TO THE STUDENT ===\nYes.",
+      ],
+    });
+    await learnTopic(SESSION, 1, { kind: "answer" });
+    expect(session()).toMatchObject({ step: "solved", working: false });
+  });
 });

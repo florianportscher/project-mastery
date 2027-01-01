@@ -40,6 +40,12 @@ import {
   wordCount,
   type Mark,
 } from "@/features/tutoring/domain/chapter";
+import {
+  canBeOverview,
+  chapterGuideFile,
+  readGuide,
+  type ChapterGuide,
+} from "@/features/tutoring/domain/chapter-guide";
 import { type TopicFigures } from "@/features/tutoring/domain/figures";
 import { block } from "@/features/tutoring/domain/marked-text";
 import {
@@ -127,11 +133,13 @@ export async function openTopic(
   const { map, relevant, aside, plan, topic, documents, passages } = course;
   const own = passagesFor(topic, relevant, passages);
   const chapterName = chapterFile(topic.id);
-  const [tasks, { [chapterName]: chapter }, checksFacts] = await Promise.all([
-    topicTasks(admin, session, course),
-    readFiles(admin, session.courseId, [chapterName]),
-    isTaskOn(admin, session.owner, "chapter_facts"),
-  ]);
+  const guideName = chapterGuideFile(topic.id);
+  const [tasks, { [chapterName]: chapter, [guideName]: guide }, checksFacts] =
+    await Promise.all([
+      topicTasks(admin, session, course),
+      readFiles(admin, session.courseId, [chapterName, guideName]),
+      isTaskOn(admin, session.owner, "chapter_facts"),
+    ]);
   // A new one that waits for its first answer says nothing yet.
   const tried = tasks.findLast(
     ({ kind, answer, earlier, given_up_at }) =>
@@ -174,6 +182,8 @@ export async function openTopic(
     solutions: sheet(own.solutions, { most: 20_000 }),
     contents: contents(map, plan.keptParts, aside),
     brief: modeOf(plan, topic) === "briefly",
+    mayBeOverview: canBeOverview(relevant, topic.id),
+    questions: readGuide(guide)?.questions ?? [],
   };
 }
 
@@ -367,11 +377,15 @@ function sourcesOf(
   };
 }
 
-/** Stores the chapter, which names pages as they were after `moves` moves. */
+/**
+ * Stores the chapter, which names pages as they were after `moves` moves, and
+ * beside it what its plan decided for explaining it.
+ */
 export async function storeChapter(
   run: Turn,
   chapter: string,
   moves: number,
+  guide: ChapterGuide,
 ): Promise<void> {
   "use step";
   const admin = createAdminClient();
@@ -387,6 +401,7 @@ export async function storeChapter(
         [chapterFile(session.topic)]: map
           ? withLaterMoves(chapter, map, moves)
           : chapter,
+        [chapterGuideFile(session.topic)]: JSON.stringify(guide),
       };
     },
   );

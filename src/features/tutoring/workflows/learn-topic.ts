@@ -18,12 +18,16 @@ import {
   writeMessage,
   type TopicTexts,
 } from "@/features/tutoring/ai/topic-messages";
+import { guideOf, wordsFor } from "@/features/tutoring/domain/chapter-guide";
 import {
   applyRepairs,
+  cutsOf,
   formProblems,
+  isBroken,
   markUncertain,
   problemsOf,
   tidyChapter,
+  type Problem,
   withoutBrokenDrawings,
   wordCount,
 } from "@/features/tutoring/domain/chapter";
@@ -297,26 +301,37 @@ async function writeChapter(run: Turn): Promise<void> {
     progress: "Planning and calculating",
     usable: (text) => block(text, "PARTS"),
   });
+  const guide = guideOf(plan, texts.mayBeOverview);
   const written = await talk(
     run,
     "chapter_write",
-    [{ role: "user", content: writeMessage(texts, sources, plan) }],
+    [{ role: "user", content: writeMessage(texts, sources, plan, guide) }],
     { progress: "Writing the chapter", usable: chapterOf },
   );
   let chapter = chapterOf(written.text);
-  const read = await ask(
-    run,
-    "chapter_reader",
-    readerMessage(texts, sources, plan, chapter),
-    { progress: "Reading it through your eyes" },
-  );
+  // A short chapter isn't worth the wait for a reader.
+  const read =
+    guide.isOverview || texts.brief
+      ? ""
+      : await ask(
+          run,
+          "chapter_reader",
+          readerMessage(texts, sources, plan, chapter),
+          { progress: "Reading it through your eyes" },
+        );
   const findings = [
     ...problemsOf(read),
     ...formProblems(chapter),
-    ...lengthProblem(chapter, texts.brief),
+    ...lengthProblem(
+      chapter,
+      wordsFor({ isOverview: guide.isOverview, isBrief: texts.brief }),
+    ),
   ];
-  // Small findings alone are not worth a second version.
-  if (findings.some(({ serious }) => serious)) {
+  // Small findings alone are corrected, and not worth a second version.
+  let small: Problem[] = [];
+  if (findings.every(({ serious }) => !serious)) {
+    small = [...findings, ...cutsOf(read)];
+  } else {
     const again = await talk(
       run,
       "chapter_write",
@@ -336,8 +351,8 @@ async function writeChapter(run: Turn): Promise<void> {
     // Much shorter, it is a fragment or a list of changes.
     if (wordCount(second) > 0.5 * wordCount(chapter)) chapter = second;
   }
-  chapter = await corrected(run, texts, sources.pages, chapter);
-  await storeChapter(run, withoutBrokenDrawings(chapter), sources.moves);
+  chapter = await corrected(run, texts, sources.pages, chapter, small);
+  await storeChapter(run, withoutBrokenDrawings(chapter), sources.moves, guide);
 }
 
 /** The chapter of an answer, also when its mark at the top is missing. */
@@ -355,24 +370,26 @@ const factsOf = async (run: Turn, message: string, progress?: string) =>
   );
 
 /**
- * Corrects what cannot be shown and, where that check is switched on, what is
- * false. Then the corrected chapter is checked once more, and what is still in
- * doubt is marked for the Student.
+ * Corrects what cannot be shown, the small things that the reader found and,
+ * where that check is switched on, what is false. Then the corrected chapter
+ * is checked once more, and what is still in doubt is marked for the Student.
  */
 async function corrected(
   run: Turn,
   { student, checksFacts }: TopicTexts & { checksFacts: boolean },
   pages: string,
   chapter: string,
+  small: readonly Problem[],
 ): Promise<string> {
   const problems = [
+    ...small,
     ...(checksFacts
       ? await factsOf(run, factsMessage(pages, chapter), "Checking the facts")
       : []),
     ...formProblems(chapter),
   ];
   if (problems.length === 0) return chapter;
-  const repaired = applyRepairs(
+  const changed = applyRepairs(
     chapter,
     await ask(
       run,
@@ -381,6 +398,8 @@ async function corrected(
       { progress: "Correcting it" },
     ),
   );
+  // A repair that cuts a formula or a question in two does more harm than good.
+  const repaired = isBroken(chapter, changed) ? chapter : changed;
   if (!checksFacts) return repaired;
   const open = await factsOf(
     run,

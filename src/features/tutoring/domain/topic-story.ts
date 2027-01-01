@@ -150,7 +150,7 @@ function tasksOf(part: Part, placed: readonly Placed[]): string[] {
 }
 
 const ABOUT =
-  "The student learns one topic. They first solve a task. If the answer is right, the topic is finished. If not, the tutor writes a chapter on the topic for them, which also clears up what went wrong. Then they explain the topic from memory and solve new tasks, until one is right without help. Every AI call sees only what it is sent, so one that checks doesn't know what the one that wrote was thinking.";
+  "The student learns one topic. They first solve a task. If the answer is right, the topic is finished. If not, the tutor writes a chapter on the topic for them, which also clears up what went wrong. Then they explain the topic from memory, which finishes one that only introduces a field, and solve new tasks, until one is right without help. Every AI call sees only what it is sent, so one that checks doesn't know what the one that wrote was thinking.";
 
 /** Four boxes in a row, and the next row back, so that all arrows are short. */
 const spot = (index: number): [number, number] => {
@@ -247,15 +247,15 @@ export function topicStory(
     ...each,
     at: each === ahead ? AHEAD_SPOT : spotOf(path.indexOf(each) + 1),
   }));
-  const isFinished = events.some((event) => {
-    const { kind, verdict, helped } = dataOf(event);
+  const ending = events.find((event) => {
+    const { kind, verdict, helped, finished } = dataOf(event);
     return (
       event.type === "answer_checked" &&
-      kind !== "explain" &&
-      verdict === "correct" &&
-      !helped
+      // Older runs don't say it.
+      (finished ?? (kind !== "explain" && verdict === "correct" && !helped))
     );
   });
+  const isFinished = ending !== undefined;
   const ids = ["course", ...path.map(({ id }) => id)];
   if (isFinished) ids.push("finished");
   /** What goes from the box at `index` to the next one. */
@@ -284,7 +284,10 @@ export function topicStory(
               id: "finished",
               at: spotOf(path.length + 1),
               kind: "stored" as const,
-              title: "Topic finished: solved without help",
+              title:
+                dataOf(ending).kind === "explain"
+                  ? "Topic finished: explained from memory"
+                  : "Topic finished: solved without help",
             },
           ]
         : []),

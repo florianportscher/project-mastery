@@ -8,6 +8,7 @@ import {
   seedPrepared,
   STUDENT,
 } from "@/features/tutoring/workflows/tutoring-testing";
+import type { Supabase } from "@/lib/supabase/types";
 import { silenceLogs } from "@/lib/log-testing";
 
 let db = createTutoringDb({ owner: STUDENT });
@@ -33,7 +34,7 @@ const {
   retryTopic,
   startTopic,
 } = await import("./actions");
-const { getTopicState } = await import("./topic");
+const { getTopicsBegun, getTopicState } = await import("./topic");
 
 const input = { courseId: COURSE, topicId: "t1" };
 const TASK = "aaaaaaaa-7000-4000-8000-000000000001";
@@ -222,5 +223,34 @@ test("trying again looks for the task after one that is over, and clears a faile
   rest({ step: "helped", failure: "The limit is reached." });
   await retryTopic(input);
   expect(session().failure).toBeNull();
+  expect(jobs()).toEqual(["task"]);
+});
+
+test("a topic finished by explaining it can have a task, and stays finished", async () => {
+  await at("solved");
+  handIn(db, "Add and halve", { kind: "explain", verdict: "correct" });
+  // A full topic is finished by a task, and needs no other one.
+  expect((await requestTask(input)).ok).toBe(false);
+  db.tables.course_files.push({
+    course_id: COURSE,
+    owner: STUDENT,
+    name: "chapters/t1-guide.json",
+    content: JSON.stringify({ isOverview: true, questions: ["What is it?"] }),
+  });
+  expect((await page()).guide).toMatchObject({ questions: ["What is it?"] });
+
+  expect((await requestTask(input)).ok).toBe(true);
+  expect(jobs()).toEqual(["task"]);
+  expect(session().step).toBe("practise");
+  rest();
+  giveTask();
+  // Neither the list nor the choice of the next topic takes it for open.
+  const { steps } = await getTopicsBegun(db as unknown as Supabase, COURSE);
+  expect(steps.get("t1")).toBe("solved");
+  await leaveTopic(input);
+  expect(session().step).toBe("solved");
+  // The one that was left is gone on with.
+  await requestTask(input);
+  expect(session().step).toBe("practise");
   expect(jobs()).toEqual(["task"]);
 });

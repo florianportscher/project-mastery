@@ -7,6 +7,10 @@ import {
   type ChapterPassage,
 } from "@/features/tutoring/domain/chapter";
 import {
+  chapterGuideFile,
+  readGuide,
+} from "@/features/tutoring/domain/chapter-guide";
+import {
   isOpenPage,
   isTaught,
   newPlaces,
@@ -32,6 +36,7 @@ import {
   readCourseFiles,
   readFiles,
 } from "@/features/tutoring/server/course-files";
+import { explainedOverviews } from "@/features/tutoring/server/explained-overview";
 import { toConversation } from "@/features/tutoring/server/conversation";
 import type { Figure, TaskView, TopicState } from "@/features/tutoring/types";
 import { failed } from "@/lib/supabase/failed";
@@ -46,15 +51,22 @@ export async function getTopicsBegun(
   supabase: Supabase,
   courseId: string,
 ): Promise<{ steps: Map<string, TopicStep>; seen: Map<string, string> }> {
-  const { data, error } = await supabase
-    .from("sessions")
-    .select("topic, step, materials_seen_at")
-    .eq("course_id", courseId)
-    .eq("kind", "topic");
+  const [{ data, error }, explained] = await Promise.all([
+    supabase
+      .from("sessions")
+      .select("topic, step, materials_seen_at")
+      .eq("course_id", courseId)
+      .eq("kind", "topic"),
+    explainedOverviews(supabase, courseId),
+  ]);
   if (error) failed("Loading the topics begun", error);
   return {
     steps: new Map(
-      data.map(({ topic, step }) => [topic ?? "", step as TopicStep]),
+      data.map(({ topic, step }) => [
+        topic ?? "",
+        // A task they asked for afterwards doesn't open it again.
+        explained.includes(topic ?? "") ? "solved" : (step as TopicStep),
+      ]),
     ),
     seen: new Map(data.map((row) => [row.topic ?? "", row.materials_seen_at])),
   };
@@ -156,6 +168,7 @@ export async function getTopicState(
   if (!map || !topic) return null;
   const chapterName = chapterFile(topicId);
   const notesName = chapterNotesFile(topicId);
+  const guideName = chapterGuideFile(topicId);
   const [session, questions, { steps, seen }, tasks, files] = await Promise.all(
     [
       supabase
@@ -174,7 +187,7 @@ export async function getTopicState(
         .maybeSingle(),
       getTopicsBegun(supabase, courseId),
       getTasks(supabase, courseId, topicId, { map, plan }),
-      readFiles(supabase, courseId, [chapterName, notesName]),
+      readFiles(supabase, courseId, [chapterName, notesName, guideName]),
     ],
   );
   if (session.error) failed("Loading the topic's session", session.error);
@@ -204,6 +217,7 @@ export async function getTopicState(
       notes: notesSchema.parse(JSON.parse(files[notesName] ?? "[]")),
       figures: await figuresOf(supabase, passages, documents),
     },
+    guide: readGuide(files[guideName]),
     documents: documents.map(({ materialId, name, closedPages }) => ({
       materialId,
       name,
