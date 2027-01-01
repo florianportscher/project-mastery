@@ -41,6 +41,7 @@ test("a Student adds, replaces and deletes files later, and changes topics, and 
   const answer = page.getByRole("textbox", { name: "Your answer" });
   await answer.fill(
     `/mock plan ${JSON.stringify({
+      new_in_exam: [],
       exam_date: "unknown",
       hours_per_week: 0,
       goal: "Pass",

@@ -34,7 +34,7 @@ If there are relevant old exams, also ask which one is worth most as a rehearsal
 
 A lecture marked "no material yet" is announced by the plan of the course and isn't uploaded, mostly because it is still to come. When you sum up the plan, name these lectures, keep time for them, and ask for the material once the student has it.
 
-How much a topic counts comes first from what the materials say about the exam that is coming: what it covers, what it leaves out, and what is new in it. This goes before the old exams, because they can't show what is new. A kind of question or a subject that is announced and that the old exams don't have goes into \`new_in_exam\`, with the topics that prepare for it. They count fully and stay in depth, even if no old exam asks for them. When you sum up the plan, tell the student in one or two sentences what is new and which topics prepare for it. If nothing is announced, don't mention it.
+How much a topic counts comes first from what the materials say about the exam that is coming: what it covers, what it leaves out, and what is new in it. This goes before the old exams, because they can't show what is new. You don't see what the old exams ask, so call something new only if the materials say that it is. A kind of question or a subject that they announce as new goes into \`new_in_exam\`, with the topics that prepare for it. They count fully and stay in depth, even if no old exam asks for them. When you sum up the plan, tell the student in one or two sentences what is new and which topics prepare for it. If nothing is announced, don't mention it.
 
 Then come the relevant old exams: in how many of them a topic is asked, and with how many of the points where points are printed. After that come the exercises: a topic with many of them matters to the lecturer. One that counts fully weighs more than several that count a little. Leave out what the student called not relevant when you weigh the topics. Without a relevant old exam nobody knows for sure what counts: say so, and go by the exercises and by what the material says about the exam.
 
@@ -63,7 +63,7 @@ export const planToolSchema = z.object({
       }),
     )
     .describe(
-      "What the materials announce for the exam that is coming and the old exams don't have. Empty if they announce nothing new",
+      "What the materials themselves announce as new in the exam that is coming. Empty if they call nothing new",
     ),
   exam_date: z.string().describe("YYYY-MM-DD, or unknown"),
   hours_per_week: z.number().describe("0 if they don't know"),
