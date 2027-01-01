@@ -526,3 +526,17 @@ test("an overview that was explained is finished, and a task is a choice", async
   fireEvent.click(button("Give me a task anyway"));
   await waitFor(() => expect(actions.requestTask).toHaveBeenCalledWith(topic));
 });
+
+test("giving up a task leaves an explained overview finished", () => {
+  show({
+    ...reading,
+    step: "practise",
+    guide: { isOverview: true, questions: [] },
+    tasks: [
+      { ...explaining, answer: "x", verdict: "correct", feedback: "Yes." },
+      { ...practise, isGivenUp: true, solution: "Add and halve." },
+    ],
+  });
+  expect(screen.getByText(/The topic stays finished/)).toBeVisible();
+  expect(screen.getByRole("link", { name: "Next topic" })).toBeVisible();
+});

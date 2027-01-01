@@ -231,3 +231,11 @@ test.each([
     ),
   ).toBe(broken);
 });
+
+test("a repair that ends inside a formula of a sentence breaks it", () => {
+  const text = "So a cake costs $20 / 10 = 2$ loaves. Ben pays $1$ loaf.";
+  expect(isBroken(text, text.replace("So a cake costs $20 / 10", ""))).toBe(
+    true,
+  );
+  expect(isBroken(text, "Ben pays $1$ loaf.")).toBe(false);
+});

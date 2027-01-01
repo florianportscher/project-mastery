@@ -326,6 +326,10 @@ function looseEnds(text: string): number {
   const prose = text.replace(/^```[\s\S]*?^```[ \t]*$/gm, "");
   let loose = (prose.split("$$").length - 1) % 2;
   if (/^```/m.test(prose)) loose++;
+  // A formula inside a sentence ends in its paragraph.
+  for (const paragraph of prose.replace(/\$\$|\\\$/g, "").split(/\n\s*\n/)) {
+    loose += (paragraph.split("$").length - 1) % 2;
+  }
   let isOpen = false;
   for (const line of prose.split("\n")) {
     const opens = /^:::ask\b/.test(line);
