@@ -204,7 +204,7 @@ test("an exam that is kept since then is out of it, with what was said about it"
 
   // What was said since then stays when the conversation starts anew.
   Object.assign((talk().chat as Array<Entry & { at?: string }>).at(-2)!, {
-    at: "2027-01-02T00:00:00Z",
+    at: "2100-01-02T00:00:00Z",
   });
   beginTopic(db, "try");
   const [later] = await ask("And now?", ["Yes."]);
