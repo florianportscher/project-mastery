@@ -313,11 +313,12 @@ describe("a chapter", () => {
   });
 
   const OVERVIEW =
-    "=== KIND ===\noverview\n=== PARTS ===\npart: What is there?\nfacts: THE PLANNER'S SENTENCE\nshow: none\n=== QUESTIONS TO EXPLAIN ALONG ===\n1. What is there?\n- What is it for?";
+    "=== KIND ===\noverview\n=== PARTS ===\npart: What is there?\nshow: none\n=== QUESTIONS TO EXPLAIN ALONG ===\n1. What is there?\n- What is it for?";
   const guide = () =>
     JSON.parse(fileOf(db, "chapters/t1-guide.json")!) as unknown;
 
   test("of an overview has no reader, and its questions are kept", async () => {
+    changeFile(db, "map.json", { questions: [] });
     begin("chapter");
     const sent = useAnswers(chapterAnswers({ chapter_plan: [OVERVIEW] }));
 
@@ -325,39 +326,39 @@ describe("a chapter", () => {
 
     expect(sent.chapter_reader).toEqual([]);
     expect(sent.chapter_write[0]).toContain("400 to 600 words");
-    expect(sent.chapter_write[0]).toContain("part: What is there?");
-    expect(sent.chapter_write[0]).not.toContain("THE PLANNER'S SENTENCE");
     expect(guide()).toEqual({
       isOverview: true,
       questions: ["What is there?", "What is it for?"],
     });
   });
 
-  test("with an exercise that counts fully is no overview, whatever the plan says", async () => {
-    const map = JSON.parse(fileOf(db, "map.json")!) as CourseMap;
-    const [exam, question] = [map.parts[1]!, map.questions[0]!];
-    changeFile(db, "map.json", {
-      parts: [...map.parts, { ...exam, id: "P3", kind: "exercises" }],
-      questions: [...map.questions, { ...question, id: "q2", part: "P3" }],
-    });
-    begin("chapter");
-    const sent = useAnswers(chapterAnswers({ chapter_plan: [OVERVIEW] }));
+  test.each(["exam", "exercises"] as const)(
+    "with a question of the %s is no overview, whatever the plan says",
+    async (kind) => {
+      const { parts } = JSON.parse(fileOf(db, "map.json")!) as CourseMap;
+      changeFile(db, "map.json", {
+        parts: parts.map((part) =>
+          part.kind === "exam" ? { ...part, kind } : part,
+        ),
+      });
+      begin("chapter");
+      const sent = useAnswers(chapterAnswers({ chapter_plan: [OVERVIEW] }));
 
-    await learnTopic(SESSION, 1, { kind: "chapter" });
+      await learnTopic(SESSION, 1, { kind: "chapter" });
 
-    expect(sent.chapter_plan[0]).toContain("it is no overview");
-    expect(sent.chapter_reader).toHaveLength(1);
-    expect(guide()).toMatchObject({ isOverview: false });
-  });
+      expect(sent.chapter_plan[0]).toContain("it is no overview");
+      expect(sent.chapter_reader).toHaveLength(1);
+      expect(guide()).toMatchObject({ isOverview: false });
+    },
+  );
 
   test("that is treated briefly has no reader, but is cut when it is too long", async () => {
     changeFile(db, "plan.json", { briefly: ["t1"] });
     begin("chapter");
-    const long = `${CHAPTER}\n\n${"word ".repeat(900)}`;
     const sent = useAnswers(
       chapterAnswers({
         chapter_write: [
-          `=== CHAPTER ===\n${long}`,
+          `=== CHAPTER ===\n${CHAPTER}\n\n${"word ".repeat(900)}`,
           `=== CHAPTER ===\n${CHAPTER}\n\n${"word ".repeat(600)}`,
         ],
       }),

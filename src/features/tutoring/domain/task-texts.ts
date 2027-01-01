@@ -110,12 +110,12 @@ export const TUTORING_TASK_TEXTS: Record<
     gets: "The course with the topic's place in it, the topic, the passages, exercises, and the student with their mistake if there is one.",
     gives:
       "The opening, the parts with their facts, examples and figures, steps and an exam-like task where the exercises ask for them, what is left out, with its page, and two to four questions to explain the topic along.",
-    then: "The next call writes the chapter from it. Our code allows no overview for a topic with an exercise that counts fully. The questions are stored next to the chapter and stand beside the field when the student explains it.",
+    then: "The next call writes the chapter from it. Our code allows no overview for a topic with an exercise that counts fully or that an old exam asks about. The questions are stored next to the chapter and stand beside the field when the student explains it.",
   },
   chapter_write: {
     title: "Write the chapter",
     does: "Turns the plan into an explanation for this student. It writes a second version only if the reading as the student finds a serious problem, a formula or drawing doesn't work, or the chapter is clearly too long.",
-    gets: "The course with the topic's place in it, the plan, the passages and the student with the length. The plan of an overview comes without its facts, so that the writer finds words of its own. For the second version also the first one and what was hard to follow.",
+    gets: "The course with the topic's place in it, the plan, the passages and the student with the length. For the second version also the first one and what was hard to follow.",
     gives: "The chapter as text with formulas, questions and drawings.",
     then: "Another call reads it as the student. Our code adds a missing header to a table.",
   },

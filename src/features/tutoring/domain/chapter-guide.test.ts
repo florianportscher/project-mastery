@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { guideOf, outlineOf } from "./chapter-guide";
+import { guideOf } from "./chapter-guide";
 
 const plan = (kind: string, questions: string) =>
   `=== KIND ===
@@ -40,20 +40,4 @@ describe("the guide of a chapter", () => {
     expect(guideOf(plan("overview", ""), false).isOverview).toBe(false);
     expect(guideOf(plan("full, no overview", ""), true).isOverview).toBe(false);
   });
-});
-
-test("the outline of an overview has everything but the facts", () => {
-  expect(outlineOf(plan("overview", "A?\nB?"))).toBe(`=== KIND ===
-overview
-=== PARTS ===
-part: What is there?
-scene: A rubber band
-open: how long it does so
-later: lecture 2
-show: none
-
-part: What for?
-=== QUESTIONS TO EXPLAIN ALONG ===
-A?
-B?`);
 });

@@ -5,7 +5,6 @@ import {
   type Problem,
 } from "@/features/tutoring/domain/chapter";
 import {
-  outlineOf,
   wordsFor,
   type ChapterGuide,
 } from "@/features/tutoring/domain/chapter-guide";
@@ -346,7 +345,7 @@ export const writeMessage = (
 ) => `${texts.around}
 
 PLAN
-${isOverview ? outlineOf(plan) : plan}
+${plan}
 
 PASSAGES
 ${sources.pages}
