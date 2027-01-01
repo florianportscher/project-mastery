@@ -51,6 +51,14 @@ const partsToJoin = (
   missing: readonly FilePart[],
 ) => [...files, ...missing].filter(hasTopics);
 
+/** A topic with its terms: they show what another one may build on. */
+const topicLine = ({
+  title,
+  question,
+  terms,
+}: Pick<FileTopic, "title" | "question" | "terms">) =>
+  `${title}: ${question}${terms.length > 0 ? ` (${terms.join(", ")})` : ""}`;
+
 /**
  * What the join is sent: the parts that teach, and all topics numbered
  * through. Of the `missing` ones, whose file was deleted, one may be there
@@ -75,7 +83,7 @@ export function joinText(
         `MATERIAL ${index + 1} (${file}): ${title}`,
         `Place: ${printed || "nothing printed"}`,
         ...(plan ? [`Printed plan:\n${plan}`] : []),
-        `Topics:\n${topics.map((topic) => `${++number}. ${topic.title}: ${topic.question}`).join("\n")}`,
+        `Topics:\n${topics.map((topic) => `${++number}. ${topicLine(topic)}`).join("\n")}`,
       ].join("\n");
     })
     .join("\n\n");
@@ -222,7 +230,12 @@ export function joinedCourse(
   const needsOf = (id: string) =>
     needs
       .filter((each) => idOfTopic(each.topic) === id)
-      .flatMap((each) => each.needs.flatMap((one) => idOfTopic(one) ?? []));
+      .flatMap((each) =>
+        each.needs
+          // A link that can't say what it is for is none.
+          .filter(({ uses }) => plain(uses).length > 0)
+          .flatMap((one) => idOfTopic(one.topic) ?? []),
+      );
   const all = joined.map(({ id }) => id);
   const topics = joined.map((topic, index) => ({
     ...topic,
@@ -322,10 +335,7 @@ const questionLine = ({ label, asks }: Question, index: number) =>
 export const topicsText = ({ topics, announced }: CourseMap): string =>
   [
     "TOPICS",
-    ...topics.map(
-      ({ title, question, terms }, index) =>
-        `${index + 1}. ${title}: ${question} (${terms.join(", ")})`,
-    ),
+    ...topics.map((topic, index) => `${index + 1}. ${topicLine(topic)}`),
     "",
     "ANNOUNCED, NO MATERIAL YET",
     ...(announced.length > 0

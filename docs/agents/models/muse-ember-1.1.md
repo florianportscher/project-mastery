@@ -36,7 +36,8 @@ One call proves little here, so ask three times (`--times 3`).
 ## Reading and listing
 
 - **Pages:** no error in about 565 formulas at `low`. Brackets, grids and crossing points of plots get lost. Boxes around figures: 31 of 32 found, but they cut labels, so add 3% of the page on each side _(1.0)_.
-- **Two jobs in one call cost quality** when it copies: copying and listing contents worked only separately. Ordering lectures and naming what topics build on went well.
+- **Two jobs in one call cost quality** when it copies: copying and listing contents worked only separately. Ordering lectures went well.
+- **What topics build on** (`join_parts`): asked only for the topics, it built 50 of 56 on an overview, against the prompt. Asked for the shared term, it matched equal words with other meanings. Asked what the later topic does with it, none led to that overview (3 of 3), but the introduction of one chapter still got links once, and a link that only a calculation shows was missing once.
 - **It confuses two numberings** (2 of 8); none of 6 since the field names one.
 - **Solutions in another file** found their question 40 of 40 times when it answered with numbers (`match_solutions`), with "none" as an allowed answer.
 - **"Leave nothing out" makes it explain:** 1,300 characters on average with formulas, where one sentence was wanted. Say what a field must not hold, and give a length.

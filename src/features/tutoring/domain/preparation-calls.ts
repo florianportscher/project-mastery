@@ -136,8 +136,20 @@ export const joinPartsSchema = z.object({
       z.object({
         topic: z.number().int(),
         needs: z
-          .array(z.number().int())
-          .describe("The topics it directly builds on, at most three."),
+          .array(
+            z.object({
+              uses: z
+                .string()
+                .describe(
+                  "The one term, method, formula or quantity of the earlier topic, and what this topic does with it, in at most twelve words.",
+                ),
+              topic: z
+                .number()
+                .int()
+                .describe("The earlier topic that teaches it."),
+            }),
+          )
+          .describe("What it directly builds on, at most three."),
       }),
     )
     .describe("Every topic that builds on others, once."),

@@ -53,6 +53,7 @@ const documents = ["D1", "D2", "D3"].map((id) => ({
   name: `File ${id}`,
 }));
 const nothing = { order: [], same: [], announced: [], needs: [] };
+const using = (topic: number) => ({ uses: "its formula", topic });
 const first = { calls: [], now: "2027-01-01T00:00:00Z" };
 
 test("the files have an order that the uploads don't change", () => {
@@ -229,10 +230,10 @@ test("a topic builds only on others that are taught before it", () => {
       // The first of "Later" is the one of "Earlier" again.
       same: [{ topic: 1, again: 3 }],
       needs: [
-        { topic: 2, needs: [1, 2, 9] },
+        { topic: 2, needs: [1, 2, 9].map(using) },
         // By its other number, on itself, and on one that comes later.
-        { topic: 3, needs: [1, 2] },
-        { topic: 7, needs: [1] },
+        { topic: 3, needs: [1, 2].map(using) },
+        { topic: 7, needs: [using(1)] },
       ],
     },
     first,
@@ -241,6 +242,28 @@ test("a topic builds only on others that are taught before it", () => {
     ["t1", "c", []],
     ["t2", "b", ["t1"]],
   ]);
+});
+
+test("a link that names nothing it uses is none", () => {
+  const { topics } = joinedCourse(
+    documents,
+    [part("One", "D1", ["overview", "a", "b"])],
+    {
+      ...nothing,
+      needs: [{ topic: 3, needs: [{ uses: " – ", topic: 1 }, using(2)] }],
+    },
+    first,
+  );
+  expect(topics.map(({ needs }) => needs)).toEqual([[], [], ["t2"]]);
+});
+
+test("the join sees what is learned in each topic", () => {
+  const files = [part("One", "D1", ["a"]), part("Two", "D2", ["b"])];
+  files[1]!.topics[0]!.terms = [];
+  const sent = joinText(files);
+  expect(sent).toContain("1. a: What is a? (a)");
+  // A topic without terms has no empty parentheses.
+  expect(sent).toMatch(/2\. b: What is b\?$/);
 });
 
 test("a foundation stays one when the topic between was deleted", () => {
@@ -255,8 +278,8 @@ test("a foundation stays one when the topic between was deleted", () => {
     {
       ...nothing,
       needs: [
-        { topic: 2, needs: [3] },
-        { topic: 3, needs: [1] },
+        { topic: 2, needs: [using(3)] },
+        { topic: 3, needs: [using(1)] },
       ],
     },
     { ...first, missing: [known("b", "t2", "D3")] },
