@@ -236,7 +236,7 @@ test("in a new version of a file the same exercise keeps its group", async () =>
 
 test("without a usable answer the Course is ready, and the next update asks again", async () => {
   uploadExercises();
-  let models = giveAnswers({
+  const models = giveAnswers({
     group_exercises: () => ({ groups: "?" }),
     grade_exercises: () => ({ graded: "?" }),
   });
@@ -247,7 +247,7 @@ test("without a usable answer the Course is ready, and the next update asks agai
   expect(graded()).toEqual(["undefined undefined"]);
 
   addLectureAndSolutions(db);
-  models = giveAnswers(checks("none"));
+  giveAnswers(checks("none"));
   await prepare();
   expect(graded()).toEqual(["G1 none"]);
 });
