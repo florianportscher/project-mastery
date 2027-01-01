@@ -321,7 +321,12 @@ async function savePlan(
   const canCount = [...oldExams(map).map(({ part }) => part), ...sheets];
   const groups = groupViews(map);
   const unknown = [
-    ...[wanted.briefly, wanted.leave_out, wanted.known]
+    ...[
+      wanted.briefly,
+      wanted.leave_out,
+      wanted.known,
+      ...wanted.new_in_exam.map(({ topics }) => topics),
+    ]
       .flat()
       .filter((id) => !topicIds.includes(id)),
     ...wanted.keep_for_end.filter(
@@ -346,6 +351,20 @@ async function savePlan(
   if (both.length > 0) {
     return `Not saved: ${both.join(", ")} is in keep_for_end and in not_relevant. An exam that isn't relevant is no rehearsal: ask the student which of the two they mean, then call \`plan\` again.`;
   }
+  const less = [...wanted.briefly, ...wanted.leave_out].filter((id) =>
+    wanted.new_in_exam.some(({ topics }) => topics.includes(id)),
+  );
+  if (less.length > 0) {
+    return `Not saved: ${less.join(", ")} prepares for what is new in the exam, and is in briefly or leave_out. Keep it in depth, or take it out of new_in_exam if the student asked for less of it. Then call \`plan\` again.`;
+  }
+  const announcedNew = wanted.new_in_exam
+    .map(({ what, topics }) => {
+      const titles = map.topics
+        .filter(({ id }) => topics.includes(id))
+        .map(({ title }) => title);
+      return `${what} (prepared for by: ${titles.join(", ") || "no topic yet"})`;
+    })
+    .join("; ");
   const kept = map.parts.filter(
     ({ id }) =>
       wanted.keep_for_end.includes(id) ||
@@ -393,5 +412,5 @@ async function savePlan(
     type: "plan_saved",
     data: plan,
   });
-  return `Saved, and the student sees it under your reply with a button to confirm. Exam date: ${plan.examDate ?? "unknown"}. Kept for the end: ${kept.map(({ title }) => title).join(", ") || "nothing"}. Not relevant: ${notRelevant.map(({ title }) => title).join(", ") || "nothing, so every old exam and sheet counts"}. ${exercises ? `The exercises count: ${exercises}. ` : ""}${released.length > 0 ? `No longer kept, so its tasks and solutions are open now: ${released.map(({ title }) => title).join(", ")}. If the student didn't ask for that, call \`plan\` again. ` : ""}Now sum it up for them.`;
+  return `Saved, and the student sees it under your reply with a button to confirm. Exam date: ${plan.examDate ?? "unknown"}. Kept for the end: ${kept.map(({ title }) => title).join(", ") || "nothing"}. Not relevant: ${notRelevant.map(({ title }) => title).join(", ") || "nothing, so every old exam and sheet counts"}. ${announcedNew ? `New in the exam: ${announcedNew}. ` : ""}${exercises ? `The exercises count: ${exercises}. ` : ""}${released.length > 0 ? `No longer kept, so its tasks and solutions are open now: ${released.map(({ title }) => title).join(", ")}. If the student didn't ask for that, call \`plan\` again. ` : ""}Now sum it up for them.`;
 }

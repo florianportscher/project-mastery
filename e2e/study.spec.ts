@@ -71,6 +71,7 @@ test("a Student prepares a Course, plans it with the tutor and confirms the plan
   await expect(chat).toContainText("Mock reply to", { timeout: 30_000 });
 
   const plan = {
+    new_in_exam: [],
     exam_date: "2027-03-01",
     hours_per_week: 6,
     goal: "Pass",
@@ -184,6 +185,7 @@ test("a Student tries a task, reads its chapter, explains it and solves a new ta
   const chat = page.getByRole("list", { name: "Conversation" });
   await expect(chat).toContainText("Mock reply to", { timeout: 30_000 });
   const plan = {
+    new_in_exam: [],
     exam_date: "unknown",
     hours_per_week: 0,
     goal: "Pass",
