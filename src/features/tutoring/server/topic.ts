@@ -36,6 +36,7 @@ import {
   readCourseFiles,
   readFiles,
 } from "@/features/tutoring/server/course-files";
+import { explainedOverviews } from "@/features/tutoring/server/explained-overview";
 import { toConversation } from "@/features/tutoring/server/conversation";
 import type { Figure, TaskView, TopicState } from "@/features/tutoring/types";
 import { failed } from "@/lib/supabase/failed";
@@ -50,15 +51,22 @@ export async function getTopicsBegun(
   supabase: Supabase,
   courseId: string,
 ): Promise<{ steps: Map<string, TopicStep>; seen: Map<string, string> }> {
-  const { data, error } = await supabase
-    .from("sessions")
-    .select("topic, step, materials_seen_at")
-    .eq("course_id", courseId)
-    .eq("kind", "topic");
+  const [{ data, error }, explained] = await Promise.all([
+    supabase
+      .from("sessions")
+      .select("topic, step, materials_seen_at")
+      .eq("course_id", courseId)
+      .eq("kind", "topic"),
+    explainedOverviews(supabase, courseId),
+  ]);
   if (error) failed("Loading the topics begun", error);
   return {
     steps: new Map(
-      data.map(({ topic, step }) => [topic ?? "", step as TopicStep]),
+      data.map(({ topic, step }) => [
+        topic ?? "",
+        // A task they asked for afterwards doesn't open it again.
+        explained.includes(topic ?? "") ? "solved" : (step as TopicStep),
+      ]),
     ),
     seen: new Map(data.map((row) => [row.topic ?? "", row.materials_seen_at])),
   };

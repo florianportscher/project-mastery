@@ -289,6 +289,7 @@ describe("a chapter", () => {
 
   test.each([
     ["are corrected", "Each gets 2."],
+    ["stay when the correction leaves half a formula", "Each gets $$ 2."],
     ["stay when the correction breaks a formula", "Each gets $\\frac{4}$."],
   ])("small findings and cuts %s, without a second version", async (_, now) => {
     begin("chapter");

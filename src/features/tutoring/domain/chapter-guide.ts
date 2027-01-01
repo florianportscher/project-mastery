@@ -56,10 +56,14 @@ export function guideOf(plan: string, mayBeOverview: boolean): ChapterGuide {
 
 /**
  * The plan of an overview for its writer, without the facts: with them it
- * only joined the planner's sentences. They stand in the passages it gets too.
+ * only joined the planner's sentences. They stand in the passages it gets too;
+ * what these leave open and where an idea comes back have fields of their own.
  */
 export const outlineOf = (plan: string): string =>
-  plan.replace(/^facts:[\s\S]*?\n(?=(?:show|name|ask|part):|===)/gm, "");
+  plan.replace(
+    /^facts:[\s\S]*?\n(?=(?:open|later|show|name|ask|part):|===)/gm,
+    "",
+  );
 
 /** How many words a chapter is meant to have. */
 export const wordsFor = ({

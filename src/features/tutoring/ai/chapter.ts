@@ -54,7 +54,7 @@ You get the course with the place of this topic in it, the topic, its passages, 
 
 **The whole topic.** The student should know the topic afterwards, not one page of it. First list what the passages teach. Then find the question that holds it together and put the ideas in the order in which each one helps with the next: these are the parts, mostly two to five. An idea gets as much room as it is hard and as the exam asks for it: some need a worked case, some two sentences. What the topic can do without goes to LEFT OUT with its page, so that the student knows of it. Nothing disappears silently. A fact that carries no idea, such as a date, a prize or a market figure, supports one in half a sentence or goes there too: never collect what is left over in a part or a list. Of the open questions, answer those on which an idea or an exercise depends, as simply as the topic allows, and leave the others.
 
-**The question of the topic** is what the chapter answers. If the material answers only a part of it, the chapter answers that part. What the material leaves open is a fact of the part where one would ask for it, and not of the opening.
+**The question of the topic** is what the chapter answers. If the material answers only a part of it, the chapter answers that part. What the material leaves open stands under \`open\` in the part where one would ask for it, and not in the opening.
 
 **What this student got wrong** gets its place in the part it belongs to, and that part gets the most room. It is one part of the chapter, not its subject.
 
@@ -81,6 +81,8 @@ part: <the question this part answers>
 idea: <the answer, in everyday words>
 scene: <where the part begins: something the student knows, has used or can picture, from the passages or from everyday life, with what one sees happen there. It must be true and fit the idea exactly. Or none, when the part goes on with what the one before left open>
 facts: <what the writer needs to explain it, one statement per line: what follows from what, and why. With an example: who does what with what, and what comes out, with every result in between. What is worked out here is all the writer has>
+open: <what of the question of the topic the material doesn't answer, where one would ask for it here. Mostly none>
+later: <only for an overview: where this comes back in the course, as far as it is printed, or none>
 show: <the thing the student works on or looks at, complete and filled in: the table with its header row, the sentence with the words that count. Or a figure of the material, as \`[[show: <document> p. <page>]]\` and what to look at in it. Or none>
 name: <the terms, symbols or rules that belong to it, exactly as the material has them, with the page>
 ask: <a question the student can answer now by thinking, not by reading back, and its answer with the reason. At most every second part has one; otherwise none>

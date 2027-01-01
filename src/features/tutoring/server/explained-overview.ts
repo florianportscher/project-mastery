@@ -7,6 +7,26 @@ import { readFiles } from "@/features/tutoring/server/course-files";
 import { failed } from "@/lib/supabase/failed";
 import type { AdminSupabase, Supabase } from "@/lib/supabase/types";
 
+/** The topics of a Course that the Student finished by explaining them. */
+export async function explainedOverviews(
+  client: Supabase,
+  courseId: string,
+): Promise<string[]> {
+  const { data, error } = await client
+    .from("tasks")
+    .select("topic")
+    .eq("course_id", courseId)
+    .eq("kind", "explain")
+    .eq("verdict", "correct");
+  if (error) failed("Loading the explanations", error);
+  const topics = [...new Set(data.map(({ topic }) => topic))];
+  if (topics.length === 0) return [];
+  const files = await readFiles(client, courseId, topics.map(chapterGuideFile));
+  return topics.filter(
+    (topic) => readGuide(files[chapterGuideFile(topic)])?.isOverview,
+  );
+}
+
 type TopicOf = { owner: string; courseId: string; topic: string };
 
 /** Whether the topic only introduces a field, so that explaining it is enough. */

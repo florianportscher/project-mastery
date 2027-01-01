@@ -4,6 +4,7 @@ import {
   chapterPassages,
   cutsOf,
   formProblems,
+  isBroken,
   markUncertain,
   problemsOf,
   splitChapter,
@@ -212,4 +213,21 @@ test("what the reader could do without becomes problems for the correction", () 
     serious: false,
   });
   expect(cutsOf("=== CUT ===\nnone")).toEqual([]);
+});
+
+test.each([
+  ["one end of a formula", "20 minutes. [[Trade notes p. 3]]\n\n$$", true],
+  ["the line of a question", ":::ask Does it stop?\n", true],
+  ["the end of a question", "It never stops.\n:::", true],
+  ["the start of a drawing", "```draw bars\n", true],
+  ["a whole question", CHAPTER.match(/:::ask[^]*?\n:::\n/)![0], false],
+  ["a whole formula", CHAPTER.match(/\$\$[^]*?\$\$\n/)![0], false],
+])("a repair that deletes %s", (_, gone, broken) => {
+  expect(CHAPTER).toContain(gone);
+  expect(
+    isBroken(
+      CHAPTER,
+      CHAPTER.replace(gone, () => ""),
+    ),
+  ).toBe(broken);
 });

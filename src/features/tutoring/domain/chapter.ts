@@ -321,6 +321,26 @@ export function formProblems(text: string): Problem[] {
   return problems;
 }
 
+/** Formulas, questions and drawings with only one of their two ends. */
+function looseEnds(text: string): number {
+  const prose = text.replace(/^```[\s\S]*?^```[ \t]*$/gm, "");
+  let loose = (prose.split("$$").length - 1) % 2;
+  if (/^```/m.test(prose)) loose++;
+  let isOpen = false;
+  for (const line of prose.split("\n")) {
+    const opens = /^:::ask\b/.test(line);
+    if (!opens && !/^:::[ \t]*$/.test(line)) continue;
+    if (opens === isOpen) loose++;
+    isOpen = opens;
+  }
+  return loose + Number(isOpen);
+}
+
+/** Whether a repair cut a formula, a question or a drawing in two. */
+export const isBroken = (before: string, after: string): boolean =>
+  formProblems(after).length > formProblems(before).length ||
+  looseEnds(after) > looseEnds(before);
+
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Where a quoted passage stands, also when its spaces were copied differently. */

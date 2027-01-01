@@ -9,6 +9,8 @@ part: What is there?
 scene: A rubber band
 facts: It stretches.
 And springs back.
+open: how long it does so
+later: lecture 2
 show: none
 
 part: What for?
@@ -46,6 +48,8 @@ overview
 === PARTS ===
 part: What is there?
 scene: A rubber band
+open: how long it does so
+later: lecture 2
 show: none
 
 part: What for?

@@ -8,6 +8,7 @@ import {
   seedPrepared,
   STUDENT,
 } from "@/features/tutoring/workflows/tutoring-testing";
+import type { Supabase } from "@/lib/supabase/types";
 import { silenceLogs } from "@/lib/log-testing";
 
 let db = createTutoringDb({ owner: STUDENT });
@@ -33,7 +34,7 @@ const {
   retryTopic,
   startTopic,
 } = await import("./actions");
-const { getTopicState } = await import("./topic");
+const { getTopicsBegun, getTopicState } = await import("./topic");
 
 const input = { courseId: COURSE, topicId: "t1" };
 const TASK = "aaaaaaaa-7000-4000-8000-000000000001";
@@ -243,6 +244,9 @@ test("a topic finished by explaining it can have a task, and stays finished", as
   expect(session().step).toBe("practise");
   rest();
   giveTask();
+  // Neither the list nor the choice of the next topic takes it for open.
+  const { steps } = await getTopicsBegun(db as unknown as Supabase, COURSE);
+  expect(steps.get("t1")).toBe("solved");
   await leaveTopic(input);
   expect(session().step).toBe("solved");
   // The one that was left is gone on with.

@@ -300,7 +300,7 @@ export function Topic({ courseId, topicId, state }: TopicProps) {
             </p>
             {nextTask("Give me another task")}
             {toChapter("Read the chapter")}
-            {leave}
+            {isExplained ? onward : leave}
           </Ending>
         )}
         {step === "read" && !working && (

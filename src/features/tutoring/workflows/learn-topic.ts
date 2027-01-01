@@ -23,6 +23,7 @@ import {
   applyRepairs,
   cutsOf,
   formProblems,
+  isBroken,
   markUncertain,
   problemsOf,
   tidyChapter,
@@ -398,10 +399,7 @@ async function corrected(
     ),
   );
   // A repair that cuts a formula or a question in two does more harm than good.
-  const repaired =
-    formProblems(changed).length > formProblems(chapter).length
-      ? chapter
-      : changed;
+  const repaired = isBroken(chapter, changed) ? chapter : changed;
   if (!checksFacts) return repaired;
   const open = await factsOf(
     run,
