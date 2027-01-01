@@ -132,7 +132,7 @@ Money doesn't decide this: a round of looking something up takes about 2 seconds
 
 ## Order
 
-One session and one pull request each, or a few small ones. **Next:** photos of handwriting (small), then step 4.
+One session and one pull request each, or a few small ones. **Next:** the four pull requests [after the second real topic](#next-after-the-second-real-topic), then photos of handwriting (small), then step 4.
 
 1. **Developer view** (`features/developer`). **Built.** Runs, AI calls, events, both costs, and for the own account another prompt, model or effort per task from the next call on (`ai_task_settings`, applied in `meteredStream`). "Clear data" takes a course back to an earlier step (`clear_course_data`): a later step that stores something of its own adds it there. Every new task of the tutoring shows up by itself; its answers are covered as a whole until its own open labels are in `OPEN_LABELS`, a new kind of run needs its name (`RUN_TITLES`), and the task's defaults go into `task-defaults.ts`. The types demand its explanation (`task-texts.ts`); its place in a run's steps goes into that run's story (`parse-story.ts`, `preparation-story.ts`, `topic-story.ts` for a topic, `session-story.ts` for the planning and the questions), and the story's test fails while a call has no step. A new event of the Student needs its words in `DID` (`moments.ts`), or their waiting after it isn't shown. A new heading in a prompt goes into `prompt-headings.ts`: only those may stand outside a cover. A task that is taken out keeps its explanation in `RETIRED` (`topic-texts.ts`), because old runs still show it. Calls that go on from each other are shown as one conversation, which `lib/ai/conversations.ts` works out from the messages that were sent; nothing is stored for it.
 2. **Daily backup of staging** (`tools/staging-backup`, [ADR 0035](adr/0035-daily-backup-of-staging.md)). **Built.** A timer copies it to the maintainer's VM every day, never to GitHub, and `restore` puts a backup back.
@@ -142,7 +142,7 @@ One session and one pull request each, or a few small ones. **Next:** photos of 
       - **Changed after the maintainer's first real topic** (31 December 2026). That chapter took 200 seconds, went deep into one of 14 slides, began with an example without saying what the topic is, and read like notes. Now:
         - **The plan covers the whole topic.** It lists every idea of the passages and says which part explains it or that it is left out, which the chapter's last line names with the page. "Briefly" means all ideas in short form. The Student's mistake gets one part and isn't the subject.
         - **The chapter opens with the topic:** what it is about, how it follows from the course, why it matters, which question it answers. The step that looked for a case first (`chapter_case`) is gone; an example now comes where an idea needs one.
-        - **The plan speaks in whole sentences and has no word limit,** because the writer keeps its wording.
+        - **The plan speaks in whole sentences and has no word limit,** because the writer keeps its wording. To be changed: [that made the chapter sound artificial](#2-chapters-that-sound-like-a-person-and-questions-to-explain-along).
         - **The passages are chosen while the Student tries the first task,** and again only if the Materials or the plan changed since (`chapters/<topic>-choice.json`).
         - **The check of the facts is off** (`OPTIONAL_TASKS`): it took a third of a chapter's price and time and found one small thing. A developer switches it on under "Models and prompts", also for another model. It is meant to come back with a better model that Courses can afford. Until then a chapter can hold a false sentence that nobody marked.
    3. Asking the tutor anything on a topic's page. **Built,** before the rest (decided on 30 December 2026). One conversation per topic (`sessions`, kind `question`, `answer-question.ts`), beside the work on the topic, so a Student can ask while a chapter is written.
@@ -159,11 +159,78 @@ One session and one pull request each, or a few small ones. **Next:** photos of 
 4. **Reviews, practice, the old exam and the calculated plan.** They never ran with real replies in the prototype.
 5. A course that doesn't calculate, and one with slides only.
 
+## Next: after the second real topic
+
+The maintainer prepared their course again and studied the same topic on 1 January 2027, then decided what follows with Claude. Nothing of it is built. Build it in this order, one pull request each. Every point below is decided; where it says "check", the way is open.
+
+What the run showed, against the one of 31 December:
+
+|                      | Before     | Now                                                          |
+| -------------------- | ---------- | ------------------------------------------------------------ |
+| Wait for the chapter | 3 min 30 s | 1 min 30 s, of which 15 s because the first task was skipped |
+| All waiting          | 4 min 22 s | 2 min                                                        |
+| Price of the topic   | $0.031     | $0.015                                                       |
+| Chapter              | 419 words  | 981 words, although "briefly" asks for 500 to 800            |
+| Pages it cites       | 4          | 11, and it names the others as left out                      |
+
+"Far far better than before", said the maintainer, "but it reads somehow artificial". To look at it: `pnpm -s agent trace --staging` lists both topic runs, `trace <run> --staging` tells them and names their calls, and `try <call> --staging` repeats a call with the prompts of the checkout. It is real course material: nothing of it goes into this repo, an issue or a pull request.
+
+### 1. A page link opens its page
+
+- **Seen:** a link to a page in a chapter takes seconds and then shows page 1, while the bar below says "Page 15 of 90".
+- **Cause, reproduced with an invented PDF of 90 slides in the same dialog:** the scroll container in `pdf-viewer-core.tsx` grows to the height of all pages (38,000 pixels), and the box around it in `material-viewer.tsx` scrolls instead. So setting the container's `scrollTop` does nothing. The height of `h-full` has nothing to refer to there, because its parent is a flex item in a dialog that has only a `max-h`.
+- **Check:** as the container is as tall as the document, every page probably counts as near the viewport and is drawn at once. Measure the time to the cited page before and after, with a file of real size.
+- **Done when** a link lands on its page, in the dialog and in the other places that use `MaterialFile`, and a browser test holds it with a landscape PDF of many pages. jsdom has no layout, so a unit test can't.
+
+### 2. Chapters that sound like a person, and questions to explain along
+
+**The chapter**
+
+- **The writer writes.** 56% of the chapter stood word for word in the plan, because the writer is told to keep the plan's sentences, and the plan squeezes them into blocks. The plan now gives facts, numbers, order, examples and reasons, and the wording is the writer's. Before, a plan in keywords led to a chapter in keywords: so the writer is told that the plan is raw material. Try two or three versions on the recorded input of that run and let the maintainer compare the finished chapters privately, without saying which is which, before the pull request.
+- **No highlighted sentences.** The form `>>` goes, from the prompts, their example and the page. The form asked for up to one per part, so each part got one that only repeated the text, and not always rightly. Stored chapters that hold one still have to open: show it as a normal sentence or leave it out.
+- **Not every topic is a recipe.** Each chapter ended with numbered steps and a worked example, which made an introduction sound like an exam. The plan now says which kind the topic is. An **overview** introduces a field and has nothing to calculate or derive: a short tour of 400 to 600 words in a lighter tone, which says where each idea comes back later in the course, as far as the material prints it. It has no list of steps and no worked example. Any other topic keeps both, if its exercises ask for a procedure. A topic with an exercise that counts fully is never an overview.
+- **Pictures of the material** (`[[show: …]]`) where a page has one that helps. This chapter had none although most of its pages had a figure.
+- **Length:** the code forces a second version only above 1,000 words (`mostWords`), so 981 went through. Bring limit and target together.
+- **The reader** (`chapter_reader`, 27 s) goes for a topic that is treated briefly and for an overview. For the others its small findings are applied too: it had proposed four sensible cuts, and the code threw them away because none was serious. Trap: its quotes are often half a sentence, so a cut by code can leave a broken one.
+
+**The question of a topic**
+
+- `cut_topics` wrote a question that the pages don't answer, and the plan noticed it (`WHAT THEY LEAVE OPEN`). A topic's question has to be answerable from its own passages and cover what they teach. This counts from the next preparation on. An existing topic keeps its question, so the chapter has to answer the part that can be answered and say what the material leaves open.
+
+**Explaining from memory**
+
+- **Two to four guiding questions** stand above the one text field from the start, below the topic's question, which alone was too coarse to think along. They are there so that the Student doesn't forget a part, and must not make remembering easier: each names a theme, never a term the Student should recall, never how many things there are, never a part of the answer. One field, because explaining how things hang together is the exercise.
+- The plan makes them, one for each main part, and they are stored next to the chapter (a file under `chapters/`, so that "Clear data" takes it along). A chapter from before has none and works as today.
+- **The listener judges by the same questions.** `check_explanation` called an explanation complete that left out half of the topic, after "it is no list" had been added to stop it from asking for one term after the other. Complete now means: the main idea of each guiding question is there and nothing is false. It still never asks for single terms.
+- **An overview is finished by a complete explanation,** also when the tutor had to ask back, without a new task. When the explanation is skipped or not complete at the end, a new task follows as today. The Student can ask for one anyway.
+
+**The new task**
+
+- `next_task` made nearly the chapter's worked example again, with another setting and the same question. "Looks different from the chapter's examples" wasn't enough. It has to differ in what is asked or in the case that is to be recognised, not only in its story. Compare on recorded calls of both runs: the one of 31 December was a good one.
+
+### 3. Answer fields that follow the task
+
+- **Seen:** the task asked for several things about two systems, and there was one empty field. The maintainer typed the labels again to show what belongs where. That costs effort that teaches nothing, and parts get forgotten.
+- **Every task,** the first one too, gets a field for each thing it asks for, grouped like the task (two systems with three questions each are two groups of three). A task that asks for one thing keeps one field.
+- **The fields must not help with the content.** A label uses only words of the task's text, which code can check: one that doesn't pass falls back to one field. Where splitting would show something the text doesn't say, such as the steps of a calculation or how many reasons there are, it stays one field. An exercise of the material is still copied word for word; its fields only follow its printed parts.
+- The call that writes the task (`try_task`, `next_task`) also gives the fields. The checking call gets the answer with its labels and can say for each field whether it is right, so the feedback stands at the field and what was right stays filled in for the next try. Feedback still never gives the solution away.
+- Dictation works in each field. Everything is kept on a reload after sending, also for the earlier answers in `tasks.earlier`. Tasks from before have no fields and look as today. Needs a migration for `tasks`.
+- Try the prompts on: a task with several parts, a calculation in one piece, "name the advantages of …", and a question with options.
+
+### 4. The material beside the chapter
+
+- **Why:** the Student should be able to compare the chapter with the original at any time. That also softens the effect of a bad chapter, while the check of the facts is off.
+- **The right column gets two tabs, "Material" and "Tutor".** Three columns would be too narrow. On a phone the material opens as a sheet over the page.
+- **A page link in the chapter** opens that page in the tab, without covering the text. All pages of the topic are marked and can be reached with one click each, also the ones the chapter left out, and the Student can scroll on through the whole file. A topic can have pages in several files.
+- **Fast:** the file loads while the Student begins to read, not at the first click.
+- **What stays closed:** pages of an exam that is kept for the end (`isOpenPage`) are not shown, also when scrolling past them: a placeholder says why. While the Student explains from memory the material is shut like the chapter. While a task is open it is shut too; opening it counts as help, as with the chapter, and the page that prints the task's solution stays closed.
+- The pane from before the rebuild is a start: `git show before-rebuild-2026-12-27:src/features/courses/components/source-pane.tsx`, with `pane-divider.tsx` and `hooks/use-source-pane.ts`.
+
 ## On the shelf
 
 Working parts that nothing uses now are in the tag [`before-rebuild-2026-12-27`](https://github.com/florianportscher/project-mastery/tree/before-rebuild-2026-12-27); take one from there before you write it again (`git show before-rebuild-2026-12-27:<path>`):
 
-- the pane that opens a cited page beside the text (`source-pane`); a chapter opens it in a dialog
+- the pane that opens a cited page beside the text (`source-pane`); a chapter opens it in a dialog until [the material stands beside it](#4-the-material-beside-the-chapter)
 - streaming replies with stop, retry and error messages (`features/brief/server/handler.ts`), and the chat components in `components/ai-elements`
 - metered calls that return text or objects without streaming, and the 80% notice of the Daily limit (`features/usage`)
 - days in the Student's time zone (`lib/time-zone*`)
