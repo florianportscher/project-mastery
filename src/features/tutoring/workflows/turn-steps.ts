@@ -31,7 +31,12 @@ import type { Json } from "@/lib/supabase/database.types";
 import { failed } from "@/lib/supabase/failed";
 import type { AdminSupabase } from "@/lib/supabase/types";
 
-export type Turn = { sessionId: string; turn: number };
+export type Turn = {
+  sessionId: string;
+  turn: number;
+  /** Work for later, which goes on when the turn is over. */
+  isAhead?: boolean;
+};
 
 const NO_REPLY = "The reply did not arrive.";
 

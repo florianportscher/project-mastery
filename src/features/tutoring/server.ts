@@ -8,7 +8,6 @@ export {
 export { answerQuestionCallSettings } from "./ai/question";
 export { briefingCallSettings } from "./ai/briefing";
 export {
-  chapterCaseCallSettings,
   chapterCorrectCallSettings,
   chapterFactsCallSettings,
   chapterPassageCallSettings,

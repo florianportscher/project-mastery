@@ -453,7 +453,7 @@ function Working({
         title={
           isWriting ? "Your tutor writes your chapter" : "Your tutor is working"
         }
-        description={`${progress ?? "Starting"}. ${isWriting ? "This takes a few minutes." : "This takes about a minute."} You can leave this page.`}
+        description={`${progress ?? "Starting"}. ${isWriting ? "This takes one to two minutes." : "This takes about a minute."} You can leave this page.`}
       />
     </div>
   );
@@ -488,7 +488,7 @@ function Beginning({
     <EmptyState
       icon={<BookOpenIcon />}
       title="Try a task first"
-      description="Solve it, and the topic is finished. If you don't, your tutor writes a chapter that starts where you got stuck."
+      description="Solve it, and the topic is finished. If you don't, your tutor writes you a chapter on it, which also clears up what went wrong."
       action={
         <div className="flex flex-wrap justify-center gap-2">
           <Button disabled={pending} onClick={() => onStart("try")}>

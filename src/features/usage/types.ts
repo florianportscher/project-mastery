@@ -26,4 +26,6 @@ export type TaskSettings = {
   modelId: string | null;
   effort: Effort | null;
   instructions: string | null;
+  /** Whether an optional task runs. */
+  enabled: boolean | null;
 };

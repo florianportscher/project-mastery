@@ -1,6 +1,5 @@
 import type { ModelMessage } from "ai";
 import {
-  caseMessage,
   checkMessage,
   correctMessage,
   explanationMessage,
@@ -36,6 +35,8 @@ import { block, fields, isNone } from "@/features/tutoring/domain/marked-text";
 import {
   callStep,
   failTopic,
+  keepChoice,
+  keptChoice,
   openChapter,
   openTopic,
   storeChapter,
@@ -79,7 +80,8 @@ export async function learnTopic(
   try {
     switch (job.kind) {
       case "task":
-        return await findTask(run);
+        await Promise.all([findTask(run), choosePassagesAhead(run)]);
+        return;
       case "answer": {
         const after = await checkAnswer(run);
         if (after === "chapter") return await writeChapter(run);
@@ -262,34 +264,50 @@ async function checkAnswer(run: Turn): Promise<AfterVerdict> {
   return storeVerdict(run, task.id, verdictOf(checked)!);
 }
 
+/** Everything a choice of passages is made from. */
+const choiceRestsOn = (texts: TopicTexts & { asOf: Array<string | null> }) =>
+  JSON.stringify([sourcesMessage(texts), texts.asOf]);
+
+/**
+ * Chooses the passages of the chapter while the Student gets and tries the
+ * first task, so that they wait less for it. When that fails, or they are
+ * faster, the chapter's own turn chooses them.
+ */
+async function choosePassagesAhead({ sessionId, turn }: Turn): Promise<void> {
+  const run: Turn = { sessionId, turn, isAhead: true };
+  try {
+    const texts = await openTopic(run, "");
+    if (!texts || texts.isPractising) return;
+    const about = choiceRestsOn(texts);
+    if (await keptChoice(run, about)) return;
+    const choice = await ask(run, "chapter_sources", sourcesMessage(texts));
+    await keepChoice(run, about, choice);
+  } catch (error) {
+    console.error("Choosing the passages ahead failed:", error);
+  }
+}
+
 async function writeChapter(run: Turn): Promise<void> {
   const texts = present(await openTopic(run, "Finding the right passages"));
-  const choice = await ask(run, "chapter_sources", sourcesMessage(texts));
+  const choice =
+    (await keptChoice(run, choiceRestsOn(texts))) ??
+    (await ask(run, "chapter_sources", sourcesMessage(texts)));
   const sources = present(await takeSources(run, choice));
-  const idea = await ask(run, "chapter_case", caseMessage(texts, sources), {
-    progress: "Looking for an example",
-    usable: (text) => block(text, "CASE"),
+  const plan = await ask(run, "chapter_plan", planMessage(texts, sources), {
+    progress: "Planning and calculating",
+    usable: (text) => block(text, "PARTS"),
   });
-  const plan = await ask(
-    run,
-    "chapter_plan",
-    planMessage(texts, sources, idea),
-    {
-      progress: "Planning and calculating",
-      usable: (text) => block(text, "PARTS"),
-    },
-  );
   const written = await talk(
     run,
     "chapter_write",
-    [{ role: "user", content: writeMessage(texts, sources, idea, plan) }],
+    [{ role: "user", content: writeMessage(texts, sources, plan) }],
     { progress: "Writing the chapter", usable: chapterOf },
   );
   let chapter = chapterOf(written.text);
   const read = await ask(
     run,
     "chapter_reader",
-    readerMessage(texts, sources, idea, plan, chapter),
+    readerMessage(texts, sources, plan, chapter),
     { progress: "Reading it through your eyes" },
   );
   const findings = [
@@ -318,7 +336,7 @@ async function writeChapter(run: Turn): Promise<void> {
     // Much shorter, it is a fragment or a list of changes.
     if (wordCount(second) > 0.5 * wordCount(chapter)) chapter = second;
   }
-  chapter = await withFactsChecked(run, texts, sources.pages, chapter);
+  chapter = await corrected(run, texts, sources.pages, chapter);
   await storeChapter(run, withoutBrokenDrawings(chapter), sources.moves);
 }
 
@@ -337,21 +355,24 @@ const factsOf = async (run: Turn, message: string, progress?: string) =>
   );
 
 /**
- * Corrects what is false or cannot be shown. The corrected chapter is checked
- * once more, and what is still in doubt is marked for the Student.
+ * Corrects what cannot be shown and, where that check is switched on, what is
+ * false. Then the corrected chapter is checked once more, and what is still in
+ * doubt is marked for the Student.
  */
-async function withFactsChecked(
+async function corrected(
   run: Turn,
-  { student }: TopicTexts,
+  { student, checksFacts }: TopicTexts & { checksFacts: boolean },
   pages: string,
   chapter: string,
 ): Promise<string> {
   const problems = [
-    ...(await factsOf(run, factsMessage(pages, chapter), "Checking the facts")),
+    ...(checksFacts
+      ? await factsOf(run, factsMessage(pages, chapter), "Checking the facts")
+      : []),
     ...formProblems(chapter),
   ];
   if (problems.length === 0) return chapter;
-  const corrected = applyRepairs(
+  const repaired = applyRepairs(
     chapter,
     await ask(
       run,
@@ -360,13 +381,14 @@ async function withFactsChecked(
       { progress: "Correcting it" },
     ),
   );
+  if (!checksFacts) return repaired;
   const open = await factsOf(
     run,
-    factsMessage(pages, corrected),
+    factsMessage(pages, repaired),
     "Checking it once more",
   );
   return markUncertain(
-    corrected,
+    repaired,
     open.filter(({ serious }) => serious),
   );
 }
@@ -399,14 +421,16 @@ async function changePassage(run: Turn, marked: MarkedPassage): Promise<void> {
     const passage = tidyChapter(block(answer.text, "PASSAGE"));
     const problems = [
       ...formProblems(passage),
-      ...(await factsOf(
-        run,
-        factsMessage(
-          pages,
-          chapter.replace(marked.passage, () => passage),
-          passage,
-        ),
-      )),
+      ...(texts.checksFacts
+        ? await factsOf(
+            run,
+            factsMessage(
+              pages,
+              chapter.replace(marked.passage, () => passage),
+              passage,
+            ),
+          )
+        : []),
     ].filter(({ serious }) => serious);
     if (problems.length === 0 || attempt === 2) {
       const replacement = withoutBrokenDrawings(

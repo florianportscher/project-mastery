@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(8);
+select plan(9);
 
 insert into auth.users (id, email)
 values
@@ -32,6 +32,9 @@ select lives_ok(
     values ('11111111-1111-1111-1111-111111111111', 'ingest', 'low')
     on conflict (owner, task) do update set owner = excluded.owner, task = excluded.task, effort = excluded.effort$$,
   'and changes it the way the app does');
+select lives_ok(
+  $$update public.ai_task_settings set enabled = true where task = 'ingest'$$,
+  'a developer switches a task on');
 select results_eq('select effort from public.ai_task_settings', $$values ('low')$$,
   'a developer reads only their own');
 select throws_ok(
